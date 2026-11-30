@@ -239,7 +239,10 @@ int Ca_Axis_::next_tick(int &tick_index, double &tick_value, int &tick_order, do
 
   if(scale_ & CA_LOG){   /////////////     begin logarithmic   /////////////////
     if (!interval){
-        if(min_==0){printf("ERROR: Infinite Loop caused by log10(0) \n\tFile: %s \tLine:%d\n",__FILE__,__LINE__);}
+      // A log axis has no ticks at or below zero; above it, the ticks start at the minimum's decade.
+      if(min_<=0)
+        return 0;
+      tick_order=(int)(floor(log10(min_)));
       if (tick_interval_!=0){
         interval=fabs(tick_interval_);
         number_per_order=(int)floor(10/interval+0.5);
