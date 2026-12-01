@@ -2271,6 +2271,28 @@ string VSPAEROMgrSingleton::ComputeSolver( FILE * logFile )
             return string();
         }
 
+        if ( !CheckForFile( veh->GetVSPAEROPath(), veh->GetVSPAEROCmd() ) )
+        {
+            string msg = "VSPAERO solver not found in " + veh->GetVSPAEROPath() + "; the solver did not run.\n";
+            MessageData errMsgData;
+            errMsgData.m_String = "Error";
+            errMsgData.m_IntVec.push_back( vsp::VSP_FILE_DOES_NOT_EXIST );
+            errMsgData.m_StringVec.push_back( msg );
+            MessageMgr::getInstance().SendAll( errMsgData );
+            if( logFile )
+            {
+                fprintf( logFile, "%s", msg.c_str() );
+            }
+            else
+            {
+                MessageData data;
+                data.m_String = "VSPAEROSolverMessage";
+                data.m_StringVec = vector < string >{ msg };
+                MessageMgr::getInstance().Send( "ScreenMgr", nullptr, data );
+            }
+            return string();
+        }
+
         // Execute VSPAero
         m_SolverProcess.ForkCmd( veh->GetVSPAEROPath(), veh->GetVSPAEROCmd(), args );
 

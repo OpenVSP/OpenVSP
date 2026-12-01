@@ -1311,7 +1311,8 @@ void VSPAEROScreen::LaunchVSPAERO()
 
     if( veh )
     {
-        if( !veh->GetVSPAEROFound() || VSPAEROMgr.IsSolverRunning() )
+        // Preparing the geometry and setup does not need the solver; running it is checked for later.
+        if( VSPAEROMgr.IsSolverRunning() )
         { /* Do nothing. Should not be reachable, button should be deactivated.*/ }
         else
         {
