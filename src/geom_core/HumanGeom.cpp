@@ -1595,6 +1595,14 @@ vector<TMesh*> HumanGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_
 }
 
 // The surfaces are tessellated per patch: m_TessU points along each and m_TessW around each.
+void HumanGeom::GetUWTess( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< double > &utess, vector< double > &vtess, const int & n_ref ) const
+{
+    int num_w = surf.GetNumSectW() * ( m_TessW() - 1 ) + 1;
+    vector < int > num_u_vec( surf.GetNumSectU(), m_TessU() );
+    std::vector<int> umerge = std::vector<int>();
+    surf.GetUWTess( utess, vtess, num_u_vec, num_w, m_CapUMinTess(), m_TessU(), degen, umerge, n_ref );
+}
+
 void HumanGeom::UpdateTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< vector< vec3d > > &pnts, vector< vector< vec3d > > &norms, vector< vector< vec3d > > &uw_pnts, const int & n_ref ) const
 {
     int num_w = surf.GetNumSectW() * ( m_TessW() - 1 ) + 1;

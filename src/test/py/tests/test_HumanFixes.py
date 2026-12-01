@@ -109,3 +109,15 @@ def test_every_preset_poses_through_the_api():
         for side, vals in ( ( "Rt", right ), ( "Lt", left ) ):
             for parm, v in zip( LIMB_PARMS, vals ):
                 assert vsp.GetParmVal( hid, parm + side, "Pose" ) == v, ( name, parm + side )
+
+
+def test_the_surface_tessellation_reports_its_own_w():
+    """GetUWTess01 gives the W a surface Human is tessellated at: TessW points per W section."""
+    vsp.VSPRenew()
+    hid = vsp.AddGeom( "HUMAN" )
+    vsp.SetParmVal( hid, "Representation", "Design", vsp.HUMAN_REP_SURF )
+    vsp.Update()
+    tessw = int( vsp.GetParmVal( hid, "Tess_W", "Shape" ) )
+    u, w = vsp.GetUWTess01( hid, 0 )
+    assert len( w ) > tessw and ( len( w ) - 1 ) % ( tessw - 1 ) == 0, \
+           "%d W values for Tess_W %d" % ( len( w ), tessw )
