@@ -54,7 +54,9 @@ The conversion starts from the triangles and rebuilds the faces the components w
   neighbours is collapsed into one end, so slivers do not line the curve (*Cull Tiny Edges*).  The ends of a curve,
   its junctions and its corners are kept.
 - The fans of thin triangles where a row of the tessellation closes to a point -- a body's nose and tail, the leading
-  and trailing edges of a wing tip cap -- are merged into a few polygons (*Merge Degen Tri Regions*).
+  and trailing edges of a wing tip cap -- are merged into a few polygons (*Merge Degen Tri Regions*).  They are merged
+  in each component's own mesh, before the components are intersected, so what an intersection leaves of a fan is one
+  polygon for each piece of it.
 - The trailing edges of wings are found and marked as wakes.  Body wakes, behind blunt bases, are found too when
   VSPAERO's *Find Body Wakes* is on.
 

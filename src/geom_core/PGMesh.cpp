@@ -2223,6 +2223,19 @@ bool RegionMatch( PGFace *f0, PGFace *f1 )
            f0->m_Region == f1->m_Region;
 }
 
+// The triangles of one fan, merged into a polygon before intersection and so sharing an iQuad: the
+// merged face spans the union of their index ranges.
+void QuadTagMergeProps( PGFace *f0, PGFace *f1 )
+{
+    if ( f0->m_FanID >= 0 && f0->m_FanID == f1->m_FanID )
+    {
+        f0->m_jref_max = std::max( std::max( f0->m_jref, f0->m_jref_max ), std::max( f1->m_jref, f1->m_jref_max ) );
+        f0->m_kref_max = std::max( std::max( f0->m_kref, f0->m_kref_max ), std::max( f1->m_kref, f1->m_kref_max ) );
+        f0->m_jref = std::min( f0->m_jref, f1->m_jref );
+        f0->m_kref = std::min( f0->m_kref, f1->m_kref );
+    }
+}
+
 bool QuadTagMatch( PGFace *f0, PGFace *f1 )
 {
     return f0->m_iQuad >= 0 &&
@@ -4420,12 +4433,14 @@ void PGMesh::MakeTriangleRegions()
             if ( f->m_FanID % 4 < 2 )
             {
                 f->m_RegionDir = 1;
-                f->m_kref_max = f->m_kref;
+                f->m_kref_max = std::max( f->m_kref_max, f->m_kref );
+                f->m_jref_max = -1;
             }
             else
             {
                 f->m_RegionDir = 0;
-                f->m_jref_max = f->m_jref;
+                f->m_jref_max = std::max( f->m_jref_max, f->m_jref );
+                f->m_kref_max = -1;
             }
         }
     }
@@ -4986,7 +5001,7 @@ void PGMesh::UnmarkSplitRegions()
 
 void PGMesh::PolygonizeMesh()
 {
-    MergeFaces( &QuadTagMatch );
+    MergeFaces( &QuadTagMatch, &QuadTagMergeProps );
 }
 
 void PGMesh::CleanColinearVerts()

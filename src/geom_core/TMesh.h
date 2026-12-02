@@ -841,6 +841,7 @@ void TrimCoplanarPatches( vector < TMesh* > &tmv );
 void MergeCoplanarSplitPatches( vector < TMesh* > &tmv );
 void MergeCoplanarTrimGroups( vector < TMesh* > &tmv );
 void MergeDegenCruciformTMeshes( vector < TMesh* > &tmv );
+void MergeFanTMeshVec( vector < TMesh* > &tmv );
 void ForceSymmSmallYZero( vector < TMesh* > &tmv );
 TMesh* AddHalfBox( const vector < TMesh* > &tmv, const string &id );
 void IgnoreYLessThan( vector < TMesh* > &tmv, const double &ytol );

@@ -446,6 +446,61 @@ def testABodyNoseAndTailBecomeFourQuarters( tess_w, nref ):
     assert _faces_at( fine, used[-1] ) == 4, "the tail is not four quarters"
 
 
+def _pieces( faces ):
+    """How many pieces faces make, joined where they share an edge."""
+    parent = list( range( len( faces ) ) )
+
+    def root( i ):
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    owner = {}
+    for k, f in enumerate( faces ):
+        for i in range( len( f ) ):
+            e = ( min( f[i], f[ ( i + 1 ) % len( f ) ] ), max( f[i], f[ ( i + 1 ) % len( f ) ] ) )
+            if e in owner:
+                parent[ root( k ) ] = root( owner[e] )
+            else:
+                owner[e] = k
+    return len( set( root( k ) for k in range( len( faces ) ) ) )
+
+
+@pytest.mark.parametrize( "nref", [ 0, 1 ] )
+def testAFanAWingCutsIsOneFacePerPiece( nref ):
+    """The fans are merged before the components are intersected, so what a wing leaves of each
+    quarter of a fuselage's nose is one face for each piece of it, however the wing cut it."""
+    vsp.VSPRenew()
+    vsp.AddGeom( "FUSELAGE" )
+    wing = vsp.AddGeom( "WING" )
+    vsp.SetParmVal( wing, "X_Rel_Location", "XForm", -1.0 )
+    vsp.SetParmVal( wing, "Z_Rel_Location", "XForm", 0.3 )
+    vsp.Update()
+
+    nose = []
+    for merge in ( False, True ):
+        points, levels = _prepare_levels( merge = merge, nref = nref )
+        fine = levels[-1][ "faces" ]
+        tags = levels[-1][ "tags" ]
+        # The fuselage's faces that reach ahead of the first ring behind its nose, found below the
+        # wing, where nothing cuts the nose; each in the quarter it lies in.
+        ring = min( points[i][0] for f, t in zip( fine, tags ) if t == 1 for i in f
+                    if points[i][2] < -0.05 and points[i][0] > 1e-6 )
+        quarters = {}
+        for f, t in zip( fine, tags ):
+            if t == 1 and min( points[i][0] for i in f ) < ring - 1e-6:
+                y = sum( points[i][1] for i in f )
+                z = sum( points[i][2] for i in f )
+                quarters.setdefault( ( y > 0, z > 0 ), [] ).append( f )
+        nose.append( quarters )
+
+    pieces = sum( _pieces( faces ) for faces in nose[0].values() )
+    merged = sum( len( faces ) for faces in nose[1].values() )
+    unmerged = sum( len( faces ) for faces in nose[0].values() )
+    assert merged == pieces, "the nose is %d faces, not one for each of its %d pieces" % ( merged, pieces )
+    assert unmerged > merged, "the unmerged nose is no more faces than the merged one"
+
+
 @pytest.mark.parametrize( "cap", [ vsp.FLAT_END_CAP, vsp.ROUND_END_CAP ] )
 @pytest.mark.parametrize( "blunt", [ False, True ] )
 @pytest.mark.parametrize( "cap_tess", [ 3, 4, 7 ] )

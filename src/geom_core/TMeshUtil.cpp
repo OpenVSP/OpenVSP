@@ -3606,6 +3606,120 @@ void MergeCoplanarTrimGroups( vector < TMesh* > &tmv )
     DeleteMarkedMeshes( tmv );
 }
 
+// The fans of one mesh that merge into a polygon, as the panel mesh merges them, and the triangles of
+// each, which take one iQuad.  A triangle of no area is left out of its fan's polygon.
+static void MergeFansOfTMesh( TMesh *tm )
+{
+    PGMulti pgmulti;
+    PGMesh *pgm = pgmulti.GetActiveMesh();
+    vector < TMesh* > one( 1, tm );
+    // The mesh is not tagged yet; the polygon mesh starts from an empty tag table.
+    pgm->BuildFromTMeshVec( one, MeshTagTable() );
+
+    // A face for each triangle, in order, numbered by it.
+    if ( pgm->m_FaceList.size() != tm->m_TVec.size() )
+    {
+        return;
+    }
+    int itri = 0;
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin(); f != pgm->m_FaceList.end(); ++f )
+    {
+        ( *f )->m_ID = itri;
+        itri++;
+    }
+
+    pgm->MergeCoincidentNodes( tm->m_ModelLen );
+    // A face a zero width tessellation row left with two nodes would split a fan.
+    pgm->RemoveDegenFaces();
+
+    vector < bool > kept( tm->m_TVec.size(), false );
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin(); f != pgm->m_FaceList.end(); ++f )
+    {
+        kept[ ( *f )->m_ID ] = true;
+    }
+
+    pgm->MakeTriangleRegions();
+    pgm->ClearTris();
+    pgm->MergeRegions();
+
+    // A fan still marked as a region merged into one face.
+    set < int > merged;
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin(); f != pgm->m_FaceList.end(); ++f )
+    {
+        if ( ( *f )->m_Region >= 0 )
+        {
+            merged.insert( ( *f )->m_FanID );
+        }
+    }
+
+    map < int, int > fanquad;
+    for ( int t = 0; t < ( int )tm->m_TVec.size(); t++ )
+    {
+        TTri *tri = tm->m_TVec[ t ];
+        if ( kept[ t ] && merged.count( tri->m_FanID ) )
+        {
+            map < int, int >::iterator it = fanquad.find( tri->m_FanID );
+            if ( it == fanquad.end() )
+            {
+                fanquad[ tri->m_FanID ] = tri->m_iQuad;
+            }
+            else
+            {
+                it->second = std::min( it->second, tri->m_iQuad );
+            }
+        }
+    }
+    for ( int t = 0; t < ( int )tm->m_TVec.size(); t++ )
+    {
+        TTri *tri = tm->m_TVec[ t ];
+        map < int, int >::iterator it = fanquad.find( tri->m_FanID );
+        if ( kept[ t ] && it != fanquad.end() )
+        {
+            tri->m_iQuad = it->second;
+        }
+    }
+}
+
+// Merge each fan of thin triangles, where a row of the tessellation closes to a point, into a
+// polygon before the meshes are intersected.  Each mesh is made a polygon mesh and its fans merged
+// there as the panel mesh merges them; the triangles of a fan that merged into one polygon take one
+// iQuad, so the panel mesh made after intersection puts that polygon back together from whatever the
+// intersection left of it.
+void MergeFanTMeshVec( vector < TMesh* > &tmv )
+{
+    for ( int i = 0; i < ( int )tmv.size(); i++ )
+    {
+        TMesh *tm = tmv[ i ];
+
+        bool fan = false;
+        for ( int t = 0; t < ( int )tm->m_TVec.size(); t++ )
+        {
+            if ( tm->m_TVec[ t ]->m_FanID >= 0 )
+            {
+                fan = true;
+            }
+        }
+        if ( !fan )
+        {
+            continue;
+        }
+
+        // Building the polygon mesh numbers the mesh's nodes; their own numbers are put back after.
+        vector < int > nodeid( tm->m_NVec.size() );
+        for ( int n = 0; n < ( int )tm->m_NVec.size(); n++ )
+        {
+            nodeid[ n ] = tm->m_NVec[ n ]->m_ID;
+        }
+
+        MergeFansOfTMesh( tm );
+
+        for ( int n = 0; n < ( int )tm->m_NVec.size(); n++ )
+        {
+            tm->m_NVec[ n ]->m_ID = nodeid[ n ];
+        }
+    }
+}
+
 // tmi->m_PlateNum == tmj->m_PlateNum &&
 void MergeDegenCruciformTMeshes( vector < TMesh* > &tmv )
 {

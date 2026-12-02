@@ -1364,13 +1364,13 @@ string Vehicle::AddGeom( Geom* add_geom )
     return add_id;
 }
 
-string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID )
+string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID, bool mergeFans )
 {
     BndBox bbox;
-    return AddMeshGeom( bbox, normal_set, degen_set, suppressdisks, skipnegflipnormal, n_ref, checkFlat, singleGeomID );
+    return AddMeshGeom( bbox, normal_set, degen_set, suppressdisks, skipnegflipnormal, n_ref, checkFlat, singleGeomID, mergeFans );
 }
 
-string Vehicle::AddMeshGeom( BndBox & bbox, int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID )
+string Vehicle::AddMeshGeom( BndBox & bbox, int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID, bool mergeFans )
 {
     ClearActiveGeom();
 
@@ -1490,6 +1490,14 @@ string Vehicle::AddMeshGeom( BndBox & bbox, int normal_set, int degen_set, bool 
                 }
             }
         }
+    }
+
+    // The model length is decided on the meshes as made; their tolerances from here on are relative to it.
+    SetModelLen( mesh_geom->m_TMeshVec, mesh_geom->DecideModelLen() );
+
+    if ( mergeFans )
+    {
+        MergeFanTMeshVec( mesh_geom->m_TMeshVec );
     }
 
     mesh_geom->m_SurfDirty = true;
@@ -7855,7 +7863,7 @@ void Vehicle::resetExportFileNames()
     }
 }
 
-string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID )
+string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID, bool mergeFans )
 {
     if ( useMode )
     {
@@ -7868,7 +7876,7 @@ string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, 
         }
     }
 
-    string id = AddMeshGeom( set, degenset, suppressdisks, false /* skipnegflipnormal */, n_ref, true /* checkFlat */, singleGeomID );
+    string id = AddMeshGeom( set, degenset, suppressdisks, false /* skipnegflipnormal */, n_ref, true /* checkFlat */, singleGeomID, mergeFans );
     if ( id.compare( "NONE" ) == 0 )
     {
         return id;
@@ -7900,9 +7908,9 @@ string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, 
     return id;
 }
 
-string Vehicle::CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag, int degenset, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID )
+string Vehicle::CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag, int degenset, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID, bool mergeFans )
 {
-    string id = CompGeom( set, degenset, halfFlag, intSubsFlag, hideset, suppressdisks, useMode, modeID, n_ref, sub_vec, singleGeomID );
+    string id = CompGeom( set, degenset, halfFlag, intSubsFlag, hideset, suppressdisks, useMode, modeID, n_ref, sub_vec, singleGeomID, mergeFans );
     Geom* geom = FindGeom( id );
     if ( !geom )
     {

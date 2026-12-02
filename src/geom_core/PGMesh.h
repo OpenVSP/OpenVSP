@@ -340,6 +340,7 @@ public:
 //////////////////////////////////////////////////////////////////////
 
 void QuadFaceMergeProps( PGFace *f0, PGFace *f1 );
+void QuadTagMergeProps( PGFace *f0, PGFace *f1 );
 
 void RegionMergeProps( PGFace *f0, PGFace *f1 );
 

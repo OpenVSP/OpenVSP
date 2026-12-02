@@ -1744,13 +1744,15 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 
         if ( mergeDegenTriRegionsFlag )
         {
+            // The fans were merged before intersection (MergeFanTMeshVec) and put back together by
+            // PolygonizeMesh; each is marked as a region for the coarser levels.
             // A face a zero width tessellation row left with two nodes would split a fan.
             pgm->RemoveDegenFaces();
             // pgm->DumpTriDiagnostic( "pgmesh_00_pre_make_tri_regions.csv" );
             pgm->MakeTriangleRegions();
             // pgm->DumpTriDiagnostic( "pgmesh_00_post_make_tri_regions.csv" );
             pgm->ClearTris();
-            pgm->MergeRegions();
+            pgm->UnmarkSplitRegions();
         }
 
         // pgm->DumpDiagnostic( "pgmesh_00_after_merge_regions.csv" );
