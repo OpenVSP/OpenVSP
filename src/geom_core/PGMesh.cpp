@@ -3448,29 +3448,43 @@ void PGMesh::IdentifyForeAft( vector < PGFace* > &fore, vector < PGFace* > &aft,
 
 void PGMesh::ExtendSilhouette( vector < PGEdge * > & silouette, PGEdge *e, const PGNode *n, const vec3d &v )
 {
-    e->m_InCurrentLoopFlag = true;
-
-    int nedg = n->m_EdgeVec.size();
-
-    for ( int i = 0; i < nedg; i++ )
+    // Edge by edge rather than by recursion, which a long chain would take past the stack.
+    while ( true )
     {
-        PGEdge * ei = n->m_EdgeVec[ i ];
-        if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
+        e->m_InCurrentLoopFlag = true;
+
+        PGEdge *enext = nullptr;
+        PGNode *nnext = nullptr;
+
+        int nedg = n->m_EdgeVec.size();
+
+        for ( int i = 0; i < nedg && !enext; i++ )
         {
-            if ( ei->SilouetteEdge( this, v ) )
+            PGEdge * ei = n->m_EdgeVec[ i ];
+            if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
             {
-                PGNode * ni = ei->OtherNode( n );
+                if ( ei->SilouetteEdge( this, v ) )
+                {
+                    PGNode * ni = ei->OtherNode( n );
 
-                silouette.push_back( ei );
-                ei->m_InLoopFlag = true;
+                    silouette.push_back( ei );
+                    ei->m_InLoopFlag = true;
 
-                ExtendSilhouette( silouette, ei, ni, v );
-                return;
+                    enext = ei;
+                    nnext = ni;
+                }
             }
         }
-    }
 
-    e->m_InCurrentLoopFlag = false;
+        if ( !enext )
+        {
+            e->m_InCurrentLoopFlag = false;
+            return;
+        }
+
+        e = enext;
+        n = nnext;
+    }
 }
 
 void PGMesh::IdentifySilhouettes( vector < vector < PGEdge * > > &silhouetteLoopVec, const vec3d &v )
@@ -3501,36 +3515,50 @@ void PGMesh::IdentifySilhouettes( vector < vector < PGEdge * > > &silhouetteLoop
 
 void PGMesh::ExtendIntersection( vector < PGEdge * > & intersection, PGEdge *e, const PGNode *n )
 {
-    e->m_InCurrentLoopFlag = true;
-
-    // A curve ends at a junction, so which curve it would carry on into does not matter.
-    if ( n->IntersectionEdgeCount() != 2 )
+    // Edge by edge rather than by recursion, which a long chain would take past the stack.
+    while ( true )
     {
-        e->m_InCurrentLoopFlag = false;
-        return;
-    }
+        e->m_InCurrentLoopFlag = true;
 
-    int nedg = n->m_EdgeVec.size();
-
-    for ( int i = 0; i < nedg; i++ )
-    {
-        PGEdge * ei = n->m_EdgeVec[ i ];
-        if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
+        // A curve ends at a junction, so which curve it would carry on into does not matter.
+        if ( n->IntersectionEdgeCount() != 2 )
         {
-            if ( ei->IntersectionEdge() )
+            e->m_InCurrentLoopFlag = false;
+            return;
+        }
+
+        PGEdge *enext = nullptr;
+        PGNode *nnext = nullptr;
+
+        int nedg = n->m_EdgeVec.size();
+
+        for ( int i = 0; i < nedg && !enext; i++ )
+        {
+            PGEdge * ei = n->m_EdgeVec[ i ];
+            if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
             {
-                PGNode * ni = ei->OtherNode( n );
+                if ( ei->IntersectionEdge() )
+                {
+                    PGNode * ni = ei->OtherNode( n );
 
-                intersection.push_back( ei );
-                ei->m_InLoopFlag = true;
+                    intersection.push_back( ei );
+                    ei->m_InLoopFlag = true;
 
-                ExtendIntersection( intersection, ei, ni );
-                return;
+                    enext = ei;
+                    nnext = ni;
+                }
             }
         }
-    }
 
-    e->m_InCurrentLoopFlag = false;
+        if ( !enext )
+        {
+            e->m_InCurrentLoopFlag = false;
+            return;
+        }
+
+        e = enext;
+        n = nnext;
+    }
 }
 
 void PGMesh::IdentifyIntersections( vector < vector < PGEdge * > > &intersectionVec )
@@ -3582,30 +3610,44 @@ void TakeWakeEdge( PGEdge *e )
 
 void PGMesh::ExtendWingWake( vector < PGEdge * > & wake, PGEdge *e, const PGNode *n )
 {
-    e->m_InCurrentLoopFlag = true;
-
-    int nedg = n->m_EdgeVec.size();
-
-    for ( int i = 0; i < nedg; i++ )
+    // Edge by edge rather than by recursion, which a long chain would take past the stack.
+    while ( true )
     {
-        PGEdge * ei = n->m_EdgeVec[ i ];
-        if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
+        e->m_InCurrentLoopFlag = true;
+
+        PGEdge *enext = nullptr;
+        PGNode *nnext = nullptr;
+
+        int nedg = n->m_EdgeVec.size();
+
+        for ( int i = 0; i < nedg && !enext; i++ )
         {
-            int part = -1;
-            if ( ei->WingWakeEdge( this, part) )
+            PGEdge * ei = n->m_EdgeVec[ i ];
+            if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
             {
-                PGNode * ni = ei->OtherNode( n );
+                int part = -1;
+                if ( ei->WingWakeEdge( this, part ) )
+                {
+                    PGNode * ni = ei->OtherNode( n );
 
-                wake.push_back( ei );
-                TakeWakeEdge( ei );
+                    wake.push_back( ei );
+                    TakeWakeEdge( ei );
 
-                ExtendWingWake( wake, ei, ni );
-                return;
+                    enext = ei;
+                    nnext = ni;
+                }
             }
         }
-    }
 
-    e->m_InCurrentLoopFlag = false;
+        if ( !enext )
+        {
+            e->m_InCurrentLoopFlag = false;
+            return;
+        }
+
+        e = enext;
+        n = nnext;
+    }
 }
 
 
@@ -3660,30 +3702,44 @@ void PGMesh::IdentifyWingWakes()
 
 void PGMesh::ExtendBodyWake( vector < PGEdge * > & wake, PGEdge *e, const PGNode *n )
 {
-    e->m_InCurrentLoopFlag = true;
-
-    int nedg = n->m_EdgeVec.size();
-
-    for ( int i = 0; i < nedg; i++ )
+    // Edge by edge rather than by recursion, which a long chain would take past the stack.
+    while ( true )
     {
-        PGEdge * ei = n->m_EdgeVec[ i ];
-        if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
+        e->m_InCurrentLoopFlag = true;
+
+        PGEdge *enext = nullptr;
+        PGNode *nnext = nullptr;
+
+        int nedg = n->m_EdgeVec.size();
+
+        for ( int i = 0; i < nedg && !enext; i++ )
         {
-            int part = -1;
-            if ( ei->BodyWakeEdge( this, part ) )
+            PGEdge * ei = n->m_EdgeVec[ i ];
+            if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
             {
-                PGNode * ni = ei->OtherNode( n );
+                int part = -1;
+                if ( ei->BodyWakeEdge( this, part ) )
+                {
+                    PGNode * ni = ei->OtherNode( n );
 
-                wake.push_back( ei );
-                TakeWakeEdge( ei );
+                    wake.push_back( ei );
+                    TakeWakeEdge( ei );
 
-                ExtendBodyWake( wake, ei, ni );
-                return;
+                    enext = ei;
+                    nnext = ni;
+                }
             }
         }
-    }
 
-    e->m_InCurrentLoopFlag = false;
+        if ( !enext )
+        {
+            e->m_InCurrentLoopFlag = false;
+            return;
+        }
+
+        e = enext;
+        n = nnext;
+    }
 }
 
 
