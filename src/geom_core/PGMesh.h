@@ -509,6 +509,7 @@ public:
     void MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) = &QuadFaceMergeProps  );
 
     void MergeRegions();
+    void UnmarkSplitRegions();
     void PolygonizeMesh();
     void CleanColinearVerts();
 

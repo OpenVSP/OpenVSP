@@ -4956,6 +4956,11 @@ void PGMesh::MergeRegions()
 {
     MergeFaces( &RegionMatch, &RegionMergeProps );
 
+    UnmarkSplitRegions();
+}
+
+void PGMesh::UnmarkSplitRegions()
+{
     // Coarsening takes a region to be one face.  A region left in pieces -- a degenerate face
     // inside the fan, from a row of zero width, blocks a merge -- is coarsened as plain faces.
     map < int, int > nface;
