@@ -2764,8 +2764,10 @@ void PGMesh::MergeNodes( PGNode* na, PGNode* nb )
         RemoveEdge( eab );
     }
 
-    // Look for edges with common destinations.
-    vector < PGEdge* > evec = nb->m_EdgeVec;
+    // Look for edges with common destinations.  Merging removes edges from nb, so a copy is
+    // walked; it is kept from call to call, so it is not allocated for each.
+    static vector < PGEdge* > evec;
+    evec.assign( nb->m_EdgeVec.begin(), nb->m_EdgeVec.end() );
     for ( int i = 0; i < evec.size(); i++ )
     {
         PGEdge *e = evec[i];
@@ -2777,15 +2779,15 @@ void PGMesh::MergeNodes( PGNode* na, PGNode* nb )
         MergeEdges( e2, e );
     }
 
-    evec = nb->m_EdgeVec;
-    for ( int i = 0; i < evec.size(); i++ )
+    // Every edge nb has left moves to na.
+    for ( int i = 0; i < nb->m_EdgeVec.size(); i++ )
     {
-        PGEdge *e = evec[i];
+        PGEdge *e = nb->m_EdgeVec[i];
 
         e->ReplaceNode( nb, na );
         na->AddConnectEdge( e );
-        nb->RemoveConnectEdge( e );
     }
+    nb->m_EdgeVec.clear();
 
     RemoveNode( nb );
 }
