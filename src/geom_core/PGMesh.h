@@ -231,7 +231,6 @@ public:
 
     void NodesForgetEdge() const;
 
-    void SortFaces();
     bool SameFaces( const PGEdge *e2 ) const;
     bool Check() const;
 

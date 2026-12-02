@@ -205,6 +205,16 @@ def testMakingItTwiceGivesTheSameMesh():
     assert ( len( first[0] ), len( first[1] ) ) == ( len( second[0] ), len( second[1] ) )
 
 
+def testPreparingGeometryTwiceWritesTheSameLevels():
+    """Every level, coarse ones too, comes out the same each time, wherever its faces sit in memory."""
+    vsp.VSPRenew()
+    vsp.AddGeom( "WING" )
+    vsp.Update()
+    runs = [ _prepare_levels( nref = 2 ) for k in range( 3 ) ]
+    for k in range( 1, len( runs ) ):
+        assert runs[k] == runs[0], "run %d wrote a different mesh than the first" % k
+
+
 #==== Merging regions of degenerate triangles ====#
 
 def testMergingRegionsRemovesFaces():

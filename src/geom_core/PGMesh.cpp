@@ -686,16 +686,14 @@ void PGEdge::NodesForgetEdge() const
     m_N1->RemoveConnectEdge( this );
 }
 
-void PGEdge::SortFaces()
-{
-    std::sort( m_FaceVec.begin(), m_FaceVec.end() );
-}
-
 bool PGEdge::SameFaces( const PGEdge *e2 ) const
 {
-    // Comparison of std::vector checks size and then contents.  Since these are pointers that were previously sorted,
-    // this should work.
-    return ( m_FaceVec == e2->m_FaceVec );
+    // Sorted copies, so m_FaceVec keeps the order faces were added in.
+    vector < PGFace* > fv0( m_FaceVec.begin(), m_FaceVec.end() );
+    vector < PGFace* > fv1( e2->m_FaceVec.begin(), e2->m_FaceVec.end() );
+    sort( fv0.begin(), fv0.end() );
+    sort( fv1.begin(), fv1.end() );
+    return ( fv0 == fv1 );
 }
 
 bool PGEdge::Check() const
@@ -5062,12 +5060,6 @@ void PGMesh::PolygonizeMesh()
 
 void PGMesh::CleanColinearVerts()
 {
-    PGEdgeList::iterator e;
-    for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
-    {
-        ( *e )->SortFaces();
-    }
-
     // Make vector copy of list so nodes can be removed from list without invalidating active list iterator.
     vector< PGNode* > nVec( m_NodeList.begin(), m_NodeList.end() );
 
