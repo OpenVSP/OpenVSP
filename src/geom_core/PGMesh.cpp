@@ -2289,40 +2289,40 @@ int PGMesh::CleanIsolatedFaces()
 
 void PGMesh::CleanUnused()
 {
-    // Copy list to vector because removal from list will corrupt list in-use.
-    vector< PGFace* > fVec( m_FaceList.begin(), m_FaceList.end() );
-    for ( int i = 0; i < fVec.size(); i++ )
+    // Each removal erases only the element removed, so the list is walked as it is, stepping
+    // past an element before it is removed.
+    list< PGFace* >::iterator f = m_FaceList.begin();
+    while ( f != m_FaceList.end() )
     {
-        PGFace *f = fVec[ i ];
-        if ( f->m_EdgeVec.empty() )
+        PGFace *fc = *f;
+        ++f;
+        if ( fc->m_EdgeVec.empty() )
         {
-            RemoveFace( f );
+            RemoveFace( fc );
         }
     }
 
-    // Copy list to vector because removal from list will corrupt list in-use.
-    vector< PGEdge* > eVec( m_EdgeList.begin(), m_EdgeList.end() );
-    for ( int i = 0; i < eVec.size(); i++ )
+    list< PGEdge* >::iterator e = m_EdgeList.begin();
+    while ( e != m_EdgeList.end() )
     {
-        PGEdge *e = eVec[ i ];
-        if ( e->m_FaceVec.empty() )
+        PGEdge *ec = *e;
+        ++e;
+        if ( ec->m_FaceVec.empty() )
         {
-            RemoveEdge( e );
+            RemoveEdge( ec );
         }
     }
 
-    // Copy list to vector because removal from list will corrupt list in-use.
-    vector< PGNode* > nVec( m_NodeList.begin(), m_NodeList.end() );
-    for ( int i = 0; i < nVec.size(); i++ )
+    list< PGNode* >::iterator n = m_NodeList.begin();
+    while ( n != m_NodeList.end() )
     {
-        PGNode *n = nVec[ i ];
-        if ( n->m_EdgeVec.empty() )
+        PGNode *nc = *n;
+        ++n;
+        if ( nc->m_EdgeVec.empty() )
         {
-            RemoveNode( n );
+            RemoveNode( nc );
         }
     }
-
-
 }
 
 PGNode* PGMesh::AddNode( PGPoint *pptr )
@@ -2703,11 +2703,9 @@ PGFace* PGMesh::AddFace( PGNode* n0, PGNode* n1, PGNode* n2,
 
 void PGMesh::RemoveFace( PGFace* fptr )
 {
-    vector < PGEdge * > ev = fptr->m_EdgeVec;
-
-    for ( int i = 0; i < ev.size(); i++ )
+    for ( int i = 0; i < fptr->m_EdgeVec.size(); i++ )
     {
-        ev[ i ]->RemoveFace( fptr );
+        fptr->m_EdgeVec[ i ]->RemoveFace( fptr );
     }
 
     fptr->ClearTris();
@@ -5827,14 +5825,16 @@ void PGMulti::CleanUnused()
 
 void PGMulti::CleanUnusedPoints()
 {
-    // Copy list to vector because removal from list will corrupt list in-use.
-    vector< PGPoint* > pVec( m_PointList.begin(), m_PointList.end() );
-    for ( int i = 0; i < pVec.size(); i++ )
+    // Each removal erases only the point removed, so the list is walked as it is, stepping
+    // past a point before it is removed.
+    list< PGPoint* >::iterator p = m_PointList.begin();
+    while ( p != m_PointList.end() )
     {
-        PGPoint *p = pVec[ i ];
-        if ( p->m_NodeVec.empty() )
+        PGPoint *pc = *p;
+        ++p;
+        if ( pc->m_NodeVec.empty() )
         {
-            RemovePoint( p );
+            RemovePoint( pc );
         }
     }
 }
