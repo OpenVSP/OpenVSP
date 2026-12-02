@@ -50,6 +50,7 @@ class PGMesh;
 class PGFace;
 class PGEdge;
 class PGNode;
+struct UWTextCache;
 
 //////////////////////////////////////////////////////////////////////
 
@@ -450,10 +451,13 @@ public:
     // flipnormal reverses each face's winding, for a flipped mesh.
     void WriteVSPGeomFaces( FILE* file_id, bool flipnormal = false );
     void WriteVSPGeomParts( FILE* file_id, bool flipnormal = false );
+    // The uw text made for each node is kept in cache, which the alternate parts reuse.
+    void WriteVSPGeomParts( FILE* file_id, bool flipnormal, UWTextCache &cache );
     void WriteVSPGeomEdgeWakes( FILE* file_id, const vector < vector < PGEdge* > > &ewake, const vector < int > &partvec, int wingbodyflag ) const;
     void WriteVSPGeomWakes( FILE* file_id ) const;
     void WriteVSPGeomAlternateTris( FILE* file_id, bool flipnormal = false );
     void WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal = false );
+    void WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal, UWTextCache &cache );
 
     void WriteVSPGeomParents( FILE* file_id );
 

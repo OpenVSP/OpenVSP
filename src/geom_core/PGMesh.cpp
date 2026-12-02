@@ -4882,12 +4882,9 @@ void PGMesh::CleanColinearVerts()
     m_PGMulti->DumpGarbage();
 }
 
-// Writes lead, the values as printf's "%16.10g" would, separated by spaces, then tail, in one write.
-static void WriteG16( FILE* fp, const char* lead, const double* v, int n, const char* tail )
+// Appends lead, then the values as printf's "%16.10g" would, separated by spaces.
+static void AppendG16( string &line, const char* lead, const double* v, int n )
 {
-    // Kept from call to call, so it is not allocated for every line.
-    thread_local string line;
-    line.clear();
     line += lead;
     for ( int i = 0; i < n; i++ )
     {
@@ -4897,8 +4894,99 @@ static void WriteG16( FILE* fp, const char* lead, const double* v, int n, const 
         }
         FastFormat::AppendG( line, v[i], 16, 10 );
     }
+}
+
+// Writes lead, the values as printf's "%16.10g" would, separated by spaces, then tail, in one write.
+static void WriteG16( FILE* fp, const char* lead, const double* v, int n, const char* tail )
+{
+    // Kept from call to call, so it is not allocated for every line.
+    static string line;
+    line.clear();
+    AppendG16( line, lead, v, n );
     line += tail;
     fwrite( line.data(), 1, line.size(), fp );
+}
+
+// Appends " " and the node's uw on tag, scaled, as printf's "%16.10g" would, or " 0.0 0.0" for no node.
+static void AppendNodeUW( string &line, const PGNode* n, int tag, double uscale, double wscale )
+{
+    if ( n )
+    {
+        vec2d uw;
+        n->GetUW( tag, uw );
+
+        double uwv[2] = { uw.x() / uscale, uw.y() / wscale };
+        AppendG16( line, " ", uwv, 2 );
+    }
+    else
+    {
+        line += " 0.0 0.0";
+    }
+}
+
+// The text AppendNodeUW makes for a node on a tag, made once and kept at the node's point's m_ID.
+struct UWTextCache
+{
+    vector < const PGNode* > m_Node;
+    vector < int > m_Tag;
+    vector < int > m_Start;
+    vector < int > m_Len;
+    string m_Text;
+};
+
+static void InitUWTextCache( UWTextCache &cache, int npt )
+{
+    cache.m_Node.assign( npt, nullptr );
+    cache.m_Tag.assign( npt, 0 );
+    cache.m_Start.assign( npt, 0 );
+    cache.m_Len.assign( npt, 0 );
+    cache.m_Text.clear();
+}
+
+// As AppendNodeUW, taking the text from cache when this node on this tag has been written before.
+static void AppendNodeUWCached( string &line, const PGNode* n, int tag, double uscale, double wscale, UWTextCache &cache )
+{
+    int id = -1;
+    if ( n && n->m_Pt )
+    {
+        id = n->m_Pt->m_ID;
+    }
+    if ( id < 0 || id >= ( int )cache.m_Node.size() )
+    {
+        AppendNodeUW( line, n, tag, uscale, wscale );
+        return;
+    }
+
+    if ( cache.m_Node[ id ] == n && cache.m_Tag[ id ] == tag )
+    {
+        line.append( cache.m_Text, cache.m_Start[ id ], cache.m_Len[ id ] );
+        return;
+    }
+
+    int start = line.size();
+    AppendNodeUW( line, n, tag, uscale, wscale );
+    cache.m_Node[ id ] = n;
+    cache.m_Tag[ id ] = tag;
+    cache.m_Start[ id ] = cache.m_Text.size();
+    cache.m_Len[ id ] = ( int )line.size() - start;
+    cache.m_Text.append( line, start, std::string::npos );
+}
+
+// Writes line in one write.
+static void WriteLine( FILE* fp, const string &line )
+{
+    fwrite( line.data(), 1, line.size(), fp );
+}
+
+// Adds line to text, writing text out once it passes a megabyte, so lines go out in few writes.
+static void AddLine( FILE* fp, string &text, const string &line )
+{
+    text += line;
+    if ( text.size() > ( 1 << 20 ) )
+    {
+        WriteLine( fp, text );
+        text.clear();
+    }
 }
 
 void PGMesh::WriteVSPGeom( const string & fname )
@@ -4970,8 +5058,10 @@ void PGMesh::WriteVSPGeomFaces( FILE* file_id, bool flipnormal )
     //==== Write Out Tris ====//
     int nFaceError = 0;
     list< PGFace* >::iterator f;
-    // Kept from face to face, so it is not allocated for each.
+    // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
+    string line;
+    string text;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         bool faceError = false;
@@ -4981,37 +5071,41 @@ void PGMesh::WriteVSPGeomFaces( FILE* file_id, bool flipnormal )
             ReverseFaceNodes( nodVec );
         }
 
+        line.clear();
         if ( nodVec.size() > 0 )
         {
             // index to size-1 because first/last point is repeated.
             int npt = nodVec.size() - 1;
 
-            fprintf( file_id, "%d", npt );
+            FastFormat::AppendInt( line, npt );
             for ( int i = 0; i < npt; i++ )
             {
                 if ( nodVec[i] )
                 {
-                    fprintf( file_id, " %d", nodVec[i]->m_Pt->m_ID + 1 );
+                    line += ' ';
+                    FastFormat::AppendInt( line, nodVec[i]->m_Pt->m_ID + 1 );
                 }
                 else
                 {
-                    fprintf( file_id, " 1" );
+                    line += " 1";
                     faceError = true;
                 }
             }
             if ( faceError )
             {
-                fprintf( file_id, "                                          # FACE ERROR" );
+                line += "                                          # FACE ERROR";
                 nFaceError++;
             }
-            fprintf( file_id, "\n" );
+            line += '\n';
         }
         else
         {
-            fprintf( file_id, "0                                          # FACE ERROR\n" );
+            line += "0                                          # FACE ERROR\n";
             nFaceError++;
         }
+        AddLine( file_id, text, line );
     }
+    WriteLine( file_id, text );
 
     if ( nFaceError != 0 )
     {
@@ -5021,12 +5115,21 @@ void PGMesh::WriteVSPGeomFaces( FILE* file_id, bool flipnormal )
 
 void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal )
 {
+    UWTextCache cache;
+    InitUWTextCache( cache, m_PGMulti->m_PointList.size() );
+    WriteVSPGeomParts( file_id, flipnormal, cache );
+}
+
+void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal, UWTextCache &cache )
+{
     //==== Write Component IDs for each Tri =====//
     int tag;
 
     list< PGFace* >::iterator f;
-    // Kept from face to face, so it is not allocated for each.
+    // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
+    string line;
+    string text;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->GetNodes( nodVec );
@@ -5044,25 +5147,19 @@ void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal )
         double uscale = m_PGMulti->m_TagTable.GetUscale( part );
         double wscale = m_PGMulti->m_TagTable.GetWscale( part );
 
-        fprintf( file_id, "%d %d", part, tag );
+        line.clear();
+        FastFormat::AppendInt( line, part );
+        line += ' ';
+        FastFormat::AppendInt( line, tag );
 
         for ( int i = 0; i < npt; i++ )
         {
-            if ( nodVec[i] )
-            {
-                vec2d uw;
-                nodVec[i]->GetUW( tag, uw );
-
-                double uwv[2] = { uw.x() / uscale, uw.y() / wscale };
-                WriteG16( file_id, " ", uwv, 2, "" );
-            }
-            else
-            {
-                fprintf( file_id, " 0.0 0.0" );
-            }
+            AppendNodeUWCached( line, nodVec[i], tag, uscale, wscale, cache );
         }
-        fprintf( file_id, "\n" );
+        line += '\n';
+        AddLine( file_id, text, line );
     }
+    WriteLine( file_id, text );
 }
 
 void PGMesh::WriteVSPGeomEdgeWakes( FILE* file_id, const vector < vector < PGEdge* > > &ewake, const vector < int > &partvec, int wingbodyflag ) const
@@ -5144,8 +5241,10 @@ void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id, bool flipnormal )
 {
     //==== Write Out Tris ====//
     list< PGFace* >::iterator f;
-    // Kept from face to face, so it is not allocated for each.
+    // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
+    string line;
+    string text;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->GetNodesAsTris( nodVec );
@@ -5156,30 +5255,45 @@ void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id, bool flipnormal )
 
         int npt = nodVec.size();
 
-        fprintf( file_id, "%d %d", (*f)->m_ID, npt / 3 );
+        line.clear();
+        FastFormat::AppendInt( line, (*f)->m_ID );
+        line += ' ';
+        FastFormat::AppendInt( line, npt / 3 );
         for ( int i = 0; i < npt; i++ )
         {
             if ( nodVec[i] && nodVec[i]->m_Pt )
             {
-                fprintf( file_id, " %d", nodVec[i]->m_Pt->m_ID + 1 );
+                line += ' ';
+                FastFormat::AppendInt( line, nodVec[i]->m_Pt->m_ID + 1 );
             }
             else
             {
-                fprintf( file_id, " 1" );
+                line += " 1";
             }
         }
-        fprintf( file_id, "\n" );
+        line += '\n';
+        AddLine( file_id, text, line );
     }
+    WriteLine( file_id, text );
 }
 
 void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal )
+{
+    UWTextCache cache;
+    InitUWTextCache( cache, m_PGMulti->m_PointList.size() );
+    WriteVSPGeomAlternateParts( file_id, flipnormal, cache );
+}
+
+void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal, UWTextCache &cache )
 {
     //==== Write Component IDs for each Tri =====//
     int tag;
 
     list< PGFace* >::iterator f;
-    // Kept from face to face, so it is not allocated for each.
+    // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
+    string line;
+    string text;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->GetNodesAsTris( nodVec );
@@ -5196,34 +5310,39 @@ void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal )
         double uscale = m_PGMulti->m_TagTable.GetUscale( part );
         double wscale = m_PGMulti->m_TagTable.GetWscale( part );
 
-        fprintf( file_id, "%d %d %d", (*f)->m_ID, part, tag );
+        line.clear();
+        FastFormat::AppendInt( line, (*f)->m_ID );
+        line += ' ';
+        FastFormat::AppendInt( line, part );
+        line += ' ';
+        FastFormat::AppendInt( line, tag );
 
         for ( int i = 0; i < npt; i++ )
         {
-            if ( nodVec[i] )
-            {
-                vec2d uw;
-                nodVec[i]->GetUW( tag, uw );
-
-                double uwv[2] = { uw.x() / uscale, uw.y() / wscale };
-                WriteG16( file_id, " ", uwv, 2, "" );
-            }
-            else
-            {
-                fprintf( file_id, " 0.0 0.0" );
-            }
+            AppendNodeUWCached( line, nodVec[i], tag, uscale, wscale, cache );
         }
-        fprintf( file_id, "\n" );
+        line += '\n';
+        AddLine( file_id, text, line );
     }
+    WriteLine( file_id, text );
 }
 
 void PGMesh::WriteVSPGeomParents( FILE* file_id )
 {
     list< PGFace* >::iterator f;
+    // Kept from face to face, so it is not allocated for each.
+    string line;
+    string text;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
-        fprintf( file_id, "%d %d\n", (*f)->m_ID, (*f)->m_Parent->m_ID );
+        line.clear();
+        FastFormat::AppendInt( line, (*f)->m_ID );
+        line += ' ';
+        FastFormat::AppendInt( line, (*f)->m_Parent->m_ID );
+        line += '\n';
+        AddLine( file_id, text, line );
     }
+    WriteLine( file_id, text );
 }
 
 void PGMesh::WriteTagFile( FILE* file_id, const vector < int > &parts )
@@ -5880,12 +5999,15 @@ void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat, bool flipn
     {
         PGMesh *pgm = m_MeshVec[imesh];
 
+        UWTextCache cache;
+        InitUWTextCache( cache, m_PointList.size() );
+
         pgm->WriteVSPGeomFaces( file_id, flipnormal );
-        pgm->WriteVSPGeomParts( file_id, flipnormal );
+        pgm->WriteVSPGeomParts( file_id, flipnormal, cache );
         pgm->WriteVSPGeomParents( file_id );
         pgm->WriteVSPGeomWakes( file_id );
         pgm->WriteVSPGeomAlternateTris( file_id, flipnormal );
-        pgm->WriteVSPGeomAlternateParts( file_id, flipnormal );
+        pgm->WriteVSPGeomAlternateParts( file_id, flipnormal, cache );
 
     }
 }
@@ -5904,6 +6026,9 @@ void PGMulti::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
     // fprintf( file_id, "%d\n", ntot );
 
     int ipoint = 0;
+    // Kept from point to point, so they are not allocated for each.
+    string line;
+    string text;
     // Iterate through meshes coarse to fine.
     for ( int imesh = m_MeshVec.size() - 1; imesh >= 0; imesh-- )
     {
@@ -5918,12 +6043,15 @@ void PGMulti::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
                 (*n)->m_Pt->m_ID = ipoint;
                 // Apply Transformations
                 vec3d v = XFormMat.xform( ( *n )->m_Pt->m_Pnt );
-                WriteG16( file_id, "", v.v, 3, "\n" );
+                line.clear();
+                AppendG16( line, "", v.v, 3 );
+                line += '\n';
+                AddLine( file_id, text, line );
                 ipoint++;
             }
         }
     }
-
+    WriteLine( file_id, text );
 }
 
 vector< int > PGMulti::GetTagVec( const int &tin ) const
