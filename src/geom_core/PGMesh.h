@@ -209,7 +209,7 @@ public:
     void ReplaceEdge( const PGEdge *eold, PGEdge *enew );
 
     void ExtendChain( vector < PGEdge * > & chain, PGEdge *e, const PGNode *n, const vector < PGEdge * > &evec ) const;
-    vector < vector < PGEdge * > > SharedEdges( const PGFace *other ) const;
+    void SharedEdges( const PGFace *other, vector < vector < PGEdge * > > &chainvec ) const;
 
     void Reverse();
 
@@ -315,7 +315,7 @@ public:
     PGEdge* AddEdge( PGNode* n0, PGNode* n1 );
     void  RemoveEdge( PGEdge* e );
     void  RemoveEdgeMergeFaces( PGEdge* e, void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) );
-    void  RemoveEdgesMergeFaces( vector < PGEdge* > edges, void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) );
+    void  RemoveEdgesMergeFaces( const vector < PGEdge* > &edges, void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) );
     static void SwapEdge( PGEdge* e );
     void CheckQualitySwapEdges();
     static PGEdge* FindEdge( const PGNode* n0, const PGNode* n1 ) ;

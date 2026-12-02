@@ -1525,9 +1525,12 @@ void PGFace::ExtendChain( vector < PGEdge * > & chain, PGEdge *e, const PGNode *
     e->m_InCurrentLoopFlag = false;
 }
 
-vector < vector < PGEdge * > > PGFace::SharedEdges( const PGFace *other ) const
+// The runs of edges this face shares with other, in chainvec.  The vectors are kept from call to
+// call, so they are not allocated for each.
+void PGFace::SharedEdges( const PGFace *other, vector < vector < PGEdge * > > &chainvec ) const
 {
-    vector < PGEdge * > shared;
+    static vector < PGEdge * > shared;
+    shared.clear();
     for ( int i = 0 ; i < ( int )m_EdgeVec.size() ; i++ )
     {
         if ( vector_contains_val( other->m_EdgeVec, m_EdgeVec[i] ) )
@@ -1536,7 +1539,7 @@ vector < vector < PGEdge * > > PGFace::SharedEdges( const PGFace *other ) const
         }
     }
 
-    vector < vector < PGEdge * > > chainvec;
+    int nchain = 0;
     for ( int i = 0; i < ( int )shared.size() ; i++ )
     {
         PGEdge *e = shared[ i ];
@@ -1544,7 +1547,13 @@ vector < vector < PGEdge * > > PGFace::SharedEdges( const PGFace *other ) const
         {
             e->m_InLoopFlag = true;
 
-            vector < PGEdge * > chain;
+            if ( nchain == ( int )chainvec.size() )
+            {
+                chainvec.push_back( vector < PGEdge * > () );
+            }
+            vector < PGEdge * > &chain = chainvec[ nchain ];
+            nchain++;
+            chain.clear();
             chain.push_back( e );
 
             ExtendChain( chain, e, e->m_N0, shared );
@@ -1552,10 +1561,9 @@ vector < vector < PGEdge * > > PGFace::SharedEdges( const PGFace *other ) const
             std::reverse( chain.begin(), chain.end() );
 
             ExtendChain( chain, e, e->m_N1, shared );
-
-            chainvec.push_back( chain );
         }
     }
+    chainvec.resize( nchain );
 
     for ( int i = 0; i < ( int )shared.size() ; i++ )
     {
@@ -1563,8 +1571,6 @@ vector < vector < PGEdge * > > PGFace::SharedEdges( const PGFace *other ) const
         e->m_InLoopFlag = false;
         e->m_InCurrentLoopFlag = false;
     }
-
-    return chainvec;
 }
 
 void PGFace::Reverse()
@@ -2405,9 +2411,11 @@ void PGMesh::RemoveEdgeMergeFaces( PGEdge* e, void ( * facemergeproperties ) ( P
         PGFace *f0 = e->m_FaceVec[0];
         PGFace *f1 = e->m_FaceVec[1];
 
-        // Grab edge loops.
-        vector < PGEdge * > ev0 = f0->m_EdgeVec;
-        vector < PGEdge * > ev1 = f1->m_EdgeVec;
+        // Grab edge loops, into vectors kept from call to call.
+        static vector < PGEdge * > ev0;
+        static vector < PGEdge * > ev1;
+        ev0.assign( f0->m_EdgeVec.begin(), f0->m_EdgeVec.end() );
+        ev1.assign( f1->m_EdgeVec.begin(), f1->m_EdgeVec.end() );
 
         // Find edge in each loop.
         int i0 = vector_find_val( ev0, e );
@@ -2457,7 +2465,7 @@ void PGMesh::RemoveEdgeMergeFaces( PGEdge* e, void ( * facemergeproperties ) ( P
     }
 }
 
-void PGMesh::RemoveEdgesMergeFaces( vector < PGEdge* > edges, void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) )
+void PGMesh::RemoveEdgesMergeFaces( const vector < PGEdge* > &edges, void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 ) )
 {
 
     bool manifoldedges = true;
@@ -2479,9 +2487,11 @@ void PGMesh::RemoveEdgesMergeFaces( vector < PGEdge* > edges, void ( * facemerge
         PGFace *f0 = e->m_FaceVec[0];
         PGFace *f1 = e->m_FaceVec[1];
 
-        // Grab edge loops.
-        vector < PGEdge * > ev0 = f0->m_EdgeVec;
-        vector < PGEdge * > ev1 = f1->m_EdgeVec;
+        // Grab edge loops, into vectors kept from call to call.
+        static vector < PGEdge * > ev0;
+        static vector < PGEdge * > ev1;
+        ev0.assign( f0->m_EdgeVec.begin(), f0->m_EdgeVec.end() );
+        ev1.assign( f1->m_EdgeVec.begin(), f1->m_EdgeVec.end() );
 
         // Find edge in each loop.
         int i0 = vector_find_val( ev0, e );
@@ -4700,7 +4710,9 @@ static bool MergeMakesOneLoop( const PGFace *f0, const PGFace *f1, const vector 
         return false;
     }
 
-    vector < PGNode * > runnodes;
+    // Kept from call to call, so it is not allocated for each.
+    static vector < PGNode * > runnodes;
+    runnodes.clear();
     for ( int i = 0; i < sharedvec[0].size(); i++ )
     {
         runnodes.push_back( sharedvec[0][i]->m_N0 );
@@ -4727,6 +4739,10 @@ void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), vo
     // Make vector copy of list so edges can be removed from list without invalidating active list iterator.
     vector< PGEdge* > eVec( m_EdgeList.begin(), m_EdgeList.end() );
 
+    // Kept from edge to edge, so they are not allocated for each.
+    vector < vector < PGEdge * > > sharedvec;
+    vector < PGEdge * > onlytwofaces;
+
     for ( int i = 0; i < eVec.size(); i++ )
     {
         PGEdge* e = eVec[i];
@@ -4739,7 +4755,7 @@ void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), vo
 
             if ( facemergetest( f0, f1 ) )
             {
-                vector < vector < PGEdge * > > sharedvec = f0->SharedEdges( f1 );
+                f0->SharedEdges( f1, sharedvec );
 
                 if ( !MergeMakesOneLoop( f0, f1, sharedvec ) )
                 {
@@ -4748,14 +4764,14 @@ void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), vo
 
                 for ( int j = 0; j < sharedvec.size(); j++ )
                 {
-                    vector < PGEdge * > shared = sharedvec[j];
+                    const vector < PGEdge * > &shared = sharedvec[j];
 
                     // Near thin intersections (particularly wing LE / TE), faces that are
                     // candidates for merging can share some mergable edges -- and other non-mergable
                     // edges.  Down-selecting to only the mergable edges allows RemoveEdgesMergeFaces
                     // to succeed, where previously it would fail to merge anything if any of the edges
                     // in the list were not mergable.
-                    vector < PGEdge * > onlytwofaces;
+                    onlytwofaces.clear();
                     for ( int k = 0; k < shared.size(); k++ )
                     {
                         if ( shared[k]->m_FaceVec.size() == 2 )
