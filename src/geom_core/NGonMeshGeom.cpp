@@ -207,6 +207,9 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
 
     if ( file_id )
     {
+        // A large buffer, so the file goes out in few writes.
+        setvbuf( file_id, nullptr, _IOFBF, 1 << 20 );
+
         all_fnames.push_back( fname );
         m_PGMulti.WriteVSPGeom( file_id, trans, GetFlipReversesNormal() );
 
