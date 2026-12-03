@@ -540,6 +540,11 @@ void TTri::CopyFrom( const TTri* tri )
     m_N1->CopyFrom( tri->m_N1 );
     m_N2->CopyFrom( tri->m_N2 );
 
+    CopyDataFrom( tri );
+}
+
+void TTri::CopyDataFrom( const TTri* tri )
+{
     m_Norm = tri->m_Norm;
     m_Density = tri->m_Density;
     m_Tags = tri->m_Tags;

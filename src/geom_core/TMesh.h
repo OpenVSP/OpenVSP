@@ -282,6 +282,8 @@ public:
 
     virtual bool CleanupEdgeVec();
     virtual void CopyFrom( const TTri* tri );
+    // All but the nodes.
+    virtual void CopyDataFrom( const TTri* tri );
     virtual bool SplitTri( bool dumpCase );              // Split Tri to Fit ISect Edges
 
     virtual void FlipTri();
