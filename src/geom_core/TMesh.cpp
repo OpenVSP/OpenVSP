@@ -6183,8 +6183,7 @@ bool TMesh::AddTri( const vec3d &p0, const vec3d &p1, const vec3d &p2, const int
     return true;
 }
 
-// Base.  i.e. does m_TVec.push_back()
-bool TMesh::AddTri( const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &norm, const int &iQuad )
+bool DegenerateTri( const vec3d &v0, const vec3d &v1, const vec3d &v2 )
 {
     // A triangle enclosing no area is worse than useless further down.  It has no normal
     // worth reading, nothing can orient it, and it survives into the intersection and into
@@ -6202,7 +6201,13 @@ bool TMesh::AddTri( const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec
     // 1000 times their default size, turned to arbitrary angles, degenerate triangles measure
     // below 1e-8 and real ones above 1e-4.
     double lmax = std::max( dist( v0, v1 ), std::max( dist( v1, v2 ), dist( v2, v0 ) ) );
-    if ( area( v0, v1, v2 ) <= TRI_AREA_TOL * lmax * lmax )
+    return area( v0, v1, v2 ) <= TRI_AREA_TOL * lmax * lmax;
+}
+
+// Base.  i.e. does m_TVec.push_back()
+bool TMesh::AddTri( const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &norm, const int &iQuad )
+{
+    if ( DegenerateTri( v0, v1, v2 ) )
     {
         return false;
     }

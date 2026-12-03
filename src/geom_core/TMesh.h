@@ -63,6 +63,9 @@ struct TMeshFaceZone;
 // longest edge, so the test does not depend on the model's size.  See TMesh::AddTri.
 const double TRI_AREA_TOL = 1.0e-6;
 
+// Whether the triangle encloses too little area to be kept, as AddTri judges it.
+bool DegenerateTri( const vec3d &v0, const vec3d &v1, const vec3d &v2 );
+
 struct dba_point
 {
     double x, y;
