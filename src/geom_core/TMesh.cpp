@@ -832,12 +832,15 @@ bool TTri::SplitTri( bool dumpCase )
     double onEdgeTol = 1.0e-5;
     double crossTol = onEdgeTol * onEdgeTol;
     double segSmall = 1.0e-7;
+    // The margin by which edges' boxes are compared before their distance is worked out.
+    double crossBoxTol = crossTol + 1.0e-9;
     if ( !uwflag )
     {
         double len = m_TMesh->m_ModelLen;
         onEdgeTol = 1.0e-8 * len;
         crossTol = 1.0e-13 * len;
         segSmall = 1.0e-19 * ( len * len ) * ( len * len );
+        crossBoxTol = crossTol + 1.0e-12 * len;
     }
 
     //==== No Need To Split ====//
@@ -1088,12 +1091,23 @@ bool TTri::SplitTri( bool dumpCase )
         {
             TNode* en0 = m_EVec[i]->m_N0;
             TNode* en1 = m_EVec[i]->m_N1;
+
+            // Edges whose boxes are farther apart than the crossing tolerance cannot cross.
+            BndBox box0;
+            box0.Update( en0->m_Pnt );
+            box0.Update( en1->m_Pnt );
+
             for ( j = i + 1 ; j < ( int )m_EVec.size() ; j++ )
             {
                 TNode* en2 = m_EVec[j]->m_N0;
                 TNode* en3 = m_EVec[j]->m_N1;
 
-                if ( en0 != en2 && en0 != en3 && en1 != en2 && en1 != en3 )
+                BndBox box1;
+                box1.Update( en2->m_Pnt );
+                box1.Update( en3->m_Pnt );
+
+                if ( en0 != en2 && en0 != en3 && en1 != en2 && en1 != en3 &&
+                     Compare( box0, box1, crossBoxTol ) )
                 {
                     double d = dist3D_Segment_to_Segment( en0->m_Pnt, en1->m_Pnt, en2->m_Pnt, en3->m_Pnt,
                                                           &u, &np0, &v, &np1, segSmall );
