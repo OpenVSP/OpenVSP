@@ -19,6 +19,7 @@
 
 #include "Vec2d.h"
 #include "Vec3d.h"
+#include "BlockPool.h"
 #include "Matrix4d.h"
 #include "MeshTagTable.h"
 
@@ -53,11 +54,67 @@ class PGEdge;
 class PGNode;
 struct UWTextCache;
 
+// The blocks the lists of one mesh, or of a multi, take their nodes from.
+struct PGListPool
+{
+    PGListPool() : m_Pool( 4 * sizeof( void* ) ) {}
+    BlockPool m_Pool;
+};
+
+// An allocator that takes a list's nodes from a PGListPool, and anything larger from the heap.
+template < class T >
+class PGListAlloc
+{
+public:
+    typedef T value_type;
+
+    explicit PGListAlloc( PGListPool* pool )
+    {
+        m_Pool = pool;
+    }
+    template < class U >
+    PGListAlloc( const PGListAlloc < U > &o )
+    {
+        m_Pool = o.m_Pool;
+    }
+
+    T* allocate( size_t n )
+    {
+        if ( n == 1 && sizeof( T ) <= 4 * sizeof( void* ) )
+        {
+            return static_cast < T* > ( m_Pool->m_Pool.Alloc() );
+        }
+        return static_cast < T* > ( ::operator new( n * sizeof( T ) ) );
+    }
+    void deallocate( T* p, size_t n )
+    {
+        if ( n == 1 && sizeof( T ) <= 4 * sizeof( void* ) )
+        {
+            m_Pool->m_Pool.Free( p );
+            return;
+        }
+        ::operator delete( p );
+    }
+
+    template < class U >
+    bool operator==( const PGListAlloc < U > &o ) const
+    {
+        return m_Pool == o.m_Pool;
+    }
+    template < class U >
+    bool operator!=( const PGListAlloc < U > &o ) const
+    {
+        return m_Pool != o.m_Pool;
+    }
+
+    PGListPool* m_Pool;
+};
+
 // The lists a polygon mesh keeps its points, nodes, edges and faces in.
-typedef list < PGPoint* > PGPointList;
-typedef list < PGNode* > PGNodeList;
-typedef list < PGEdge* > PGEdgeList;
-typedef list < PGFace* > PGFaceList;
+typedef list < PGPoint*, PGListAlloc < PGPoint* > > PGPointList;
+typedef list < PGNode*, PGListAlloc < PGNode* > > PGNodeList;
+typedef list < PGEdge*, PGListAlloc < PGEdge* > > PGEdgeList;
+typedef list < PGFace*, PGListAlloc < PGFace* > > PGFaceList;
 
 //////////////////////////////////////////////////////////////////////
 
@@ -363,6 +420,8 @@ public:
     void CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const;
 
     PGMulti *m_PGMulti;
+    // Holds the lists' nodes, so it is made before them and goes after them.
+    PGListPool m_ListPool;
     PGFaceList m_FaceList;
     PGEdgeList m_EdgeList;
     PGNodeList m_NodeList;
@@ -482,6 +541,16 @@ public:
 
 protected:
     vector< PGFace* > m_GarbageFaceVec;
+
+    // This mesh's nodes, edges and faces are made in these pools and destroyed back into them, so
+    // each mesh's lie together.
+    BlockPool m_NodePool;
+    BlockPool m_EdgePool;
+    BlockPool m_FacePool;
+
+    void DestroyNode( PGNode* n );
+    void DestroyEdge( PGEdge* e );
+    void DestroyFace( PGFace* f );
     vector< PGEdge* > m_GarbageEdgeVec;
     vector< PGNode* > m_GarbageNodeVec;
 
@@ -523,6 +592,10 @@ public:
     PGPoint* AddPoint( const vec3d& p );
     void  RemovePoint( PGPoint* pptr );
 
+    // The points are made in this pool and destroyed back into it.
+    void* AllocPoint()                                      { return m_PointPool.Alloc(); }
+    void DestroyPoint( PGPoint* p );
+
     PGMesh* GetActiveMesh() const;
 
     bool Check();
@@ -541,6 +614,7 @@ public:
     void Report();
 
     vector < PGMesh* > m_MeshVec;
+    PGListPool m_ListPool;
     PGPointList m_PointList;
 
     int m_ActiveMesh;
@@ -553,6 +627,8 @@ protected:
 
     vector< PGMesh* > m_GarbageMeshVec;
     vector< PGPoint* > m_GarbagePointVec;
+
+    BlockPool m_PointPool;
 
 };
 

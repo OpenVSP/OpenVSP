@@ -39,6 +39,7 @@
 #include <functional>
 #include <iterator>
 #include <utility>
+#include <new>
 
 #include "StringUtil.h"
 #include "HingeGeom.h"
@@ -2226,10 +2227,32 @@ bool KrefTagMatch( PGFace *f0, PGFace *f1 )
 //////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////
 
-PGMesh::PGMesh( PGMulti* pgmulti )
+PGMesh::PGMesh( PGMulti* pgmulti ) : m_FaceList( PGListAlloc < PGFace* > ( &m_ListPool ) ),
+                                      m_EdgeList( PGListAlloc < PGEdge* > ( &m_ListPool ) ),
+                                      m_NodeList( PGListAlloc < PGNode* > ( &m_ListPool ) ),
+                                      m_NodePool( sizeof( PGNode ) ), m_EdgePool( sizeof( PGEdge ) ),
+                                      m_FacePool( sizeof( PGFace ) )
 {
     m_PGMulti = pgmulti;
     m_DeleteMeFlag = false;
+}
+
+void PGMesh::DestroyNode( PGNode* n )
+{
+    n->~PGNode();
+    m_NodePool.Free( n );
+}
+
+void PGMesh::DestroyEdge( PGEdge* e )
+{
+    e->~PGEdge();
+    m_EdgePool.Free( e );
+}
+
+void PGMesh::DestroyFace( PGFace* f )
+{
+    f->~PGFace();
+    m_FacePool.Free( f );
 }
 
 PGMesh::~PGMesh()
@@ -2243,7 +2266,7 @@ void PGMesh::Clear()
     PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
-        delete ( *f );
+        DestroyFace( *f );
     }
 
     m_FaceList.clear();
@@ -2251,7 +2274,7 @@ void PGMesh::Clear()
     PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
-        delete ( *e );
+        DestroyEdge( *e );
     }
 
     m_EdgeList.clear();
@@ -2265,7 +2288,7 @@ void PGMesh::Clear()
         {
             ( *n )->m_Pt->RemoveConnectNode( *n );
         }
-        delete ( *n );
+        DestroyNode( *n );
     }
 
     m_NodeList.clear();
@@ -2336,7 +2359,7 @@ void PGMesh::CleanUnused()
 
 PGNode* PGMesh::AddNode( PGPoint *pptr )
 {
-    PGNode* nptr = new PGNode( pptr );
+    PGNode* nptr = new ( m_NodePool.Alloc() ) PGNode( pptr );
     // Room for the four edges most nodes have, so they are not added one allocation at a time.
     nptr->m_EdgeVec.reserve( 4 );
     m_NodeList.push_back( nptr );
@@ -2371,7 +2394,7 @@ PGEdge* PGMesh::AddEdge( PGNode* n0, PGNode* n1 )
     PGEdge* e = FindEdge( n0, n1 );
     if ( !e )
     {
-        e = new PGEdge( n0, n1 );
+        e = new ( m_EdgePool.Alloc() ) PGEdge( n0, n1 );
         // Room for the two faces of a manifold edge.
         e->m_FaceVec.reserve( 2 );
 
@@ -2674,7 +2697,7 @@ PGEdge* PGMesh::FindEdge( const PGNode* n0, const PGNode* n1 )
 
 PGFace* PGMesh::AddFace()
 {
-    PGFace* fptr = new PGFace();
+    PGFace* fptr = new ( m_FacePool.Alloc() ) PGFace();
     m_FaceList.push_back( fptr );
     fptr->m_List_it = --m_FaceList.end();
 
@@ -4690,21 +4713,21 @@ void PGMesh::DumpGarbage()
     //==== Delete Flagged PGNodes =====//
     for ( int i = 0 ; i < ( int )m_GarbageNodeVec.size() ; i++ )
     {
-        delete m_GarbageNodeVec[i];
+        DestroyNode( m_GarbageNodeVec[i] );
     }
     m_GarbageNodeVec.clear();
 
     //==== Delete Flagged PGEdges =====//
     for ( int i = 0 ; i < ( int )m_GarbageEdgeVec.size() ; i++ )
     {
-        delete m_GarbageEdgeVec[i];
+        DestroyEdge( m_GarbageEdgeVec[i] );
     }
     m_GarbageEdgeVec.clear();
 
     //==== Delete Flagged PGFaces =====//
     for ( int i = 0 ; i < ( int )m_GarbageFaceVec.size() ; i++ )
     {
-        delete m_GarbageFaceVec[i];
+        DestroyFace( m_GarbageFaceVec[i] );
     }
     m_GarbageFaceVec.clear();
 }
@@ -6093,7 +6116,7 @@ void GetNodes( const vector < PGEdge* > & eVec, vector< PGNode* > & nodVec )
 //////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////
 
-PGMulti::PGMulti()
+PGMulti::PGMulti() : m_PointList( PGListAlloc < PGPoint* > ( &m_ListPool ) ), m_PointPool( sizeof( PGPoint ) )
 {
     AddMesh();
     m_ActiveMesh = 0;
@@ -6118,7 +6141,7 @@ void PGMulti::Clear()
     PGPointList::iterator p;
     for ( p = m_PointList.begin() ; p != m_PointList.end(); ++p )
     {
-        delete ( *p );
+        DestroyPoint( *p );
     }
 
     m_PointList.clear();
@@ -6156,6 +6179,12 @@ void PGMulti::CleanUnusedPoints()
     }
 }
 
+void PGMulti::DestroyPoint( PGPoint* p )
+{
+    p->~PGPoint();
+    m_PointPool.Free( p );
+}
+
 PGMesh* PGMulti::AddMesh()
 {
     PGMesh *m = new PGMesh( this );
@@ -6174,7 +6203,7 @@ void PGMulti::RemoveMesh( PGMesh* m )
 
 PGPoint* PGMulti::AddPoint( const vec3d& p )
 {
-    PGPoint *pptr = new PGPoint( p );
+    PGPoint *pptr = new ( AllocPoint() ) PGPoint( p );
     m_PointList.push_back( pptr );
     pptr->m_List_it = --m_PointList.end();
     return pptr;
@@ -6206,7 +6235,7 @@ void PGMulti::DumpGarbage()
     //==== Delete Flagged PGPoint =====//
     for ( int i = 0 ; i < ( int )m_GarbagePointVec.size() ; i++ )
     {
-        delete m_GarbagePointVec[i];
+        DestroyPoint( m_GarbagePointVec[i] );
     }
     m_GarbagePointVec.clear();
 }

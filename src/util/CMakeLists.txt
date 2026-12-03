@@ -23,6 +23,7 @@ INCLUDE_DIRECTORIES(
     )
 
 ADD_LIBRARY(util
+BlockPool.cpp
 BndBox.cpp
 CADutil.cpp
 Cluster.cpp
@@ -50,6 +51,7 @@ VspCurve.cpp
 VspSurf.cpp
 VspUtil.cpp
 BitMask.h
+BlockPool.h
 BndBox.h
 CADutil.h
 Cluster.h
