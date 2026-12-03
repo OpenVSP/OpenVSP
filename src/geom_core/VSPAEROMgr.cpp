@@ -1444,6 +1444,10 @@ string VSPAEROMgrSingleton::ComputeGeometry()
 
     if ( mesh_geom )
     {
+        // Nothing active, so the NGon mesh is added at the top of the tree rather than under the
+        // mesh deleted below, and is not moved and updated again when that mesh goes.
+        veh->ClearActiveGeom();
+
         m_LastPanelMeshGeomId = mesh_geom->CreateNGonMeshGeom( m_CullFracFlag(), m_CullFrac(),
                                                                m_NRef(),
                                                                m_FindBodyWakesFlag(),
