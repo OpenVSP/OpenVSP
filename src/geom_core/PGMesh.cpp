@@ -1943,7 +1943,8 @@ bool PGFace::SplitEdge( PGEdge *e0, PGEdge *e1 )
 
 
     //int i0 = vector_find_val( m_EdgeVec, e0 );
-    vector < int > i0vec;
+    // Kept from call to call, so it is not allocated for each.
+    static vector < int > i0vec;
     vector_find_val_multiple( m_EdgeVec, e0, i0vec );
 
     for ( int i = i0vec.size() - 1; i >= 0; i-- )
@@ -3625,11 +3626,10 @@ PGEdge * PGMesh::SplitEdge( PGEdge *e0, PGNode *n )
     // either way the face was left not knowing about an edge that claimed it.  When such a
     // face was later removed, it was unhooked from the edges in its own loop -- which did not
     // include e1 -- so e1 was left holding a pointer to a face that had been deleted.
-    vector <PGFace* > fv = e0->m_FaceVec;
-
-    for ( int i = 0; i < fv.size(); i++ )
+    // Splitting a face changes only that face's loop, so e0's faces are walked as they are.
+    for ( int i = 0; i < e0->m_FaceVec.size(); i++ )
     {
-        PGFace *f = fv[i];
+        PGFace *f = e0->m_FaceVec[i];
 
         if ( f->SplitEdge( e0, e1 ) )
         {
