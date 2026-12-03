@@ -31,6 +31,7 @@
 #include <iterator>
 #include <map>
 #include <utility>
+#include <new>
 
 #include "Vehicle.h"
 
@@ -3497,9 +3498,20 @@ void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, double len, vecto
 //===============================================//
 //===============================================//
 //===============================================//
-TMesh::TMesh()
+TMesh::TMesh() : m_EdgePool( sizeof( TEdge ) )
 {
     Init();
+}
+
+TEdge* TMesh::NewEdge()
+{
+    return new ( m_EdgePool.Alloc() ) TEdge();
+}
+
+void TMesh::DestroyEdge( TEdge* e )
+{
+    e->~TEdge();
+    m_EdgePool.Free( e );
 }
 
 void TMesh::Init()
@@ -3568,7 +3580,7 @@ void TMesh::ClearData()
 
     for ( int i = 0 ; i < ( int )m_EVec.size() ; i++ )
     {
-        delete m_EVec[i];
+        DestroyEdge( m_EVec[i] );
     }
     m_EVec.clear();
     m_EVec.shrink_to_fit();
@@ -4299,7 +4311,7 @@ void TMesh::BuildEdges()
 
     for ( e = 0; e < (int ) m_EVec.size(); e++ )
     {
-        delete m_EVec[e];
+        DestroyEdge( m_EVec[e] );
     }
     m_EVec.clear();
 
@@ -7098,7 +7110,7 @@ void TMesh::AddEdge( TTri* tri0, TTri* tri1, TNode* node0, TNode* node1 )
     }
 
     //==== Create Edge ====//
-    TEdge* edge = new TEdge();
+    TEdge* edge = NewEdge();
 
     edge->m_N0 = node0;
     edge->m_N1 = node1;
@@ -7575,19 +7587,19 @@ void TMesh::SwapEdges( double ang )
         TEdge* edge = 0;
         if ( a0 > ang )
         {
-            edge = new TEdge();
+            edge = NewEdge();
             edge->m_N0 = m_TVec[t]->m_N1;
             edge->m_N1 = m_TVec[t]->m_N2;
         }
         else if ( a1 > ang  )
         {
-            edge = new TEdge();
+            edge = NewEdge();
             edge->m_N0 = m_TVec[t]->m_N0;
             edge->m_N1 = m_TVec[t]->m_N2;
         }
         else if ( a2 > ang  )
         {
-            edge = new TEdge();
+            edge = NewEdge();
             edge->m_N0 = m_TVec[t]->m_N0;
             edge->m_N1 = m_TVec[t]->m_N1;
         }
@@ -7650,7 +7662,7 @@ void TMesh::SwapEdges( double ang )
             }
             else
             {
-                delete edge;
+                DestroyEdge( edge );
             }
         }
     }

@@ -21,6 +21,7 @@
 #include "Vec3d.h"
 #include "Matrix4d.h"
 #include "BndBox.h"
+#include "BlockPool.h"
 #include "XmlUtil.h"
 #include "MeshTagTable.h"
 
@@ -639,6 +640,11 @@ public:
     vector< TTri* >  m_TVec;
     vector< TNode* > m_NVec;
     vector< TEdge* > m_EVec;
+
+    // The edges of m_EVec are made in this pool and destroyed back into it.
+    BlockPool m_EdgePool;
+    TEdge* NewEdge();
+    void DestroyEdge( TEdge* e );
 
     TBndBox m_TBox;
 
