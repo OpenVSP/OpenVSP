@@ -183,13 +183,13 @@ void IndexPntNodes( PntNodeCloud & cloud, double tolsq, bool keep_matches )
     }
 
     //==== Find Close Point Groups ====//
+    // Each search clears the matches before it adds to them, so one vector serves every point.
+    std::vector < nanoflann::ResultItem < unsigned int, double > > ret_matches;
     int cnt = 0;
     for ( size_t i = 0 ; i < cloud.m_PntNodes.size() ; i++ )
     {
         if ( cloud.m_PntNodes[i].m_Index == -1 )
         {
-            std::vector < nanoflann::ResultItem < unsigned int, double > > ret_matches;
-
             nanoflann::SearchParameters params;
             // L2_Simple_Adaptor works in squared distance, so the radius handed to
             // radiusSearch is squared.
