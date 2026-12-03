@@ -188,6 +188,12 @@ void VspSurf::SetClustering( const double &le, const double &te )
     m_TECluster = te;
 }
 
+void VspSurf::CopyClustering( const VspSurf &s )
+{
+    m_LECluster = s.m_LECluster;
+    m_TECluster = s.m_TECluster;
+}
+
 void VspSurf::SetRootTipClustering( const vector < double > &root, const vector < double > &tip ) const
 {
     m_RootCluster = root;

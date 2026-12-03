@@ -1103,3 +1103,39 @@ def testAnExtendedRoundCapOnAPointedPodIsLeftOff():
     points = [ l for l in lines if l.startswith( "POINT " ) ]
     assert len( points ) == 2 and points[1] == points[0], \
            "the Pod with extended round caps is not the Pod without: %s" % points
+
+
+def _bor_stl( out, name, cluster, reload_first ):
+    vsp.VSPRenew()
+    drop_errors()
+    bor = vsp.AddGeom( "BODYOFREVOLUTION" )
+    vsp.Update()
+    if cluster is not None:
+        vsp.SetParmVal( bor, "LECluster", "Design", cluster )
+        vsp.SetParmVal( bor, "TECluster", "Design", cluster )
+        vsp.Update()
+    if reload_first:
+        fname = os.path.join( out, name + ".vsp3" )
+        vsp.WriteVSPFile( fname, vsp.SET_ALL )
+        vsp.VSPRenew()
+        vsp.ReadVSPFile( fname )
+        vsp.Update()
+    stl = os.path.join( out, name + ".stl" )
+    vsp.ExportFile( stl, vsp.SET_ALL, vsp.EXPORT_STL )
+    assert_no_errors()
+    with open( stl ) as f:
+        return f.read()
+
+
+def testABodyOfRevolutionsClusteringReachesItsExports():
+    """A clustering change marks only the tessellation dirty.
+
+    The symmetric copies the exports tessellate were not made again on that update, so they kept
+    the old clustering: the screen showed the change and every export ignored it.
+    """
+    out = tempfile.mkdtemp()
+    live = _bor_stl( out, "live", 0.02, False )
+    reloaded = _bor_stl( out, "reloaded", 0.02, True )
+    default = _bor_stl( out, "default", None, False )
+    assert live == reloaded
+    assert live != default

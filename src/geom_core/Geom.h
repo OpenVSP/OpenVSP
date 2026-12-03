@@ -1177,6 +1177,7 @@ protected:
     virtual void UpdateSymmAttach( int num_main );
     virtual void UpdateSymmAttach();
     virtual void UpdateSurfVec();
+    void UpdateSurfVecClustering();
     virtual void UpdateCopyXFormParms() {};
     virtual void UpdateCopySurfParms() {};
     virtual void UpdateCopyTessParms() {};

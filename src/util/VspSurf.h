@@ -291,6 +291,7 @@ public:
     void FlagDuplicate( const VspSurf &othersurf ) const;
 
     void SetClustering( const double &le, const double &te );
+    void CopyClustering( const VspSurf &s );
     void SetRootTipClustering( const vector < double > &root, const vector < double > &tip ) const;
     bool GetUSkip( const int &index ) const;
     double GetRootCluster( const int &index ) const;

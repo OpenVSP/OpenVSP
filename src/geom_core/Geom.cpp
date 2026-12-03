@@ -2114,6 +2114,10 @@ void Geom::Update( bool fullupdate )
         // is 0.1 sec.  Typical cost is two orders smaller.
         UpdateSurfVec();
     }
+    else if ( m_TessDirty )
+    {
+        UpdateSurfVecClustering();
+    }
 
     if ( m_SubSurfDirty )
         UpdateCopySubSurfs();
@@ -2754,6 +2758,21 @@ void Geom::UpdateSymmAttach()
 void Geom::UpdateSurfVec()
 {
     ApplySymm( m_MainSurfVec, m_SurfVec );
+}
+
+// UpdatePreTess sets the clustering on the main surfaces; a change to the tessellation alone does not
+// copy them to m_SurfVec again, so the copies take the clustering in place.
+void Geom::UpdateSurfVecClustering()
+{
+    int nmain = m_MainSurfVec.size();
+    for ( int i = 0; i < ( int )m_SurfVec.size() && i < ( int )m_MainSurfIndxVec.size(); i++ )
+    {
+        int imain = m_MainSurfIndxVec[i];
+        if ( imain >= 0 && imain < nmain )
+        {
+            m_SurfVec[i].CopyClustering( m_MainSurfVec[ imain ] );
+        }
+    }
 }
 
 // This routine performs a recursive search for grandchildren of a Geom that are symmetrical about the grandparent.
