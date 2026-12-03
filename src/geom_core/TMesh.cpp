@@ -4254,9 +4254,11 @@ void TMesh::BuildEdges()
     MatchNodes();
 
     //==== Clear Refs to Tris ====//
+    // Room for the six tris about an interior node, so most are not grown tri by tri.
     for ( n = 0 ; n < ( int )m_NVec.size() ; n++ )
     {
         m_NVec[n]->m_TriVec.clear();
+        m_NVec[n]->m_TriVec.reserve( 6 );
     }
 
     //==== Check If All Tris Have 3 Edges ====//
