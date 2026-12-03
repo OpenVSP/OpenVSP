@@ -904,6 +904,12 @@ bool PGEdge::IntersectionEdge() const
     return false;
 }
 
+// A node of a mesh made from bare triangles, such as an STL file's, keeps the TNode default uw.
+static bool UnsetUW( const vec2d &uw )
+{
+    return uw.x() == -1.0 && uw.y() == -1.0;
+}
+
 bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
 {
     const double tol = 1e-5; // Typical wmin value TMAGIC == 0.004
@@ -929,7 +935,8 @@ bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
             }
 
             vec2d uw0, uw1;
-            if ( m_N0->GetUW( tag, uw0 ) && m_N1->GetUW( tag, uw1 ) )  // Both nodes have needed tags.
+            if ( m_N0->GetUW( tag, uw0 ) && m_N1->GetUW( tag, uw1 ) &&  // Both nodes have needed tags.
+                 !UnsetUW( uw0 ) && !UnsetUW( uw1 ) )
             {
                 if ( uw0.y() <= ( wmin + tol ) &&
                      uw1.y() <= ( wmin + tol ) )
@@ -963,7 +970,8 @@ bool PGEdge::BodyWakeEdge( const PGMesh *m, int &part ) const
         if ( type == vsp::NORMAL_SURF )
         {
             vec2d uw0, uw1;
-            if ( m_N0->GetUW( tag, uw0 ) && m_N1->GetUW( tag, uw1 ) )  // Both nodes have needed tags.
+            if ( m_N0->GetUW( tag, uw0 ) && m_N1->GetUW( tag, uw1 ) &&  // Both nodes have needed tags.
+                 !UnsetUW( uw0 ) && !UnsetUW( uw1 ) )
             {
                 if ( uw0.x() >= ( uscale - tol ) &&
                      uw1.x() >= ( uscale - tol ) )
