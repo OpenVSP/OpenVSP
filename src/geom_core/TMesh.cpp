@@ -4350,7 +4350,7 @@ void TMesh::MergeNonClosed( TMesh* tm )
     }
 }
 
-void TMesh::MergeTMeshes( const TMesh* tm )
+void TMesh::AddTriCopies( const TMesh* tm )
 {
     for ( int t = 0 ; t < ( int )tm->m_TVec.size() ; t++ )
     {
@@ -4358,6 +4358,11 @@ void TMesh::MergeTMeshes( const TMesh* tm )
         AddTri( tri );
         m_TVec.back()->m_InvalidFlag = false;
     }
+}
+
+void TMesh::MergeTMeshes( const TMesh* tm )
+{
+    AddTriCopies( tm );
 
     for ( int i = 0 ; i < ( int )m_NonClosedTriVec.size() ; i++ )
     {

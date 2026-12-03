@@ -585,6 +585,7 @@ public:
     virtual void SwapEdge( TEdge* edge );
 
     virtual void MergeNonClosed( TMesh* tm );
+    virtual void AddTriCopies( const TMesh* tm );
     virtual void MergeTMeshes( const TMesh* tm );
     virtual void BuildEdges();
     virtual void CheckIfClosed();
