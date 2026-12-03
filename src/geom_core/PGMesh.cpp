@@ -1339,6 +1339,29 @@ void PGFace::Triangulate_triangle( const vector < PGNode* > &nodVec, const vec3d
     triangle_context_destroy( ctx );
 }
 
+// A triangulator kept for the life of the program, so one is not made and destroyed for every face.
+struct KeptDelaBellaHolder
+{
+    IDelaBella2 < double > * m_Idb = nullptr;
+    ~KeptDelaBellaHolder()
+    {
+        if ( m_Idb )
+        {
+            m_Idb->Destroy();
+        }
+    }
+};
+
+static IDelaBella2 < double > * KeptDelaBella()
+{
+    static KeptDelaBellaHolder holder;
+    if ( !holder.m_Idb )
+    {
+        holder.m_Idb = IDelaBella2 < double > ::Create();
+    }
+    return holder.m_Idb;
+}
+
 // Split a strictly convex quad on its Delaunay diagonal, as the triangulator would.  Returns
 // false, leaving the split to the triangulator, when the quad is not strictly convex or is cocircular.
 static bool SplitConvexQuad( const vector < PGNode* > &nodVec, const dba_point* cloud, vector < PGNode* > &triNodeVec )
@@ -1439,25 +1462,18 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
         return;
     }
 
-    // Get node data into simple point vector.
-    vector < vec3d > ptVec( npt );
-    for ( int i = 0; i < npt; i++ )
-    {
-        if ( nodVec[i] )
-        {
-            ptVec[i] = nodVec[i]->m_Pt->m_Pnt;
-        }
-    }
-
     // Rotate along normal.
     Matrix4d mat;
     mat.rotatealongX( nvec );
-    mat.xformvec( ptVec );
 
-    dba_point* cloud = new dba_point[npt];
+    // Kept from call to call, so they are not allocated for each face.
+    static vector < dba_point > cloudvec;
+    static vector < dba_edge > boundsvec;
+    cloudvec.resize( npt );
+    dba_point* cloud = cloudvec.data();
     for ( int i = 0 ; i < npt; i++ )
     {
-        vec3d pnt = ptVec[ i ];
+        vec3d pnt = mat.xform( nodVec[i]->m_Pt->m_Pnt );
 
         cloud[ i ].x = pnt.y();
         cloud[ i ].y = pnt.z();
@@ -1465,12 +1481,12 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
 
     if ( npt == 4 && SplitConvexQuad( nodVec, cloud, triNodeVec ) )
     {
-        delete[] cloud;
         return;
     }
 
     int nedg = npt;
-    dba_edge* bounds = new dba_edge[nedg];
+    boundsvec.resize( nedg );
+    dba_edge* bounds = boundsvec.data();
     int firstseg = 0;
     for ( int i = 0 ; i < nedg; i++ )
     {
@@ -1508,7 +1524,7 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
         fclose( fpdump );
     }
 
-    IDelaBella2 < double > * idb = IDelaBella2 < double > ::Create();
+    IDelaBella2 < double > * idb = KeptDelaBella();
 
     int verts = idb->Triangulate( npt, &cloud->x, &cloud->y, sizeof( dba_point ) );
 
@@ -1543,11 +1559,6 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
             printf( "m_TriNodeVec Invalid in Triangulate_DBA\n" );
         }
     }
-
-    delete[] cloud;
-    delete[] bounds;
-
-    idb->Destroy();
 }
 
 void PGFace::ClearTris()
