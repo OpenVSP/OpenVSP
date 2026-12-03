@@ -172,7 +172,8 @@ public:
                                        int n_ref = 0,
                                        bool FindBodyWakes = false,
                                        bool mergeDegenTriRegionsFlag = false,
-                                       bool cleanIntersectionsFlag = false, double lenRatio = 0.1 );
+                                       bool cleanIntersectionsFlag = false, double lenRatio = 0.1,
+                                       bool flatten = false );
 
     virtual void ApplyScale( double currentScale );
 

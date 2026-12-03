@@ -5667,6 +5667,297 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable 
     }
 }
 
+// The triangle a face is made from: its nodes' numbers, the uw at each, its tag and iQuad, and
+// the tri.
+struct WeldFace
+{
+    int m_N[3];
+    vec2d m_UW[3];
+    int m_Tag;
+    int m_IQuad;
+    const TTri* m_Tri;
+};
+
+// A face from tri t, its corners numbered from n0 on.
+static WeldFace MakeWeldFace( PGMulti* pgmulti, const TTri* t, int iquad, int n0, int n1, int n2 )
+{
+    WeldFace wf;
+    wf.m_N[0] = n0;
+    wf.m_N[1] = n1;
+    wf.m_N[2] = n2;
+    wf.m_UW[0] = t->m_N0->m_UWPnt.as_vec2d_xy();
+    wf.m_UW[1] = t->m_N1->m_UWPnt.as_vec2d_xy();
+    wf.m_UW[2] = t->m_N2->m_UWPnt.as_vec2d_xy();
+    wf.m_Tag = pgmulti->m_TagTable.GetTag( t->m_Tags );
+    wf.m_IQuad = iquad;
+    wf.m_Tri = t;
+    return wf;
+}
+
+// A face from tri t with the nodes it has.
+static WeldFace TriWeldFace( PGMulti* pgmulti, const TTri* t, int iquad )
+{
+    return MakeWeldFace( pgmulti, t, iquad, t->m_N0->m_ID, t->m_N1->m_ID, t->m_N2->m_ID );
+}
+
+// A face from tri t with three nodes of its own, at its corners, as CopyFlatten makes it.
+static WeldFace FlatWeldFace( PGMulti* pgmulti, const TTri* t, int iquad, const Matrix4d &XFormMat, vector < vec3d > &pnts )
+{
+    int n0 = ( int )pnts.size();
+    pnts.push_back( XFormMat.xform( t->m_N0->m_Pnt ) );
+    pnts.push_back( XFormMat.xform( t->m_N1->m_Pnt ) );
+    pnts.push_back( XFormMat.xform( t->m_N2->m_Pnt ) );
+    return MakeWeldFace( pgmulti, t, iquad, n0, n0 + 1, n0 + 2 );
+}
+
+// One entry of a point's own uw map; a point's entries are linked from first[ point ] by m_Next.
+struct WeldUW
+{
+    int m_Tag;
+    vec2d m_UW;
+    int m_Next;
+};
+
+// Sets point n's uw on tag, replacing any it has.
+static void SetWeldUW( vector < int > &first, vector < WeldUW > &uws, int n, int tag, const vec2d &uw )
+{
+    for ( int i = first[ n ]; i >= 0; i = uws[ i ].m_Next )
+    {
+        if ( uws[ i ].m_Tag == tag )
+        {
+            uws[ i ].m_UW = uw;
+            return;
+        }
+    }
+    WeldUW w;
+    w.m_Tag = tag;
+    w.m_UW = uw;
+    w.m_Next = first[ n ];
+    first[ n ] = ( int )uws.size();
+    uws.push_back( w );
+}
+
+// Adds point n's uw map to node nod's, on the tags nod has none on.
+static void AddWeldUW( const vector < int > &first, const vector < WeldUW > &uws, int n, PGNode* nod )
+{
+    for ( int i = first[ n ]; i >= 0; i = uws[ i ].m_Next )
+    {
+        nod->m_TagUWMap.emplace( uws[ i ].m_Tag, uws[ i ].m_UW );
+    }
+}
+
+// When MergeCoincidentNodes merges point n into its group's base: in the order of the points, and
+// never for the base itself.
+static long long int WeldMergeOrder( const CoincidentPntGroups &groups, int n )
+{
+    if ( groups.IsBase( n ) )
+    {
+        return -1;
+    }
+    return n;
+}
+
+// As BuildFromTMeshVec, placing the points by XFormMat, then MergeCoincidentNodes.  The coincident
+// points are grouped first, and each group is made one point and one node, which the faces share.
+// This mesh and its multi must be empty.  flatten takes the meshes as FlattenTMeshVec would leave
+// them.  len is the model length the merge tolerance is relative to.
+void PGMesh::BuildMergedFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table, const Matrix4d &XFormMat, bool flatten, double len )
+{
+    // The tags the mesh was made with.
+    m_PGMulti->SetTagTable( table, tmv );
+
+    // The points, and the faces with their points' numbers.  Flattened, each kept tri, split or
+    // not, is a face with points of its own and its unsplit tri's iQuad, as FlattenTMeshVec leaves
+    // it; otherwise the points are the meshes' nodes.
+    vector < vec3d > pnts;
+    vector < WeldFace > faces;
+    if ( !flatten )
+    {
+        for ( int i = 0; i < tmv.size(); i++ )
+        {
+            TMesh *tmi = tmv[ i ];
+
+            for ( int j = 0; j < tmi->m_NVec.size(); j++ )
+            {
+                TNode *nj = tmi->m_NVec[j];
+                nj->m_ID = pnts.size();
+                pnts.push_back( XFormMat.xform( nj->m_Pnt ) );
+            }
+        }
+    }
+    for ( int i = 0; i < tmv.size(); i++ )
+    {
+        TMesh *tmi = tmv[ i ];
+
+        for ( int j = 0; j < tmi->m_TVec.size(); j++ )
+        {
+            TTri *tj = tmi->m_TVec[j];
+
+            if ( !tj->m_SplitVec.empty() )
+            {
+                for ( int s = 0; s < ( int ) tj->m_SplitVec.size(); s++ )
+                {
+                    TTri *ts = tj->m_SplitVec[ s ];
+                    if ( !ts->m_IgnoreTriFlag )
+                    {
+                        if ( flatten )
+                        {
+                            faces.push_back( FlatWeldFace( m_PGMulti, ts, tj->m_iQuad, XFormMat, pnts ) );
+                        }
+                        else
+                        {
+                            faces.push_back( TriWeldFace( m_PGMulti, ts, ts->m_iQuad ) );
+                        }
+                    }
+                }
+            }
+            else
+            {
+                if ( !tj->m_IgnoreTriFlag )
+                {
+                    if ( flatten )
+                    {
+                        faces.push_back( FlatWeldFace( m_PGMulti, tj, tj->m_iQuad, XFormMat, pnts ) );
+                    }
+                    else
+                    {
+                        faces.push_back( TriWeldFace( m_PGMulti, tj, tj->m_iQuad ) );
+                    }
+                }
+            }
+        }
+    }
+
+    int npnt = ( int )pnts.size();
+    int nface = ( int )faces.size();
+
+    // Nodes closer than this fraction of the model size are one node.
+    double tol = 5.5e-7 * len;
+
+    // Cells sixteen tolerances wide: the points lie much farther apart, so few searches cross a wall.
+    CoincidentPntGroups groups;
+    GroupCoincidentPnts( pnts, tol, 16.0 * tol, groups );
+
+    // Each point's own uw map: the uw of the last face to set each tag on it.  A face whose
+    // corners are all in one group adds no edges, but sets the uw of its corners too.
+    vector < int > uwfirst( npnt, -1 );
+    vector < WeldUW > uws;
+    uws.reserve( npnt );
+    vector < bool > used( groups.m_NumGroups, false );
+    for ( int f = 0; f < nface; f++ )
+    {
+        const WeldFace &wf = faces[ f ];
+        for ( int c = 0; c < 3; c++ )
+        {
+            SetWeldUW( uwfirst, uws, wf.m_N[ c ], wf.m_Tag, wf.m_UW[ c ] );
+        }
+
+        long long int g0 = groups.m_Group[ wf.m_N[ 0 ] ];
+        long long int g1 = groups.m_Group[ wf.m_N[ 1 ] ];
+        long long int g2 = groups.m_Group[ wf.m_N[ 2 ] ];
+        if ( g0 != g1 || g1 != g2 )
+        {
+            used[ g0 ] = true;
+            used[ g1 ] = true;
+            used[ g2 ] = true;
+        }
+    }
+
+    // A point and a node for each group a face uses, at its base point, in the order of the bases.
+    vector < PGNode* > gnod( groups.m_NumGroups, nullptr );
+    for ( int n = 0; n < npnt; n++ )
+    {
+        long long int g = groups.m_Group[ n ];
+        if ( groups.IsBase( n ) && used[ g ] )
+        {
+            gnod[ g ] = AddNode( m_PGMulti->AddPoint( pnts[ n ] ) );
+        }
+    }
+
+    // A group node's uw map is its base point's, then each other point's in turn on the tags the
+    // map has none on yet.
+    for ( int n = 0; n < npnt; n++ )
+    {
+        PGNode *nod = gnod[ groups.m_Group[ n ] ];
+        if ( nod && groups.IsBase( n ) )
+        {
+            AddWeldUW( uwfirst, uws, n, nod );
+        }
+    }
+    for ( int n = 0; n < npnt; n++ )
+    {
+        PGNode *nod = gnod[ groups.m_Group[ n ] ];
+        if ( nod && !groups.IsBase( n ) )
+        {
+            AddWeldUW( uwfirst, uws, n, nod );
+        }
+    }
+
+    // The faces on the group nodes.  A side whose ends are in one group has no edge; a face with
+    // two corners in one group keeps its other two sides, both the one edge between the groups.
+    // An edge runs the way of the side between its two groups that MergeCoincidentNodes keeps: the
+    // side whose later end to be merged is merged first, then whose earlier end is.  An edge's m_ID
+    // is its place in sidelate and sideearly.
+    vector < long long int > sidelate;
+    vector < long long int > sideearly;
+    sidelate.reserve( 3 * nface );
+    sideearly.reserve( 3 * nface );
+    for ( int f = 0; f < nface; f++ )
+    {
+        const WeldFace &wf = faces[ f ];
+        PGNode *nod[3];
+        for ( int c = 0; c < 3; c++ )
+        {
+            nod[ c ] = gnod[ groups.m_Group[ wf.m_N[ c ] ] ];
+        }
+
+        if ( nod[0] == nod[1] && nod[1] == nod[2] )
+        {
+            continue;
+        }
+
+        const TTri *t = wf.m_Tri;
+        PGFace *fp = AddFace();
+        fp->m_Nvec = t->m_Norm;
+        fp->m_iQuad = wf.m_IQuad;
+        fp->m_Tag = wf.m_Tag;
+        fp->m_jref = t->m_jref;
+        fp->m_kref = t->m_kref;
+        fp->m_FanID = t->m_FanID;
+
+        for ( int c = 0; c < 3; c++ )
+        {
+            PGNode *na = nod[ c ];
+            PGNode *nb = nod[ ( c + 1 ) % 3 ];
+            if ( na != nb )
+            {
+                long long int t0 = WeldMergeOrder( groups, wf.m_N[ c ] );
+                long long int t1 = WeldMergeOrder( groups, wf.m_N[ ( c + 1 ) % 3 ] );
+                long long int late = std::max( t0, t1 );
+                long long int early = std::min( t0, t1 );
+
+                PGEdge *e = FindEdge( na, nb );
+                if ( !e )
+                {
+                    e = AddEdge( na, nb );
+                    e->m_ID = ( int )sidelate.size();
+                    sidelate.push_back( late );
+                    sideearly.push_back( early );
+                }
+                else if ( late < sidelate[ e->m_ID ] || ( late == sidelate[ e->m_ID ] && early < sideearly[ e->m_ID ] ) )
+                {
+                    e->m_N0 = na;
+                    e->m_N1 = nb;
+                    sidelate[ e->m_ID ] = late;
+                    sideearly[ e->m_ID ] = early;
+                }
+                e->AddConnectFace( fp );
+                fp->AddEdge( e );
+            }
+        }
+    }
+}
+
 // Copies pgm into this, but re-using all of the basic points at the bottom level.
 void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
 {
