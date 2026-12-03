@@ -665,6 +665,8 @@ public:
 
     bool m_DeleteMeFlag;
     vector< TTri* > m_NonClosedTriVec;
+    // Holds the nodes of every tri in m_NonClosedTriVec, wherever MergeSharedEdges moves them.
+    BndBox m_NonClosedBox;
 
     // Which meshes touch each tri, and which meshes this one was intersected with while recording, so
     // the touches with them are complete.  Kept from Intersect to DeterIntExt.

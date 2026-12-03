@@ -4292,6 +4292,24 @@ void TMesh::BuildEdges()
     }
 }
 
+// The three nodes of tri, added to box.
+static void AddTriNodesToBox( const TTri* tri, BndBox &box )
+{
+    box.Update( tri->m_N0->m_Pnt );
+    box.Update( tri->m_N1->m_Pnt );
+    box.Update( tri->m_N2->m_Pnt );
+}
+
+// Whether a node of tri lies within twice MergeSharedEdges' match distance of box, for tri's mesh of
+// model length len.  A node farther than that from every point of the box matches none of them.
+static bool TriNodeNearBox( const TTri* tri, const BndBox &box, double len )
+{
+    // MergeSharedEdges matches nodes nearer than 1e-9 of the model length, by their squared distance.
+    BndBox near = box;
+    near.Expand( 2.0e-9 * len );
+    return near.CheckPnt( tri->m_N0->m_Pnt ) || near.CheckPnt( tri->m_N1->m_Pnt ) || near.CheckPnt( tri->m_N2->m_Pnt );
+}
+
 void TMesh::CheckIfClosed()
 {
     int t;
@@ -4300,12 +4318,14 @@ void TMesh::CheckIfClosed()
 
     //==== Check If All Tris Have 3 Edges ====//
     m_NonClosedTriVec.clear();
+    m_NonClosedBox.Reset();
     for ( t = 0 ; t < ( int )m_TVec.size() ; t++ )
     {
         if ( !m_TVec[t]->m_E0 || !m_TVec[t]->m_E1 || !m_TVec[t]->m_E2 )
         {
             m_TVec[t]->m_InvalidFlag = true;
             m_NonClosedTriVec.push_back( m_TVec[t] );
+            AddTriNodesToBox( m_TVec[t], m_NonClosedBox );
         }
     }
 }
@@ -4330,11 +4350,22 @@ void TMesh::MergeNonClosed( TMesh* tm )
     {
         TTri* t0 = m_NonClosedTriVec[i];
         match_flag = false;
+
+        // No tri of tm can share an edge with t0 when no node of t0 is near tm's open tris.
+        if ( !TriNodeNearBox( t0, tm->m_NonClosedBox, m_ModelLen ) )
+        {
+            break;
+        }
+
         for ( int j = 0 ; j < ( int )tm->m_NonClosedTriVec.size() ; j++ )
         {
             TTri* t1 = tm->m_NonClosedTriVec[j];
             if ( t0->MergeSharedEdges( t1 ) )
             {
+                AddTriNodesToBox( t0, m_NonClosedBox );
+                AddTriNodesToBox( t1, tm->m_NonClosedBox );
+                AddTriNodesToBox( t0, tm->m_NonClosedBox );
+                AddTriNodesToBox( t1, m_NonClosedBox );
                 match_flag = true;
                 break;
             }
