@@ -3804,33 +3804,32 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
                     continue;    // Skip if no sub surface meshes
                 }
 
-                // Load All surf_mesh_bboxes
+                // Build merge maps
+                tmv[i]->BuildMergeMaps();
+
+                // Swap the tmv[i]'s nodes to be UW instead of xyz
+                tmv[i]->MakeNodePntUW();
+                tmv[i]->LoadBndBox();
+
+                // Intersect TMesh with every sub_surface_mesh, then split once
                 for ( ss = 0 ; ss < ( int )sub_surf_meshes.size() ; ss++ )
                 {
-                    // Build merge maps
-                    tmv[i]->BuildMergeMaps();
-
                     sub_surf_meshes[ss]->LoadBndBox();
-                    // Swap the tmv[i]'s nodes to be UW instead of xyz
-                    tmv[i]->MakeNodePntUW();
-                    tmv[i]->LoadBndBox();
-
-                    // Intersect TMesh with sub_surface_meshes
                     tmv[i]->Intersect( sub_surf_meshes[ss], true );
-
-                    // Split the triangles
-                    tmv[i]->Split();
-
-                    // Make current TMesh XYZ again and reset its octtree
-                    tmv[i]->MakeNodePntXYZ();
-                    tmv[i]->m_TBox.Reset();
-
-                    // Flatten Mesh
-                    TMesh* f_tmesh = new TMesh();
-                    f_tmesh->CopyFlatten( tmv[i] );
-                    delete tmv[i];
-                    tmv[i] = f_tmesh;
                 }
+
+                // Split the triangles
+                tmv[i]->Split();
+
+                // Make current TMesh XYZ again and reset its octtree
+                tmv[i]->MakeNodePntXYZ();
+                tmv[i]->m_TBox.Reset();
+
+                // Flatten Mesh
+                TMesh* f_tmesh = new TMesh();
+                f_tmesh->CopyFlatten( tmv[i] );
+                delete tmv[i];
+                tmv[i] = f_tmesh;
 
                 sub_surf_meshes.clear();
             }
