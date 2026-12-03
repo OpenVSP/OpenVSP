@@ -132,16 +132,22 @@ bool vector_contains_val_approx( const vector< T > & vec, T const & val, T const
 template <class T>
 void vector_remove_val( vector< T > & vec, T const & val )
 {
-    vector< T > new_vector;
-    new_vector.reserve( vec.size() );
+    // The items kept are moved down in place, in order, and the rest cut off the end.  val is
+    // copied first, as it may be one of the items moved.
+    const T v = val;
+    int nkeep = 0;
     for ( int i = 0 ; i < ( int )vec.size() ; i++ )
     {
-        if ( val != vec[i] )
+        if ( v != vec[i] )
         {
-            new_vector.push_back( vec[i] );
+            if ( nkeep != i )
+            {
+                vec[ nkeep ] = vec[i];
+            }
+            nkeep++;
         }
     }
-    vec = new_vector;
+    vec.erase( vec.begin() + nkeep, vec.end() );
 }
 
 //==== Delete All Items From Vector Matching rem_vec ====//
@@ -222,20 +228,7 @@ int vector_find_maximum( const vector < T > & vec )
 template <class T>
 void vector_insert_after( vector< T > & vec, int indx , T const & val )
 {
-    vector< T > new_vector;
-    new_vector.reserve( vec.size() + 1 );
-    int i;
-    for ( i = 0 ; i <= indx ; i++ )
-    {
-        new_vector.push_back( vec[i] );
-    }
-    new_vector.push_back( val );
-    for ( ; i < vec.size() ; i++ )
-    {
-        new_vector.push_back( vec[i] );
-    }
-
-    vec = new_vector;
+    vec.insert( vec.begin() + indx + 1, val );
 }
 
 //==== Find Index of Vector Where Val =====//
