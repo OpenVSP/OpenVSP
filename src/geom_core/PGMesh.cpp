@@ -3026,7 +3026,8 @@ void PGMesh::CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const
     n_many = 0;
     n_dup = 0;
 
-    std::set< std::pair< const PGNode*, const PGNode* > > seen;
+    vector< std::pair< const PGNode*, const PGNode* > > ends;
+    ends.reserve( m_EdgeList.size() );
 
     list< PGEdge* >::const_iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
@@ -3047,7 +3048,14 @@ void PGMesh::CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const
         {
             std::swap( a, b );
         }
-        if ( !seen.insert( std::make_pair( a, b ) ).second )
+        ends.push_back( std::make_pair( a, b ) );
+    }
+
+    // Each edge whose node pair an earlier edge has.
+    std::sort( ends.begin(), ends.end() );
+    for ( size_t i = 1; i < ends.size(); i++ )
+    {
+        if ( ends[i] == ends[i - 1] )
         {
             n_dup++;
         }
