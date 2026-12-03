@@ -1703,7 +1703,7 @@ void MeshGeom::CreatePtCloudGeom()
 
 // flatten takes this mesh's meshes as FlattenTMeshVec would leave them.
 string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_ref, bool FindBodyWakes, bool mergeDegenTriRegionsFlag, bool
-                                     cleanIntersectionsFlag, double lenRatio, bool flatten )
+                                     cleanIntersectionsFlag, double lenRatio, bool flatten, bool release )
 {
     GeomType type = GeomType( NGON_GEOM_TYPE, "NGON", true );
     string id = m_Vehicle->AddGeom( type );
@@ -1724,7 +1724,7 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
         PGMesh *pgm = new_geom->m_PGMulti.GetActiveMesh();
 
         // The NGon mesh sits at the model origin, so its points are placed by this mesh's XForm.
-        pgm->BuildMergedFromTMeshVec( m_TMeshVec, m_TagTable, XFormMat, flatten, DecideModelLen() );
+        pgm->BuildMergedFromTMeshVec( m_TMeshVec, m_TagTable, XFormMat, flatten, DecideModelLen(), release );
         // pgm->MergeDuplicateEdges();
 
         pgm->PolygonizeMesh();

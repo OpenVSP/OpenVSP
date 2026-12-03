@@ -537,7 +537,7 @@ public:
 
     void BuildFromTMesh( const TMesh* tmi, const MeshTagTable &table );
     void BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table );
-    void BuildMergedFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table, const Matrix4d &XFormMat, bool flatten, double len );
+    void BuildMergedFromTMeshVec( vector< TMesh* > &tmv, const MeshTagTable &table, const Matrix4d &XFormMat, bool flatten, double len, bool release );
     void BuildFromPGMesh( const PGMesh* pgm );
 
 protected:

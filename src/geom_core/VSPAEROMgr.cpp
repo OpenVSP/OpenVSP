@@ -1449,14 +1449,15 @@ string VSPAEROMgrSingleton::ComputeGeometry()
         veh->ClearActiveGeom();
 
         // Made from the meshes as CompGeomAndFlatten would flatten them, so the MeshGeom, deleted
-        // once the NGon mesh is made, is neither flattened nor updated.
+        // once the NGon mesh is made, is neither flattened nor updated.  Its meshes go as soon as the
+        // NGon mesh has what it needs from them.
         m_LastPanelMeshGeomId = mesh_geom->CreateNGonMeshGeom( m_CullFracFlag(), m_CullFrac(),
                                                                m_NRef(),
                                                                m_FindBodyWakesFlag(),
                                                                m_MergeDegenTriRegionsFlag(),
                                                                m_CleanIntersectionsFlag(),
                                                                m_CleanIntersectionsLenRatio(),
-                                                               true );
+                                                               true, true );
 
         NGonMeshGeom* ngon_mesh_geom = ( NGonMeshGeom * ) veh->FindGeom( m_LastPanelMeshGeomId );
 

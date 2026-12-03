@@ -5772,15 +5772,18 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable 
     }
 }
 
-// The triangle a face is made from: its nodes' numbers, the uw at each, its tag and iQuad, and
-// the tri.
+// The triangle a face is made from: its nodes' numbers, the uw at each, and what the face takes
+// from it, so the tri can go before the face is made.
 struct WeldFace
 {
     int m_N[3];
     vec2d m_UW[3];
     int m_Tag;
     int m_IQuad;
-    const TTri* m_Tri;
+    vec3d m_Norm;
+    int m_jref;
+    int m_kref;
+    int m_FanID;
 };
 
 // A face from tri t, its corners numbered from n0 on.
@@ -5795,7 +5798,10 @@ static WeldFace MakeWeldFace( PGMulti* pgmulti, const TTri* t, int iquad, int n0
     wf.m_UW[2] = t->m_N2->m_UWPnt.as_vec2d_xy();
     wf.m_Tag = pgmulti->m_TagTable.GetTag( t->m_Tags );
     wf.m_IQuad = iquad;
-    wf.m_Tri = t;
+    wf.m_Norm = t->m_Norm;
+    wf.m_jref = t->m_jref;
+    wf.m_kref = t->m_kref;
+    wf.m_FanID = t->m_FanID;
     return wf;
 }
 
@@ -5865,8 +5871,9 @@ static long long int WeldMergeOrder( const CoincidentPntGroups &groups, int n )
 // As BuildFromTMeshVec, placing the points by XFormMat, then MergeCoincidentNodes.  The coincident
 // points are grouped first, and each group is made one point and one node, which the faces share.
 // This mesh and its multi must be empty.  flatten takes the meshes as FlattenTMeshVec would leave
-// them.  len is the model length the merge tolerance is relative to.
-void PGMesh::BuildMergedFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table, const Matrix4d &XFormMat, bool flatten, double len )
+// them.  len is the model length the merge tolerance is relative to.  release deletes the meshes, and
+// empties tmv, once the faces have what they need from them.
+void PGMesh::BuildMergedFromTMeshVec( vector< TMesh* > &tmv, const MeshTagTable &table, const Matrix4d &XFormMat, bool flatten, double len, bool release )
 {
     // The tags the mesh was made with.
     m_PGMulti->SetTagTable( table, tmv );
@@ -5931,6 +5938,11 @@ void PGMesh::BuildMergedFromTMeshVec( const vector< TMesh* > &tmv, const MeshTag
                 }
             }
         }
+    }
+
+    if ( release )
+    {
+        DeleteTMeshVec( tmv );
     }
 
     int npnt = ( int )pnts.size();
@@ -6021,14 +6033,13 @@ void PGMesh::BuildMergedFromTMeshVec( const vector< TMesh* > &tmv, const MeshTag
             continue;
         }
 
-        const TTri *t = wf.m_Tri;
         PGFace *fp = AddFace();
-        fp->m_Nvec = t->m_Norm;
+        fp->m_Nvec = wf.m_Norm;
         fp->m_iQuad = wf.m_IQuad;
         fp->m_Tag = wf.m_Tag;
-        fp->m_jref = t->m_jref;
-        fp->m_kref = t->m_kref;
-        fp->m_FanID = t->m_FanID;
+        fp->m_jref = wf.m_jref;
+        fp->m_kref = wf.m_kref;
+        fp->m_FanID = wf.m_FanID;
 
         for ( int c = 0; c < 3; c++ )
         {
