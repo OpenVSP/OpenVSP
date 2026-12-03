@@ -4347,7 +4347,8 @@ void TMesh::MergeNonClosed( TMesh* tm )
 
     if ( match_flag )
     {
-        MergeTMeshes( tm );
+        // The recheck merges the copies' coincident nodes, so tm's shared nodes are copied once.
+        MergeTMeshes( tm, true );
 
         CheckIfClosed();                // Recheck For NonClosed Tris
 
@@ -4365,9 +4366,73 @@ void TMesh::AddTriCopies( const TMesh* tm )
     }
 }
 
-void TMesh::MergeTMeshes( const TMesh* tm )
+// The copy of nd in copies, made on first use and added to nvec, when nd is one of nodes;
+// otherwise a copy of its own, as AddTriCopies makes.  nodes are numbered by place meanwhile and
+// their own numbers held in saved_id.
+static TNode* SharedNodeCopy( TNode* nd, const vector < TNode* > &nodes, const vector < int > &saved_id,
+                              vector < TNode* > &copies, vector < TNode* > &nvec )
 {
-    AddTriCopies( tm );
+    int id = nd->m_ID;
+    if ( id >= 0 && id < ( int )nodes.size() && nodes[ id ] == nd )
+    {
+        if ( !copies[ id ] )
+        {
+            copies[ id ] = new TNode();
+            copies[ id ]->CopyFrom( nd );
+            copies[ id ]->m_ID = saved_id[ id ];
+            nvec.push_back( copies[ id ] );
+        }
+        return copies[ id ];
+    }
+    TNode* c = new TNode();
+    c->CopyFrom( nd );
+    nvec.push_back( c );
+    return c;
+}
+
+void TMesh::AddTriCopiesSharingNodes( const TMesh* tm )
+{
+    int nnode = ( int )tm->m_NVec.size();
+    vector < int > saved_id( nnode );
+    for ( int n = 0 ; n < nnode ; n++ )
+    {
+        saved_id[n] = tm->m_NVec[n]->m_ID;
+    }
+    // Numbered after all are saved, so a node listed twice keeps its own number.
+    for ( int n = 0 ; n < nnode ; n++ )
+    {
+        tm->m_NVec[n]->m_ID = n;
+    }
+
+    vector < TNode* > copies( nnode, nullptr );
+    for ( int t = 0 ; t < ( int )tm->m_TVec.size() ; t++ )
+    {
+        TTri* tri = tm->m_TVec[t];
+        TTri* new_tri = new TTri( this );
+        new_tri->m_N0 = SharedNodeCopy( tri->m_N0, tm->m_NVec, saved_id, copies, m_NVec );
+        new_tri->m_N1 = SharedNodeCopy( tri->m_N1, tm->m_NVec, saved_id, copies, m_NVec );
+        new_tri->m_N2 = SharedNodeCopy( tri->m_N2, tm->m_NVec, saved_id, copies, m_NVec );
+        new_tri->CopyDataFrom( tri );
+        m_TVec.push_back( new_tri );
+        m_TVec.back()->m_InvalidFlag = false;
+    }
+
+    for ( int n = 0 ; n < nnode ; n++ )
+    {
+        tm->m_NVec[n]->m_ID = saved_id[n];
+    }
+}
+
+void TMesh::MergeTMeshes( const TMesh* tm, bool sharenodes )
+{
+    if ( sharenodes )
+    {
+        AddTriCopiesSharingNodes( tm );
+    }
+    else
+    {
+        AddTriCopies( tm );
+    }
 
     for ( int i = 0 ; i < ( int )m_NonClosedTriVec.size() ; i++ )
     {

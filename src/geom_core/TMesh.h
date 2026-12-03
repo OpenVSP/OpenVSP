@@ -588,7 +588,9 @@ public:
 
     virtual void MergeNonClosed( TMesh* tm );
     virtual void AddTriCopies( const TMesh* tm );
-    virtual void MergeTMeshes( const TMesh* tm );
+    // As AddTriCopies, the copied tris sharing one copy of each node tm's tris share.
+    virtual void AddTriCopiesSharingNodes( const TMesh* tm );
+    virtual void MergeTMeshes( const TMesh* tm, bool sharenodes = false );
     virtual void BuildEdges();
     virtual void CheckIfClosed();
     virtual void BuildMergeMaps();
