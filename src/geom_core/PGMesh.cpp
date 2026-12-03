@@ -6500,8 +6500,9 @@ vector< int > PGMulti::GetTagVec( const int &tin ) const
     return ret;
 }
 
-// A copy of table, numbering every tag combination tmv's triangles carry.  A table that does
-// not hold them all -- an empty one, for a mesh that was never tagged -- has them added.
+// A copy of table, numbering every tag combination the kept triangles of tmv carry.  A table
+// that does not hold them all -- an empty one, for a mesh that was never tagged -- has them added.
+// Ignored triangles make no faces, so their combinations are left out.
 void PGMulti::SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tmv )
 {
     m_TagTable = table;
@@ -6514,13 +6515,13 @@ void PGMulti::SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tm
             const TTri *tj = tmv[i]->m_TVec[j];
             for ( int s = 0; s < ( int ) tj->m_SplitVec.size(); s++ )
             {
-                if ( m_TagTable.GetTag( tj->m_SplitVec[s]->m_Tags ) == -1 )
+                if ( !tj->m_SplitVec[s]->m_IgnoreTriFlag && m_TagTable.GetTag( tj->m_SplitVec[s]->m_Tags ) == -1 )
                 {
                     m_TagTable.AddCombo( tj->m_SplitVec[s]->m_Tags );
                     covered = false;
                 }
             }
-            if ( m_TagTable.GetTag( tj->m_Tags ) == -1 )
+            if ( tj->m_SplitVec.empty() && !tj->m_IgnoreTriFlag && m_TagTable.GetTag( tj->m_Tags ) == -1 )
             {
                 m_TagTable.AddCombo( tj->m_Tags );
                 covered = false;

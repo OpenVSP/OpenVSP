@@ -1435,12 +1435,12 @@ string VSPAEROMgrSingleton::ComputeGeometry()
     bool intSubsFlag = !sub_vec.empty();
     // Generate *.vspgeom geometry file for analysis
     // Compute intersected and trimmed geometry
-    string mesh_geom_id = veh->CompGeomAndFlatten( set, halfFlag, intSubsFlag, degenset, false /*hideset*/, true /*suppressdisks*/, m_UseMode(), m_ModeID, m_NRef(), sub_vec, m_SingleGeomID );
+    string mesh_geom_id = veh->CompGeom( set, degenset, halfFlag, intSubsFlag, false /*hideset*/, true /*suppressdisks*/, m_UseMode(), m_ModeID, m_NRef(), sub_vec, m_SingleGeomID );
 
     veh->setExportCompGeomTxtFile( compgeom_txt );
     veh->setExportCompGeomCsvFile( compgeom_csv );
 
-    MeshGeom* mesh_geom = ( MeshGeom * ) veh->FindGeom( mesh_geom_id );
+    MeshGeom* mesh_geom = dynamic_cast < MeshGeom* > ( veh->FindGeom( mesh_geom_id ) );
 
     if ( mesh_geom )
     {
@@ -1448,12 +1448,15 @@ string VSPAEROMgrSingleton::ComputeGeometry()
         // mesh deleted below, and is not moved and updated again when that mesh goes.
         veh->ClearActiveGeom();
 
+        // Made from the meshes as CompGeomAndFlatten would flatten them, so the MeshGeom, deleted
+        // once the NGon mesh is made, is neither flattened nor updated.
         m_LastPanelMeshGeomId = mesh_geom->CreateNGonMeshGeom( m_CullFracFlag(), m_CullFrac(),
                                                                m_NRef(),
                                                                m_FindBodyWakesFlag(),
                                                                m_MergeDegenTriRegionsFlag(),
                                                                m_CleanIntersectionsFlag(),
-                                                               m_CleanIntersectionsLenRatio() );
+                                                               m_CleanIntersectionsLenRatio(),
+                                                               true );
 
         NGonMeshGeom* ngon_mesh_geom = ( NGonMeshGeom * ) veh->FindGeom( m_LastPanelMeshGeomId );
 
@@ -1482,6 +1485,13 @@ string VSPAEROMgrSingleton::ComputeGeometry()
 
             ngon_mesh_geom->SetSetFlag( vsp::SET_SHOWN, true );
             ngon_mesh_geom->SetSetFlag( vsp::SET_NOT_SHOWN, false );
+        }
+        else
+        {
+            // The MeshGeom stays, flattened and updated as CompGeomAndFlatten leaves it.
+            FlattenTMeshVec( mesh_geom->m_TMeshVec );
+            mesh_geom->m_SurfDirty = true;
+            mesh_geom->Update();
         }
     }
 
