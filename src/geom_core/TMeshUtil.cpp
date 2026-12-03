@@ -2833,9 +2833,10 @@ void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &di
 
 // As above, testing only the meshes in cand (ascending), which must hold every thick mesh other than
 // the tri's own whose zone can contain the tri.  A point outside a mesh's zone is outside the mesh: a
-// ray from it can cross the mesh an odd number of times only where the mesh is not closed.
+// ray from it can cross the mesh an odd number of times only where the mesh is not closed.  offFaces
+// says the tri is on no face of any mesh in cand, as OnCoincidentFace found, so only rays are cast.
 void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &dir, int own, const vector< TMeshFaceZone > & zones,
-                     const vector < int > & cand )
+                     const vector < int > & cand, bool offFaces )
 {
     vec3d orig = ( tri->m_N0->m_Pnt + tri->m_N1->m_Pnt + tri->m_N2->m_Pnt ) / 3.0;
     tri->m_IgnoreTriFlag = false;
@@ -2854,7 +2855,7 @@ void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &di
              orig.z() >= zone.m_Lo.z() && orig.z() <= zone.m_Hi.z() )
         {
             bool inside = false;
-            if ( !CoincidentInside( tri, orig, meshVec, own, m, zone, inside ) )
+            if ( offFaces || !CoincidentInside( tri, orig, meshVec, own, m, zone, inside ) )
             {
                 vector<double > tParmVec;
                 vector <TTri*> triVec;

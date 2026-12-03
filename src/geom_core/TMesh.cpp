@@ -5193,7 +5193,7 @@ void TMesh::IgnoreNone()
 // Which meshes a piece of the tri m_TVec[ parent ] is inside.  The first piece decided casts rays at
 // every candidate; the others take its answer for each mesh known not to touch the tri, and cast rays
 // only at the rest.  Every piece of a tri with a piece on another mesh's face casts at every candidate,
-// as that mesh need not touch the tri.
+// as that mesh need not touch the tri.  A piece given here is on no other mesh's face.
 void TMesh::DeterIntExtPiece( TTri* piece, int parent, const vector< TMesh* >& meshVec, const vec3d &dir, int own,
                               const vector< TMeshFaceZone > & zones, const vector < int > & cand,
                               const vector < bool > & known, const vector < bool > & coinc_parent,
@@ -5201,14 +5201,14 @@ void TMesh::DeterIntExtPiece( TTri* piece, int parent, const vector< TMesh* >& m
 {
     if ( coinc_parent[ parent ] )
     {
-        DeterIntExtTri( piece, meshVec, dir, own, zones, cand );
+        DeterIntExtTri( piece, meshVec, dir, own, zones, cand, true );
         return;
     }
 
     TTri* ref = decided[ parent ];
     if ( !ref )
     {
-        DeterIntExtTri( piece, meshVec, dir, own, zones, cand );
+        DeterIntExtTri( piece, meshVec, dir, own, zones, cand, true );
         decided[ parent ] = piece;
         return;
     }
@@ -5230,7 +5230,7 @@ void TMesh::DeterIntExtPiece( TTri* piece, int parent, const vector< TMesh* >& m
         }
     }
 
-    DeterIntExtTri( piece, meshVec, dir, own, zones, cast );
+    DeterIntExtTri( piece, meshVec, dir, own, zones, cast, true );
 
     // The rest as the first piece has them, then the mesh the piece takes its mass properties from.
     int prior = -1;
@@ -5356,7 +5356,7 @@ void TMesh::DeterIntExt( const vector< TMesh* >& meshVec, const vec3d &dir )
             int i = ( int )( ( ( long long )j * n ) / k );
             is_sample[i] = true;
             TTri* tri = leaves[ reg[i] ];
-            DeterIntExtTri( tri, meshVec, dir, own, zones, cand );
+            DeterIntExtTri( tri, meshVec, dir, own, zones, cand, true );
             if ( !first )
             {
                 first = tri;
