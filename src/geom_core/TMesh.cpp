@@ -2251,6 +2251,24 @@ void TBndBox::Reset()
 //==== Create Oct Tree of Overlapping BndBoxes ====//
 void TBndBox::SplitBox()
 {
+    if ( m_TriVec.size() > 32 )
+    {
+        vector < TBoxTri > data( m_TriVec.size() );
+        for ( size_t i = 0 ; i < m_TriVec.size() ; i++ )
+        {
+            TTri* t = m_TriVec[i];
+            data[i].m_P0 = t->m_N0->m_Pnt;
+            data[i].m_Box.Update( t->m_N0->m_Pnt );
+            data[i].m_Box.Update( t->m_N1->m_Pnt );
+            data[i].m_Box.Update( t->m_N2->m_Pnt );
+        }
+        SplitBox( data );
+    }
+}
+
+// Each child's box is the union of its tris' boxes, the same as the box of their corners.
+void TBndBox::SplitBox( vector < TBoxTri > & data )
+{
     int i;
     if ( m_TriVec.size() > 32 )
     {
@@ -2264,28 +2282,32 @@ void TBndBox::SplitBox()
             m_SBoxVec[i] = new TBndBox();
         }
 
+        vector < TBoxTri > subdata[8];
         for ( i = 0 ; i < ( int )m_TriVec.size() ; i++ )
         {
             int cnt = 0;
-            if ( m_TriVec[i]->m_N0->m_Pnt.x() > hx )
+            if ( data[i].m_P0.x() > hx )
             {
                 cnt += 1;
             }
-            if ( m_TriVec[i]->m_N0->m_Pnt.y() > hy )
+            if ( data[i].m_P0.y() > hy )
             {
                 cnt += 2;
             }
-            if ( m_TriVec[i]->m_N0->m_Pnt.z() > hz )
+            if ( data[i].m_P0.z() > hz )
             {
                 cnt += 4;
             }
-            m_SBoxVec[cnt]->AddTri( m_TriVec[i] );
+            m_SBoxVec[cnt]->m_TriVec.push_back( m_TriVec[i] );
+            m_SBoxVec[cnt]->m_Box.Update( data[i].m_Box );
+            subdata[cnt].push_back( data[i] );
         }
 
         // The children hold the triangles now, and every search goes to them once they
         // exist, so this box's own list is never read again.
         size_t ntri = m_TriVec.size();
         vector< TTri* >().swap( m_TriVec );
+        vector < TBoxTri >().swap( data );
 
         int contSplitFlag = 1;
 
@@ -2301,7 +2323,7 @@ void TBndBox::SplitBox()
         {
             for ( i = 0 ; i < 8 ; i++ )
             {
-                m_SBoxVec[i]->SplitBox();
+                m_SBoxVec[i]->SplitBox( subdata[i] );
             }
         }
     }

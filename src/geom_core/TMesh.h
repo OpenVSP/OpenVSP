@@ -424,6 +424,13 @@ private:
 
 };
 
+// A tri's first corner and its box, read once for the splitting of an octree.
+struct TBoxTri
+{
+    vec3d m_P0;
+    BndBox m_Box;
+};
+
 class TBndBox
 {
 public:
@@ -433,6 +440,8 @@ public:
     virtual void Reset();
 
     void SplitBox();
+    // As SplitBox, with data holding each of m_TriVec's tris in order.
+    void SplitBox( vector < TBoxTri > & data );
     void AddTri( TTri* t );
     virtual void Intersect( TBndBox* iBox, double tol, bool UWFlag = false, bool checkSharedEdges = false );
     virtual void RayCast( const vec3d & orig, const vec3d & dir, double len, vector<double> & tParmVec, vector <TTri*> & triVec ) const;
