@@ -26,6 +26,7 @@ ADD_LIBRARY(util
 BndBox.cpp
 CADutil.cpp
 Cluster.cpp
+CoincidentPnts.cpp
 DrawObj.cpp
 DXFUtil.cpp
 FastFormat.cpp
@@ -52,6 +53,7 @@ BitMask.h
 BndBox.h
 CADutil.h
 Cluster.h
+CoincidentPnts.h
 Combination.h
 DrawObj.h
 DXFUtil.h

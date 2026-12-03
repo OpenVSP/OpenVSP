@@ -48,6 +48,7 @@
 
 #include "Geom.h"
 #include "PntNodeMerge.h"
+#include "CoincidentPnts.h"
 
 #include "triangle.h"
 #include "triangle_api.h"
@@ -7294,15 +7295,15 @@ void TMesh::MatchNodes()
         return;
     }
 
-    PntNodeCloud pnCloud;
-    pnCloud.ReserveMorePntNodes( nnode );
+    vector < vec3d > pnts( nnode );
     for ( int n = 0 ; n < nnode ; n++ )
     {
-        pnCloud.AddPntNode( m_NVec[n]->m_Pnt );
+        pnts[n] = m_NVec[n]->m_Pnt;
     }
-    // Squared distance.
     double tol = 1.0e-9 * m_ModelLen;
-    IndexPntNodes( pnCloud, tol * tol );
+    // Cells sixteen tolerances wide: the nodes lie much farther apart, so few searches cross a wall.
+    CoincidentPntGroups groups;
+    GroupCoincidentPnts( pnts, tol, 16.0 * tol, groups );
 
     // Each node's master, found through its index, held in m_ID meanwhile.
     vector < int > saved_id( nnode );
@@ -7314,14 +7315,7 @@ void TMesh::MatchNodes()
     vector < TNode* > master( nnode );
     for ( int n = 0 ; n < nnode ; n++ )
     {
-        if ( pnCloud.UsedNode( n ) )
-        {
-            master[n] = m_NVec[n];
-        }
-        else
-        {
-            master[n] = m_NVec[ pnCloud.GetNodeBaseIndex( n ) ];
-        }
+        master[n] = m_NVec[ groups.m_Base[n] ];
     }
 
     vector< TTri* > tempTVec;

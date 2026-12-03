@@ -22,6 +22,7 @@
 #include "SubSurfaceMgr.h"
 #include "FileUtil.h"
 #include "PntNodeMerge.h"
+#include "CoincidentPnts.h"
 #include "FastFormat.h"
 
 #include "triangle.h"
@@ -2815,13 +2816,13 @@ int PGMesh::MergeCoincidentNodes( double len )
         allPntVec[ i ] = n->m_Pt->m_Pnt;
     }
 
-    PntNodeCloud pnCloud;
-    pnCloud.AddPntNodes( allPntVec );
+    CoincidentPntGroups groups;
 
     // Nodes closer than this fraction of the model size are one node.
     double tol = 5.5e-7 * len;
 
-    IndexPntNodes( pnCloud, tol * tol );
+    // Cells sixteen tolerances wide: the nodes lie much farther apart, so few searches cross a wall.
+    GroupCoincidentPnts( allPntVec, tol, 16.0 * tol, groups );
 
     int nmerge = 0;
 
@@ -2829,9 +2830,9 @@ int PGMesh::MergeCoincidentNodes( double len )
 
     for ( int islave = 0 ; islave < ( int )nVec.size() ; islave++ )
     {
-        if ( !(pnCloud.UsedNode( islave )) ) // This point is a NanoFlann slave.
+        if ( !groups.IsBase( islave ) )
         {
-            int imaster = pnCloud.GetNodeBaseIndex( islave );
+            int imaster = groups.m_Base[ islave ];
             masflag[imaster] = true;
             // printf( "Merge %d master: %d slave: %d\n", nmerge, imaster, islave );
             //vec3d p = nVec[imaster]->m_Pnt;
