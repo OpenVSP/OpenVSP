@@ -68,13 +68,22 @@ int LowBitExponent( double x, int &e2 )
 {
     double f = std::frexp( std::fabs( x ), &e2 );
     unsigned long long m = ( unsigned long long )std::ldexp( f, 53 );
-    int tz = 0;
-    while ( !( m & 1ULL ) )
-    {
-        m >>= 1;
-        tz++;
-    }
+    // The lowest set bit of m, a power of two that a double holds exactly, gives the count of
+    // trailing zeros as its exponent.
+    int tz = std::ilogb( ( double )( m & ( ~m + 1ULL ) ) );
     return e2 - 53 + tz;
+}
+
+// 10^n, from a table for the counts of digits FastFormat is asked for.
+double Pow10( int n )
+{
+    static const double table[] = { 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14,
+                                    1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 };
+    if ( n >= 0 && n <= 22 )
+    {
+        return table[ n ];
+    }
+    return std::pow( 10.0, n );
 }
 
 // Whether x rounded to nsig significant digits may sit on a tie.
@@ -105,7 +114,7 @@ bool MaybeTieSig( double x, int nsig )
             return false;
         }
     }
-    else if ( std::fabs( x ) < std::pow( 10.0, nsig ) )
+    else if ( std::fabs( x ) < Pow10( nsig ) )
     {
         // An integer of nsig digits or fewer is written exactly.
         return false;
