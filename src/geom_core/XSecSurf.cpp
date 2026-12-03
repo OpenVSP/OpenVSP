@@ -72,8 +72,11 @@ const XSec* XSecSurf::FindConstXSec( const string &id ) const
 //==== Find XSec Given Index ====//
 XSec* XSecSurf::FindXSec( int index ) const
 {
-    string id = GetXSecID( index );
-    return FindXSec( id );
+    if ( index >= 0 && index < ( int )m_XSecPtrVec.size() )
+    {
+        return m_XSecPtrVec[index];
+    }
+    return nullptr;
 }
 
 const XSec* XSecSurf::FindConstXSec( int index ) const
@@ -282,15 +285,15 @@ string XSecSurf::InsertXSec( int type, int index )
 
     if ( xs )               // Valid XSec?
     {
-        m_XSecPtrVec.push_back( xs );
-
         id = xs->GetID();
         if ( index < ( int )m_XSecIDVec.size() )
         {
+            m_XSecPtrVec.insert( m_XSecPtrVec.begin() + index + 1, xs );
             m_XSecIDVec.insert( m_XSecIDVec.begin() + index + 1, xs->GetID() );
         }
         else
         {
+            m_XSecPtrVec.push_back( xs );
             m_XSecIDVec.push_back( xs->GetID() );
         }
     }
@@ -629,7 +632,8 @@ void XSecSurf::ChangeXSecShape( int index, int type )
 
     if ( nxs )
     {
-        m_XSecPtrVec.push_back( nxs );
+        // In order, after the old XSec, so it takes the old one's place when that is removed.
+        m_XSecPtrVec.insert( m_XSecPtrVec.begin() + index + 1, nxs );
 
         // Store XSec name before copy.
         string nxs_name =  ( ( ParmContainer* ) nxs->GetXSecCurve() )->GetName();
