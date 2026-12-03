@@ -4497,7 +4497,7 @@ void TMesh::Split()
 
 void TMesh::MakeFromPGMesh( PGMesh *m )
 {
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m->m_FaceList.begin() ; f != m->m_FaceList.end(); ++f )
     {
         vector < PGNode* > nodVec;

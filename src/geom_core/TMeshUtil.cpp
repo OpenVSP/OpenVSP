@@ -3296,7 +3296,7 @@ TMesh* MakeCutter( TMesh *tm, const vec3d &norm )
 
     // Build vector of boundary edges.
     vector < PGEdge* > boundary_edges;
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = pgm->m_EdgeList.begin(); e != pgm->m_EdgeList.end(); ++e )
     {
         if ( ( *e )->m_FaceVec.size() < 2 )
@@ -3313,7 +3313,7 @@ TMesh* MakeCutter( TMesh *tm, const vec3d &norm )
     tm_cutter->m_NVec.resize( numnode * 2 );
 
     int inode = 0;
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = pgm->m_NodeList.begin() ; n != pgm->m_NodeList.end(); ++n )
     {
         ( *n )->m_Pt->m_ID = inode;
@@ -3331,7 +3331,7 @@ TMesh* MakeCutter( TMesh *tm, const vec3d &norm )
         inode++;
     }
 
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         vector < PGNode* > nodVec;

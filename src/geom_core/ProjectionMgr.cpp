@@ -1330,7 +1330,7 @@ void ProjectionMgrSingleton::PGMeshToPathsVec( PGMesh *pgm, vector < Clipper2Lib
     cenvec.resize( nface );
 
     unsigned int iface = 0;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         cenvec[iface] = ( *f )->ComputeCenter();

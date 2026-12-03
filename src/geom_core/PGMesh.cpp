@@ -2240,7 +2240,7 @@ PGMesh::~PGMesh()
 
 void PGMesh::Clear()
 {
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         delete ( *f );
@@ -2248,7 +2248,7 @@ void PGMesh::Clear()
 
     m_FaceList.clear();
 
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         delete ( *e );
@@ -2256,7 +2256,7 @@ void PGMesh::Clear()
 
     m_EdgeList.clear();
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         // Points are owned by PGMulti and shared with other meshes -- they must
@@ -2300,7 +2300,7 @@ void PGMesh::CleanUnused()
 {
     // Each removal erases only the element removed, so the list is walked as it is, stepping
     // past an element before it is removed.
-    list< PGFace* >::iterator f = m_FaceList.begin();
+    PGFaceList::iterator f = m_FaceList.begin();
     while ( f != m_FaceList.end() )
     {
         PGFace *fc = *f;
@@ -2311,7 +2311,7 @@ void PGMesh::CleanUnused()
         }
     }
 
-    list< PGEdge* >::iterator e = m_EdgeList.begin();
+    PGEdgeList::iterator e = m_EdgeList.begin();
     while ( e != m_EdgeList.end() )
     {
         PGEdge *ec = *e;
@@ -2322,7 +2322,7 @@ void PGMesh::CleanUnused()
         }
     }
 
-    list< PGNode* >::iterator n = m_NodeList.begin();
+    PGNodeList::iterator n = m_NodeList.begin();
     while ( n != m_NodeList.end() )
     {
         PGNode *nc = *n;
@@ -3030,7 +3030,7 @@ void PGMesh::CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const
     vector< std::pair< const PGNode*, const PGNode* > > ends;
     ends.reserve( m_EdgeList.size() );
 
-    list< PGEdge* >::const_iterator e;
+    PGEdgeList::const_iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         int nface = ( *e )->m_FaceVec.size();
@@ -3065,7 +3065,7 @@ void PGMesh::CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const
 
 bool PGMesh::Check()
 {
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         if ( !( *f )->Check() )
@@ -3074,7 +3074,7 @@ bool PGMesh::Check()
         }
     }
 
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         if ( !( *e )->Check() )
@@ -3083,7 +3083,7 @@ bool PGMesh::Check()
         }
     }
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         if ( !( *n )->Check() )
@@ -3232,7 +3232,7 @@ void PGMesh::FindAllDoubleBackNodes( double tol )
 
     int i, j;
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         if ( ( *n )->DoubleBackNode( i, j, tol ) )
@@ -3263,7 +3263,7 @@ void PGMesh::SealDoubleBackNodes( double tol )
 
 void PGMesh::ResetEdgeLoopFlags()
 {
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         ( *e )->m_InLoopFlag = false;
@@ -3273,7 +3273,7 @@ void PGMesh::ResetEdgeLoopFlags()
 
 void PGMesh::IdentifyParents()
 {
-    for ( list< PGFace* >::iterator fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
+    for ( PGFaceList::iterator fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
     {
         for ( int i = 0; i < (*fit)->m_ChildVec.size(); i++ )
         {
@@ -3284,7 +3284,7 @@ void PGMesh::IdentifyParents()
 
 void PGMesh::AlwaysShadow( vector < PGFace* > &shadow, const vector < vec3d > &vvec )
 {
-    for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         bool allshadow = true;
         for ( int iv = 0; iv < vvec.size(); iv++ )
@@ -3304,7 +3304,7 @@ void PGMesh::AlwaysShadow( vector < PGFace* > &shadow, const vector < vec3d > &v
 
 void PGMesh::IdentifyShadow( vector < PGFace* > &shadow, const vec3d &v )
 {
-    for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         if ( dot( ( *f )->m_Nvec, v ) > 0 )
         {
@@ -3315,7 +3315,7 @@ void PGMesh::IdentifyShadow( vector < PGFace* > &shadow, const vec3d &v )
 
 void PGMesh::IdentifyForeAft( vector < PGFace* > &fore, vector < PGFace* > &aft, const vec3d &v )
 {
-    for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         if ( dot( ( *f )->m_Nvec, v ) > 0 )
         {
@@ -3357,7 +3357,7 @@ void PGMesh::ExtendSilhouette( vector < PGEdge * > & silouette, PGEdge *e, const
 
 void PGMesh::IdentifySilhouettes( vector < vector < PGEdge * > > &silhouetteLoopVec, const vec3d &v )
 {
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
 
@@ -3417,7 +3417,7 @@ void PGMesh::ExtendIntersection( vector < PGEdge * > & intersection, PGEdge *e, 
 
 void PGMesh::IdentifyIntersections( vector < vector < PGEdge * > > &intersectionVec )
 {
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
 
@@ -3496,7 +3496,7 @@ void PGMesh::IdentifyWingWakes()
     m_WingWakeVec.clear();
     m_WingWakePartVec.clear();
 
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         int part = -1;
@@ -3574,7 +3574,7 @@ void PGMesh::IdentifyBodyWakes( )
     m_BodyWakeVec.clear();
     m_BodyWakePartVec.clear();
 
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         int part = -1;
@@ -3607,7 +3607,7 @@ void PGMesh::IdentifyBodyNodeWakes( )
     m_BodyNodeWakeVec.clear();
     m_BodyNodeWakePartVec.clear();
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin(); n != m_NodeList.end(); ++n )
     {
         int part = -1;
@@ -4231,7 +4231,7 @@ void PGMesh::CleanIntersections( double lenratio )
     // Junctions are found once, before any collapse.  Part way through, a collapsed edge
     // can leave a degenerate face that hides an intersection edge from the count.
     set < PGNode * > junctions;
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin(); n != m_NodeList.end(); ++n )
     {
         int cnt = ( *n )->IntersectionEdgeCount();
@@ -4262,7 +4262,7 @@ void PGMesh::MakeManifoldRegions()
     m_Regions.clear();
 
     // Initialize faces as members of no region.
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->m_Region = -1;
@@ -4288,7 +4288,7 @@ void PGMesh::MakeTriangleRegions()
     // One region per fan block and tag.  Faces outside every fan are in no region.
     map < pair < int, int >, int > fanregion;
 
-    list< PGFace* >::iterator fit;
+    PGFaceList::iterator fit;
     for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
     {
         PGFace *f = *fit;
@@ -4331,7 +4331,7 @@ void PGMesh::MakeRegions()
     m_Regions.clear();
 
     // Initialize faces as members of no region.
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->m_Region = -1;
@@ -4357,7 +4357,7 @@ void PGMesh::PrintRegions()
     for ( int i = 0; i < nreg; i++ )
     {
         printf( "Region %d\n", i );
-        list< PGFace* >::iterator fit;
+        PGFaceList::iterator fit;
         for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
         {
             if ( ( *fit )->m_Region == i )
@@ -4380,7 +4380,7 @@ void PGMesh::DumpTriDiagnostic( const string & fname ) const
 
     fprintf( fp, "tag,jref,kref,region,u0,w0,u1,w1,u2,w2\n" );
 
-    list< PGFace* >::const_iterator f;
+    PGFaceList::const_iterator f;
     for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         if ( (*f)->m_EdgeVec.size() != 3 )
@@ -4426,7 +4426,7 @@ void PGMesh::DumpDiagnostic( const string & fname ) const
 
     fprintf( fp, "n_edges,tag,jref,kref,region,region_dir,kref_max,jref_max\n" );
 
-    list< PGFace* >::const_iterator f;
+    PGFaceList::const_iterator f;
     for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         fprintf( fp, "%d,%d,%d,%d,%d,%d,%d,%d\n",
@@ -4448,7 +4448,7 @@ void PGMesh::CullOrphanThinRegions( const double tol )
     int nreg = m_Regions.size();
     vector < double > region_area( nreg, 0.0 );
 
-    list< PGFace* >::iterator fit;
+    PGFaceList::iterator fit;
     for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
     {
         region_area[ ( *fit )->m_Region ] += (*fit)->ComputeArea();
@@ -4499,7 +4499,7 @@ void PGMesh::CullMinorRegions()
     int nreg = m_Regions.size();
     vector < double > region_area( nreg, 0.0 );
 
-    list< PGFace* >::iterator fit;
+    PGFaceList::iterator fit;
     for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
     {
         region_area[ ( *fit )->m_Region ] += (*fit)->ComputeArea();
@@ -4595,7 +4595,7 @@ void PGMesh::Triangulate()
 
 void PGMesh::ClearTris()
 {
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         ( *f )->ClearTris();
@@ -4605,7 +4605,7 @@ void PGMesh::ClearTris()
 void PGMesh::ResetEdgeNumbers()
 {
     int iedge = 1; // Start numbering at 1
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         // Assign ID number.
@@ -4617,7 +4617,7 @@ void PGMesh::ResetEdgeNumbers()
 void PGMesh::ResetFaceNumbers()
 {
     int iface = 1; // Start numbering at 1
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         // Assign ID number.
@@ -4629,7 +4629,7 @@ void PGMesh::ResetFaceNumbers()
 bool PGMesh::Validate()
 {
     bool valid = true;
-    for ( list< PGNode* >::iterator n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
+    for ( PGNodeList::iterator n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         if ( (*n) &&  !(*n)->Validate() )
         {
@@ -4647,7 +4647,7 @@ bool PGMesh::Validate()
     }
 
     valid = true;
-    for ( list< PGEdge* >::iterator e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
+    for ( PGEdgeList::iterator e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         if ( (*e) &&  !(*e)->Validate() )
         {
@@ -4665,7 +4665,7 @@ bool PGMesh::Validate()
     }
 
     valid = true;
-    for ( list< PGFace* >::iterator f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         if ( (*f) &&  !(*f)->Validate() )
         {
@@ -4817,7 +4817,7 @@ void PGMesh::Coarsen1()
 {
     MergeFaces( &JrefTagMatch, &JrefMergeProps );
 
-    for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         ( *f )->m_jref = ( *f )->m_jref / 2;
         if ( ( *f )->m_jref_max >= 0 )
@@ -4834,7 +4834,7 @@ void PGMesh::Coarsen2()
 {
     MergeFaces( &KrefTagMatch, &KrefMergeProps );
 
-    for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         ( *f )->m_kref = ( *f )->m_kref / 2;
         if ( ( *f )->m_kref_max >= 0 )
@@ -4854,7 +4854,7 @@ void PGMesh::MergeRegions()
     // Coarsening takes a region to be one face.  A region left in pieces -- a degenerate face
     // inside the fan, from a row of zero width, blocks a merge -- is coarsened as plain faces.
     map < int, int > nface;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
         if ( ( *f )->m_Region >= 0 )
@@ -4881,7 +4881,7 @@ void PGMesh::PolygonizeMesh()
 
 void PGMesh::CleanColinearVerts()
 {
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
     {
         ( *e )->SortFaces();
@@ -5055,7 +5055,7 @@ void PGMesh::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
     //==== Write Out Nodes ====//
     vec3d v;
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         // Apply Transformations
@@ -5088,7 +5088,7 @@ void PGMesh::WriteVSPGeomFaces( FILE* file_id, bool flipnormal )
 
     //==== Write Out Tris ====//
     int nFaceError = 0;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
     string line;
@@ -5156,7 +5156,7 @@ void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal, UWTextCache &cac
     //==== Write Component IDs for each Tri =====//
     int tag;
 
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
     string line;
@@ -5271,7 +5271,7 @@ void PGMesh::WriteVSPGeomWakes( FILE* file_id ) const
 void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id, bool flipnormal )
 {
     //==== Write Out Tris ====//
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
     string line;
@@ -5320,7 +5320,7 @@ void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal, UWTextC
     //==== Write Component IDs for each Tri =====//
     int tag;
 
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     // Kept from face to face, so they are not allocated for each.
     vector < PGNode* > nodVec;
     string line;
@@ -5360,7 +5360,7 @@ void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal, UWTextC
 
 void PGMesh::WriteVSPGeomParents( FILE* file_id )
 {
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     // Kept from face to face, so it is not allocated for each.
     string line;
     string text;
@@ -5381,7 +5381,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const vector < int > &parts )
     //==== Write Tri IDs for each tag =====//
 
     int count = 0;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         int singletag = ( *f )->m_Tag;
@@ -5412,7 +5412,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const int part, const int tag )
     //==== Write Tri IDs for each tag =====//
 
     int count = 0;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         int singletag = ( *f )->m_Tag;
@@ -5449,7 +5449,7 @@ void PGMesh::WriteSTL( const string& fname )
 
     fprintf( fp, "solid\n" );
 
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         vector < PGNode* > nodVec;
@@ -5491,7 +5491,7 @@ void PGMesh::WriteTRI( const string& fname )
     fprintf( fp, "%d\n", (int)m_NodeList.size() );
 
     int ntri = 0;
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         vector < PGNode * > nodVec;
@@ -5501,7 +5501,7 @@ void PGMesh::WriteTRI( const string& fname )
 
     fprintf( fp, "%d\n", ntri );
 
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
         vec3d v = ( *n )->m_Pt->m_Pnt;
@@ -5967,7 +5967,7 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
     vector < PGNode * > nods;
     nods.reserve( pgm->m_PGMulti->m_PointList.size() );
     int ipt = 0; // Number all points starting at zero.  Copy to corresponding vector.
-    list< PGNode* >::const_iterator n;
+    PGNodeList::const_iterator n;
     for ( n = pgm->m_NodeList.begin() ; n != pgm->m_NodeList.end(); ++n )
     {
         PGPoint *p = (*n)->m_Pt;
@@ -5981,7 +5981,7 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
     vector < PGEdge * > edgs;
     edgs.reserve( pgm->m_EdgeList.size() );
     int ie = 0;
-    list< PGEdge* >::const_iterator e;
+    PGEdgeList::const_iterator e;
     for ( e = pgm->m_EdgeList.begin() ; e != pgm->m_EdgeList.end(); ++e )
     {
         edgs.push_back( AddEdge( nods[ (*e)->m_N0->m_Pt->m_ID ], nods[ (*e)->m_N1->m_Pt->m_ID ] ) );
@@ -5989,7 +5989,7 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
         ie++;
     }
 
-    list< PGFace* >::const_iterator f;
+    PGFaceList::const_iterator f;
     for ( f = pgm->m_FaceList.begin(); f != pgm->m_FaceList.end(); ++f )
     {
         PGFace *fnew = AddFace();
@@ -6115,7 +6115,7 @@ void PGMulti::Clear()
 
     m_MeshVec.clear();
 
-    list< PGPoint* >::iterator p;
+    PGPointList::iterator p;
     for ( p = m_PointList.begin() ; p != m_PointList.end(); ++p )
     {
         delete ( *p );
@@ -6144,7 +6144,7 @@ void PGMulti::CleanUnusedPoints()
 {
     // Each removal erases only the point removed, so the list is walked as it is, stepping
     // past a point before it is removed.
-    list< PGPoint* >::iterator p = m_PointList.begin();
+    PGPointList::iterator p = m_PointList.begin();
     while ( p != m_PointList.end() )
     {
         PGPoint *pc = *p;
@@ -6221,7 +6221,7 @@ PGMesh* PGMulti::GetActiveMesh() const
 
 bool PGMulti::Check()
 {
-    list< PGPoint* >::iterator p;
+    PGPointList::iterator p;
     for ( p = m_PointList.begin() ; p != m_PointList.end(); ++p )
     {
         if ( !( *p )->Check() )
@@ -6236,7 +6236,7 @@ bool PGMulti::Check()
 void PGMulti::ResetPointNumbers()
 {
     int inode = 0; // Start numbering at 0
-    list< PGPoint* >::iterator p;
+    PGPointList::iterator p;
     for ( p = m_PointList.begin() ; p != m_PointList.end(); ++p )
     {
         // Assign ID number.
@@ -6340,7 +6340,7 @@ void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat, bool flipn
 void PGMulti::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
 {
     // Set point ID to -1 to mark as un-written.
-    for ( list< PGPoint* >::iterator p = m_PointList.begin() ; p != m_PointList.end(); ++p )
+    for ( PGPointList::iterator p = m_PointList.begin() ; p != m_PointList.end(); ++p )
     {
         ( *p )->m_ID = -1;
     }
@@ -6361,7 +6361,7 @@ void PGMulti::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
 
         pgm->ResetFaceNumbers();
 
-        for ( list< PGNode* >::iterator n = pgm->m_NodeList.begin(); n != pgm->m_NodeList.end(); ++n )
+        for ( PGNodeList::iterator n = pgm->m_NodeList.begin(); n != pgm->m_NodeList.end(); ++n )
         {
             if ( (*n)->m_Pt->m_ID < 0 )
             {
@@ -6485,7 +6485,7 @@ bool IndicesBelow( const vector < vector < int > > &lists, int n )
 // uses is numbered -1.
 vector < PGPoint* > NumberPoints( const PGMulti* pgmulti )
 {
-    list< PGPoint* >::const_iterator p;
+    PGPointList::const_iterator p;
     for ( p = pgmulti->m_PointList.begin(); p != pgmulti->m_PointList.end(); ++p )
     {
         ( *p )->m_ID = -1;
@@ -6495,7 +6495,7 @@ vector < PGPoint* > NumberPoints( const PGMulti* pgmulti )
     for ( int im = ( int )pgmulti->m_MeshVec.size() - 1; im >= 0; im-- )
     {
         const PGMesh* m = pgmulti->m_MeshVec[ im ];
-        list< PGNode* >::const_iterator n;
+        PGNodeList::const_iterator n;
         for ( n = m->m_NodeList.begin(); n != m->m_NodeList.end(); ++n )
         {
             PGPoint* pt = ( *n )->m_Pt;
@@ -6519,7 +6519,7 @@ xmlNodePtr EncodePGMesh( xmlNodePtr node, const PGMesh* m, const PGMesh* coarser
     if ( coarser )
     {
         int i = 0;
-        list< PGFace* >::const_iterator f;
+        PGFaceList::const_iterator f;
         for ( f = coarser->m_FaceList.begin(); f != coarser->m_FaceList.end(); ++f )
         {
             coarse_index[ *f ] = i;
@@ -6535,7 +6535,7 @@ xmlNodePtr EncodePGMesh( xmlNodePtr node, const PGMesh* m, const PGMesh* coarser
     parents.reserve( m->m_FaceList.size() );
 
     vector < PGNode* > nodVec;
-    list< PGFace* >::const_iterator f;
+    PGFaceList::const_iterator f;
     for ( f = m->m_FaceList.begin(); f != m->m_FaceList.end(); ++f )
     {
         ( *f )->GetNodes( nodVec );
@@ -6578,7 +6578,7 @@ void EncodeNodeUW( xmlNodePtr mesh_node, const PGMesh* m, int npt )
 {
     vector < const PGNode* > nodes( npt, nullptr );
     vector < PGNode* > nodVec;
-    list< PGFace* >::const_iterator f;
+    PGFaceList::const_iterator f;
     for ( f = m->m_FaceList.begin(); f != m->m_FaceList.end(); ++f )
     {
         ( *f )->GetNodes( nodVec );
@@ -6946,7 +6946,7 @@ void PGMulti::Report()
     printf( "%10d   Faces\n", (int)pgm->m_FaceList.size() );
 
     int inode = 1; // Start numbering at 1
-    list< PGNode* >::iterator n;
+    PGNodeList::iterator n;
     for ( n = pgm->m_NodeList.begin() ; n != pgm->m_NodeList.end(); ++n )
     {
         inode++;
@@ -6955,7 +6955,7 @@ void PGMulti::Report()
 
     printf( "Non-manifold edges\n" );
     int iedge = 1;
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = pgm->m_EdgeList.begin() ; e != pgm->m_EdgeList.end(); ++e )
     {
         if ( ( *e )->m_FaceVec.size() != 2 )
@@ -6970,7 +6970,7 @@ void PGMulti::Report()
 
 
 
-    list< PGFace* >::iterator f;
+    PGFaceList::iterator f;
     for ( f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
 

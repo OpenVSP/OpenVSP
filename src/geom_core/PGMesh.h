@@ -46,11 +46,18 @@ class TTri;
 class TMesh;
 
 class PGMulti;
+class PGPoint;
 class PGMesh;
 class PGFace;
 class PGEdge;
 class PGNode;
 struct UWTextCache;
+
+// The lists a polygon mesh keeps its points, nodes, edges and faces in.
+typedef list < PGPoint* > PGPointList;
+typedef list < PGNode* > PGNodeList;
+typedef list < PGEdge* > PGEdgeList;
+typedef list < PGFace* > PGFaceList;
 
 //////////////////////////////////////////////////////////////////////
 
@@ -61,7 +68,7 @@ public:
     explicit PGPoint( const vec3d& p );
     virtual ~PGPoint();
 
-    list< PGPoint* >::iterator m_List_it;
+    PGPointList::iterator m_List_it;
     vector< PGNode* > m_NodeVec;       // All PGEdges Which Use This PGNode
 
     bool m_DeleteMeFlag;
@@ -85,7 +92,7 @@ public:
     explicit PGNode( PGPoint *pptr );
     virtual ~PGNode();
 
-    list< PGNode* >::iterator m_List_it;
+    PGNodeList::iterator m_List_it;
     vector< PGEdge* > m_EdgeVec;       // All PGEdges Which Use This PGNode
 
     PGPoint *m_Pt;
@@ -134,7 +141,7 @@ public:
     PGEdge( PGNode* PGNode0, PGNode* PGNode1 );
     virtual ~PGEdge();
 
-    list< PGEdge* >::iterator m_List_it;
+    PGEdgeList::iterator m_List_it;
 
     bool m_DeleteMeFlag;
     bool m_InLoopFlag;
@@ -245,7 +252,7 @@ public:
     static double ComputeTriQual( const PGNode* n0, const PGNode* n1, const PGNode* n2 );
     static void ComputeCosAngles( const PGNode* n0, const PGNode* n1, const PGNode* n2, double* ang0, double* ang1, double* ang2 );
     static vec3d ComputeNormal( const vector < PGNode* > &nodVec );
-    list< PGFace* >::iterator m_List_it;
+    PGFaceList::iterator m_List_it;
 
     vec3d m_Nvec;
     int m_iQuad;
@@ -345,7 +352,7 @@ public:
         return m_FaceList.size();
     }
 
-    const list <PGFace*> & GetFaceList() const
+    const PGFaceList & GetFaceList() const
     {
         return m_FaceList;
     }
@@ -356,9 +363,9 @@ public:
     void CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const;
 
     PGMulti *m_PGMulti;
-    list < PGFace* > m_FaceList;
-    list < PGEdge* > m_EdgeList;
-    list < PGNode* > m_NodeList;
+    PGFaceList m_FaceList;
+    PGEdgeList m_EdgeList;
+    PGNodeList m_NodeList;
 
     vector < PGNode* > m_DoubleBackNode;
     vector < vector < PGEdge * > > m_EdgeLoopVec;
@@ -534,7 +541,7 @@ public:
     void Report();
 
     vector < PGMesh* > m_MeshVec;
-    list < PGPoint* > m_PointList;
+    PGPointList m_PointList;
 
     int m_ActiveMesh;
 

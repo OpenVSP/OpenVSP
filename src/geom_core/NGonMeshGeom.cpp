@@ -245,7 +245,7 @@ void PGMeshRole::BuildPGBndBox( BndBox &bbox ) const
     {
         Matrix4d trans = GetPGTransMat();
 
-        list< PGNode* >::iterator n;
+        PGNodeList::iterator n;
         for ( n = pgm->m_NodeList.begin(); n != pgm->m_NodeList.end(); ++n )
         {
             bbox.Update( trans.xform( (*n)->m_Pt->m_Pnt ) );
@@ -299,7 +299,7 @@ void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
         cnt++;
     }
 
-    for ( list< PGFace* >::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         DrawObj* d_obj = outline_dobj_map[ (*f)->m_Tag ];
 
@@ -314,7 +314,7 @@ void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
         }
     }
 
-    for ( list< PGFace* >::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         vector< PGNode* > nodVec;
         (*f)->GetNodesAsTris( nodVec );
@@ -469,7 +469,7 @@ void NGonMeshGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_
     bad_many.m_Type = DrawObj::VSP_LINES;
 
 
-    list< PGEdge* >::iterator e;
+    PGEdgeList::iterator e;
     for ( e = pgm->m_EdgeList.begin() ; e != pgm->m_EdgeList.end(); ++e )
     {
         if ( ( *e )->m_FaceVec.size() < 2 )
@@ -520,7 +520,7 @@ void NGonMeshGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_
     double_back.m_GeomChanged = true;
 
     int ilabel = iwake + NUM_NGON_DEFECT_MARKERS;
-    for ( list< PGFace* >::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end() && ilabel < ( int )marker_vec.size(); ++f, ++ilabel )
+    for ( PGFaceList::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end() && ilabel < ( int )marker_vec.size(); ++f, ++ilabel )
     {
         DrawObj &label = marker_vec[ ilabel ];
         vec3d norm = trans.xformnorm( ( *f )->m_Nvec );
@@ -678,7 +678,7 @@ vector< TMesh* > PGMeshRole::BuildPGTMeshVec( const Geom* geom_ptr ) const
     Matrix4d TransMat = GetPGTransMat();
     bool flipnormal = GetRoleShapeFlipNormal();
 
-    for ( list< PGFace* >::const_iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
+    for ( PGFaceList::const_iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         vector< PGNode* > nodVec;
         (*f)->GetNodesAsTris( nodVec );
