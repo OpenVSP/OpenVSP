@@ -910,6 +910,17 @@ static bool UnsetUW( const vec2d &uw )
     return uw.x() == -1.0 && uw.y() == -1.0;
 }
 
+// A thick wing's trailing edge is where W starts and, the surface closing there, where it ends, so a
+// node on it may carry either end's W.
+static bool OnWingTE( const vec2d &uw, double wmin, double wscale, bool thick, double tol )
+{
+    if ( uw.y() <= ( wmin + tol ) )
+    {
+        return true;
+    }
+    return thick && uw.y() >= ( wscale - wmin - tol );
+}
+
 bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
 {
     const double tol = 1e-5; // Typical wmin value TMAGIC == 0.004
@@ -924,6 +935,7 @@ bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
         part = m->m_PGMulti->m_TagTable.GetPart( tag );
         int type = m->m_PGMulti->m_TagTable.GetType( part );
         double wmin = m->m_PGMulti->m_TagTable.GetWmin( part );
+        double wscale = m->m_PGMulti->m_TagTable.GetWscale( part );
 
         int thick = m->m_PGMulti->m_TagTable.GetThickThin( part );
 
@@ -938,8 +950,8 @@ bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
             if ( m_N0->GetUW( tag, uw0 ) && m_N1->GetUW( tag, uw1 ) &&  // Both nodes have needed tags.
                  !UnsetUW( uw0 ) && !UnsetUW( uw1 ) )
             {
-                if ( uw0.y() <= ( wmin + tol ) &&
-                     uw1.y() <= ( wmin + tol ) )
+                if ( OnWingTE( uw0, wmin, wscale, thick, tol ) &&
+                     OnWingTE( uw1, wmin, wscale, thick, tol ) )
                 {
                     return true;
                 }
