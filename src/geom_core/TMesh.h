@@ -470,6 +470,7 @@ public:
     virtual void Init();
     virtual ~TMesh();
     virtual void Wype();
+    void ClearData();
 
     void copy( TMesh* m );
 

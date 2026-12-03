@@ -3505,6 +3505,15 @@ TMesh::~TMesh()
 
 void TMesh::Wype()
 {
+    ClearData();
+
+    Init();
+}
+
+// Frees everything the mesh holds -- tris, nodes, edges, open tris, areas, maps and points -- and
+// returns the memory, keeping its attributes: name, flags, type and IDs.
+void TMesh::ClearData()
+{
     ClearTouches();
 
     for ( int i = 0 ; i < ( int )m_TVec.size() ; i++ )
@@ -3512,19 +3521,21 @@ void TMesh::Wype()
         delete m_TVec[i];
     }
     m_TVec.clear();
+    m_TVec.shrink_to_fit();
 
     for ( int i = 0 ; i < ( int )m_NVec.size() ; i++ )
     {
         delete m_NVec[i];
     }
     m_NVec.clear();
+    m_NVec.shrink_to_fit();
 
     for ( int i = 0 ; i < ( int )m_EVec.size() ; i++ )
     {
         delete m_EVec[i];
     }
     m_EVec.clear();
-
+    m_EVec.shrink_to_fit();
 
     m_TBox.Reset();
 
@@ -3535,6 +3546,7 @@ void TMesh::Wype()
     m_TagWetAreaVec.clear();
 
     m_NonClosedTriVec.clear();
+    m_NonClosedBox.Reset();
 
     m_VertVec.clear();
 
@@ -3545,8 +3557,6 @@ void TMesh::Wype()
     m_NSMMap.clear();
     m_EAMap.clear();
     m_ESMMap.clear();
-
-    Init();
 }
 
 void TMesh::copy( TMesh* m )
@@ -4383,7 +4393,10 @@ void TMesh::MergeNonClosed( TMesh* tm )
 
         CheckIfClosed();                // Recheck For NonClosed Tris
 
+        // Kept until MergeRemoveOpenMeshes deletes it: the flag, so it is passed over and deleted,
+        // and the name, for the list of meshes merged.  Its tris are copied into this one.
         tm->m_DeleteMeFlag = true;
+        tm->ClearData();
     }
 }
 
