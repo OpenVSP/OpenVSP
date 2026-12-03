@@ -29,6 +29,7 @@
 #include "triangle_api.h"
 
 #include "delabella.h"
+#include "predicates.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -1338,6 +1339,70 @@ void PGFace::Triangulate_triangle( const vector < PGNode* > &nodVec, const vec3d
     triangle_context_destroy( ctx );
 }
 
+// Split a strictly convex quad on its Delaunay diagonal, as the triangulator would.  Returns
+// false, leaving the split to the triangulator, when the quad is not strictly convex or is cocircular.
+static bool SplitConvexQuad( const vector < PGNode* > &nodVec, const dba_point* cloud, vector < PGNode* > &triNodeVec )
+{
+    double p[4][2];
+    for ( int i = 0; i < 4; i++ )
+    {
+        p[i][0] = cloud[i].x;
+        p[i][1] = cloud[i].y;
+    }
+
+    double turn[4];
+    for ( int i = 0; i < 4; i++ )
+    {
+        turn[i] = orient2d( p[i], p[( i + 1 ) % 4], p[( i + 2 ) % 4] );
+        if ( turn[i] == 0.0 )
+        {
+            return false;
+        }
+    }
+    for ( int i = 1; i < 4; i++ )
+    {
+        if ( ( turn[i] > 0.0 ) != ( turn[0] > 0.0 ) )
+        {
+            return false;
+        }
+    }
+
+    // Positive when node 3 is inside the circle through nodes 0, 1 and 2.
+    double inside = incircle( p[0], p[1], p[2], p[3] );
+    if ( turn[0] < 0.0 )
+    {
+        inside = -inside;
+    }
+
+    if ( inside == 0.0 )
+    {
+        return false;
+    }
+
+    int d = 0;
+    if ( inside > 0.0 )
+    {
+        d = 1;
+    }
+
+    // Wound counterclockwise in the plane, as the triangulator winds them.
+    int b = d + 1;
+    int c = ( d + 3 ) % 4;
+    if ( turn[0] < 0.0 )
+    {
+        b = ( d + 3 ) % 4;
+        c = d + 1;
+    }
+
+    triNodeVec.push_back( nodVec[ d ] );
+    triNodeVec.push_back( nodVec[ b ] );
+    triNodeVec.push_back( nodVec[ d + 2 ] );
+    triNodeVec.push_back( nodVec[ d ] );
+    triNodeVec.push_back( nodVec[ d + 2 ] );
+    triNodeVec.push_back( nodVec[ c ] );
+    return true;
+}
+
 void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nvec, vector < PGNode* > &triNodeVec )
 {
     triNodeVec.clear();
@@ -1396,6 +1461,12 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
 
         cloud[ i ].x = pnt.y();
         cloud[ i ].y = pnt.z();
+    }
+
+    if ( npt == 4 && SplitConvexQuad( nodVec, cloud, triNodeVec ) )
+    {
+        delete[] cloud;
+        return;
     }
 
     int nedg = npt;
