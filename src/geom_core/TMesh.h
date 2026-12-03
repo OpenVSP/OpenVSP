@@ -807,7 +807,6 @@ TMesh* MakeSlice( const int &swdir, const double & len );
 // len: the model length the slices take.
 double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, double len, int numSlices, int swdir, vector < double > &slicevec, bool mpslice = true, bool tesselate = true, bool autoBounds = true, double start = 0, double end = 0, int slctype = vsp::CFD_STRUCTURE );
 
-double CalcMeshDeviation( TMesh *tm, const vec3d &cen, const vec3d &norm );
 void FitPlaneToMesh( TMesh *tm, vec3d &cen, vec3d &norm );
 TMesh* MakeCutter( TMesh *tm, const vec3d &norm );
 void CutMesh( TMesh *target_tm, TMesh *cutter_tm );

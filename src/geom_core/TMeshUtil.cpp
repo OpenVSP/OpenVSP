@@ -3201,26 +3201,31 @@ double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, double len, int num
     return sliceW;
 }
 
-double CalcMeshDeviation( TMesh *tm, const vec3d &cen, const vec3d &norm )
+// The frame in which a point's x is its distance from the plane through cen with normal norm.
+static Matrix4d PlaneFrame( const vec3d &cen, const vec3d &norm )
 {
     Matrix4d mat;
     mat.rotatealongX( norm );
     mat.translatev( -cen );
+    return mat;
+}
 
+// Whether every node of tm is nearer than tol to the plane of mat, as found by PlaneFrame.  The
+// nodes are taken in order and the first that is not ends the search.
+static bool MeshWithinPlane( const TMesh *tm, const Matrix4d &mat, double tol )
+{
     int n = tm->m_NVec.size();
-    double maxx = -1.0;
     for ( int i = 0; i < n; i++ )
     {
         vec3d pt = mat.xform( tm->m_NVec[i]->m_Pnt );
 
-        double ax = std::abs( pt.x() );
-        if ( ax > maxx )
+        if ( std::abs( pt.x() ) >= tol )
         {
-            maxx = ax;
+            return false;
         }
     }
 
-    return maxx;
+    return true;
 }
 
 void FitPlaneToMesh( TMesh *tm, vec3d &cen, vec3d &norm )
@@ -3453,6 +3458,7 @@ void TrimCoplanarPatches( vector < TMesh* > &tmv )
         {
             vec3d cen, norm;
             FitPlaneToMesh( tmi, cen, norm );
+            Matrix4d plane = PlaneFrame( cen, norm );
 
             for ( int j = i + 1; j < nMesh; j++ )
             {
@@ -3465,7 +3471,7 @@ void TrimCoplanarPatches( vector < TMesh* > &tmv )
                         tmi->m_PlateNum == tmj->m_PlateNum )
                    )
                 {
-                    if ( CalcMeshDeviation( tmj, cen, norm ) < 1.0e-9 * tmj->m_ModelLen )
+                    if ( MeshWithinPlane( tmj, plane, 1.0e-9 * tmj->m_ModelLen ) )
                     {
                         root_coplanar[i] = i;
                         root_coplanar[j] = i;
