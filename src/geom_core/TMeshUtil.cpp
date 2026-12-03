@@ -3432,14 +3432,41 @@ void TrimTMeshSequence( vector < TMesh* > tmvec )
     vec3d cen, norm;
     FitPlane( pts, cen, norm );
 
+    // A mesh once cut and flattened, and apart from a cutter, comes out of that cutter as it went in:
+    // nothing crosses it, no tri is inside, and flattening a flat mesh copies it -- when its type
+    // keeps the tris that are inside nothing.
+    vector < bool > flat( nMesh, false );
+    vector < BndBox > box( nMesh );
+    vector < int > cutter_type( 1, vsp::CFD_NORMAL );
+    vector < bool > cutter_thick( 1, true );
+    vector < bool > outside( 1, false );
+
     for ( int i = nMesh - 2 ; i >= 0; i-- ) // Iterate over cutters backwards.
     {
         TMesh *cutter_tm = MakeCutter( tmvec[i], norm );
         cutter_tm->LoadBndBox();
+        BndBox cutter_box = cutter_tm->m_TBox.m_Box;
+        // Wider than 1e-6 of the diagonal of any box in the model.
+        double margin = 2.0e-6 * cutter_tm->m_ModelLen;
+        cutter_box.Expand( margin );
+
         for ( int j = i + 1 ; j < nMesh; j++ ) // Apply to all later meshes.
         {
+            if ( flat[j] && !Compare( cutter_box, box[j] ) &&
+                 !DecideIgnoreTri( tmvec[j]->m_SurfCfdType, cutter_type, cutter_thick, outside ) )
+            {
+                continue;
+            }
+
             CutMesh( tmvec[j], cutter_tm );
             tmvec[j]->FlattenInPlace();
+
+            flat[j] = true;
+            box[j].Reset();
+            for ( int k = 0; k < ( int )tmvec[j]->m_NVec.size(); k++ )
+            {
+                box[j].Update( tmvec[j]->m_NVec[k]->m_Pnt );
+            }
         }
         delete cutter_tm;
     }
