@@ -1150,7 +1150,8 @@ void PGFace::GetNodesAsTris( vector < PGNode* > & trinodVec )
 
 void PGFace::Triangulate()
 {
-    vector < PGNode* > nodVec;
+    // Kept from call to call, so it is not allocated for each face.
+    static vector < PGNode* > nodVec;
     GetNodes(nodVec);
     Triangulate( nodVec, m_Nvec, m_TriNodeVec );
 }
