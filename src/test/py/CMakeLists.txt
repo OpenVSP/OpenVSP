@@ -22,6 +22,8 @@ CONFIGURE_FILE( ${CMAKE_CURRENT_SOURCE_DIR}/CustomScripts/EndCapTube.vsppart
                 ${PYTEST_WORK_DIR}/CustomScripts/EndCapTube.vsppart COPYONLY )
 CONFIGURE_FILE( ${CMAKE_CURRENT_SOURCE_DIR}/CustomScripts/ScriptSubSurfPart.vsppart
                 ${PYTEST_WORK_DIR}/CustomScripts/ScriptSubSurfPart.vsppart COPYONLY )
+CONFIGURE_FILE( ${CMAKE_CURRENT_SOURCE_DIR}/CustomScripts/XFormPart.vsppart
+                ${PYTEST_WORK_DIR}/CustomScripts/XFormPart.vsppart COPYONLY )
 
 # The generated sample code test reads a fuselage cross section file and an
 # airfoil file by relative path, the same way the AngelScript half does.  Copy

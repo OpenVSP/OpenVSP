@@ -888,6 +888,12 @@ void CustomGeom::UpdateSurf()
 
     //==== Call Script ====//
     RunScript( "void UpdateSurf()" );
+
+    // The script can set the XForm parms, after the Geom was placed.
+    if ( m_XFormDirty )
+    {
+        UpdateXForm();
+    }
 }
 
 void CustomGeom::UpdateEndCaps()

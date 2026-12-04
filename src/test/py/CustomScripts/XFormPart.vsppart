@@ -1,0 +1,37 @@
+// An elliptic tube that places itself: UpdateSurf sets its own Z_Rel_Location to Lift, as a hinge
+// script sets its XForm from its deflection.
+
+void Init()
+{
+    string lift = AddParm( PARM_DOUBLE_TYPE, "Lift", "Design" );
+    SetParmValLimits( lift, 0.0, -1.0e12, 1.0e12 );
+    SetParmDescript( lift, "Height the tube places itself at" );
+
+    string xsec_surf = AddXSecSurf();
+    AppendCustomXSec( xsec_surf, XS_ELLIPSE );
+    AppendCustomXSec( xsec_surf, XS_ELLIPSE );
+}
+
+void InitGui()
+{
+    AddGui( GDEV_TAB, "Design" );
+    AddGui( GDEV_SLIDER_ADJ_RANGE_INPUT, "Lift", "Lift", "Design" );
+}
+
+void UpdateGui()
+{
+}
+
+void UpdateSurf()
+{
+    string geom_id = GetCurrCustomGeom();
+
+    string xsec_surf = GetXSecSurf( geom_id, 0 );
+    string xsec1 = GetXSec( xsec_surf, 1 );
+    SetCustomXSecLoc( xsec1, vec3d( 4.0, 0.0, 0.0 ) );
+
+    SkinXSecSurf();
+
+    double lift = GetParmVal( GetParm( geom_id, "Lift", "Design" ) );
+    SetParmVal( GetParm( geom_id, "Z_Rel_Location", "XForm" ), lift );
+}

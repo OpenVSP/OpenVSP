@@ -1261,3 +1261,21 @@ def testAGearTakesNoEndCaps():
     plain = _gear_stl( out, "plain", None )
     for cap in ( vsp.FLAT_END_CAP, vsp.ROUND_END_CAP ):
         assert _gear_stl( out, "capped", cap ) == plain
+
+
+def _lifted_xform_part():
+    part = vsp.AddGeom( "XFormPart" )
+    assert part, "XFormPart.vsppart did not load"
+    vsp.Update()
+    vsp.SetParmVal( part, "Lift", "Design", 2.0 )
+    vsp.Update()
+
+
+def testACustomGeomThatSetsItsXFormInUpdateSurfMoves():
+    """A script's UpdateSurf runs after the Geom has placed itself.
+
+    The XForm parms the script set there marked the placement dirty, and the end of the update
+    cleared that mark, so the part stayed where it was until the model was saved and read back.
+    """
+    live, reloaded = _live_and_reloaded_stl( _lifted_xform_part )
+    assert live == reloaded
