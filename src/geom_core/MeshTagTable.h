@@ -235,6 +235,7 @@ public:
 
     //==== Files ====//
     void WriteTKeyFile( const std::string & file_name ) const;
+    void WriteNascartKeyFile( const std::string & filename ) const;
 
 protected:
 

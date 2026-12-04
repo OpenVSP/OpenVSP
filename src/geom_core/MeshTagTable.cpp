@@ -711,3 +711,25 @@ void MeshTagTable::WriteTKeyFile( const string & file_name ) const
 
     fclose( fid );
 }
+
+void MeshTagTable::WriteNascartKeyFile( const string & filename ) const
+{
+    if ( filename.size() == 0 )
+    {
+        return;
+    }
+
+    FILE* fp = fopen( filename.c_str(), "w" );
+
+    if ( fp )
+    {
+        fprintf( fp, "Color Name            BCType\n" );
+
+        for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+        {
+            fprintf( fp, "%d.0  %s  0\n", GetTag( m_TagKeys[i] ), GetTagNames( m_TagKeys[i] ).c_str() );
+        }
+
+        fclose( fp );
+    }
+}

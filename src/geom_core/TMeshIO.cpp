@@ -436,7 +436,7 @@ void WriteFacetNodes( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &
     }
 }
 
-int WriteNascartTris( FILE* fp, int off, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal )
+int WriteNascartTris( FILE* fp, int off, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, const MeshTagTable &table, bool flipnormal )
 {
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
@@ -448,7 +448,7 @@ int WriteNascartTris( FILE* fp, int off, const vector< TTri* > &trivec, const ve
 
             // Nascart's own order is the reverse of the node order, so nc comes before nb.
             fprintf( fp, "%d %d %d %d.0\n", na->m_ID + 1 + off, nc->m_ID + 1 + off,
-                     nb->m_ID + 1 + off, SubSurfaceMgr.GetTag( ttri->m_Tags ) );
+                     nb->m_ID + 1 + off, table.GetTag( ttri->m_Tags ) );
         }
     }
     return off + ( int )nodvec.size();

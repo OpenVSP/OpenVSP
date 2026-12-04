@@ -5882,7 +5882,7 @@ string Vehicle::WriteNascartFiles( const string & file_name, int write_set, int 
     //==== Dump Tris ====//
     for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        offset = WriteNascartTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
+        offset = WriteNascartTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetTMeshTagTable(), mg_vec[i]->GetRoleShapeFlipNormal() );
     }
 
     fclose( file_id );
@@ -5898,9 +5898,9 @@ string Vehicle::WriteNascartFiles( const string & file_name, int write_set, int 
         key_name = key_name.substr( 0, loc ).append( ".key" );
     }
 
-    SubSurfaceMgr.WriteNascartKeyFile( key_name );
+    KeyTagTable( mg_vec ).WriteNascartKeyFile( key_name );
 
-    SubSurfaceMgr.WriteTKeyFile(file_name);
+    KeyTagTable( mg_vec ).WriteTKeyFile( file_name );
 
     return mesh_id;
 
