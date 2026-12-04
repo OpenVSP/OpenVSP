@@ -11,6 +11,7 @@
 #include "UnformattedFile.h"
 #include "ResultsMgr.h"
 #include "SubSurfaceMgr.h"
+#include "MeshTagBuilder.h"
 #include "main.h"
 #include "MeshAnalysis.h"
 #include "ModeMgr.h"
@@ -249,6 +250,7 @@ void CfdMeshMgrSingleton::GenerateMesh()
 
     addOutputText( "Build Single Tag Map\n" );
     SubSurfaceMgr.BuildSingleTagMap();
+    m_TagTable.BuildSingleTagMap();
 
     ExportFiles();
 
@@ -1461,6 +1463,10 @@ void CfdMeshMgrSingleton::PostMesh()
         m_FaceLengthRatios.insert( m_FaceLengthRatios.end(), faceratio[i].begin(), faceratio[i].end() );
         m_BorderFaceLengthRatios.insert( m_BorderFaceLengthRatios.end(), borderratio[i].begin(), borderratio[i].end() );
         SubSurfaceMgr.m_TagCombos.insert( tagcombo[i].begin(), tagcombo[i].end() );
+        for ( std::set< std::vector< int > >::const_iterator it = tagcombo[i].begin(); it != tagcombo[i].end(); ++it )
+        {
+            m_TagTable.AddCombo( *it );
+        }
     }
 
     // The wakes are stretched in the points written, once the faces have been reduced to them.
@@ -9233,6 +9239,7 @@ void CfdMeshMgrSingleton::UpdateBBoxDOSymSplit( const BndBox &box )
 
 void CfdMeshMgrSingleton::SubTagTris()
 {
+    m_TagTable.Clear();
     SubSurfaceMgr.ClearTagMaps();
     unordered_map< string, int > tag_map;
     unordered_map< string, set<int> > geom_comp_map;
@@ -9253,19 +9260,23 @@ void CfdMeshMgrSingleton::SubTagTris()
         if ( !surf->GetWakeFlag() && !surf->GetSymPlaneFlag() && !surf->GetFarFlag() )
             comp_num_map[ surf->GetUnmergedCompID() ] = geom_comp_map[geom_id].size();
 
+        MeshTagPart part;
         if ( surf->GetWakeFlag() )
         {
             id += "_Wake";
+            part.m_Kind = MeshTagPart::WAKE;
         }
         else if ( surf->GetSymPlaneFlag() )
         {
             id = "SymPlane";
             name = "SymPlane";
+            part.m_Kind = MeshTagPart::SYMPLANE;
         }
         else if ( surf->GetFarFlag() )
         {
             id = "FarField";
             name = "FarField";
+            part.m_Kind = MeshTagPart::FARFIELD;
         }
 
         if ( tag_map.find(id) == tag_map.end() )
@@ -9282,10 +9293,27 @@ void CfdMeshMgrSingleton::SubTagTris()
             if ( surf->GetCompID() < 0 )
             {
                 name = geom_ptr->GetName() + "_FeaPart_" + to_string( fea_part_cnt );
+                part.m_Kind = MeshTagPart::FEAPART;
+                part.m_GeomName = geom_ptr->GetName();
+                part.m_SurfNum = fea_part_cnt;
                 fea_part_cnt++;
             }
             else if ( geom_ptr )
             {
+                part.m_GeomName = geom_ptr->GetName();
+                if ( surf->GetWakeFlag() )
+                {
+                    // A wake is built from a curve rather than from a Geom, and takes the ID of
+                    // the Geom it trails from.
+                    part.m_GeomID = surf->GetRefGeomID();
+                    part.m_SurfNum = comp_num_map[ surf->GetUnmergedCompID() ];
+                }
+                else
+                {
+                    part.m_Kind = MeshTagPart::SURF;
+                    part.m_GeomID = geom_id;
+                    part.m_SurfNum = geom_comp_map[geom_id].size() - 1;
+                }
                 string nplate;
                 string idplate;
                 if ( surf->GetSurfacePlateNum() == -1 )
@@ -9338,6 +9366,25 @@ void CfdMeshMgrSingleton::SubTagTris()
                 }
             }
 
+            part.m_SurfType = surf->GetSurfaceVSPType();
+            part.m_PlateNum = surf->GetSurfacePlateNum();
+            part.m_CopyIndex = surf->GetSurfaceCopyIndex();
+            part.m_Wmin = 0.0;
+            if ( geom_ptr )
+            {
+                part.m_Uscale = geom_ptr->GetUMax( surf->GetMainSurfID() );
+                part.m_Wscale = geom_ptr->GetWMax( surf->GetMainSurfID() );
+            }
+
+            // Thin unless normal or negative.
+            part.m_Thick = false;
+            if ( surf->GetSurfaceCfdType() == vsp::CFD_NORMAL || surf->GetSurfaceCfdType() == vsp::CFD_NEGATIVE )
+            {
+                part.m_Thick = true;
+            }
+
+            m_TagTable.AddPart( part );
+
             SubSurfaceMgr.m_CompNames.push_back(name);
             SubSurfaceMgr.m_CompIDs.push_back(exportid);
             SubSurfaceMgr.m_CompTypes.push_back( surf->GetSurfaceVSPType() );
@@ -9368,18 +9415,25 @@ void CfdMeshMgrSingleton::SubTagTris()
 
     }
 
-    SetSimpSubSurfTags( tag_number );
+    SetSimpSubSurfTags();
     SubSurfaceMgr.BuildCompNameMap();
     SubSurfaceMgr.BuildCompIDMap();
+
+    LoadTagGeomData( m_TagTable );
 }
 
-void CfdMeshMgrSingleton::SetSimpSubSurfTags( int tag_offset )
+// The subsurface tags follow the parts, which must all be in the table.
+void CfdMeshMgrSingleton::SetSimpSubSurfTags()
 {
-    // tag_offset should be the number of total components in mesh
-
     for ( int i = 0; i < (int)m_SimpleSubSurfaceVec.size(); i++ )
     {
-        m_SimpleSubSurfaceVec[i].m_Tag = tag_offset + i + 1;
+        MeshTagSubSurf ss;
+        ss.m_ID = m_SimpleSubSurfaceVec[i].GetSSID();
+        ss.m_Name = m_SimpleSubSurfaceVec[i].GetName();
+        ss.m_Type = m_SimpleSubSurfaceVec[i].GetType();
+        m_TagTable.AddSubSurf( ss );
+
+        m_SimpleSubSurfaceVec[i].m_Tag = m_TagTable.GetSubSurfTag( i );
         // map tag number to surface name
         SubSurfaceMgr.m_TagNames[m_SimpleSubSurfaceVec[i].m_Tag] = m_SimpleSubSurfaceVec[i].GetName();
         SubSurfaceMgr.m_TagIDs[m_SimpleSubSurfaceVec[i].m_Tag] = m_SimpleSubSurfaceVec[i].GetSSID();

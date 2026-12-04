@@ -60,6 +60,7 @@
 #include "ISegChain.h"
 #include "GridDensity.h"
 #include "SurfaceIntersectionMgr.h"
+#include "MeshTagTable.h"
 #include "SimpleMeshSettings.h"
 #include "AnalysisMgr.h"
 
@@ -301,7 +302,7 @@ public:
 
     // SubSurface Methods
     virtual void SubTagTris();
-    virtual void SetSimpSubSurfTags( int tag_offset );
+    virtual void SetSimpSubSurfTags();
     // Tag one surface's faces.  The tag combinations found go into combo rather than
     // straight into the manager's set, so surfaces can be tagged side by side.
     virtual void Subtag( Surf* surf, std::set< std::vector< int > > &combo );
@@ -323,8 +324,15 @@ public:
     void FindDegenCorners();
     void AddDegenCornerChains();
 
+    // The parts, subsurfaces and tags of the mesh last made.
+    const MeshTagTable & GetTagTable() const
+    {
+        return m_TagTable;
+    }
 
 protected:
+
+    MeshTagTable m_TagTable;
 
     /*
     * Update Bounding Box DrawObjs.

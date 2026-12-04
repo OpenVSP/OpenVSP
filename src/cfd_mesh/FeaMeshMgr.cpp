@@ -682,6 +682,7 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
 
     addOutputText( "Build Single Tag Map\n" );
     SubSurfaceMgr.BuildSingleTagMap();
+    m_TagTable.BuildSingleTagMap();
 
     addOutputText( "Check Subsurf Border Intersect\n" );
     CheckSubSurfBorderIntersect();
