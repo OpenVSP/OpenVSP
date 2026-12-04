@@ -1730,7 +1730,7 @@ void MeshGeom::IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int in
     UpdateBBox();
 
     // PostIntersectTrim needs to be after re-scaling.  Otherwise, areas off by m_Scale.
-    PostIntersectTrim( m_TMeshVec, degenGeom, degen, intSubsFlag, info, res );
+    PostIntersectTrim( m_TMeshVec, degenGeom, degen, intSubsFlag, m_TagTable, info, res );
 
     if ( !degen )
     {

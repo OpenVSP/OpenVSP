@@ -1461,7 +1461,7 @@ void LookAtVisibility( TMesh *primary_tm, const MeshTagTable &table, const vec3d
     sv->SetIgnoreShadow( disp, 1e-6 );
     sv->FlattenInPlace();
 
-    sv->ComputeVisibleArea( dir, n2 );
+    sv->ComputeVisibleArea( dir, n2, table );
 
     int ntags = -1;
     int nss = -1;
@@ -1478,7 +1478,7 @@ void LookAtVisibility( TMesh *primary_tm, const MeshTagTable &table, const vec3d
     vector < string > ssIDVec;
 
     // Subtract off dummy tag.
-    ntags = SubSurfaceMgr.GetNumTags() - 1;
+    ntags = table.GetNumTags() - 1;
 
     tagNameVec.resize( ntags );
     tagIDVec.resize( ntags );
@@ -1486,9 +1486,9 @@ void LookAtVisibility( TMesh *primary_tm, const MeshTagTable &table, const vec3d
 
     for ( int j = 0; j < ntags; j++ )
     {
-        tagNameVec[j] = SubSurfaceMgr.GetTagNames( j );
-        tagIDVec[j] = SubSurfaceMgr.GetTagIDs( j );
-        vecTagIDVec[j] = SubSurfaceMgr.GetVecTagIDs( j );
+        tagNameVec[j] = table.GetTagNames( j );
+        tagIDVec[j] = table.GetTagIDs( j );
+        vecTagIDVec[j] = table.GetVecTagIDs( j );
     }
 
     // populate individual subsurfs
@@ -4156,13 +4156,13 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
 
 }
 
-void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, MeshInfo &info, Results *res )
+void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, const MeshTagTable &table, MeshInfo &info, Results *res )
 {
     //==== Compute Areas ====//
     double totalTheoArea = 0.0;
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
     {
-        totalTheoArea += tmv[i]->ComputeTheoArea();
+        totalTheoArea += tmv[i]->ComputeTheoArea( table );
     }
 
     //==== Compute Theo Vols ====//
@@ -4176,7 +4176,7 @@ void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool 
     double totalWetArea = 0.0;
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
     {
-        totalWetArea  += tmv[i]->ComputeWetArea();
+        totalWetArea  += tmv[i]->ComputeWetArea( table );
     }
 
     //==== Compute Total Volume ====//
@@ -4328,7 +4328,7 @@ void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool 
         if ( intSubsFlag )
         {
             // Subtract off dummy tag.
-            ntags = SubSurfaceMgr.GetNumTags() - 1;
+            ntags = table.GetNumTags() - 1;
 
             tagTheoAreaVec.resize( ntags, 0.0 );
             tagWetAreaVec.resize( ntags, 0.0 );
@@ -4338,9 +4338,9 @@ void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool 
 
             for ( int j = 0; j < ntags; j++ )
             {
-                tagNameVec[j] = SubSurfaceMgr.GetTagNames( j );
-                tagIDVec[j] = SubSurfaceMgr.GetTagIDs( j );
-                vecTagIDVec[j] = SubSurfaceMgr.GetVecTagIDs( j );
+                tagNameVec[j] = table.GetTagNames( j );
+                tagIDVec[j] = table.GetTagIDs( j );
+                vecTagIDVec[j] = table.GetVecTagIDs( j );
             }
 
             // populate individual subsurfs
@@ -4621,7 +4621,7 @@ void AreaSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, const BndBox &bbo
     vector < vec3d > AreaCenter;
     for ( s = 0 ; s < ( int )slicevec.size() ; s++ )
     {
-        slicevec[s]->ComputeWetArea();
+        slicevec[s]->ComputeWetArea( MeshTagTable() );
         area_vec.push_back( slicevec[s]->m_WetArea );
 
         vec3d cen = slicevec[s]->m_AreaCenter;

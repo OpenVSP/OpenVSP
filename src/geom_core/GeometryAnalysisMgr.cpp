@@ -2383,7 +2383,7 @@ string GeometryAnalysisCase::Evaluate()
                         // Dummy to hold output DegenGeom, not used since 'degen' is false
                         vector< DegenGeom > dg;
 
-                        PostIntersectTrim( primary_tmv, dg, /*degen*/ false, /* intSubsFlag */ m_UseSubSurfFlag(), info, res );
+                        PostIntersectTrim( primary_tmv, dg, /*degen*/ false, /* intSubsFlag */ m_UseSubSurfFlag(), primary_tags, info, res );
 
                         vector < double > wetareavec = ResultsMgr.GetDoubleResults( m_LastResult, "Total_Wet_Area", 0 );
                         if ( wetareavec.size() == 1 )

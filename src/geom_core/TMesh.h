@@ -541,9 +541,9 @@ public:
     void UpdateBBox( BndBox &bbox, const Matrix4d &transMat = Matrix4d() );
     void ForceSmallYZero();
 
-    virtual double ComputeTheoArea();
-    virtual double ComputeWetArea();
-    virtual void ComputeVisibleArea( const vec3d &dir, double n2 );
+    virtual double ComputeTheoArea( const MeshTagTable &table );
+    virtual double ComputeWetArea( const MeshTagTable &table );
+    virtual void ComputeVisibleArea( const vec3d &dir, double n2, const MeshTagTable &table );
     virtual double ComputeWaveDragArea( const std::unordered_map< string, int > &idmap );
     virtual double ComputeTheoVol();
     virtual double ComputeTrimVol();
@@ -900,7 +900,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
                     const vector<string> &sub_vec, MeshTagTable &table,
                     Results *res, MeshInfo &info );
 
-void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, MeshInfo &info, Results *res );
+void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, const MeshTagTable &table, MeshInfo &info, Results *res );
 
 void AreaSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, const BndBox &bbox,
                 int numSlices, vec3d norm_axis, bool autoBounds, double start, double end,

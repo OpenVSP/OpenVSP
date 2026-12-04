@@ -5430,11 +5430,11 @@ void TMesh::DeterIntExt( TMesh* mesh, const vec3d &dir )
     DeterIntExt( tmv, dir );
 }
 
-double TMesh::ComputeTheoArea()
+double TMesh::ComputeTheoArea( const MeshTagTable &table )
 {
     m_TheoArea = 0;
     m_TagTheoAreaVec.clear();
-    unsigned int ntags = SubSurfaceMgr.GetNumTags() - 1;
+    unsigned int ntags = table.GetNumTags() - 1;
     if ( ntags > 0 )
     {
         m_TagTheoAreaVec.resize( ntags, 0.0);
@@ -5451,7 +5451,7 @@ double TMesh::ComputeTheoArea()
         {
             if ( !last_tags || *last_tags != m_TVec[t]->m_Tags )
             {
-                itag = SubSurfaceMgr.GetTag( m_TVec[t]->m_Tags ) - 1;
+                itag = table.GetTag( m_TVec[t]->m_Tags ) - 1;
                 last_tags = &m_TVec[t]->m_Tags;
             }
             if ( itag >= 0 && itag < ntags )
@@ -5463,12 +5463,12 @@ double TMesh::ComputeTheoArea()
     return m_TheoArea;
 }
 
-double TMesh::ComputeWetArea()
+double TMesh::ComputeWetArea( const MeshTagTable &table )
 {
     m_WetArea = 0;
     m_AreaCenter = vec3d(0,0,0);
     m_TagWetAreaVec.clear();
-    int ntags = SubSurfaceMgr.GetNumTags() - 1;
+    int ntags = table.GetNumTags() - 1;
     if ( ntags > 0 )
     {
         m_TagWetAreaVec.resize( ntags, 0.0);
@@ -5485,7 +5485,7 @@ double TMesh::ComputeWetArea()
         // So, just look up tag index once per tri.
         if ( !last_tags || *last_tags != tri->m_Tags )
         {
-            itag = SubSurfaceMgr.GetTag( tri->m_Tags ) - 1;
+            itag = table.GetTag( tri->m_Tags ) - 1;
             last_tags = &tri->m_Tags;
         }
 
@@ -5526,7 +5526,7 @@ double TMesh::ComputeWetArea()
     return m_WetArea;
 }
 
-void TMesh::ComputeVisibleArea( const vec3d &dir, const double n2 )
+void TMesh::ComputeVisibleArea( const vec3d &dir, const double n2, const MeshTagTable &table )
 {
     m_WetArea = 0;
     m_ProjArea = 0;
@@ -5534,7 +5534,7 @@ void TMesh::ComputeVisibleArea( const vec3d &dir, const double n2 )
     m_TagWetAreaVec.clear();
     m_TagProjAreaVec.clear();
     m_TagSolarAreaVec.clear();
-    int ntags = SubSurfaceMgr.GetNumTags() - 1;
+    int ntags = table.GetNumTags() - 1;
     if ( ntags > 0 )
     {
         m_TagWetAreaVec.resize( ntags, 0.0);
@@ -5548,7 +5548,7 @@ void TMesh::ComputeVisibleArea( const vec3d &dir, const double n2 )
 
         // TMesh::SubTag guarantees that split tris have same tags as normal tris.
         // So, just look up tag index once per tri.
-        const int itag = SubSurfaceMgr.GetTag( tri->m_Tags ) - 1;
+        const int itag = table.GetTag( tri->m_Tags ) - 1;
 
         const double theta = angle( tri->m_Norm, -dir );
         const double costheta = cos( theta );
