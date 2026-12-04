@@ -406,6 +406,25 @@ private:
 
 };
 
+// The tag files' faces of a CFD mesh: each face by the number of its tag combination in combos.
+class CfdTagFaceWriter : public MeshTagFaceWriter
+{
+public:
+    CfdTagFaceWriter( CfdMeshMgrSingleton &mgr, const vector < vector < int > > &combos, const vector < int > &facecombo,
+                      const vector< SimpFace > &allFaceVec, bool allowquads ) :
+        m_Mgr( mgr ), m_Combos( combos ), m_FaceCombo( facecombo ), m_AllFaceVec( allFaceVec ), m_AllowQuads( allowquads )   {}
+
+    void WritePartTag( FILE* file_id, int part, int tag ) override;
+    void WriteParts( FILE* file_id, const vector < int > &parts ) override;
+
+protected:
+    CfdMeshMgrSingleton &m_Mgr;
+    const vector < vector < int > > &m_Combos;
+    const vector < int > &m_FaceCombo;
+    const vector< SimpFace > &m_AllFaceVec;
+    bool m_AllowQuads;
+};
+
 #define CfdMeshMgr CfdMeshMgrSingleton::getInstance()
 
 #endif

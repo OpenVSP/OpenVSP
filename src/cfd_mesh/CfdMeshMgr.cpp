@@ -3097,6 +3097,28 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
     }
 }
 
+void CfdTagFaceWriter::WritePartTag( FILE* file_id, int part, int tag )
+{
+    vector < char > match( m_Combos.size() );
+    for ( int k = 0 ; k < ( int )m_Combos.size() ; k++ )
+    {
+        match[k] = MeshTagTable::MatchPartAndTag( m_Combos[k], part, tag );
+    }
+
+    m_Mgr.WriteTagFile( file_id, match, m_FaceCombo, m_AllFaceVec, m_AllowQuads );
+}
+
+void CfdTagFaceWriter::WriteParts( FILE* file_id, const vector < int > &parts )
+{
+    vector < char > match( m_Combos.size() );
+    for ( int k = 0 ; k < ( int )m_Combos.size() ; k++ )
+    {
+        match[k] = MeshTagTable::MatchAnyPart( m_Combos[k], parts );
+    }
+
+    m_Mgr.WriteTagFile( file_id, match, m_FaceCombo, m_AllFaceVec, m_AllowQuads );
+}
+
 void CfdMeshMgrSingleton::WriteTagFiles( string file_name, const vector< SimpFace > &allFaceVec,
                                          const vector< const vector < int >* > &allTagsVec, const vector< int > &allTagVec, bool allowquads )
 {
@@ -3161,242 +3183,9 @@ void CfdMeshMgrSingleton::WriteTagFiles( string file_name, const vector< SimpFac
         }
     }
 
-    std::vector < int > partvec;
-    SubSurfaceMgr.MakePartList( partvec );
-
-    for ( int ipart = 0; ipart < partvec.size(); ipart++ )
-    {
-        int part = partvec[ ipart ];
-
-        for ( int iss = 0; iss < m_SimpleSubSurfaceVec.size(); iss++ )
-        {
-            SimpleSubSurface ssurf = m_SimpleSubSurfaceVec[iss];
-            int tag = ssurf.m_Tag;
-
-            if ( SubSurfaceMgr.ExistPartAndTag( part, tag ) )
-            {
-                ntagfile++;
-
-                if ( ssurf.GetType() == vsp::SS_CONTROL )
-                {
-                    ncsffile++;
-                }
-            }
-        }
-    }
-
-    vector < string > gidvec;
-    vector < int > gidpartvec;
-    vector < int > gidsurfvec;
-    SubSurfaceMgr.GetPartData( gidvec, gidpartvec, gidsurfvec );
-
-    int nhingefile = 0;
-    vector < string > hinges;
-    vector < vector < int > > hingedescendantparts;
-    Vehicle *veh = VehicleMgr.GetVehicle();
-    if ( veh )
-    {
-        // Check all geoms, whether they are in mesh or not.
-        std::vector< std::string > comps = veh->GetGeomVec();
-        for ( int icomp = 0; icomp < comps.size(); icomp++ )
-        {
-            Geom * g = veh->FindGeom( comps[icomp] );
-            if ( g )
-            {
-                // A Clone of a hinge articulates its children the same way, so it is a
-                // control surface too.
-                if ( Geom::CastTo< JointRole >( g ) )
-                {
-                    ntagfile++;
-                    nhingefile++;
-
-                    hinges.push_back( comps[icomp] );
-
-                    vector < string > descendants;
-                    g->BuildRigidAttachedDescendantList( descendants );
-
-                    vector < int > descpart;
-                    for ( int ides = 0; ides < descendants.size(); ides++ )
-                    {
-                        vector < int > indvec;
-                        vector_find_val_multiple( gidvec, descendants[ ides ], indvec );
-
-                        for ( int iind = 0; iind < indvec.size(); iind++ )
-                        {
-                            descpart.push_back( gidpartvec[ indvec[ iind ] ] );
-                        }
-                    }
-
-                    hingedescendantparts.push_back( descpart );
-                }
-            }
-        }
-    }
-
-    if ( ntagfile > 0 )
-    {
-        string base_name = GetBasename( file_name );
-
-        string base_path, base_fname;
-        GetPathFile( base_name, base_path, base_fname );
-
-        string subdir = base_path + "/" + "TaggedRegions.OpenVSP/";
-        MakeDirectory( subdir );
-
-        string taglist_name = subdir + base_fname + ".ALL.taglist";
-        string csf_taglist_name = subdir + base_fname + ".ControlSurfaces.taglist";
-        string hinge_taglist_name = subdir + base_fname + ".Hinges.taglist";
-
-        StringUtil::change_space_to_underscore( base_fname );
-        string base_path_nospace = subdir + base_fname;
-
-        FILE* taglist_fid = fopen( taglist_name.c_str(), "w" );
-        FILE* csf_taglist_fid = NULL;
-        if ( ncsffile > 0 )
-        {
-            csf_taglist_fid = fopen( csf_taglist_name.c_str(), "w" );
-        }
-
-        FILE* hinge_taglist_fid = nullptr;
-        if ( nhingefile > 0 )
-        {
-            hinge_taglist_fid = fopen( hinge_taglist_name.c_str(), "w" );
-        }
-
-        if ( taglist_fid )
-        {
-
-            fprintf( taglist_fid, "%d\n", ntagfile );
-
-            if ( csf_taglist_fid )
-            {
-                fprintf( csf_taglist_fid, "%d\n", ncsffile );
-            }
-
-            for ( int ipart = 0; ipart < partvec.size(); ipart++ )
-            {
-                int part = partvec[ ipart ];
-
-                for ( int iss = 0; iss < m_SimpleSubSurfaceVec.size(); iss++ )
-                {
-                    SimpleSubSurface ssurf = m_SimpleSubSurfaceVec[iss];
-                    int tag = ssurf.m_Tag;
-
-                    if ( SubSurfaceMgr.ExistPartAndTag( part, tag ) )
-                    {
-                        vector < int > parttag;
-                        parttag.push_back( part );
-                        parttag.push_back( tag );
-
-                        string str = SubSurfaceMgr.m_TagNames[ part ];
-                        string gname;
-                        string sname;
-                        StringUtil::split_comp_tag_name( str, gname, sname );
-
-                        StringUtil::change_space_to_underscore( gname );
-                        StringUtil::change_space_to_underscore( sname );
-
-                        string tname = SubSurfaceMgr.m_TagNames[tag];
-                        StringUtil::change_space_to_underscore( tname );
-
-                        string ptagname = gname + sname + "_" + tname;
-
-                        string tagfile_name = base_path_nospace + "." + ptagname + ".tag";
-                        string tagfile_localname = base_fname + "." + ptagname;
-
-                        fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
-
-                        if ( csf_taglist_fid )
-                        {
-                            if ( ssurf.GetType() == vsp::SS_CONTROL )
-                            {
-                                fprintf( csf_taglist_fid, "%s\n", tagfile_localname.c_str() );
-                            }
-                        }
-
-                        FILE* fid = fopen( tagfile_name.c_str(), "w" );
-                        if ( fid )
-                        {
-                            vector < char > match( combos.size() );
-                            for ( int k = 0 ; k < ( int )combos.size() ; k++ )
-                            {
-                                match[k] = SubSurfaceMgr.MatchPartAndTag( combos[k], part, tag );
-                            }
-
-                            WriteTagFile( fid, match, facecombo, allFaceVec, allowquads );
-
-                            fclose( fid );
-                        }
-                    }
-                }
-            }
-            if ( csf_taglist_fid )
-            {
-                fclose( csf_taglist_fid );
-            }
-
-            if ( hinge_taglist_fid )
-            {
-                fprintf( hinge_taglist_fid, "%d\n", nhingefile );
-            }
-
-            for ( int ihinge = 0; ihinge < nhingefile; ihinge++ )
-            {
-                Geom * g = veh->FindGeom( hinges[ ihinge ] );
-                if ( g )
-                {
-                    string hingename = g->GetName() + "_Hinge";
-                    // The taglist records the space-substituted name, so the file has to be
-                    // written under that same name -- and under the space-substituted path --
-                    // or the reader cannot find it.  This is what the part tags above do.
-                    StringUtil::change_space_to_underscore( hingename );
-
-                    string tagfile_name = base_path_nospace + "." + hingename + ".tag";
-                    string tagfile_localname = base_fname + "." + hingename;
-
-                    fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
-
-                    if ( hinge_taglist_fid )
-                    {
-                        fprintf( hinge_taglist_fid, "%s\n", tagfile_localname.c_str() );
-                    }
-
-                    FILE* fid = fopen( tagfile_name.c_str(), "w" );
-                    if ( fid )
-                    {
-                        vector < char > match( combos.size() );
-                        for ( int k = 0 ; k < ( int )combos.size() ; k++ )
-                        {
-                            match[k] = SubSurfaceMgr.MatchAnyPart( combos[k], hingedescendantparts[ ihinge ] );
-                        }
-
-                        WriteTagFile( fid, match, facecombo, allFaceVec, allowquads );
-
-                        fclose( fid );
-                    }
-                }
-            }
-            if ( hinge_taglist_fid )
-            {
-                fclose( hinge_taglist_fid );
-            }
-
-            fclose( taglist_fid );
-        }
-        else
-        {
-            // These two were opened before the block above, so they have to be closed
-            // even when the main list could not be opened and that block never ran.
-            if ( csf_taglist_fid )
-            {
-                fclose( csf_taglist_fid );
-            }
-            if ( hinge_taglist_fid )
-            {
-                fclose( hinge_taglist_fid );
-            }
-        }
-    }
+    CfdTagFaceWriter faces( *this, combos, facecombo, allFaceVec, allowquads );
+    vector < string > all_files;
+    m_TagTable.WriteTagFiles( file_name, "TaggedRegions.OpenVSP/", faces, all_files );
 }
 
 // The faces whose combo is matched, by number, after their count.
