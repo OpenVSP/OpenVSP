@@ -326,6 +326,10 @@ modes are `SpacingType` and `PitchType` (`BOGIE_SPACING_TYPE`), `TireMode` (`TIR
 tire dimensions (`TIRE_DIM_MODES`) and `RetMode` (`GEAR_RETRACT_MODES`).  The Gear's own parms are in the groups `Gear`
 (`m_ModelLenUnits`, `GearConfigMode`) and `GroundPlane` (the plane and the center of gravity).
 
+A Gear takes no end caps.  Each tire closes to a point on its axle at both ends, and the ground plane is a flat sheet,
+so a cap would close nothing on either.  `CapUMinOption` and `CapUMaxOption` hold `NO_END_CAP`, and a script or file
+that sets another cap type leaves them there.
+
 ## References
 
 1. The Tire and Rim Association, Inc., "Engineering Design Information: Aircraft Tires and Rim Contours," Akron, OH,

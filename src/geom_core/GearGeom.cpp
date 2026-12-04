@@ -2869,6 +2869,10 @@ GearGeom::GearGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_TessU = 10;
     m_TessW = 8;
 
+    // Each tire's U ends are points on its axle, and the ground plane is flat, so no end caps.
+    m_CapUMinOption.SetAllowedVals( { vsp::NO_END_CAP } );
+    m_CapUMaxOption.SetAllowedVals( { vsp::NO_END_CAP } );
+
     // Bogie * mg =  CreateAndAddBogie();
 
     // What the first UpdateParents compares against.

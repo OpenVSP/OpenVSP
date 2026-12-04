@@ -1234,3 +1234,30 @@ def testAGearsTireIsTessellatedTheSameOnEveryUpdate():
     first = _capped_gear_stl( out, "first", 0 )
     again = _capped_gear_stl( out, "again", 3 )
     assert again == first
+
+
+def _gear_stl( out, name, cap ):
+    vsp.VSPRenew()
+    drop_errors()
+    gear = vsp.AddGeom( "GEAR" )
+    vsp.CreateAndAddBogie( gear )
+    vsp.Update()
+    if cap is not None:
+        vsp.SetParmVal( gear, "CapUMinOption", "EndCap", cap )
+        vsp.SetParmVal( gear, "CapUMaxOption", "EndCap", cap )
+        vsp.Update()
+        assert vsp.GetParmVal( gear, "CapUMinOption", "EndCap" ) == vsp.NO_END_CAP
+        assert vsp.GetParmVal( gear, "CapUMaxOption", "EndCap" ) == vsp.NO_END_CAP
+    return _export_stl( out, name )
+
+
+def testAGearTakesNoEndCaps():
+    """Each tire closes to a point on its axle at both ends, and the ground plane is a flat sheet.
+
+    A cap on the tires changed only their tessellation, and round caps on the ground plane's ends
+    more than quadrupled its wetted area.
+    """
+    out = tempfile.mkdtemp()
+    plain = _gear_stl( out, "plain", None )
+    for cap in ( vsp.FLAT_END_CAP, vsp.ROUND_END_CAP ):
+        assert _gear_stl( out, "capped", cap ) == plain
