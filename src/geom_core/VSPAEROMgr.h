@@ -18,6 +18,7 @@
 #include "ParmContainer.h"
 #include "Vec3d.h"
 #include "VspSurf.h"
+#include "MeshTagTable.h"
 
 #include <atomic>
 #include <vector>
@@ -185,7 +186,8 @@ public:
 
     void Update();
 
-    int WriteGroup( FILE *group_file );
+    // The components are numbered by tags, the panel mesh's tag table.
+    int WriteGroup( FILE *group_file, const MeshTagTable &tags );
 
     vector < pair < string, int > > GetCompSurfPairVec()                                    { return m_ComponentSurfPairVec; }
     void SetCompSurfPairVec( const vector < pair < string, int > > &comp_surf_pair_vec )    { m_ComponentSurfPairVec = comp_surf_pair_vec; }

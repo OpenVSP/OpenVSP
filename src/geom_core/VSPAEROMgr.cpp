@@ -5215,9 +5215,18 @@ int VSPAEROMgrSingleton::CreateGroupsFile()
 
     fprintf( group_file, "%d\n", numgroups );
 
+    // The components are numbered as the panel mesh's key file numbers them.
+    static const MeshTagTable no_tags;
+    const MeshTagTable *tags = &no_tags;
+    NGonMeshGeom* panel_mesh = dynamic_cast< NGonMeshGeom* >( veh->FindGeom( m_LastPanelMeshGeomId ) );
+    if ( panel_mesh )
+    {
+        tags = &panel_mesh->m_PGMulti.m_TagTable;
+    }
+
     for ( size_t i = 0; i < numgroups; i++ )
     {
-        m_UnsteadyGroupVec[ i ]->WriteGroup( group_file );
+        m_UnsteadyGroupVec[ i ]->WriteGroup( group_file, *tags );
     }
 
     //Finish up by closing the file and making sure that it appears in the file system
@@ -6893,7 +6902,7 @@ void UnsteadyGroup::Update()
     m_Rz.Set( r_vec.z() );
 }
 
-int UnsteadyGroup::WriteGroup( FILE *group_file )
+int UnsteadyGroup::WriteGroup( FILE *group_file, const MeshTagTable &tags )
 {
     if ( !group_file )
     {
@@ -6912,7 +6921,7 @@ int UnsteadyGroup::WriteGroup( FILE *group_file )
     fprintf( group_file, "NumberOfComponents = %d\n", (int) m_ComponentSurfPairVec.size() );
     for ( size_t i = 0; i < m_ComponentSurfPairVec.size(); i++ )
     {
-        int gcnum = SubSurfaceMgr.FindGCNum( m_ComponentSurfPairVec[i].first, m_ComponentSurfPairVec[i].second - 1 );
+        int gcnum = tags.FindGCNum( m_ComponentSurfPairVec[i].first, m_ComponentSurfPairVec[i].second - 1 );
         fprintf( group_file, "%d\n", gcnum + 1 );
     }
 
