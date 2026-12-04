@@ -1204,3 +1204,33 @@ def testAConformalOfABodyOfRevolutionTakesItsParentsClustering():
     """
     live, reloaded = _live_and_reloaded_stl( _clustered_bor_conformal )
     assert live == reloaded
+
+
+def _capped_gear_stl( out, name, nchange ):
+    vsp.VSPRenew()
+    drop_errors()
+    gear = vsp.AddGeom( "GEAR" )
+    vsp.CreateAndAddBogie( gear )
+    vsp.Update()
+    vsp.SetParmVal( gear, "CapUMinOption", "EndCap", vsp.FLAT_END_CAP )
+    vsp.Update()
+    strength = vsp.FindParm( gear, "CapUMinStrength", "EndCap" )
+    for i in range( nchange ):
+        vsp.SetParmVal( strength, 0.6 )
+        vsp.Update()
+        vsp.SetParmVal( strength, 0.5 )
+        vsp.Update()
+    return _export_stl( out, name )
+
+
+def testAGearsTireIsTessellatedTheSameOnEveryUpdate():
+    """Each update of a gear tessellates its tires from the surface each bogie built.
+
+    The tessellation took the main surface's non-surface data, end cap U mapping included, into
+    the bogie's tire, and the next update copied that tire to the main surface and capped it
+    again, so the tires lost points on every update.
+    """
+    out = tempfile.mkdtemp()
+    first = _capped_gear_stl( out, "first", 0 )
+    again = _capped_gear_stl( out, "again", 3 )
+    assert again == first

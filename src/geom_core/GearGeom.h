@@ -52,7 +52,7 @@ public:
     void BackCalculateRetract();
     void Update();
     void UpdateRetractAttach();
-    void UpdateTess();
+    void UpdateTess( const VspSurf &tire );
 
     void Scale( double s );
 

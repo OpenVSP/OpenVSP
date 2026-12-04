@@ -2272,7 +2272,7 @@ void Bogie::UpdateRetractAttach()
     ComposeMechAttachMatrix();
 }
 
-void Bogie::UpdateTess()
+void Bogie::UpdateTess( const VspSurf &tire )
 {
     if ( m_TireTessDirty )
     {
@@ -2282,7 +2282,7 @@ void Bogie::UpdateTess()
             GearGeom * gg = dynamic_cast< GearGeom* >( pc );
             if ( gg )
             {
-                gg->UpdateTess( m_TireSurface, false, false, m_TireTess, m_TireFeatureTess );
+                gg->UpdateTess( tire, false, false, m_TireTess, m_TireFeatureTess );
 
                 if ( m_TireMode() == vsp::TIRE_TRA ||
                      m_TireMode() == vsp::TIRE_FAIR_FLANGE ||
@@ -3161,14 +3161,16 @@ void GearGeom::UpdateMainTessVec()
             {
                 // Copy non-surface data from m_MainSurfVec.  Geom::Update() does various 'things' to m_MainSurfVec
                 // between UpdateSurf() (when it is populated from m_TireSurface) and here (UpdateMainTessVec).
-                // Some of these need to be applied to m_TireSurface before the calls to UpdateSplitTesselate and
+                // Some of these need to be applied to the tire before the calls to UpdateSplitTesselate and
                 // TessU/WFeatureLine.  These include: VspSurf::InitUMapping(); and
                 // VspSurf::BuildFeatureLines( m_ForceXSecFlag );.  Rather than attempting to only copy exactly the
                 // required information, CopyNonSurfaceData takes an everything-but-the-kitchen-sink approach.
-                m_Bogies[i]->m_TireSurface.CopyNonSurfaceData( m_MainSurfVec[ m_BogieMainSurfIndex[i] ] );
+                // It goes to a copy, so m_TireSurface stays as the bogie built it.
+                VspSurf tire = m_Bogies[i]->m_TireSurface;
+                tire.CopyNonSurfaceData( m_MainSurfVec[ m_BogieMainSurfIndex[i] ] );
 
 
-                m_Bogies[i]->UpdateTess();
+                m_Bogies[i]->UpdateTess( tire );
 
                 itess = m_Bogies[i]->TireToBogie( m_Bogies[i]->m_TireTess, m_MainTessVec, itess, m_GearConfigMode() );
                 ifeat = m_Bogies[i]->TireToBogie( m_Bogies[i]->m_TireFeatureTess, m_MainFeatureTessVec, ifeat, m_GearConfigMode() );
