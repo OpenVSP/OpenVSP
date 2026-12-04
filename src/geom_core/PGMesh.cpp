@@ -1992,6 +1992,37 @@ double PGFace::ComputeTriQual( const PGNode* n0, const PGNode* n1, const PGNode*
     return acos( minang );
 }
 
+// The area-weighted normal of a polygon whose corners nodVec lists in order, the first not
+// repeated at the end.
+vec3d PGFace::ComputeNormal( const vector < PGNode* > &nodVec )
+{
+    int npt = nodVec.size();
+
+    vec3d cen;
+    for ( int i = 0; i < npt; i++ )
+    {
+        cen = cen + nodVec[ i ]->m_Pt->m_Pnt;
+    }
+    if ( npt > 0 )
+    {
+        cen = cen / ( double ) npt;
+    }
+
+    vec3d area_norm;
+    for ( int i = 0; i < npt; i++ )
+    {
+        int inext = i + 1;
+        if ( inext >= npt )
+        {
+            inext = 0;
+        }
+        area_norm = area_norm + cross( nodVec[ i ]->m_Pt->m_Pnt - cen, nodVec[ inext ]->m_Pt->m_Pnt - cen );
+    }
+
+    area_norm.normalize();
+    return area_norm;
+}
+
 void PGFace::ComputeCosAngles( const PGNode* n0, const PGNode* n1, const PGNode* n2, double* ang0, double* ang1, double* ang2 )
 {
     double dsqr01 = dist_squared( n0->m_Pt->m_Pnt, n1->m_Pt->m_Pnt );

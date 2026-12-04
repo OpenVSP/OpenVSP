@@ -242,6 +242,7 @@ public:
     double ComputeTriQual() const;
     static double ComputeTriQual( const PGNode* n0, const PGNode* n1, const PGNode* n2 );
     static void ComputeCosAngles( const PGNode* n0, const PGNode* n1, const PGNode* n2, double* ang0, double* ang1, double* ang2 );
+    static vec3d ComputeNormal( const vector < PGNode* > &nodVec );
     list< PGFace* >::iterator m_List_it;
 
     vec3d m_Nvec;
