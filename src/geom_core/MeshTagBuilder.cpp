@@ -9,6 +9,7 @@
 
 #include "MeshTagBuilder.h"
 #include "HingeGeom.h"
+#include "IDMgr.h"
 #include "StlHelper.h"
 #include "SubSurfaceMgr.h"
 #include "TMesh.h"
@@ -71,6 +72,16 @@ void LoadControlSurf( Geom* g, int isurf, SSControlSurf* cs, MeshTagControlSurf 
         }
     }
 }
+
+// IDs remapped as references, as a file or paste is read.
+class RefIDRemap : public MeshTagIDRemap
+{
+public:
+    string Remap( const string &id ) override
+    {
+        return IDMgr.RemapRefID( id );
+    }
+};
 
 }
 
@@ -215,4 +226,10 @@ void SubTagTris( bool tag_subs, vector< TMesh* > &tmv, MeshTagTable &table, cons
     }
 
     table.BuildSingleTagMap();
+}
+
+void RemapTagTableIDs( MeshTagTable &table )
+{
+    RefIDRemap remap;
+    table.RemapIDs( remap );
 }

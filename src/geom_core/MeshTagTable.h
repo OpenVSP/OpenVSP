@@ -129,6 +129,15 @@ public:
     virtual void WriteParts( FILE* file_id, const std::vector < int > &parts ) = 0;
 };
 
+// Maps an ID a table names to the ID it names in this model.
+class MeshTagIDRemap
+{
+public:
+    virtual ~MeshTagIDRemap()       {}
+
+    virtual std::string Remap( const std::string &id ) = 0;
+};
+
 // Geom IDs descending, then copy index ascending.
 class MeshTagGeomCopyLess
 {
@@ -265,6 +274,8 @@ public:
     xmlNodePtr EncodeXml( xmlNodePtr & node ) const;
     // Replaces the table with the one saved under node, if there is one.
     xmlNodePtr DecodeXml( xmlNodePtr & node );
+    // Pass every Geom and subsurface ID the table names through remap.
+    void RemapIDs( MeshTagIDRemap &remap );
 
 protected:
 

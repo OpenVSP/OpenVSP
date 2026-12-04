@@ -30,4 +30,8 @@ void SubTagTris( bool tag_subs, std::vector< TMesh* > &tmv, MeshTagTable &table,
 // model's hinges.
 void LoadTagGeomData( MeshTagTable &table );
 
+// The table's IDs read as references: each to the copy of what it names, when that was read in
+// with it, else unchanged.
+void RemapTagTableIDs( MeshTagTable &table );
+
 #endif

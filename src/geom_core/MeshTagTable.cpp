@@ -1392,3 +1392,29 @@ xmlNodePtr MeshTagTable::DecodeXml( xmlNodePtr & node )
 
     return table_node;
 }
+
+// Every Geom and subsurface ID the table names, passed through remap.
+void MeshTagTable::RemapIDs( MeshTagIDRemap &remap )
+{
+    for ( int i = 0; i < ( int )m_Parts.size(); i++ )
+    {
+        m_Parts[i].m_GeomID = remap.Remap( m_Parts[i].m_GeomID );
+        for ( int ics = 0; ics < ( int )m_Parts[i].m_ControlSurfs.size(); ics++ )
+        {
+            m_Parts[i].m_ControlSurfs[ ics ].m_ID = remap.Remap( m_Parts[i].m_ControlSurfs[ ics ].m_ID );
+        }
+    }
+    for ( int i = 0; i < ( int )m_SubSurfs.size(); i++ )
+    {
+        m_SubSurfs[i].m_ID = remap.Remap( m_SubSurfs[i].m_ID );
+    }
+    for ( int i = 0; i < ( int )m_Hinges.size(); i++ )
+    {
+        m_Hinges[i].m_GeomID = remap.Remap( m_Hinges[i].m_GeomID );
+        for ( int j = 0; j < ( int )m_Hinges[i].m_DescendantIDs.size(); j++ )
+        {
+            m_Hinges[i].m_DescendantIDs[j] = remap.Remap( m_Hinges[i].m_DescendantIDs[j] );
+        }
+    }
+    BuildSingleTagMap();
+}

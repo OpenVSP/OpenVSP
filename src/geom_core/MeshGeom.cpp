@@ -183,6 +183,7 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
 
         // What the triangles' tags mean.  A file saved without it leaves the table empty.
         m_TagTable.DecodeXml( mesh_node );
+        RemapTagTableIDs( m_TagTable );
     }
 
     return mesh_node;

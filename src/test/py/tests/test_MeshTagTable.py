@@ -401,6 +401,50 @@ def test_mesh_tags_survive_copy_and_paste( tmp_path ):
     same_files( before, after, TAGGED + ( '.tri', '.tkey' ) )
 
 
+def test_inserted_mesh_names_the_inserted_geoms( tmp_path ):
+    """A model inserted into itself copies every Geom.  The inserted mesh writes the same files as the
+    original, except that each Geom and subsurface ID is the inserted copy's -- and the key file's Geom
+    and Geom-copy numbers, which follow the IDs' order."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    before = str( tmp_path / 'before' )
+    export_mesh( a, before )
+
+    f = str( tmp_path / 'm.vsp3' )
+    vsp.WriteVSPFile( f )
+    old = vsp.FindGeoms()
+    names = { g: vsp.GetGeomName( g ) for g in old }
+    vsp.InsertVSPFile( f, '' )
+    vsp.Update()
+    new = [ g for g in vsp.FindGeoms() if g not in old ]
+
+    idmap = {}
+    for g in new:
+        src = [ o for o in old if names[o] == vsp.GetGeomName( g ) ]
+        assert len( src ) == 1
+        idmap[ src[0] ] = g
+        for so, sn in zip( vsp.GetSubSurfIDVec( src[0] ), vsp.GetSubSurfIDVec( g ) ):
+            idmap[ so ] = sn
+
+    after = str( tmp_path / 'after' )
+    export_mesh( idmap[a], after )
+    for ext in ( '.vkey', '.csf', '.tkey', '.ALL.taglist', '.Main_Wing_Surf0_SS_CONT_0.tag', '.vspgeom', '.tri' ):
+        want = open( before + ext ).read().replace( before, 'X' ).replace( 'before', 'X' )
+        for o, n in idmap.items():
+            want = want.replace( o, n )
+        got = open( after + ext ).read().replace( after, 'X' ).replace( 'after', 'X' )
+        if ext == '.vkey':
+            wp, wt = read_vkey_text( want )
+            gp, gt = read_vkey_text( got )
+            assert wt == gt
+            assert [ p[:1] + p[2:8] for p in wp ] == [ p[:1] + p[2:8] for p in gp ]
+            # Each Geom keeps one number, and each Geom copy one number.
+            assert len( { ( p[4], p[1] ) for p in gp } ) == len( { p[4] for p in gp } )
+            assert len( { ( p[4], p[7], p[8] ) for p in gp } ) == len( { ( p[4], p[7] ) for p in wp } )
+        else:
+            assert got == want, ext
+
+
 def written_exts( stem ):
     """The endings of every file written beside stem.vspgeom."""
     d, n = os.path.split( stem )
