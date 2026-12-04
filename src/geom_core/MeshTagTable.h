@@ -21,6 +21,7 @@
 #include "Vec2d.h"
 #include "Vec3d.h"
 
+#include <cstdio>
 #include <map>
 #include <set>
 #include <string>
@@ -113,6 +114,18 @@ public:
     vec3d m_Start;
     vec3d m_End;
     std::vector< std::string > m_DescendantIDs;
+};
+
+// Writes the faces a tag file lists, for one kind of mesh.
+class MeshTagFaceWriter
+{
+public:
+    virtual ~MeshTagFaceWriter()        {}
+
+    // The faces of part that carry tag.
+    virtual void WritePartTag( FILE* file_id, int part, int tag ) = 0;
+    // The faces of any of parts.
+    virtual void WriteParts( FILE* file_id, const std::vector < int > &parts ) = 0;
 };
 
 // Geom IDs descending, then copy index ascending.
@@ -233,9 +246,16 @@ public:
 
     void GetPartData( std::vector < std::string > &gidvec, std::vector < int > &partvec, std::vector < int > &surfvec ) const;
 
+    // The parts a hinge moves: those of the components it carries.
+    std::vector < int > GetHingeParts( int ihinge ) const;
+
     //==== Files ====//
     void WriteTKeyFile( const std::string & file_name ) const;
     void WriteNascartKeyFile( const std::string & filename ) const;
+
+    // The tag files and their lists, beside file_name or in subdir there.
+    void WriteTagFiles( const std::string & file_name, const std::string & subdir, MeshTagFaceWriter &faces,
+                        std::vector < std::string > &all_fnames ) const;
 
     void WriteControlSurfaceFile( const std::string & file_name, std::vector < std::string > &all_fnames ) const;
 

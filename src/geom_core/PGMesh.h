@@ -591,4 +591,18 @@ protected:
 };
 
 
+// The tag files' faces of a PGMulti, coarse mesh first.
+class PGTagFaceWriter : public MeshTagFaceWriter
+{
+public:
+    PGTagFaceWriter( PGMulti &pgmulti ) : m_PGMulti( pgmulti )  {}
+
+    void WritePartTag( FILE* file_id, int part, int tag ) override;
+    void WriteParts( FILE* file_id, const vector < int > &parts ) override;
+
+protected:
+    PGMulti &m_PGMulti;
+};
+
+
 #endif

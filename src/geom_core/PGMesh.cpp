@@ -5813,6 +5813,24 @@ fnalt pnalt tnalt un1 vn2...unn vnn              // Last face then part then tag
                                               // Loop to next mesh
 */
 
+void PGTagFaceWriter::WritePartTag( FILE* file_id, int part, int tag )
+{
+    // Iterate through meshes coarse to fine.
+    for ( int imesh = m_PGMulti.m_MeshVec.size() - 1; imesh >= 0; imesh-- )
+    {
+        m_PGMulti.m_MeshVec[imesh]->WriteTagFile( file_id, part, tag );
+    }
+}
+
+void PGTagFaceWriter::WriteParts( FILE* file_id, const vector < int > &parts )
+{
+    // Iterate through meshes coarse to fine.
+    for ( int imesh = m_PGMulti.m_MeshVec.size() - 1; imesh >= 0; imesh-- )
+    {
+        m_PGMulti.m_MeshVec[imesh]->WriteTagFile( file_id, parts );
+    }
+}
+
 void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat, bool flipnormal )
 {
     fprintf( file_id, "# vspgeom v3\n" );

@@ -685,6 +685,28 @@ void MeshTagTable::GetPartData( vector < string > &gidvec, vector < int > &partv
     }
 }
 
+vector < int > MeshTagTable::GetHingeParts( int ihinge ) const
+{
+    vector < string > gidvec;
+    vector < int > partvec;
+    vector < int > surfvec;
+    GetPartData( gidvec, partvec, surfvec );
+
+    vector < int > descpart;
+    const vector < string > &descendants = m_Hinges[ ihinge ].m_DescendantIDs;
+    for ( int ides = 0; ides < ( int )descendants.size(); ides++ )
+    {
+        for ( int i = 0; i < ( int )gidvec.size(); i++ )
+        {
+            if ( gidvec[i] == descendants[ ides ] )
+            {
+                descpart.push_back( partvec[i] );
+            }
+        }
+    }
+    return descpart;
+}
+
 //==== Write Key File ====//
 void MeshTagTable::WriteTKeyFile( const string & file_name ) const
 {
@@ -732,6 +754,185 @@ void MeshTagTable::WriteNascartKeyFile( const string & filename ) const
         }
 
         fclose( fp );
+    }
+}
+
+void MeshTagTable::WriteTagFiles( const string & file_name, const string & subdir, MeshTagFaceWriter &faces,
+                                  vector < string > &all_fnames ) const
+{
+    vector < int > partvec;
+    MakePartList( partvec );
+
+    int ntagfile = 0;
+    int ncsffile = 0;
+    for ( int ipart = 0; ipart < ( int )partvec.size(); ipart++ )
+    {
+        for ( int iss = 0; iss < ( int )m_SubSurfs.size(); iss++ )
+        {
+            if ( ExistPartAndTag( partvec[ ipart ], GetSubSurfTag( iss ) ) )
+            {
+                ntagfile++;
+
+                if ( m_SubSurfs[iss].m_Type == vsp::SS_CONTROL )
+                {
+                    ncsffile++;
+                }
+            }
+        }
+    }
+
+    // Every hinge in the model, whether its components were meshed or not.
+    int nhingefile = m_Hinges.size();
+    ntagfile += nhingefile;
+
+    if ( ntagfile == 0 )
+    {
+        return;
+    }
+
+    string base_name = GetBasename( file_name );
+
+    string base_path, base_fname;
+    GetPathFile( base_name, base_path, base_fname );
+
+    string list_base = base_name;
+    string file_dir = base_path + "/";
+    if ( !subdir.empty() )
+    {
+        file_dir = base_path + "/" + subdir;
+        MakeDirectory( file_dir );
+        list_base = file_dir + base_fname;
+    }
+
+    string taglist_name = list_base + ".ALL.taglist";
+    string csf_taglist_name = list_base + ".ControlSurfaces.taglist";
+    string hinge_taglist_name = list_base + ".Hinges.taglist";
+
+    StringUtil::change_space_to_underscore( base_fname );
+    string base_path_nospace = file_dir + base_fname;
+
+    FILE* taglist_fid = fopen( taglist_name.c_str(), "w" );
+    FILE* csf_taglist_fid = nullptr;
+    if ( ncsffile > 0 )
+    {
+        csf_taglist_fid = fopen( csf_taglist_name.c_str(), "w" );
+    }
+
+    FILE* hinge_taglist_fid = nullptr;
+    if ( nhingefile > 0 )
+    {
+        hinge_taglist_fid = fopen( hinge_taglist_name.c_str(), "w" );
+    }
+
+    if ( taglist_fid )
+    {
+        all_fnames.push_back( taglist_name );
+
+        fprintf( taglist_fid, "%d\n", ntagfile );
+
+        if ( csf_taglist_fid )
+        {
+            all_fnames.push_back( csf_taglist_name );
+            fprintf( csf_taglist_fid, "%d\n", ncsffile );
+        }
+
+        for ( int ipart = 0; ipart < ( int )partvec.size(); ipart++ )
+        {
+            int part = partvec[ ipart ];
+
+            for ( int iss = 0; iss < ( int )m_SubSurfs.size(); iss++ )
+            {
+                int tag = GetSubSurfTag( iss );
+
+                if ( ExistPartAndTag( part, tag ) )
+                {
+                    string gname;
+                    if ( ValidPart( part ) )
+                    {
+                        gname = GetPartRec( part ).GetTagFileName();
+                    }
+                    StringUtil::change_space_to_underscore( gname );
+
+                    string tname = m_SubSurfs[iss].m_Name;
+                    StringUtil::change_space_to_underscore( tname );
+
+                    string ptagname = gname + "_" + tname;
+
+                    string tagfile_name = base_path_nospace + "." + ptagname + ".tag";
+                    string tagfile_localname = base_fname + "." + ptagname;
+
+                    fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
+
+                    if ( csf_taglist_fid && m_SubSurfs[iss].m_Type == vsp::SS_CONTROL )
+                    {
+                        fprintf( csf_taglist_fid, "%s\n", tagfile_localname.c_str() );
+                    }
+
+                    FILE* fid = fopen( tagfile_name.c_str(), "w" );
+                    if ( fid )
+                    {
+                        all_fnames.push_back( tagfile_name );
+                        faces.WritePartTag( fid, part, tag );
+                        fclose( fid );
+                    }
+                }
+            }
+        }
+        if ( csf_taglist_fid )
+        {
+            fclose( csf_taglist_fid );
+        }
+
+        if ( hinge_taglist_fid )
+        {
+            all_fnames.push_back( hinge_taglist_name );
+            fprintf( hinge_taglist_fid, "%d\n", nhingefile );
+        }
+
+        for ( int ihinge = 0; ihinge < nhingefile; ihinge++ )
+        {
+            // The taglist records the space-substituted name, so the file is written under that
+            // same name and under the space-substituted path.
+            string hingename = m_Hinges[ ihinge ].m_Name + "_Hinge";
+            StringUtil::change_space_to_underscore( hingename );
+
+            string tagfile_name = base_path_nospace + "." + hingename + ".tag";
+            string tagfile_localname = base_fname + "." + hingename;
+
+            fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
+
+            if ( hinge_taglist_fid )
+            {
+                fprintf( hinge_taglist_fid, "%s\n", tagfile_localname.c_str() );
+            }
+
+            FILE* fid = fopen( tagfile_name.c_str(), "w" );
+            if ( fid )
+            {
+                all_fnames.push_back( tagfile_name );
+                faces.WriteParts( fid, GetHingeParts( ihinge ) );
+                fclose( fid );
+            }
+        }
+        if ( hinge_taglist_fid )
+        {
+            fclose( hinge_taglist_fid );
+        }
+
+        fclose( taglist_fid );
+    }
+    else
+    {
+        // These two were opened before the block above, so they are closed even when the main
+        // list could not be opened.
+        if ( csf_taglist_fid )
+        {
+            fclose( csf_taglist_fid );
+        }
+        if ( hinge_taglist_fid )
+        {
+            fclose( hinge_taglist_fid );
+        }
     }
 }
 

@@ -204,7 +204,8 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
 
         fclose ( file_id );
 
-        m_PGMulti.WriteTagFiles( fname, all_fnames );
+        PGTagFaceWriter faces( m_PGMulti );
+        m_PGMulti.m_TagTable.WriteTagFiles( fname, string(), faces, all_fnames );
 
         //==== Write Out tag key file ====//
 
