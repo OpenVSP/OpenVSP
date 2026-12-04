@@ -214,9 +214,10 @@ void GeomBase::SetDirtyFlags( Parm* parm_ptr )
         m_TessDirty = true;
     }
     else if ( pname == string("LECluster") || pname == string("TECluster") ||
-              pname == string("InCluster") || pname == string("OutCluster") )
+              pname == string("InCluster") || pname == string("OutCluster") ||
+              pname == string("FwdCluster") || pname == string("AftCluster") )
     {
-        // This captures wings, propellers, and bodies of revolution clustering
+        // This captures wings, propellers, bodies of revolution, fuselages and stacks clustering
         m_TessDirty = true;
     }
     else if ( gname == string("BBox") )

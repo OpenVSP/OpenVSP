@@ -1342,3 +1342,28 @@ def testAPropCurveOfTooFewPointsForACubicIsDrawnLinear():
     assert live == reloaded
     linear, unused = _live_and_reloaded_stl( _prop_with_linear_twist )
     assert live == linear
+
+
+def _clustered_body_clone_and_conformal( geom_type ):
+    body = vsp.AddGeom( geom_type )
+    vsp.AddGeom( "CONFORMAL", body )
+    vsp.Update()
+    clone = vsp.CloneGeomVec( [ body ] )[0]
+    vsp.SetParmVal( clone, "Y_Location", "XForm", 20.0 )
+    vsp.Update()
+    xsec_surf = vsp.GetXSecSurf( body, 0 )
+    xsec = vsp.GetXSec( xsec_surf, 2 )
+    vsp.SetParmVal( vsp.GetXSecParm( xsec, "FwdCluster" ), 0.3 )
+    vsp.SetParmVal( vsp.GetXSecParm( xsec, "AftCluster" ), 3.0 )
+    vsp.Update()
+
+
+@pytest.mark.parametrize( "geom_type", [ "FUSELAGE", "STACK" ] )
+def testAFuselageOrStacksSectionClusteringReachesItsExports( geom_type ):
+    """A section's FwdCluster and AftCluster change only how the body is tessellated.
+
+    They mark only the tessellation dirty; the body, its Clone and its conformal still export
+    what the same model saved and read back exports.
+    """
+    live, reloaded = _live_and_reloaded_stl( lambda: _clustered_body_clone_and_conformal( geom_type ) )
+    assert live == reloaded
