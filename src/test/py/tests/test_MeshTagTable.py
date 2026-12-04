@@ -272,3 +272,130 @@ def test_cfd_mesh_keys( tmp_path ):
     vsp.ComputeCompGeom( vsp.SET_ALL, False, 0 )
     stem2 = cfd_run( tmp_path, 'd' )
     assert read_tkey( stem2 + '.tkey' ) == tkey
+
+
+TAGGED = ( '.vspgeom', '.vkey', '.csf', '.ALL.taglist', '.ControlSurfaces.taglist', '.Hinges.taglist',
+           '.Main_Wing_Surf0_SS_CONT_0.tag', '.Hinge_A_Hinge.tag' )
+
+
+def export_mesh( gid, stem ):
+    """The tagged files of one mesh: .vspgeom with its key, tag and control surface files, and .tri with .tkey."""
+    only_in( [ gid ], MESHA )
+    vsp.ExportFile( stem + '.vspgeom', MESHA, vsp.EXPORT_VSPGEOM )
+    vsp.ExportFile( stem + '.tri', MESHA, vsp.EXPORT_CART3D )
+
+
+def same_files( stem_a, stem_b, exts ):
+    na = os.path.basename( stem_a )
+    nb = os.path.basename( stem_b )
+    for ext in exts:
+        a = open( stem_a + ext ).read().replace( stem_a, 'X' ).replace( na, 'X' )
+        b = open( stem_b + ext ).read().replace( stem_b, 'X' ).replace( nb, 'X' )
+        assert a == b, ext
+
+
+def test_mesh_tags_survive_save_and_reload( tmp_path ):
+    """A MeshGeom saved and read back writes the same tagged files, even after a newer mesh."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    before = str( tmp_path / 'before' )
+    export_mesh( a, before )
+
+    f = str( tmp_path / 'm.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+
+    # A newer mesh first, so nothing but the saved table can name the reloaded mesh's tags.
+    only_in( vsp.FindGeomsWithName( 'Fuse_Surf2_body' ), ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+
+    after = str( tmp_path / 'after' )
+    export_mesh( a, after )
+    same_files( before, after, TAGGED + ( '.tri', '.tkey' ) )
+
+
+def engine_on_wing():
+    """A wing carrying an engine stack whose outlet is modeled to its face, which makes a surface of
+    negative volume, both in THICK."""
+    vsp.VSPRenew()
+    wing = vsp.AddGeom( 'WING' )
+    for name, v in ( ( 'Root_Chord', 1.0 ), ( 'Tip_Chord', 4.0 ), ( 'Span', 1.0 ), ( 'Sweep', 0.0 ) ):
+        vsp.SetParmVal( wing, name, 'XSec_1', v )
+    eng = vsp.AddGeom( 'STACK', wing )
+    vsp.SetParmVal( eng, 'OrderPolicy', 'Design', 1 )
+    vsp.SetParmVal( eng, 'X_Rel_Location', 'XForm', 3.4 )
+    for name, v in ( ( 'GeomIOType', 2 ), ( 'InletFaceIndex', 3 ), ( 'InletFaceU', 0.5 ), ( 'InletLipIndex', 4 ),
+                     ( 'InletLipU', 2.0 / 3.0 ), ( 'InletModeType', 1 ), ( 'OutletFaceIndex', 1 ),
+                     ( 'OutletFaceU', 1.0 / 6.0 ), ( 'ExtensionDistance', 5.0 ) ):
+        vsp.SetParmVal( eng, name, 'EngineModel', v )
+    vsp.Update()
+    only_in( [ wing, eng ], THICK )
+
+
+def saved_tmeshes( path ):
+    """The meshes of a MeshGeom as a .vsp3 file saves them."""
+    text = open( path ).read()
+    return text[ text.index( '<TMesh>' ):text.rindex( '</TMesh>' ) ]
+
+
+def test_reloaded_mesh_saves_the_same( tmp_path ):
+    """A MeshGeom read back saves what it was saved with: each mesh's fields, the CFD type of the engine
+    outlet, a negative surface, among them."""
+    engine_on_wing()
+    vsp.ComputeCompGeom( THICK, False, 0 )
+    f = str( tmp_path / 'm.vsp3' )
+    vsp.WriteVSPFile( f )
+    assert '<SurfCfdType>1</SurfCfdType>' in saved_tmeshes( f ).replace( ' ', '' )
+
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+    f2 = str( tmp_path / 'm2.vsp3' )
+    vsp.WriteVSPFile( f2 )
+    assert saved_tmeshes( f2 ) == saved_tmeshes( f )
+
+
+def test_reloaded_mesh_is_meshed_again_the_same( tmp_path ):
+    """A MeshGeom saved and read back keeps the fields a CompGeom of it tags and trims its meshes by --
+    surface, copy, plate, thickness, the largest U and W, and the CFD type of the engine outlet, a
+    negative surface -- so a CompGeom of it writes the files it wrote before saving."""
+    for make in ( model, engine_on_wing ):
+        make()
+        a = vsp.ComputeCompGeom( THICK, False, 0 )
+        only_in( [ a ], THICK )
+        b = vsp.ComputeCompGeom( THICK, False, 0 )
+        before = str( tmp_path / ( make.__name__ + '_before' ) )
+        export_mesh( b, before )
+
+        f = str( tmp_path / 'm.vsp3' )
+        vsp.DeleteGeomVec( [ b ] )
+        vsp.WriteVSPFile( f )
+        vsp.VSPRenew()
+        vsp.ReadVSPFile( f )
+        vsp.Update()
+
+        b = vsp.ComputeCompGeom( THICK, False, 0 )
+        after = str( tmp_path / ( make.__name__ + '_after' ) )
+        export_mesh( b, after )
+        same_files( before, after, ( '.vspgeom', '.vkey', '.tri', '.tkey' ) )
+
+
+def test_mesh_tags_survive_copy_and_paste( tmp_path ):
+    """A pasted MeshGeom writes the same tagged files as the one it was copied from.  Every ID in them
+    names a Geom or subsurface that was not pasted, so none is remapped."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    before = str( tmp_path / 'before' )
+    export_mesh( a, before )
+
+    vsp.CopyGeomToClipboard( a )
+    only_in( vsp.FindGeomsWithName( 'Fuse_Surf2_body' ), ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+    pasted = vsp.PasteGeomClipboard()
+    assert len( pasted ) == 1 and pasted[0] != a
+
+    after = str( tmp_path / 'after' )
+    export_mesh( pasted[0], after )
+    same_files( before, after, TAGGED + ( '.tri', '.tkey' ) )

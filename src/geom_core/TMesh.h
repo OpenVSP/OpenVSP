@@ -481,7 +481,8 @@ public:
     void UndoMeshIntersect();   // Restore the mesh to its pre-MeshIntersect() state: clear isect edges, ignore flags, split tris, and inside-surf classification.
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     virtual void DecodeXml( xmlNodePtr & node );
-    virtual xmlNodePtr EncodeTriList( xmlNodePtr & node );
+    virtual xmlNodePtr EncodeVertices( xmlNodePtr & node );
+    virtual void DecodeVertices( xmlNodePtr & node );
     virtual void DecodeTriList( xmlNodePtr & node, int num_tris );
     virtual xmlNodePtr EncodeTagList( xmlNodePtr & node );
     virtual void DecodeTagList( xmlNodePtr & node );

@@ -3829,29 +3829,92 @@ void TMesh::CopyAttributes( TMesh* m )
     m_AreaCenter = m->m_AreaCenter;
 }
 
+namespace
+{
+
+// A vertex as a TMesh saves it: its position, then its U and W on the surface it came from.
+class TMeshVertex
+{
+public:
+    double m_V[5];
+
+    bool operator==( const TMeshVertex &o ) const
+    {
+        return memcmp( m_V, o.m_V, sizeof( m_V ) ) == 0;
+    }
+};
+
+class TMeshVertexHash
+{
+public:
+    size_t operator()( const TMeshVertex &v ) const
+    {
+        size_t h = 0;
+        for ( int i = 0; i < 5; i++ )
+        {
+            uint64_t bits = 0;
+            memcpy( &bits, &v.m_V[i], sizeof( bits ) );
+            h ^= std::hash< uint64_t >()( bits ) + 0x9e3779b97f4a7c15ULL + ( h << 6 ) + ( h >> 2 );
+        }
+        return h;
+    }
+};
+
+}
+
 xmlNodePtr TMesh::EncodeXml( xmlNodePtr & node )
 {
     xmlNodePtr tmesh_node = xmlNewChild( node, nullptr, BAD_CAST "TMesh", nullptr );
-    XmlUtil::AddIntNode( tmesh_node, "Num_Tris", ( int )m_TVec.size() );
-    EncodeTriList( tmesh_node );
+    EncodeVertices( tmesh_node );
     EncodeTagList( tmesh_node );
     return tmesh_node;
 }
 
-xmlNodePtr TMesh::EncodeTriList( xmlNodePtr & node )
+// Each distinct vertex once, then three vertex numbers a triangle.  The normals are not
+// saved; each is found from its triangle's corners when read.  The surface type and
+// minimum W go with them, to find a wing's trailing edge from the vertices' W, and the
+// largest U and W, which the vertices' U and W are written over.  The surface number,
+// copy, plate and thickness name the part the mesh is tagged as, and the CFD surface type
+// says how it is intersected again.
+xmlNodePtr TMesh::EncodeVertices( xmlNodePtr & node )
 {
-    xmlNodePtr tri_list_node = xmlNewChild( node, nullptr, BAD_CAST "Tri_List", nullptr );
-    vector<vec3d> tri;
-    tri.resize( 4 );
+    std::unordered_map< TMeshVertex, int, TMeshVertexHash > index;
+    index.reserve( 3 * m_TVec.size() );
+    vector < double > verts;
+    vector < int > ids;
+    ids.reserve( 3 * m_TVec.size() );
+
     for ( int i = 0 ; i < ( int ) m_TVec.size() ; i++ )
     {
-        tri[0] = m_TVec[i]->m_N0->m_Pnt;
-        tri[1] = m_TVec[i]->m_N1->m_Pnt;
-        tri[2] = m_TVec[i]->m_N2->m_Pnt;
-        tri[3] = m_TVec[i]->m_Norm;
-        XmlUtil::AddVectorVec3dNode( tri_list_node, "Tri", tri );
+        const TTri* t = m_TVec[i];
+        const TNode* corners[] = { t->m_N0, t->m_N1, t->m_N2 };
+        for ( int k = 0; k < 3; k++ )
+        {
+            const TNode* n = corners[k];
+            TMeshVertex v = { { n->m_Pnt.x(), n->m_Pnt.y(), n->m_Pnt.z(), n->m_UWPnt.x(), n->m_UWPnt.y() } };
+
+            int id = ( int )index.size();
+            std::pair< std::unordered_map< TMeshVertex, int, TMeshVertexHash >::iterator, bool > found = index.emplace( v, id );
+            if ( found.second )
+            {
+                verts.insert( verts.end(), v.m_V, v.m_V + 5 );
+            }
+            ids.push_back( found.first->second );
+        }
     }
-    return tri_list_node;
+
+    XmlUtil::AddVectorDoubleNode( node, "Vertices", verts );
+    XmlUtil::AddVectorIntNode( node, "Tri_Vertices", ids );
+    XmlUtil::AddIntNode( node, "SurfType", m_SurfType );
+    XmlUtil::AddDoubleNode( node, "Wmin", m_Wmin );
+    XmlUtil::AddDoubleNode( node, "Uscale", m_Uscale );
+    XmlUtil::AddDoubleNode( node, "Wscale", m_Wscale );
+    XmlUtil::AddIntNode( node, "SurfNum", m_SurfNum );
+    XmlUtil::AddIntNode( node, "CopyIndex", m_CopyIndex );
+    XmlUtil::AddIntNode( node, "PlateNum", m_PlateNum );
+    XmlUtil::AddIntNode( node, "ThickSurf", m_ThickSurf );
+    XmlUtil::AddIntNode( node, "SurfCfdType", m_SurfCfdType );
+    return node;
 }
 
 // The tags a triangle carries are what tells the parts of a mesh apart -- the component it
@@ -3931,6 +3994,10 @@ void TMesh::DecodeXml( xmlNodePtr & node )
 
         DecodeTriList( tri_list_node, num_tris );
     }
+    else
+    {
+        DecodeVertices( node );
+    }
 
     DecodeTagList( node );
 }
@@ -3973,6 +4040,60 @@ void TMesh::DecodeTriList( xmlNodePtr & node, int num_tris )
         }
         iter_node = iter_node->next;
     }
+}
+
+// Each triangle gets three nodes of its own, as a triangle read any other way, and its normal
+// from its corners.  Vertex numbers that do not fit the vertices read as an empty mesh.
+void TMesh::DecodeVertices( xmlNodePtr & node )
+{
+    vector < double > verts = XmlUtil::ExtractVectorDoubleNode( node, "Vertices" );
+    vector < int > ids = XmlUtil::ExtractVectorIntNode( node, "Tri_Vertices" );
+
+    int nvert = ( int )verts.size() / 5;
+    if ( ( int )verts.size() != 5 * nvert || ids.size() % 3 != 0 )
+    {
+        return;
+    }
+    for ( int i = 0; i < ( int )ids.size(); i++ )
+    {
+        if ( ids[i] < 0 || ids[i] >= nvert )
+        {
+            return;
+        }
+    }
+
+    int ntri = ( int )ids.size() / 3;
+    m_TVec.reserve( ntri );
+    m_NVec.reserve( 3 * ntri );
+    for ( int i = 0; i < ntri; i++ )
+    {
+        TTri* t = new TTri( this );
+        TNode* corners[3];
+        for ( int k = 0; k < 3; k++ )
+        {
+            const double* v = &verts[ 5 * ids[ 3 * i + k ] ];
+            TNode* n = new TNode();
+            n->m_Pnt = vec3d( v[0], v[1], v[2] );
+            n->m_UWPnt = vec3d( v[3], v[4], 0.0 );
+            m_NVec.push_back( n );
+            corners[k] = n;
+        }
+        t->m_N0 = corners[0];
+        t->m_N1 = corners[1];
+        t->m_N2 = corners[2];
+        t->CompNorm();
+        m_TVec.push_back( t );
+    }
+
+    m_SurfType = XmlUtil::FindInt( node, "SurfType", m_SurfType );
+    m_Wmin = XmlUtil::FindDouble( node, "Wmin", m_Wmin );
+    m_Uscale = XmlUtil::FindDouble( node, "Uscale", m_Uscale );
+    m_Wscale = XmlUtil::FindDouble( node, "Wscale", m_Wscale );
+    m_SurfNum = XmlUtil::FindInt( node, "SurfNum", m_SurfNum );
+    m_CopyIndex = XmlUtil::FindInt( node, "CopyIndex", m_CopyIndex );
+    m_PlateNum = XmlUtil::FindInt( node, "PlateNum", m_PlateNum );
+    m_ThickSurf = XmlUtil::FindInt( node, "ThickSurf", m_ThickSurf );
+    m_SurfCfdType = XmlUtil::FindInt( node, "SurfCfdType", m_SurfCfdType );
 }
 
 void TMesh::LoadGeomAttributes( const Geom* geomPtr )
