@@ -8588,13 +8588,13 @@ void CfdMeshMgrSingleton::UpdateDrawObjs()
 
 
     // Render Tag Colors
-    unsigned int num_tags = SubSurfaceMgr.GetNumTags();
+    unsigned int num_tags = m_TagTable.GetNumTags();
     m_TagDO.resize( num_tags * 2 );
     unordered_map<int, DrawObj*> tag_tri_dobj_map;
     unordered_map<int, DrawObj*> tag_quad_dobj_map;
     map< std::vector<int>, int >::const_iterator mit;
     unordered_map< int, DrawObj* >::const_iterator dmit;
-    map< std::vector<int>, int > tagMap = SubSurfaceMgr.GetSingleTagMap();
+    const map< std::vector<int>, int > &tagMap = m_TagTable.GetSingleTagMap();
 
     int cnt = 0;
 
@@ -8623,7 +8623,7 @@ void CfdMeshMgrSingleton::UpdateDrawObjs()
             const SimpFace* sface = &fVec[f];
             if ( sface->m_isQuad )
             {
-                dmit = tag_quad_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_quad_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
 
                 if ( dmit == tag_quad_dobj_map.end() )
                 {
@@ -8632,7 +8632,7 @@ void CfdMeshMgrSingleton::UpdateDrawObjs()
             }
             else
             {
-                dmit = tag_tri_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_tri_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
 
                 if ( dmit == tag_tri_dobj_map.end() )
                 {
@@ -8924,7 +8924,7 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
         }
     }
 
-    unsigned int num_tags = SubSurfaceMgr.GetNumTags();
+    unsigned int num_tags = m_TagTable.GetNumTags();
 
     if ( m_TagDO.size() == 2 * num_tags )
     {
@@ -9007,7 +9007,7 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
     unordered_map<int, DrawObj*> tag_quad_dobj_map;
     map< std::vector<int>, int >::const_iterator mit;
     unordered_map< int, DrawObj* >::const_iterator dmit;
-    map< std::vector<int>, int > tagMap = SubSurfaceMgr.GetSingleTagMap();
+    const map< std::vector<int>, int > &tagMap = m_TagTable.GetSingleTagMap();
     int cnt = 0;
 
     for ( mit = tagMap.begin(); mit != tagMap.end() ; ++mit )
@@ -9029,11 +9029,11 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
             {
                 const SimpFace *sface = &fVec[ 0 ];
 
-                dmit = tag_tri_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_tri_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawWakeFlag;
 
-                dmit = tag_quad_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_quad_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawWakeFlag;
             }
@@ -9045,11 +9045,11 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
             {
                 const SimpFace *sface = &fVec[ 0 ];
 
-                dmit = tag_tri_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_tri_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawFarFlag;
 
-                dmit = tag_quad_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_quad_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawFarFlag;
             }
@@ -9061,11 +9061,11 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
             {
                 const SimpFace *sface = &fVec[ 0 ];
 
-                dmit = tag_tri_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_tri_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawSymmFlag;
 
-                dmit = tag_quad_dobj_map.find( SubSurfaceMgr.GetTag( sface->m_Tags ) );
+                dmit = tag_quad_dobj_map.find( m_TagTable.GetTag( sface->m_Tags ) );
                 obj = dmit->second;
                 obj->m_Visible = obj->m_Visible && GetCfdSettingsPtr()->m_DrawSymmFlag;
             }
