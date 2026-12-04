@@ -44,7 +44,6 @@ void SimpleSubSurface::CopyFrom( SubSurface *ss, const vector < string > & prop_
         m_CompID = ss->GetCompID();
         m_Name = ss->GetName();
         m_Type = ss->GetType();
-        m_Tag = ss->m_Tag;
         m_TestType = ss->m_TestType.Get();
         m_MainSurfIndx = ss->m_MainSurfIndx.Get();
         m_CreateBeamElements = ss->m_CreateBeamElements.Get();

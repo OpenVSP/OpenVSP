@@ -171,7 +171,6 @@ public:
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
 
-    int m_Tag;
     IntParm m_TestType;
     IntParm m_MainSurfIndx;
     IntParm m_IncludeType; // Flag indicates whether or not to include wetted area of subsurf in parasite drag calcs
