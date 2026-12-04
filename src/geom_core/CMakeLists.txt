@@ -77,6 +77,7 @@ Measure.cpp
 MeasureMgr.cpp
 MeshCommonSettings.cpp
 MeshGeom.cpp
+MeshTagTable.cpp
 ModeMgr.cpp
 NGonMeshGeom.cpp
 ParasiteDragMgr.cpp
@@ -178,6 +179,7 @@ Measure.h
 MeasureMgr.h
 MeshCommonSettings.h
 MeshGeom.h
+MeshTagTable.h
 ModeMgr.h
 NGonMeshGeom.h
 ParasiteDragMgr.h

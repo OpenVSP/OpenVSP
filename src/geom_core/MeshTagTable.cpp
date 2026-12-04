@@ -1,0 +1,684 @@
+//
+// This file is released under the terms of the NASA Open Source Agreement (NOSA)
+// version 1.3 as detailed in the LICENSE file which accompanies this software.
+//
+
+// MeshTagTable.cpp
+//
+//////////////////////////////////////////////////////////////////////
+
+#include "MeshTagTable.h"
+#include "APIDefines.h"
+
+#include <algorithm>
+
+using std::map;
+using std::set;
+using std::string;
+using std::vector;
+
+namespace
+{
+
+// Combos ordered by length, then by their tags in turn.
+bool ComboLess( const vector<int>& a, const vector<int>& b )
+{
+    if ( a.size() == b.size() )
+    {
+        for ( int i = 0 ; i < ( int )a.size() ; i++ )
+        {
+            if ( a[i] != b[i] )
+            {
+                return a[i] < b[i];
+            }
+        }
+
+        return a[0] < b[0];
+    }
+
+    return a.size() < b.size();
+}
+
+bool Contains( const vector < int > &vec, int val )
+{
+    return std::find( vec.begin(), vec.end(), val ) != vec.end();
+}
+
+}
+
+//==== MeshTagControlSurf ====//
+MeshTagControlSurf::MeshTagControlSurf()
+{
+    m_SurfSide = vsp::SS_CONTROL_BOTH_SURF;
+    m_CopyIndex = 0;
+}
+
+//==== MeshTagPart ====//
+MeshTagPart::MeshTagPart()
+{
+    m_Kind = SURF;
+    m_SurfNum = 0;
+    m_MainSurfNum = 0;
+    m_NumMainSurfs = 0;
+    m_CopyIndex = 0;
+    m_PlateNum = -1;
+    m_SurfType = vsp::NORMAL_SURF;
+    m_Thick = true;
+    m_Wmin = 0.0;
+    m_Uscale = 1.0;
+    m_Wscale = 1.0;
+}
+
+string MeshTagPart::GetPlateName() const
+{
+    if ( m_PlateNum == -1 )
+    {
+        return string( "_S" );
+    }
+    return GetPlateID();
+}
+
+string MeshTagPart::GetPlateID() const
+{
+    if ( m_PlateNum == -1 )
+    {
+        return string();
+    }
+
+    if ( m_SurfType == vsp::NORMAL_SURF )
+    {
+        if ( m_PlateNum == 0 )
+        {
+            return string( "_V" );
+        }
+        else if ( m_PlateNum == 1 )
+        {
+            return string( "_H" );
+        }
+        return string();
+    }
+
+    // A wing's plate is its camber surface.
+    return string( "_C" );
+}
+
+string MeshTagPart::GetName() const
+{
+    if ( m_Kind == SURF )
+    {
+        return m_GeomName + GetPlateName() + "_Surf" + std::to_string( m_SurfNum );
+    }
+    else if ( m_Kind == WAKE )
+    {
+        return m_GeomName + std::to_string( m_SurfNum ) + "_Wake";
+    }
+    else if ( m_Kind == SYMPLANE )
+    {
+        return string( "SymPlane" );
+    }
+    else if ( m_Kind == FARFIELD )
+    {
+        return string( "FarField" );
+    }
+    else if ( m_Kind == IMPORTED )
+    {
+        return m_GeomName;
+    }
+    return m_GeomName + "_FeaPart_" + std::to_string( m_SurfNum );
+}
+
+string MeshTagPart::GetID() const
+{
+    if ( m_Kind == SURF )
+    {
+        return m_GeomID + GetPlateID() + "_Surf" + std::to_string( m_SurfNum );
+    }
+    else if ( m_Kind == WAKE )
+    {
+        return m_GeomID + "_Wake";
+    }
+    return string();
+}
+
+string MeshTagPart::GetKeyName() const
+{
+    if ( m_Kind == SURF )
+    {
+        return m_GeomName + GetPlateName();
+    }
+    return GetName();
+}
+
+string MeshTagPart::GetTagFileName() const
+{
+    if ( m_Kind == SURF )
+    {
+        return m_GeomName + "_Surf" + std::to_string( m_SurfNum );
+    }
+    return GetName();
+}
+
+//==== MeshTagSubSurf ====//
+MeshTagSubSurf::MeshTagSubSurf()
+{
+    m_Type = vsp::SS_LINE;
+}
+
+//==== MeshTagGeomCopyLess ====//
+bool MeshTagGeomCopyLess::operator() ( const std::pair< string, int >& a, const std::pair< string, int >& b ) const
+{
+    if ( a.first != b.first )
+    {
+        return a.first > b.first;
+    }
+    return a.second < b.second;
+}
+
+//==== MeshTagTable ====//
+MeshTagTable::MeshTagTable()
+{
+    Clear();
+}
+
+void MeshTagTable::Clear()
+{
+    m_Parts.clear();
+    m_SubSurfs.clear();
+    m_Hinges.clear();
+    m_GeomIDs.clear();
+    m_GeomCopySet.clear();
+    m_GeomNumMainSurfs.clear();
+    m_TagKeys.clear();
+    m_KeyIndex.clear();
+    ClearCombos();
+}
+
+void MeshTagTable::ClearCombos()
+{
+    m_TagCombos.clear();
+    m_SingleTagMap.clear();
+
+    // Add Dummy tag combo for meshes with no tags
+    // so there will a draw object for them
+    vector<int> dummy_tags;
+    dummy_tags.resize( 10, 9999 );
+    m_SingleTagMap[dummy_tags] = -1;
+}
+
+int MeshTagTable::AddPart( const MeshTagPart &part )
+{
+    m_Parts.push_back( part );
+    return ( int )m_Parts.size();
+}
+
+void MeshTagTable::AddSubSurf( const MeshTagSubSurf &ss )
+{
+    m_SubSurfs.push_back( ss );
+}
+
+void MeshTagTable::AddHinge( const MeshTagHinge &hinge )
+{
+    m_Hinges.push_back( hinge );
+}
+
+void MeshTagTable::AddCombo( const vector < int > &tags )
+{
+    m_TagCombos.insert( tags );
+}
+
+MeshTagPart & MeshTagTable::GetPartRef( int part )
+{
+    return m_Parts[ part - 1 ];
+}
+
+const MeshTagPart & MeshTagTable::GetPartRec( int part ) const
+{
+    return m_Parts[ part - 1 ];
+}
+
+int MeshTagTable::GetType( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return -1;
+    }
+    return GetPartRec( part ).m_SurfType;
+}
+
+int MeshTagTable::GetPlate( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return -1;
+    }
+    return GetPartRec( part ).m_PlateNum;
+}
+
+int MeshTagTable::GetCopyIndex( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return -1;
+    }
+    return GetPartRec( part ).m_CopyIndex;
+}
+
+int MeshTagTable::GetThickThin( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return -1;
+    }
+    return ( int )GetPartRec( part ).m_Thick;
+}
+
+double MeshTagTable::GetWmin( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return 0.0;
+    }
+    return GetPartRec( part ).m_Wmin;
+}
+
+double MeshTagTable::GetUscale( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return 1.0;
+    }
+    return GetPartRec( part ).m_Uscale;
+}
+
+double MeshTagTable::GetWscale( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return 1.0;
+    }
+    return GetPartRec( part ).m_Wscale;
+}
+
+int MeshTagTable::FindSubSurfTag( const string &ss_id ) const
+{
+    for ( int i = 0 ; i < ( int )m_SubSurfs.size() ; i++ )
+    {
+        if ( m_SubSurfs[i].m_ID == ss_id )
+        {
+            return GetSubSurfTag( i );
+        }
+    }
+    return -1;
+}
+
+void MeshTagTable::BuildSingleTagMap()
+{
+    m_TagKeys.assign( m_TagCombos.begin(), m_TagCombos.end() );
+
+    // Sort tag combos by length then if same size sort by tag order
+    std::sort( m_TagKeys.begin(), m_TagKeys.end(), ComboLess );
+
+    // Map tag combos to single tag number.  A CFDMesh wake alone is numbered past 1000, as
+    // CBAero asks.
+    m_KeyIndex.clear();
+    for ( int i = 0; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        int tag = i + 1;
+        int part = GetPart( m_TagKeys[i] );
+        if ( m_TagKeys[i].size() == 1 && ValidPart( part ) && GetPartRec( part ).m_Kind == MeshTagPart::WAKE )
+        {
+            tag = i + 1 + 1000;
+        }
+        m_SingleTagMap[ m_TagKeys[i] ] = tag;
+        m_KeyIndex[ tag ] = i;
+    }
+
+    m_GeomNumMainSurfs.clear();
+    for ( int i = 0 ; i < ( int )m_Parts.size() ; i++ )
+    {
+        m_GeomNumMainSurfs[ m_Parts[i].m_GeomID ] = m_Parts[i].m_NumMainSurfs;
+    }
+
+    // Number the Geoms, and the Geom copies, that the tags reach.
+    m_GeomIDs.clear();
+    m_GeomCopySet.clear();
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        int part = GetPart( m_TagKeys[i] );
+        if ( !ValidPart( part ) )
+        {
+            continue;
+        }
+
+        const MeshTagPart &p = GetPartRec( part );
+        m_GeomIDs.insert( p.m_GeomID );
+        m_GeomCopySet.insert( std::pair< string, int >( p.m_GeomID, GeomCopyLookup( p.m_GeomID, p.m_CopyIndex ) ) );
+    }
+}
+
+// Multiple blades of a prop are grouped together, but symmetrical propellers are numbered
+// separately.  Symmetrical wings (and other Geoms with one main surface) are numbered together.
+int MeshTagTable::GeomCopyLookup( const string &gid, int s ) const
+{
+    map< string, int >::const_iterator it = m_GeomNumMainSurfs.find( gid );
+    if ( it != m_GeomNumMainSurfs.end() && it->second == 1 )
+    {
+        return 0;
+    }
+    return s;
+}
+
+int MeshTagTable::FindGNum( const string &gid ) const
+{
+    return std::distance( m_GeomIDs.begin(), m_GeomIDs.find( gid ) );
+}
+
+int MeshTagTable::FindGCNum( const string &gid, int s ) const
+{
+    return std::distance( m_GeomCopySet.begin(), m_GeomCopySet.find( std::pair< string, int >( gid, GeomCopyLookup( gid, s ) ) ) );
+}
+
+string MeshTagTable::GetSingleTagName( int tag, bool &found ) const
+{
+    found = true;
+    if ( ValidPart( tag ) )
+    {
+        return GetPartRec( tag ).GetName();
+    }
+
+    int iss = tag - ( int )m_Parts.size() - 1;
+    if ( iss >= 0 && iss < ( int )m_SubSurfs.size() )
+    {
+        return m_SubSurfs[ iss ].m_Name;
+    }
+
+    found = false;
+    return string();
+}
+
+string MeshTagTable::GetSingleTagID( int tag, bool &found ) const
+{
+    found = true;
+    if ( ValidPart( tag ) )
+    {
+        return GetPartRec( tag ).GetID();
+    }
+
+    int iss = tag - ( int )m_Parts.size() - 1;
+    if ( iss >= 0 && iss < ( int )m_SubSurfs.size() )
+    {
+        return m_SubSurfs[ iss ].m_ID;
+    }
+
+    found = false;
+    return string();
+}
+
+string MeshTagTable::GetPartName( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return string( "Error_Part" );
+    }
+    return GetPartRec( part ).GetName();
+}
+
+string MeshTagTable::GetPartID( int part ) const
+{
+    if ( !ValidPart( part ) )
+    {
+        return string( "Error_Part" );
+    }
+    return GetPartRec( part ).GetID();
+}
+
+string MeshTagTable::GetTagNames( const vector<int> & tags ) const
+{
+    if ( GetTag( tags ) == -1 )
+    {
+        return string( "Error_Tag" );
+    }
+
+    string comp_list;
+    for ( int i = 0 ; i < ( int )tags.size() ; i++ )
+    {
+        if ( i > 0 )
+        {
+            comp_list += ",";
+        }
+
+        bool found;
+        string name = GetSingleTagName( tags[i], found );
+        if ( found )
+        {
+            comp_list += name;
+        }
+        else
+        {
+            comp_list += "Error_SubSurf";
+        }
+    }
+
+    return comp_list;
+}
+
+string MeshTagTable::GetTagNames( int indx ) const
+{
+    if ( indx < ( int )m_TagKeys.size() && indx >= 0 )
+    {
+        return GetTagNames( m_TagKeys[indx] );
+    }
+    return string( "Error_Tag" );
+}
+
+vector < string > MeshTagTable::GetVecTagIDs( const vector<int>& tags ) const
+{
+    vector < string > comp_vec;
+
+    if ( GetTag( tags ) == -1 )
+    {
+        comp_vec.push_back( "Error_Tag" );
+        return comp_vec;
+    }
+
+    for ( int i = 0; i < ( int )tags.size(); i++ )
+    {
+        bool found;
+        string id = GetSingleTagID( tags[i], found );
+        if ( found )
+        {
+            comp_vec.push_back( id );
+        }
+        else
+        {
+            comp_vec.push_back( "Error_SubSurf" );
+        }
+    }
+
+    return comp_vec;
+}
+
+vector < string > MeshTagTable::GetVecTagIDs( int indx ) const
+{
+    if ( indx < ( int )m_TagKeys.size() && indx >= 0 )
+    {
+        return GetVecTagIDs( m_TagKeys[indx] );
+    }
+    return vector < string >();
+}
+
+string MeshTagTable::GetTagIDs( const vector<int>& tags ) const
+{
+    vector < string > tag_vec = GetVecTagIDs( tags );
+    string comp_list;
+
+    for ( int i = 0; i < ( int )tag_vec.size(); i++ )
+    {
+        if ( i > 0 )
+        {
+            comp_list += ',';
+        }
+        comp_list += tag_vec[i];
+    }
+    return comp_list;
+}
+
+string MeshTagTable::GetTagIDs( int indx ) const
+{
+    if ( indx < ( int )m_TagKeys.size() && indx >= 0 )
+    {
+        return GetTagIDs( m_TagKeys[indx] );
+    }
+    return string( "Error_Tag" );
+}
+
+int MeshTagTable::GetTag( const vector<int> & tags ) const
+{
+    map< vector<int>, int >::const_iterator mi = m_SingleTagMap.find( tags );
+
+    if ( mi != m_SingleTagMap.end() )
+    {
+        return mi->second;
+    }
+    return -1;
+}
+
+int MeshTagTable::GetPart( const vector<int> & tags )
+{
+    if ( !tags.empty() )
+    {
+        return tags[0];
+    }
+    return -1;
+}
+
+int MeshTagTable::GetPart( int tag ) const
+{
+    map< int, int >::const_iterator it = m_KeyIndex.find( tag );
+    if ( it != m_KeyIndex.end() )
+    {
+        return GetPart( m_TagKeys[ it->second ] );
+    }
+    return -1;
+}
+
+vector< int > MeshTagTable::GetTagKey( int tag ) const
+{
+    map< int, int >::const_iterator it = m_KeyIndex.find( tag );
+    if ( it != m_KeyIndex.end() )
+    {
+        return m_TagKeys[ it->second ];
+    }
+    return vector< int > { -1 };
+}
+
+vector< int > MeshTagTable::GetAllTags() const
+{
+    vector< int > ret;
+    ret.reserve( m_TagKeys.size() );
+
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        ret.push_back( GetTag( m_TagKeys[i] ) );
+    }
+    return ret;
+}
+
+bool MeshTagTable::MatchAnyPart( const vector < int > & tags, const vector < int > &parts )
+{
+    if ( !tags.empty() )
+    {
+        return Contains( parts, tags[0] );
+    }
+    return false;
+}
+
+bool MeshTagTable::MatchAnyPart( int singletag, const vector < int > &parts ) const
+{
+    map< int, int >::const_iterator it = m_KeyIndex.find( singletag );
+    if ( it != m_KeyIndex.end() )
+    {
+        return MatchAnyPart( m_TagKeys[ it->second ], parts );
+    }
+    return false;
+}
+
+bool MeshTagTable::MatchPartAndTag( const vector < int > & tags, int part, int tag )
+{
+    if ( !tags.empty() && tags[0] == part )
+    {
+        return Contains( tags, tag );
+    }
+    return false;
+}
+
+bool MeshTagTable::MatchPartAndTag( int singletag, int part, int tag ) const
+{
+    map< int, int >::const_iterator it = m_KeyIndex.find( singletag );
+    if ( it != m_KeyIndex.end() )
+    {
+        return MatchPartAndTag( m_TagKeys[ it->second ], part, tag );
+    }
+    return false;
+}
+
+bool MeshTagTable::ExistPartAndTag( int part, int tag ) const
+{
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        if ( MatchPartAndTag( m_TagKeys[i], part, tag ) )
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The parts any tag reaches, in order.  A part whose subsurfaces cover it completely has no
+// combo of its own, and is listed all the same.
+void MeshTagTable::MakePartList( vector < int > & partvec ) const
+{
+    set< int > partset;
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        if ( !m_TagKeys[i].empty() )
+        {
+            partset.insert( m_TagKeys[i][0] );
+        }
+    }
+
+    partvec.assign( partset.begin(), partset.end() );
+}
+
+// The Geom ID and surface of each listed part.  A part that is not a Geom surface has no
+// surface: -1.
+void MeshTagTable::GetPartData( vector < string > &gidvec, vector < int > &partvec, vector < int > &surfvec ) const
+{
+    gidvec.clear();
+    partvec.clear();
+    surfvec.clear();
+
+    vector < int > parts;
+    MakePartList( parts );
+
+    for ( int i = 0 ; i < ( int )parts.size() ; i++ )
+    {
+        int part = parts[i];
+        int sn = -1;
+        string gid;
+
+        if ( ValidPart( part ) )
+        {
+            const MeshTagPart &p = GetPartRec( part );
+            gid = p.m_GeomID;
+            if ( p.m_Kind == MeshTagPart::SURF )
+            {
+                sn = p.m_SurfNum;
+            }
+        }
+
+        gidvec.push_back( gid );
+        partvec.push_back( part );
+        surfvec.push_back( sn );
+    }
+}
