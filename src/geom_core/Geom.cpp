@@ -2132,6 +2132,14 @@ void Geom::Update( bool fullupdate )
                 m_SubSurfVec[i]->Update();
             }
         }
+        else if ( m_TessDirty )
+        {
+            // A subsurface's lines are drawn with as many points as the tessellation has.
+            for ( int i = 0 ; i < ( int )m_SubSurfVec.size() ; i++ )
+            {
+                m_SubSurfVec[i]->UpdateDrawObjs();
+            }
+        }
 
         if ( m_XFormDirty || m_SurfDirty || m_PostSurfDirty ) // Everything except m_TessDirty
         {
