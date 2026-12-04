@@ -1586,7 +1586,7 @@ void CfdMeshMgrSingleton::ExportFiles()
 
     if ( GetSettingsPtr()->GetExportFileFlag( vsp::CFD_TKEY_FILE_NAME ) )
     {
-        SubSurfaceMgr.WriteTKeyFile(GetSettingsPtr()->GetExportFileName(vsp::CFD_TKEY_FILE_NAME));
+        m_TagTable.WriteTKeyFile( GetSettingsPtr()->GetExportFileName( vsp::CFD_TKEY_FILE_NAME ) );
     }
 
     string pogs_fn;
@@ -1920,7 +1920,7 @@ void CfdMeshMgrSingleton::GroupFacesByTag( const vector< const vector < int >* >
         int iend = std::min( nface, ( c + 1 ) * chunkitems );
         for ( int f = c * chunkitems ; f < iend ; f++ )
         {
-            std::map< int, int >::const_iterator it = tagpos.find( SubSurfaceMgr.GetTag( *faceTags[f] ) );
+            std::map< int, int >::const_iterator it = tagpos.find( m_TagTable.GetTag( *faceTags[f] ) );
             if ( it != tagpos.end() )
             {
                 pos[f] = it->second;
@@ -1989,7 +1989,7 @@ void CfdMeshMgrSingleton::WriteTaggedSTL( const string &filename )
     {
         ProgressStage bar( this, "Write STL", ( int )allFaceVec.size() );
 
-        std::vector< int > tags = SubSurfaceMgr.GetAllTags();
+        std::vector< int > tags = m_TagTable.GetAllTags();
 
         // Which faces belong to each tag, gathered in one pass.  Asking every face about
         // every tag in turn is a walk of the whole mesh per tag, and a model can carry
@@ -1999,7 +1999,7 @@ void CfdMeshMgrSingleton::WriteTaggedSTL( const string &filename )
 
         for ( int itag = 0; itag < ( int ) tags.size(); itag++ )
         {
-            std::string tagname = SubSurfaceMgr.GetTagNames( itag );
+            std::string tagname = m_TagTable.GetTagNames( itag );
             fprintf( file_id, "solid %s\n", tagname.c_str() );
 
             const vector < int > &face = tagface[itag];
@@ -2146,7 +2146,7 @@ void CfdMeshMgrSingleton::WriteTetGen( const string &filename )
 
                 // <# of polygons> [# of holes] [boundary marker]
                 out += "1 0 ";
-                FastFormat::AppendInt( out, SubSurfaceMgr.GetTag( sf.m_Tags ) );
+                FastFormat::AppendInt( out, m_TagTable.GetTag( sf.m_Tags ) );
                 out += '\n';
 
                 // <# of corners> <corner 1> <corner 2> <corner 3> [<corner 4>]
@@ -2544,7 +2544,7 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
             int iend = std::min( nface, ( c + 1 ) * chunkitems );
             for ( int i = c * chunkitems ; i < iend ; i++ )
             {
-                allTagVec[i] = SubSurfaceMgr.GetTag( *allTagsVec[i] );
+                allTagVec[i] = m_TagTable.GetTag( *allTagsVec[i] );
             }
         } );
     }
@@ -2605,7 +2605,7 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
 
     if ( key_fn.length() != 0 )
     {
-        SubSurfaceMgr.WriteNascartKeyFile( key_fn );
+        m_TagTable.WriteNascartKeyFile( key_fn );
     }
 
     //=====================================================================================//
@@ -2874,10 +2874,10 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
                     for ( int i = ibeg ; i < iend ; i++ )
                     {
                         int tag = allTagVec[i];
-                        int part = SubSurfaceMgr.GetPart( *allTagsVec[i] );
+                        int part = m_TagTable.GetPart( *allTagsVec[i] );
 
-                        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-                        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+                        double uscale = m_TagTable.GetUscale( part );
+                        double wscale = m_TagTable.GetWscale( part );
 
                         int n = 3;
                         if( allFaceVec[i].m_isQuad )
@@ -2903,10 +2903,10 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
                     for ( int i = ibeg ; i < iend ; i++ )
                     {
                         int tag = allTagVec[i];
-                        int part = SubSurfaceMgr.GetPart( *allTagsVec[i] );
+                        int part = m_TagTable.GetPart( *allTagsVec[i] );
 
-                        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-                        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+                        double uscale = m_TagTable.GetUscale( part );
+                        double wscale = m_TagTable.GetWscale( part );
 
                         snprintf( buf, sizeof( buf ), "%d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", part, tag,
                                  allUWVec[4 * i + 0].x() / uscale, allUWVec[4 * i + 0].y() / wscale,
@@ -3030,10 +3030,10 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
                     for ( int i = ibeg ; i < iend ; i++ )
                     {
                         int tag = allTagVec[i];
-                        int part = SubSurfaceMgr.GetPart( *allTagsVec[i] );
+                        int part = m_TagTable.GetPart( *allTagsVec[i] );
 
-                        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-                        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+                        double uscale = m_TagTable.GetUscale( part );
+                        double wscale = m_TagTable.GetWscale( part );
 
                         FastFormat::AppendInt( out, i + 1 );
                         out += ' ';
@@ -3059,10 +3059,10 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
                 for ( int i = 0 ; i < ( int )allFaceVec.size() ; i++ )
                 {
                     int tag = allTagVec[i];
-                    int part = SubSurfaceMgr.GetPart( *allTagsVec[i] );
+                    int part = m_TagTable.GetPart( *allTagsVec[i] );
 
-                    double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-                    double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+                    double uscale = m_TagTable.GetUscale( part );
+                    double wscale = m_TagTable.GetWscale( part );
 
                     fprintf( fp, "%d %d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", iface, part, tag,
                              allUWVec[4 * i + 0].x() / uscale, allUWVec[4 * i + 0].y() / wscale,
@@ -3110,7 +3110,7 @@ void CfdMeshMgrSingleton::WriteTagFiles( string file_name, const vector< SimpFac
     std::unordered_map < int, int > tagcombo;
     std::set < int > sharedtags;
     {
-        std::map < vector < int >, int > tagmap = SubSurfaceMgr.GetSingleTagMap();
+        const std::map < vector < int >, int > &tagmap = m_TagTable.GetSingleTagMap();
         for ( std::map < vector < int >, int >::const_iterator it = tagmap.begin(); it != tagmap.end(); ++it )
         {
             if ( tagcombo.count( it->second ) )
@@ -3521,7 +3521,7 @@ void CfdMeshMgrSingleton::WriteFacet( const string &facet_fn )
 
             int materialID = 0; // Default Material ID of PEC (Referred to as "iCoat" in XPatch facet file documentation)
 
-            vector < int > all_tag_vec = SubSurfaceMgr.GetAllTags(); // vector of tags, where each tag identifies a part or group of facets
+            vector < int > all_tag_vec = m_TagTable.GetAllTags(); // vector of tags, where each tag identifies a part or group of facets
 
             // The faces of each part, in the order they come, each face's tag looked up once.
             vector < vector < int > > part_faces;
@@ -3561,7 +3561,7 @@ void CfdMeshMgrSingleton::WriteFacet( const string &facet_fn )
                 }
 
                 // Write small part header
-                string name = SubSurfaceMgr.GetTagNames( *allTagsVec[ faces[0] ] );
+                string name = m_TagTable.GetTagNames( *allTagsVec[ faces[0] ] );
                 fprintf( fp, "%s\n", name.c_str() ); // Write name of small part
                 fprintf( fp, "%d 3\n", face_offset[i] ); // Number of facets for the part, 3 nodes per facet
 
