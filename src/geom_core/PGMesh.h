@@ -20,6 +20,7 @@
 #include "Vec2d.h"
 #include "Vec3d.h"
 #include "Matrix4d.h"
+#include "MeshTagTable.h"
 
 #include <cmath>
 #include <cassert>
@@ -460,8 +461,8 @@ public:
     void WriteTRI( const string& fname );
 
 
-    void BuildFromTMesh( const TMesh* tmi );
-    void BuildFromTMeshVec( const vector< TMesh* > &tmv );
+    void BuildFromTMesh( const TMesh* tmi, const MeshTagTable &table );
+    void BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table );
     void BuildFromPGMesh( const PGMesh* pgm );
 
 protected:
@@ -555,6 +556,8 @@ public:
     std::map< std::vector<int>, int > GetSingleTagMap() const;
     unsigned int GetNumTags() const;
 
+    void SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tmv );
+
     void Report();
 
     vector < PGMesh* > m_MeshVec;
@@ -562,6 +565,9 @@ public:
 
     int m_ActiveMesh;
 
+
+    // The parts, subsurfaces and tags of the mesh, as it was made.
+    MeshTagTable m_TagTable;
 
     std::unordered_map< int, std::string > m_TagNames;
     std::unordered_map< int, std::string > m_TagIDs;

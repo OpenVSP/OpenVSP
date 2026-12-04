@@ -968,7 +968,7 @@ bool ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector 
                 PGMulti pg_multi;
                 PGMesh* pgm = pg_multi.AddMesh();
 
-                pgm->BuildFromTMesh( btm );
+                pgm->BuildFromTMesh( btm, MeshTagTable() );
 
                 pgm->MergeCoincidentNodes();
 

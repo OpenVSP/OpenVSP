@@ -151,7 +151,7 @@ void DumpMeshes( const vector < TMesh* > &tmv, const string &prefix )
     {
         PGMulti pgmulti;
         PGMesh *pgm = pgmulti.GetActiveMesh();
-        pgm->BuildFromTMesh( tmv[ i ] );
+        pgm->BuildFromTMesh( tmv[ i ], MeshTagTable() );
 
         char buf[255];
         Matrix4d mat;

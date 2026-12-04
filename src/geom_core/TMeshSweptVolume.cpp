@@ -227,12 +227,12 @@ TMesh * CreateTMeshCompGeomSweptVolumeTranslate( TMesh * tm, const vec3d & v )
     return tm_sv;
 }
 
-TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const vec3d & v )
+TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const vec3d & v, const MeshTagTable &table )
 {
     // Copy tm to PGMesh
     PGMulti pgmulti;
     PGMesh *pgm = pgmulti.GetActiveMesh();
-    pgm->BuildFromTMesh( tm );
+    pgm->BuildFromTMesh( tm, table );
     // Merge coincident nodes.  This fixes the mesh topology, changing from disconnected
     // triangles with duplicate nodes and edges to a coehesive mesh that can be walked.
     pgm->MergeCoincidentNodes();
@@ -323,12 +323,12 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const vec3d & v )
     return tm_sv;
 }
 
-TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < vec3d > & vvec )
+TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < vec3d > & vvec, const MeshTagTable &table )
 {
     // Copy tm to PGMesh
     PGMulti pgmulti;
     PGMesh *pgm = pgmulti.GetActiveMesh();
-    pgm->BuildFromTMesh( tm );
+    pgm->BuildFromTMesh( tm, table );
     // Merge coincident nodes.  This fixes the mesh topology, changing from disconnected
     // triangles with duplicate nodes and edges to a coehesive mesh that can be walked.
     pgm->MergeCoincidentNodes();

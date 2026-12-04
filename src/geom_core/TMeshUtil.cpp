@@ -1437,7 +1437,7 @@ void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double 
 
 }
 
-void LookAtVisibility( TMesh *primary_tm, const vec3d & dir, const double n2, const string & resid, vector< TMesh* > & result_tmv )
+void LookAtVisibility( TMesh *primary_tm, const MeshTagTable &table, const vec3d & dir, const double n2, const string & resid, vector< TMesh* > & result_tmv )
 {
     Vehicle *veh = VehicleMgr.GetVehicle();
     if ( !veh )
@@ -1455,7 +1455,7 @@ void LookAtVisibility( TMesh *primary_tm, const vec3d & dir, const double n2, co
     disp *= dist;
 
 
-    TMesh *sv = CreateTMeshPGMeshSweptVolumeTranslate( primary_tm, disp );
+    TMesh *sv = CreateTMeshPGMeshSweptVolumeTranslate( primary_tm, disp, table );
     delete primary_tm;
 
     // visible from
@@ -1896,9 +1896,9 @@ void CCEInterferenceCheck(  TMesh *primary_tm, TMesh *secondary_tm, const string
 
 }
 
-void SweptVolumeInterferenceCheck(  TMesh *primary_tm, TMesh *secondary_tm, const vector < vec3d > & dispvec, const string & resid, vector< TMesh* > & result_tmv )
+void SweptVolumeInterferenceCheck(  TMesh *primary_tm, TMesh *secondary_tm, const MeshTagTable &secondary_table, const vector < vec3d > & dispvec, const string & resid, vector< TMesh* > & result_tmv )
 {
-    TMesh * swept_secondary_tm = CreateTMeshPGMeshSweptVolumeTranslate( secondary_tm, dispvec );
+    TMesh * swept_secondary_tm = CreateTMeshPGMeshSweptVolumeTranslate( secondary_tm, dispvec, secondary_table );
     delete secondary_tm;
     swept_secondary_tm->LoadBndBox();
 
@@ -4057,7 +4057,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
             PGMulti pgmulti;
             PGMesh *pgm = pgmulti.GetActiveMesh();
 
-            pgm->BuildFromTMesh( tmv[ i ] );
+            pgm->BuildFromTMesh( tmv[ i ], table );
 
             TMesh *tm = new TMesh;
             tm->CopyAttributes( tmv[i] );

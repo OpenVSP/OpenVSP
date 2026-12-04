@@ -1584,7 +1584,7 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 
         PGMesh *pgm = new_geom->m_PGMulti.GetActiveMesh();
 
-        pgm->BuildFromTMeshVec( m_TMeshVec );
+        pgm->BuildFromTMeshVec( m_TMeshVec, m_TagTable );
 
         // The NGon mesh sits at the model origin, so its points are placed by this mesh's XForm.
         list< PGPoint* >::iterator pit;

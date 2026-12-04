@@ -5311,7 +5311,7 @@ void PGMesh::WriteTRI( const string& fname )
     fclose( fp );
 }
 
-void PGMesh::BuildFromTMesh( const TMesh* tmi )
+void PGMesh::BuildFromTMesh( const TMesh* tmi, const MeshTagTable &table )
 {
     // Archive tag data at time of NGonMeshGeom creation.
     m_PGMulti->m_TagNames = SubSurfaceMgr.m_TagNames;
@@ -5325,6 +5325,9 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi )
     m_PGMulti->m_WscaleVec = SubSurfaceMgr.m_CompWscale;
     m_PGMulti->m_TagKeys = SubSurfaceMgr.GetTagKeys();
     m_PGMulti->m_SingleTagMap = SubSurfaceMgr.GetSingleTagMap();
+
+    // The tags the mesh was made with.
+    m_PGMulti->SetTagTable( table, vector< TMesh* > { ( TMesh* ) tmi } );
 
     vector < PGNode* > nod;
 
@@ -5386,7 +5389,7 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi )
 
 }
 
-void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv )
+void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable &table )
 {
     // Archive tag data at time of NGonMeshGeom creation.
     m_PGMulti->m_TagNames = SubSurfaceMgr.m_TagNames;
@@ -5400,6 +5403,9 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv )
     m_PGMulti->m_WscaleVec = SubSurfaceMgr.m_CompWscale;
     m_PGMulti->m_TagKeys = SubSurfaceMgr.GetTagKeys();
     m_PGMulti->m_SingleTagMap = SubSurfaceMgr.GetSingleTagMap();
+
+    // The tags the mesh was made with.
+    m_PGMulti->SetTagTable( table, tmv );
 
     vector < PGNode* > nod;
     for ( int i = 0; i < tmv.size(); i++ )
@@ -5484,6 +5490,9 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
     m_PGMulti->m_WscaleVec = pgm->m_PGMulti->m_WscaleVec;
     m_PGMulti->m_TagKeys = pgm->m_PGMulti->m_TagKeys;
     m_PGMulti->m_SingleTagMap = pgm->m_PGMulti->m_SingleTagMap;
+
+    // The tags the mesh was made with.
+    m_PGMulti->m_TagTable = pgm->m_PGMulti->m_TagTable;
 
     vector < PGNode * > nods;
     nods.reserve( pgm->m_PGMulti->m_PointList.size() );
@@ -6684,6 +6693,40 @@ std::map< std::vector<int>, int > PGMulti::GetSingleTagMap() const
 unsigned int PGMulti::GetNumTags() const
 {
     return m_SingleTagMap.size();
+}
+
+// A copy of table, numbering every tag combination tmv's triangles carry.  A table that does
+// not hold them all -- an empty one, for a mesh that was never tagged -- has them added.
+void PGMulti::SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tmv )
+{
+    m_TagTable = table;
+
+    bool covered = true;
+    for ( int i = 0; i < ( int )tmv.size(); i++ )
+    {
+        for ( int j = 0; j < ( int )tmv[i]->m_TVec.size(); j++ )
+        {
+            const TTri *tj = tmv[i]->m_TVec[j];
+            for ( int s = 0; s < ( int ) tj->m_SplitVec.size(); s++ )
+            {
+                if ( m_TagTable.GetTag( tj->m_SplitVec[s]->m_Tags ) == -1 )
+                {
+                    m_TagTable.AddCombo( tj->m_SplitVec[s]->m_Tags );
+                    covered = false;
+                }
+            }
+            if ( m_TagTable.GetTag( tj->m_Tags ) == -1 )
+            {
+                m_TagTable.AddCombo( tj->m_Tags );
+                covered = false;
+            }
+        }
+    }
+
+    if ( !covered )
+    {
+        m_TagTable.BuildSingleTagMap();
+    }
 }
 
 void PGMulti::Report()

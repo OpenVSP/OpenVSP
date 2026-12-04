@@ -2302,7 +2302,7 @@ string GeometryAnalysisCase::Evaluate()
                         secondary_tm->LoadBndBox();
 
 
-                        SweptVolumeInterferenceCheck( primary_tm, secondary_tm, dispvec, m_LastResult, m_TMeshVec );
+                        SweptVolumeInterferenceCheck( primary_tm, secondary_tm, secondary_tags, dispvec, m_LastResult, m_TMeshVec );
                         m_LinePtsVec = ResultsMgr.GetVec3dResults( m_LastResult, "Pts", 0 );
                     }
                 }
@@ -2336,7 +2336,7 @@ string GeometryAnalysisCase::Evaluate()
 
                         vec3d dir = ToCartesian( vec3d( 1, -m_Azimuth() * M_PI / 180.0, -m_Elevation() * M_PI / 180.0 ) );
 
-                        LookAtVisibility( primary_tm, dir, m_N2RefractionIndex(), m_LastResult, m_TMeshVec );
+                        LookAtVisibility( primary_tm, primary_tags, dir, m_N2RefractionIndex(), m_LastResult, m_TMeshVec );
                     }
                 }
                 else
