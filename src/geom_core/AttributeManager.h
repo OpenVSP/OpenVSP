@@ -60,9 +60,13 @@ public:
     string SummarizeAttributes();
     string SummarizeAttributesAsTree();
 
+    // Whether a search finds an attribute: not one on an FEA subsurface.
+    bool IsSearched( NameValData* attr );
+
     vector < string > FindAllAttributes();
     vector < string > FindAttributesByName( const string & search_str );
     string FindAttributeByName( const string & search_str, int index );
+    vector< string > FindAttributesInCollection( const string & obj_id, const string & search_str );
     string FindAttributeInCollection( const string & obj_id, const string & search_str, int index );
     vector < string > FindAttributeNamesInCollection( const string &collID );
     vector < string > FindAttributesInCollection( const string &collID );

@@ -36,6 +36,8 @@ GeomEngine::GeomEngine( Vehicle* vehicle_ptr ) : GeomXSec( vehicle_ptr )
     m_EngineOutFaceU.Init( "OutletFaceU", "EngineModel", this, 0, 0, 1.0 );
     m_EngineOutLipU.Init( "OutletLipU", "EngineModel", this, 0, 0, 1.0 );
 
+    m_EngineShowStationsFlag.Init( "EngineShowStationsFlag", "EngineModel", this, true, false, true );
+
     m_EngineInModeType.Init( "InletModeType", "EngineModel", this, ENGINE_MODE_TO_LIP, ENGINE_MODE_FLOWTHROUGH, ENGINE_MODE_NUM_TYPES - 1 );
     m_EngineOutModeType.Init( "OutletModeType", "EngineModel", this, ENGINE_MODE_TO_LIP, ENGINE_MODE_TO_LIP, ENGINE_MODE_NUM_TYPES - 1 );
 
@@ -189,7 +191,10 @@ void GeomEngine::ValidateParms()
         }
     }
 
-    if ( m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH || m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG || m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
+    // A flowthrough inlet mode sets the outlet too, but not on a flowpath.
+    if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET &&
+         m_EngineGeomInType() != ENGINE_GEOM_FLOWPATH && m_EngineGeomOutType() != ENGINE_GEOM_FLOWPATH &&
+         ( m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH || m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG || m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY ) )
     {
         m_EngineOutModeType.Deactivate();
     }
@@ -268,10 +273,16 @@ void GeomEngine::Extend( VspSurf &surf, const double & u, bool extbefore )
     if ( m_RotExtensionFlag() )
     {
         Matrix4d model_matrix;
-        model_matrix = getModelMatrix();
+        model_matrix = GetShapeMatrix();
         model_matrix.affineInverse();
         vec3d ydir, zdir;
         model_matrix.getBasis( xdir, ydir, zdir );
+
+        // A flip that turns the shape round in x turns the face round with it.
+        if ( GetFlipMat().xformnorm( vec3d( 1.0, 0.0, 0.0 ) ).x() < 0.0 )
+        {
+            xdir = -1.0 * xdir;
+        }
     }
 
     if ( extbefore )
@@ -286,7 +297,7 @@ void GeomEngine::Extend( VspSurf &surf, const double & u, bool extbefore )
     vector < double > extparam = { 0, 1.0 };
 
     VspSurf ext;
-    ext.SkinC0( extcrvs, extparam, false );
+    ext.SkinC0Uniform( extcrvs, extparam, false );
     ext.InitUMapping( -2 );
 
     VspSurf s;
@@ -301,20 +312,12 @@ void GeomEngine::Extend( VspSurf &surf, const double & u, bool extbefore )
     surf = s;
 }
 
-void GeomEngine::UpdateBBox()
+void GeomEngine::UpdateMainBBox()
 {
-    // Fill m_BBox like normal
-    Geom::UpdateBBox();
+    Geom::UpdateMainBBox();
 
-    // Fill m_ScaleIndependentBBox with positioned copies of m_OrigMainBBox
-    vector < BndBox > mainBBvec;
-    mainBBvec.push_back( m_ScaleIndependentMainBBox );
-
-    vector < BndBox > bbvec;
-    ApplySymm( mainBBvec, bbvec );
-
-    m_ScaleIndependentBBox.Reset();
-    m_ScaleIndependentBBox.Update( bbvec );
+    // The extension is sized from the model box, so only the surface it was grown from counts.
+    m_ScaleIndependentMainBBox = m_UnextendedMainBBox;
 }
 
 void GeomEngine::UpdateXForm()
@@ -335,8 +338,14 @@ void GeomEngine::UpdateXForm()
 
 void GeomEngine::UpdateEngine()
 {
-    m_ScaleIndependentMainBBox.Reset();
-    m_MainSurfVec[0].GetBoundingBox( m_ScaleIndependentMainBBox );
+    // Only the caps the engine adds below are cut apart for the CFD mesh.
+    m_MainSurfVec[0].ClearCFDCaps();
+
+    m_UnextendedMainBBox.Reset();
+    m_MainSurfVec[0].GetBoundingBox( m_UnextendedMainBBox );
+
+    // The rows of a section the engine cuts short stay where the whole section's are.
+    m_MainSurfVec[0].SetTrimmedUTess( m_EngineGeomIOType() != ENGINE_GEOM_NONE );
 
     if ( m_EngineGeomIOType() != ENGINE_GEOM_NONE )
     {
@@ -354,8 +363,57 @@ void GeomEngine::UpdateEngine()
             }
         }
 
+        // The trim, roll, cap, and extend operations below carry this mapping along, so the
+        // tessellation can relate each section of the engine surface to a section of the original.
+        m_MainSurfVec[0].InitUMapping();
+
         m_OrigSurf = m_MainSurfVec[0];
         m_OrigSurf.BuildFeatureLines( m_ForceXSecFlag );
+
+        // A mode the GUI greys out for an end is taken as the one it offers there.  A flowthrough
+        // mode on an inlet and outlet modeled to the lip or the face asks each end for the mode to
+        // the face it implies.  An end modeled to its lip has no face, so a mode to the face closes
+        // it at the lip, and one that keeps only the negative recess keeps nothing.
+        int inmode = m_EngineInModeType();
+        int outmode = m_EngineOutModeType();
+
+        bool inend = m_EngineGeomIOType() <= ENGINE_GEOM_INLET_OUTLET;
+        bool outend = m_EngineGeomIOType() >= ENGINE_GEOM_INLET_OUTLET;
+        bool inlip = inend && m_EngineGeomInType() == ENGINE_GEOM_TO_LIP;
+        bool outlip = outend && m_EngineGeomOutType() == ENGINE_GEOM_TO_LIP &&
+                      !( inend && m_EngineGeomInType() == ENGINE_GEOM_FLOWTHROUGH );
+
+        if ( inend && outend &&
+             ( m_EngineGeomInType() == ENGINE_GEOM_TO_LIP || m_EngineGeomInType() == ENGINE_GEOM_TO_FACE ) &&
+             ( m_EngineGeomOutType() == ENGINE_GEOM_TO_LIP || m_EngineGeomOutType() == ENGINE_GEOM_TO_FACE ) &&
+             ( inmode == ENGINE_MODE_FLOWTHROUGH || inmode == ENGINE_MODE_FLOWTHROUGH_NEG ||
+               inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY ) )
+        {
+            outmode = ENGINE_MODE_TO_FACE;
+            if ( inmode == ENGINE_MODE_FLOWTHROUGH_NEG )
+            {
+                outmode = ENGINE_MODE_TO_FACE_NEG;
+            }
+            else if ( inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
+            {
+                outmode = ENGINE_MODE_TO_FACE_NEG_ONLY;
+            }
+            inmode = outmode;
+        }
+
+        bool nopositive = ( inlip && inmode == ENGINE_MODE_TO_FACE_NEG_ONLY ) ||
+                          ( outlip && outmode == ENGINE_MODE_TO_FACE_NEG_ONLY );
+
+        if ( inlip && ( inmode == ENGINE_MODE_TO_FACE || inmode == ENGINE_MODE_TO_FACE_NEG ||
+                        inmode == ENGINE_MODE_TO_FACE_NEG_ONLY ) )
+        {
+            inmode = ENGINE_MODE_TO_LIP;
+        }
+        if ( outlip && ( outmode == ENGINE_MODE_TO_FACE || outmode == ENGINE_MODE_TO_FACE_NEG ||
+                         outmode == ENGINE_MODE_TO_FACE_NEG_ONLY ) )
+        {
+            outmode = ENGINE_MODE_TO_LIP;
+        }
 
         VspSurf surf = m_MainSurfVec[0];
         bool usesurf = true;
@@ -366,7 +424,7 @@ void GeomEngine::UpdateEngine()
         VspSurf surf3;
         bool usesurf3 = false;
 
-        vec3d ptoff( m_ScaleIndependentMainBBox.DiagDist() * 1.0e-4, 0, 0 );
+        vec3d ptoff( m_UnextendedMainBBox.DiagDist() * 1.0e-4, 0, 0 );
         vec3d zero( 0.0, 0.0, 0.0 );
 
         double umax = surf.GetUMax();
@@ -395,118 +453,114 @@ void GeomEngine::UpdateEngine()
 
         if ( m_EngineGeomInType() != ENGINE_GEOM_FLOWPATH && m_EngineGeomOutType() != ENGINE_GEOM_FLOWPATH )
         {
-            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH )
+            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH )
             {
                 // Do Nothing
             }
-            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG )
+            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH_NEG )
             {
                 surf.TrimU( outlipu, true );
 
                 // Cap Umax.
-                surf.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                surf.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
             }
-            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
+            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
             {
                 usesurf = false;
             }
             else if ( m_EngineGeomIOType() >= ENGINE_GEOM_INLET_OUTLET ) // Includes outlet description
             {
-                if ( m_EngineOutModeType() == ENGINE_MODE_EXTEND ||
-                     m_EngineOutModeType() == ENGINE_MODE_TO_LIP ||
-                     m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG )
+                if ( outmode == ENGINE_MODE_EXTEND ||
+                     outmode == ENGINE_MODE_TO_LIP ||
+                     outmode == ENGINE_MODE_TO_FACE_NEG )
                 {
                     surf.TrimU( outlipu, true );
                 }
-                else if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE )
+                else if ( outmode == ENGINE_MODE_TO_FACE )
                 {
                     surf.TrimU( outfaceu, true );
                 }
 
-                if ( m_EngineOutModeType() == ENGINE_MODE_EXTEND )
+                if ( outmode == ENGINE_MODE_EXTEND )
                 {
                     // Handle extension.
                     Extend( surf, outlipu, false );
                 }
 
                 // Cap Umax.
-                surf.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                surf.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
 
-                if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG || m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                if ( outmode == ENGINE_MODE_TO_FACE_NEG || outmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
-                    if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                    if ( outmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                     {
                         usesurf = false;
                     }
                     surf2.TrimU( outfaceu, true );
                     surf2.TrimU( outlipu, false );
-                    surf2.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, ptoff, false );
-                    surf2.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf2.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, ptoff, false );
+                    surf2.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                     surf2.FlipNormal();
                     surf2.SetSurfCfdType( vsp::CFD_NEGATIVE );
                     usesurf2 = true;
                 }
             }
 
-            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH )
+            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH )
             {
                 // Do Nothing
             }
-            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG )
+            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH_NEG )
             {
                 surf.TrimU( inlipu, false );
 
                 // Cap Umin.
-                surf.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                surf.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
             }
-            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
+            else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
             {
                 usesurf = false;
             }
             else if ( m_EngineGeomIOType() <= ENGINE_GEOM_INLET_OUTLET ) // Includes inlet description
             {
-                if ( m_EngineInModeType() == ENGINE_MODE_EXTEND ||
-                          m_EngineInModeType() == ENGINE_MODE_TO_LIP ||
-                          m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG )
+                if ( inmode == ENGINE_MODE_EXTEND ||
+                          inmode == ENGINE_MODE_TO_LIP ||
+                          inmode == ENGINE_MODE_TO_FACE_NEG )
                 {
                     surf.TrimU( inlipu, false );
                 }
-                else if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE )
+                else if ( inmode == ENGINE_MODE_TO_FACE )
                 {
                     surf.TrimU( infaceu, false );
                 }
 
-                if ( m_EngineInModeType() == ENGINE_MODE_EXTEND )
+                if ( inmode == ENGINE_MODE_EXTEND )
                 {
                     // Handle extension.
                     Extend( surf, 0.0, true );
                 }
 
                 // Cap Umin.
-                surf.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                surf.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
 
-                if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG || m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                if ( inmode == ENGINE_MODE_TO_FACE_NEG || inmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
-                    if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                    if ( inmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                     {
                         usesurf = false;
                     }
                     surf3.TrimU( inlipu, true );
                     surf3.TrimU( infaceu, false );
-                    surf3.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
-                    surf3.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, -ptoff, false);
+                    surf3.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
+                    surf3.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, -ptoff, false);
                     surf3.FlipNormal();
                     surf3.SetSurfCfdType( vsp::CFD_NEGATIVE );
                     usesurf3 = true;
                 }
             }
 
-            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && ( m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG || m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY ) )
+            if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET && ( inmode == ENGINE_MODE_FLOWTHROUGH_NEG || inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY ) )
             {
-                if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
-                {
-                    usesurf = false;
-                }
                 uroll = inlipu;
                 surf2.RollU( uroll );
 
@@ -516,8 +570,8 @@ void GeomEngine::UpdateEngine()
                 outlipu = roll_t( outlipu, uroll, umin, umax );
 
                 surf2.TrimU( outlipu, false );
-                surf2.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, ptoff, false );
-                surf2.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, -ptoff, false );
+                surf2.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, ptoff, false );
+                surf2.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, -ptoff, false );
                 surf2.FlipNormal();
                 surf2.SetSurfCfdType( vsp::CFD_NEGATIVE );
                 usesurf2 = true;
@@ -527,217 +581,287 @@ void GeomEngine::UpdateEngine()
         {
             if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET_OUTLET ) // Both
             {
-                if ( m_EngineOutModeType() == ENGINE_MODE_EXTEND )
+                if ( outmode == ENGINE_MODE_EXTEND )
                 {
                     surf.TrimU( outlipu, true );
 
                     // Handle extension.
                     Extend( surf, outlipu, false );
                 }
-                else if ( m_EngineOutModeType() == ENGINE_MODE_TO_LIP )
+                else if ( outmode == ENGINE_MODE_TO_LIP )
                 {
                     surf.TrimU( outlipu, true );
                 }
-                else if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG || m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                else if ( outmode == ENGINE_MODE_TO_FACE_NEG || outmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
-                    if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                    if ( outmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                     {
                         usesurf = false;
                     }
                     surf.TrimU( outfaceu, true );
 
                     surf2.TrimU( outfaceu, false );
-                    surf2.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf2.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                     surf2.SetSurfCfdType( vsp::CFD_NEGATIVE );
                     usesurf2 = true;
                 }
 
                 // ENGINE_MODE_FLOWTHROUGH_NEG -- does nothing, already closed.
-                if ( m_EngineOutModeType() == ENGINE_MODE_TO_LIP ||
-                     m_EngineOutModeType() == ENGINE_MODE_EXTEND )
+                if ( outmode == ENGINE_MODE_TO_LIP ||
+                     outmode == ENGINE_MODE_EXTEND )
                 {
-                    surf.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                 }
                 else // ENGINE_MODE_TO_FACE_NEG
                 {
-                    surf.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, ptoff, false );
+                    surf.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, ptoff, false );
                 }
 
-                if ( m_EngineInModeType() == ENGINE_MODE_EXTEND )
+                if ( inmode == ENGINE_MODE_EXTEND )
                 {
                     surf.TrimU( inlipu, false );
 
                     // Handle extension.
                     Extend( surf, 0.0, true );
                 }
-                else if ( m_EngineInModeType() == ENGINE_MODE_TO_LIP )
+                else if ( inmode == ENGINE_MODE_TO_LIP )
                 {
                     surf.TrimU( inlipu, false );
                 }
-                else if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG || m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                else if ( inmode == ENGINE_MODE_TO_FACE_NEG || inmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
-                    if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG )
-                    {
-                        surf.TrimU( infaceu, false );
-                    }
-                    else if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                    if ( inmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                     {
                         usesurf = false;
                     }
+                    surf.TrimU( infaceu, false );
 
                     surf3.TrimU( infaceu, true );
-                    surf3.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf3.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                     surf3.FlipNormal();
                     surf3.SetSurfCfdType( vsp::CFD_NEGATIVE );
                     usesurf3 = true;
                 }
 
                 // ENGINE_MODE_FLOWTHROUGH_NEG -- does nothing, already closed.
-                if ( m_EngineInModeType() == ENGINE_MODE_TO_LIP ||
-                     m_EngineInModeType() == ENGINE_MODE_EXTEND )
+                if ( inmode == ENGINE_MODE_TO_LIP ||
+                     inmode == ENGINE_MODE_EXTEND )
                 {
-                    surf.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                 }
                 else // ENGINE_MODE_TO_FACE_NEG
                 {
-                    surf.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, -ptoff, false );
+                    surf.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, -ptoff, false );
                 }
 
-                if ( m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG )
+                // The flowpath is the only surface here, so both negative modes make it negative.
+                if ( inmode == ENGINE_MODE_FLOWTHROUGH_NEG ||
+                     inmode == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
                 {
                     surf.SetSurfCfdType( vsp::CFD_NEGATIVE );
-                }
-                else if ( m_EngineInModeType() == ENGINE_MODE_FLOWTHROUGH_NEG_ONLY )
-                {
-                    surf2.SetSurfCfdType( vsp::CFD_NEGATIVE );
                 }
             }
             else if ( m_EngineGeomIOType() == ENGINE_GEOM_OUTLET ) // Outlet description
             {
-                if ( m_EngineOutModeType() == ENGINE_MODE_EXTEND )
+                if ( outmode == ENGINE_MODE_EXTEND )
                 {
                     surf.TrimU( outlipu, true );
 
                     // Handle extension.
                     Extend( surf, outlipu, false );
 
-                    surf.CapUMax( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf.CapUMax( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                 }
 
-                if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG )
+                if ( outmode == ENGINE_MODE_TO_FACE_NEG )
                 {
                     surf.SetSurfCfdType( vsp::CFD_NEGATIVE );
                 }
 
-                if ( m_EngineOutModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                if ( outmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
                     usesurf = false;
                 }
             }
             else if ( m_EngineGeomIOType() == ENGINE_GEOM_INLET ) // Inlet description
             {
-                if ( m_EngineInModeType() == ENGINE_MODE_EXTEND )
+                if ( inmode == ENGINE_MODE_EXTEND )
                 {
                     surf.TrimU( inlipu, false );
 
                     // Handle extension.
                     Extend( surf, 0.0, true );
 
-                    surf.CapUMin( POINT_END_CAP, 1.0, 0.0, 0.5, zero, false );
+                    surf.CapUMin( POINT_END_CAP, 0.0, 0.0, 0.0, zero, false );
                 }
 
-                if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG )
+                if ( inmode == ENGINE_MODE_TO_FACE_NEG )
                 {
                     surf.SetSurfCfdType( vsp::CFD_NEGATIVE );
                 }
 
-                if ( m_EngineInModeType() == ENGINE_MODE_TO_FACE_NEG_ONLY )
+                if ( inmode == ENGINE_MODE_TO_FACE_NEG_ONLY )
                 {
                     usesurf = false;
                 }
             }
         }
 
-        m_MainSurfVec.clear();
+        // With only the flowpath represented, or only a recess there is no face for, the
+        // positive surface goes whatever the ends do.
+        if ( nopositive )
+        {
+            usesurf = false;
+        }
+
+        // Assign into the existing surfaces (resize + index) rather than clear + push_back, so
+        // the surface storage is reused across updates -- matching the m_MainSurfVec pattern
+        // used elsewhere.
+        int ns = 0;
         if ( usesurf )
         {
-            m_MainSurfVec.push_back( surf );
+            ns++;
         }
         if ( usesurf2 )
         {
-            m_MainSurfVec.push_back( surf2 );
+            ns++;
         }
         if ( usesurf3 )
         {
-            m_MainSurfVec.push_back( surf3 );
+            ns++;
         }
-    }
-}
+        m_MainSurfVec.resize( ns );
 
-void GeomEngine::UpdateDrawObj()
-{
-    GeomXSec::UpdateDrawObjUtil();
-}
-
-void GeomEngine::UpdateHighlightDrawObj()
-{
-    GeomXSec::UpdateHighlightDrawObjUtil( m_ActiveXSec.Get() );
-
-    m_EngineDrawObj_vec.clear();
-
-    if ( m_EngineGeomIOType() != ENGINE_GEOM_NONE )
-    {
-        Matrix4d relTrans;
-
-        relTrans = m_AttachMatrix;
-        relTrans.affineInverse();
-        relTrans.matMult( m_ModelMatrix.data() );
-        relTrans.postMult( m_AttachMatrix.data() );
-
-        double tol = 1e-2;
-
-        double eng_loc[ vsp::ENGINE_LOC_NUM ] = { m_EngineInLipU(), m_EngineInFaceU(), m_EngineOutLipU(), m_EngineOutFaceU() };
-        int eng_color[ vsp::ENGINE_LOC_NUM ] = { DrawObj::CYAN, DrawObj::MAGENTA, DrawObj::YELLOW, DrawObj::LIME };
-
-        double umax = m_OrigSurf.GetUMax();
-
-        m_EngineDrawObj_vec.resize( vsp::ENGINE_LOC_NUM );
-        for ( int i = 0; i < vsp::ENGINE_LOC_NUM; i++ )
+        int isurf = 0;
+        if ( usesurf )
         {
-            if ( m_engine_spec[i] )
+            m_MainSurfVec[ isurf ] = surf;
+            isurf++;
+        }
+        if ( usesurf2 )
+        {
+            m_MainSurfVec[ isurf ] = surf2;
+            isurf++;
+        }
+        if ( usesurf3 )
+        {
+            m_MainSurfVec[ isurf ] = surf3;
+            isurf++;
+        }
+
+        // One end cap flag per engine surface.  Only the main engine surface is cut from the
+        // surface UpdateEndCaps capped, so it keeps that surface's flags; the flowpath surfaces
+        // carry no Geom end caps.
+        bool capumin = false;
+        bool capumax = false;
+        if ( usesurf && !m_CapUMinSuccess.empty() && !m_CapUMaxSuccess.empty() )
+        {
+            capumin = m_CapUMinSuccess[0];
+            capumax = m_CapUMaxSuccess[0];
+        }
+        m_CapUMinSuccess.assign( ns, false );
+        m_CapUMaxSuccess.assign( ns, false );
+        if ( usesurf )
+        {
+            m_CapUMinSuccess[0] = capumin;
+            m_CapUMaxSuccess[0] = capumax;
+        }
+
+        // Where a positive and a negative surface both remain, they meet at faces that lie one
+        // on the other, and each face must be a surface of its own for the CFD mesh to pair it
+        // with the other.  The CFD mesh alone cuts apart the caps the engine closed them with.
+        bool positive = false;
+        bool negative = false;
+        for ( int i = 0 ; i < ns ; i++ )
+        {
+            if ( m_MainSurfVec[i].GetSurfCfdType() == vsp::CFD_NEGATIVE )
             {
-                char str[256];
-                snprintf( str, sizeof( str ), "_%d", i );
-
-                m_OrigSurf.TessULine( eng_loc[i] * umax, m_EngineDrawObj_vec[i].m_PntVec, tol );
-                relTrans.xformvec( m_EngineDrawObj_vec[i].m_PntVec );
-
-                m_EngineDrawObj_vec[i].m_LineWidth = 7;
-                m_EngineDrawObj_vec[i].m_LineColor = DrawObj::Color( eng_color[i] );
-                m_EngineDrawObj_vec[i].m_Type = DrawObj::VSP_LINE_STRIP;
-                m_EngineDrawObj_vec[i].m_GeomID = "ENG_" + m_ID + str;
-                m_EngineDrawObj_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-                m_EngineDrawObj_vec[i].m_GeomChanged = true;
-
-                m_EngineDrawObj_vec[i].m_StippleFactor = 20;
-                m_EngineDrawObj_vec[i].m_StipplePattern = 0xAAAA;
-                m_EngineDrawObj_vec[i].m_StippleFlag = true;
+                negative = true;
+            }
+            else
+            {
+                positive = true;
             }
         }
+        for ( int i = 0 ; i < ns ; i++ )
+        {
+            m_MainSurfVec[i].SetCFDCutCaps( positive && negative );
+        }
     }
 }
 
-void GeomEngine::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
+// UpdateEngine has already built the U mapping of each engine surface, so only the arc length
+// curve is built here.  InitUMapping would replace that mapping with one of the engine surface itself.
+void GeomEngine::UpdateLCurve()
 {
-    GeomXSec::LoadDrawObjs( draw_obj_vec );
+    if ( m_EngineGeomIOType() == ENGINE_GEOM_NONE )
+    {
+        Geom::UpdateLCurve();
+        return;
+    }
 
-    for ( int i = 0; i < m_EngineDrawObj_vec.size(); i++ )
+    for ( int i = 0; i < m_MainSurfVec.size(); i++ )
+    {
+        m_MainSurfVec[i].BuildLCurve();
+    }
+}
+
+// The inlet and outlet lip and face stations on the main surface, placed by placer.
+void GeomEngine::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    marker_vec.clear();
+
+    vector< Matrix4d > trans_vec = placer->GetTransMatVec();
+    if ( m_EngineGeomIOType() == ENGINE_GEOM_NONE || trans_vec.empty() )
+    {
+        return;
+    }
+
+    Matrix4d relTrans = trans_vec[ 0 ];
+
+    double tol = 1e-2;
+
+    double eng_loc[ vsp::ENGINE_LOC_NUM ] = { m_EngineInLipU(), m_EngineInFaceU(), m_EngineOutLipU(), m_EngineOutFaceU() };
+    int eng_color[ vsp::ENGINE_LOC_NUM ] = { DrawObj::CYAN, DrawObj::MAGENTA, DrawObj::YELLOW, DrawObj::LIME };
+
+    double umax = m_OrigSurf.GetUMax();
+
+    for ( int i = 0; i < vsp::ENGINE_LOC_NUM; i++ )
     {
         if ( m_engine_spec[i] )
         {
-            m_EngineDrawObj_vec[i].m_Visible = ( m_EngineGeomIOType() != ENGINE_GEOM_NONE ) && m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN );
-            draw_obj_vec.push_back( &m_EngineDrawObj_vec[i] );
+            char str[256];
+            snprintf( str, sizeof( str ), "_%d", i );
+
+            marker_vec.push_back( DrawObj() );
+            DrawObj &dobj = marker_vec.back();
+
+            m_OrigSurf.TessULine( eng_loc[i] * umax, dobj.m_PntVec, tol );
+            relTrans.xformvec( dobj.m_PntVec );
+
+            dobj.m_LineWidth = 7;
+            dobj.m_LineColor = DrawObj::Color( eng_color[i] );
+            dobj.m_Type = DrawObj::VSP_LINE_STRIP;
+            dobj.m_GeomID = "ENG_" + placer->GetID() + str;
+            dobj.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+            dobj.m_GeomChanged = true;
+
+            dobj.m_StippleFactor = 20;
+            dobj.m_StipplePattern = 0xAAAA;
+            dobj.m_StippleFlag = true;
         }
+    }
+}
+
+void GeomEngine::SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    bool visible = placer->m_GuiDraw.GetDispFeatureFlag() &&
+                   m_EngineShowStationsFlag() &&
+                   placer->GetSetFlag( vsp::SET_SHOWN );
+
+    for ( int i = 0; i < ( int )marker_vec.size(); i++ )
+    {
+        marker_vec[i].m_Visible = visible;
     }
 }
 

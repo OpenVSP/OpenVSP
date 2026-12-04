@@ -8,16 +8,18 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include <cstdio>
 #include <cfloat>
 #include <limits>
 
+#include "VspUtil.h"
+
 #include "VspCurve.h"
 #include "APIDefines.h"
 #include "StlHelper.h"
+#include "RepeatedPointSpline.h"
 
 #include "eli/geom/curve/length.hpp"
 #include "eli/geom/curve/piecewise_creator.hpp"
@@ -49,11 +51,6 @@ typedef eli::geom::curve::piecewise_binary_cubic_sphere_projector<double, 3, cur
 
 //===== Constructor  =====//
 VspCurve::VspCurve()
-{
-}
-
-//===== Destructor  =====//
-VspCurve::~VspCurve()
 {
 }
 
@@ -120,7 +117,30 @@ double VspCurve::IntegrateCamberCli()
     return quad( fun, tmin, tmax );
 }
 
-double VspCurve::Decompose( VspCurve &camber, VspCurve &halfthick )
+// Moves each parameter in t to the nearest joint of crv.
+static void SnapToJoints( const piecewise_curve_type &crv, vector < double > &t )
+{
+    vector < double > pmap;
+    crv.get_pmap( pmap );
+
+    for ( size_t i = 0; i < t.size(); i++ )
+    {
+        double tbest = t[i];
+        double dbest = DBL_MAX;
+        for ( size_t j = 0; j < pmap.size(); j++ )
+        {
+            double d = std::abs( pmap[j] - t[i] );
+            if ( d < dbest )
+            {
+                dbest = d;
+                tbest = pmap[j];
+            }
+        }
+        t[i] = tbest;
+    }
+}
+
+double VspCurve::Decompose( VspCurve &camber, VspCurve &halfthick, const vector < double > &tcorner )
 {
     double ttol = 1e-6;
     double atol = 0.01; // Ignore value, not using corner_create
@@ -138,14 +158,50 @@ double VspCurve::Decompose( VspCurve &camber, VspCurve &halfthick )
 
     m_Curve.split( low, up, tmid );
 
+    // Corners inside each half, then the end of that half.
+    vector < double > lowcorner, upcorner;
+    double ctol = 1e-9 * ( tmax - tmin );
+    for ( size_t i = 0; i < tcorner.size(); i++ )
+    {
+        if ( tcorner[i] > tmin + ctol && tcorner[i] < tmid - ctol )
+        {
+            lowcorner.push_back( tcorner[i] );
+        }
+        else if ( tcorner[i] > tmid + ctol && tcorner[i] < tmax - ctol )
+        {
+            upcorner.push_back( tcorner[i] );
+        }
+    }
+
+    std::sort( lowcorner.begin(), lowcorner.end() );
+    std::sort( upcorner.begin(), upcorner.end() );
+    SnapToJoints( low, lowcorner );
+    SnapToJoints( up, upcorner );
+
     // Setup copies base curve into creator.
     // tolerance, min adapt levels, max adapt levels
     pbcc.setup( low, ttol, atol, dmin, dmax );
     // Create makes new curve
-    pbcc.create( low ); // Not using corner_create
+    if ( lowcorner.empty() )
+    {
+        pbcc.create( low ); // Not using corner_create
+    }
+    else
+    {
+        lowcorner.push_back( low.get_tmax() );
+        pbcc.corner_create( low, lowcorner );
+    }
 
     pbcc.setup( up, ttol, atol, dmin, dmax );
-    pbcc.create( up ); // Not using corner_create
+    if ( upcorner.empty() )
+    {
+        pbcc.create( up ); // Not using corner_create
+    }
+    else
+    {
+        upcorner.push_back( up.get_tmax() );
+        pbcc.corner_create( up, upcorner );
+    }
 
     up.reverse();
 
@@ -521,14 +577,19 @@ void VspCurve::InterpolateLinear(const vector< vec3d > & input_pnt_vec, const ve
         pts.push_back( pts[0] );
     }
 
+    // A repeated point adds no segment.
+    vector< double > t( param );
+    SeparateSharedParameters( pts, t );
+    DropRepeatedPoints( pts, t );
+
     int nseg( pts.size() - 1 );
     piecewise_linear_creator_type plc( nseg );
 
     // set the delta t for each curve segment
-    plc.set_t0( param[0] );
+    plc.set_t0( t[0] );
     for ( curve_index_type i = 0; i < plc.get_number_segments(); ++i )
     {
-        plc.set_segment_dt( param[i + 1] - param[i], i );
+        plc.set_segment_dt( t[i + 1] - t[i], i );
     }
 
     // set the polygon corners
@@ -573,6 +634,19 @@ void VspCurve::InterpolatePCHIP( const vector< vec3d > & input_pnt_vec, const ve
         pts[i] << input_pnt_vec[i].x(), input_pnt_vec[i].y(), input_pnt_vec[i].z();
     }
 
+    // A step, two points at one parameter, gets a segment of its own.
+    vector< double > t( param );
+    SeparateSharedParameters( pts, t );
+
+    if ( HasRepeatedPoint( pts, t, closed_flag ) )
+    {
+        if ( !InterpolatePCHIPCorners< piecewise_cubic_spline_creator_type >( pts, t, closed_flag, m_Curve ) )
+        {
+            std::cerr << "Failed to create PCHIP. " << __LINE__ << std::endl;
+        }
+        return;
+    }
+
     // create creator for known number of segments
     int nseg( pts.size() - 1 );
     if ( closed_flag )
@@ -582,10 +656,10 @@ void VspCurve::InterpolatePCHIP( const vector< vec3d > & input_pnt_vec, const ve
     piecewise_cubic_spline_creator_type pcsc( nseg );
 
     // set the delta t for each curve segment
-    pcsc.set_t0( param[0] );
-    for ( size_t i = 0; i < ( param.size() - 1 ); ++i )
+    pcsc.set_t0( t[0] );
+    for ( size_t i = 0; i < ( t.size() - 1 ); ++i )
     {
-        pcsc.set_segment_dt( param[i + 1] - param[i], i );
+        pcsc.set_segment_dt( t[i + 1] - t[i], i );
     }
 
     if ( closed_flag )
@@ -1570,18 +1644,18 @@ void VspCurve::Tesselate( const vector< double > &u, vector< vec3d > & output )
 }
 
 //===== Tesselate =====//
-void VspCurve::TessAdapt( vector< vec3d > & pnts, double tol, int Nlimit )
+int VspCurve::TessAdapt( vector < vec3d > &pnts, double tol, int Nlimit )
 {
     vector< double > uout;
-    TessAdapt( pnts, uout, tol, Nlimit );
+    return TessAdapt( pnts, uout, tol, Nlimit );
 }
 
-void VspCurve::TessAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit )
+int VspCurve::TessAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit )
 {
-    TessAdapt( m_Curve.get_parameter_min(), m_Curve.get_parameter_max(), pnts, uout, tol, Nlimit );
+    return TessAdapt( m_Curve.get_parameter_min(), m_Curve.get_parameter_max(), pnts, uout, tol, Nlimit );
 }
 
-void VspCurve::TessCornerAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, double atol, int Nlimit )
+int VspCurve::TessCornerAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, double atol, int Nlimit )
 {
     vector < double > tdisc;
     m_Curve.find_discontinuities( atol, tdisc );
@@ -1599,20 +1673,21 @@ void VspCurve::TessCornerAdapt( vector< vec3d > & pnts, vector< double > & uout,
     auto last = std::unique( tdisc.begin(), tdisc.end() );
     tdisc.erase( last, tdisc.end() );
 
-    TessBreaks( tdisc, pnts, uout, tol, Nlimit );
+    return TessBreaks( tdisc, pnts, uout, tol, Nlimit );
 }
 
-void VspCurve::TessSegAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit )
+int VspCurve::TessSegAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit )
 {
     vector < double > umap;
     m_Curve.get_pmap( umap );
-    TessBreaks( umap, pnts, uout, tol, Nlimit );
+    return TessBreaks( umap, pnts, uout, tol, Nlimit );
 }
 
-void VspCurve::TessBreaks( const vector < double > & ubreak, vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit )
+int VspCurve::TessBreaks( const vector < double > &ubreak, vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit )
 {
     int nseg = ubreak.size() - 1;
 
+    int nrmax = 0;
     if ( nseg > 0 )
     {
         double usegstart = ubreak[0];
@@ -1622,7 +1697,8 @@ void VspCurve::TessBreaks( const vector < double > & ubreak, vector< vec3d > & p
         {
             double usegend = ubreak[ i + 1 ];
             vec3d psegend = CompPnt( usegend );
-            TessAdapt( usegstart, usegend, psegstart, psegend, pnts, uout, tol, Nlimit );
+            int nr = TessAdapt( usegstart, usegend, psegstart, psegend, pnts, uout, tol, Nlimit );
+            nrmax = std::max( nrmax, nr );
 
             usegstart = usegend;
             psegstart = psegend;
@@ -1631,20 +1707,22 @@ void VspCurve::TessBreaks( const vector < double > & ubreak, vector< vec3d > & p
         pnts.push_back( psegstart );
         uout.push_back( usegstart );
     }
+    return nrmax;
 }
 
-void VspCurve::TessAdapt( double umin, double umax, std::vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit )
+int VspCurve::TessAdapt( double umin, double umax, std::vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit )
 {
     vec3d pmin = CompPnt( umin );
     vec3d pmax = CompPnt( umax );
 
-    TessAdapt( umin, umax, pmin, pmax, pnts, uout, tol, Nlimit );
+    int nref = TessAdapt( umin, umax, pmin, pmax, pnts, uout, tol, Nlimit );
 
     pnts.push_back( pmax );
     uout.push_back( umax );
+    return nref;
 }
 
-void VspCurve::TessAdapt( double umin, double umax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit, int Nadapt )
+int VspCurve::TessAdapt( double umin, double umax, const vec3d &pmin, const vec3d &pmax, std::vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit, int Nadapt )
 {
     double umid = ( umin + umax ) * 0.5;
 
@@ -1653,10 +1731,12 @@ void VspCurve::TessAdapt( double umin, double umax, const vec3d & pmin, const ve
     double len = dist( pmin, pmax );
     double d = dist_pnt_2_line( pmin, pmax, pmid ) / len;
 
+    int nref = 0;
     if ( ( len > DBL_EPSILON && d > tol && Nlimit > 0 ) || Nadapt < 3 )
     {
-        TessAdapt( umin, umid, pmin, pmid, pnts, uout, tol, Nlimit - 1, Nadapt + 1 );
-        TessAdapt( umid, umax, pmid, pmax, pnts, uout, tol, Nlimit - 1, Nadapt + 1 );
+        int na = TessAdapt( umin, umid, pmin, pmid, pnts, uout, tol, Nlimit - 1, Nadapt + 1 );
+        int nb = TessAdapt( umid, umax, pmid, pmax, pnts, uout, tol, Nlimit - 1, Nadapt + 1 );
+        nref = std::max( na, nb );
     }
     else
     {
@@ -1666,6 +1746,7 @@ void VspCurve::TessAdapt( double umin, double umax, const vec3d & pmin, const ve
         uout.push_back( umin );
         uout.push_back( umid );
     }
+    return nref + 1;
 }
 
 curve_point_type setX( curve_point_type & cp, void* data )
@@ -2199,84 +2280,66 @@ void VspCurve::CreateRoundedRectangle( double w, double h, double k, double sk, 
     // catch special cases of degenerate cases
     if ( ( w2 == 0 ) || ( h2 == 0 ) )
     {
-        pt.resize( 4 );
-        u.resize( 5 );
-
-        // set the segment points
-        pt[0].set_xyz(  w,   0, 0 );
-        pt[1].set_xyz( w2, -h2, 0 );
-        pt[2].set_xyz(  0,   0, 0 );
-        pt[3].set_xyz( w2,  h2, 0 );
-
-        // set the corresponding parameters
-        u[0] = 0;
-        u[1] = 1;
-        u[2] = 2;
-        u[3] = 3;
-        u[4] = 4;
-
         round_curve = false;
     }
+
     // create rectangle
+    pt.resize( 8 );
+    u.resize( 9 );
+
+    // set the segment points
+    pt[0].set_xyz( w,                 h_off,        0 );
+    pt[1].set_xyz( w2 + wb2 - w_off, -h2 + h_off,   0 );
+    pt[2].set_xyz( w2 - w_off,       -h2,           0 );
+    pt[3].set_xyz( w2 - wb2 - w_off, -h2 - h_off,   0 );
+    pt[4].set_xyz( 0,                -h_off,        0 );
+    pt[5].set_xyz( w2 - wt2 + w_off,  h2 - h_off,   0 );
+    pt[6].set_xyz( w2 + w_off,        h2,           0 );
+    pt[7].set_xyz( w2 + wt2 + w_off,  h2 + h_off,   0 );
+
+    // set the corresponding parameters
+    u[0] = 0;
+    u[2] = 1;
+    u[4] = 2;
+    u[6] = 3;
+    u[8] = 4;
+
+    if ( keycorner )
+    {
+        u[1] = 0.5;
+        u[3] = 1.5;
+        u[5] = 2.5;
+        u[7] = 3.5;
+    }
     else
     {
-        pt.resize( 8 );
-        u.resize( 9 );
+        double d1 = dist( pt[0], pt[1] );
+        double d2 = dist( pt[1], pt[2] );
+        double du = d1 / ( d1 + d2 );
+        if ( du < 0.001 ) du = 0.001;
+        if ( du > 0.999 ) du = 0.999;
+        u[1] = du;
 
-        // set the segment points
-        pt[0].set_xyz( w,                 h_off,        0 );
-        pt[1].set_xyz( w2 + wb2 - w_off, -h2 + h_off,   0 );
-        pt[2].set_xyz( w2 - w_off,       -h2,           0 );
-        pt[3].set_xyz( w2 - wb2 - w_off, -h2 - h_off,   0 );
-        pt[4].set_xyz( 0,                -h_off,        0 );
-        pt[5].set_xyz( w2 - wt2 + w_off,  h2 - h_off,   0 );
-        pt[6].set_xyz( w2 + w_off,        h2,           0 );
-        pt[7].set_xyz( w2 + wt2 + w_off,  h2 + h_off,   0 );
+        d1 = dist( pt[2], pt[3] );
+        d2 = dist( pt[3], pt[4] );
+        du = d1 / ( d1 + d2 );
+        if ( du < 0.001 ) du = 0.001;
+        if ( du > 0.999 ) du = 0.999;
+        u[3] = 1 + du;
 
-        // set the corresponding parameters
-        u[0] = 0;
-        u[2] = 1;
-        u[4] = 2;
-        u[6] = 3;
-        u[8] = 4;
+        d1 = dist( pt[4], pt[5] );
+        d2 = dist( pt[5], pt[6] );
+        du = d1 / ( d1 + d2 );
+        if ( du < 0.001 ) du = 0.001;
+        if ( du > 0.999 ) du = 0.999;
+        u[5] = 2 + du;
 
-        if ( keycorner )
-        {
-            u[1] = 0.5;
-            u[3] = 1.5;
-            u[5] = 2.5;
-            u[7] = 3.5;
-        }
-        else
-        {
-            double d1 = dist( pt[0], pt[1] );
-            double d2 = dist( pt[1], pt[2] );
-            double du = d1 / ( d1 + d2 );
-            if ( du < 0.001 ) du = 0.001;
-            if ( du > 0.999 ) du = 0.999;
-            u[1] = du;
-
-            d1 = dist( pt[2], pt[3] );
-            d2 = dist( pt[3], pt[4] );
-            du = d1 / ( d1 + d2 );
-            if ( du < 0.001 ) du = 0.001;
-            if ( du > 0.999 ) du = 0.999;
-            u[3] = 1 + du;
-
-            d1 = dist( pt[4], pt[5] );
-            d2 = dist( pt[5], pt[6] );
-            du = d1 / ( d1 + d2 );
-            if ( du < 0.001 ) du = 0.001;
-            if ( du > 0.999 ) du = 0.999;
-            u[5] = 2 + du;
-
-            d1 = dist( pt[6], pt[7] );
-            d2 = dist( pt[7], pt[0] );
-            du = d1 / ( d1 + d2 );
-            if ( du < 0.001 ) du = 0.001;
-            if ( du > 0.999 ) du = 0.999;
-            u[7] = 3 + du;
-        }
+        d1 = dist( pt[6], pt[7] );
+        d2 = dist( pt[7], pt[0] );
+        du = d1 / ( d1 + d2 );
+        if ( du < 0.001 ) du = 0.001;
+        if ( du > 0.999 ) du = 0.999;
+        u[7] = 3 + du;
     }
 
     // build the polygon
@@ -2323,7 +2386,9 @@ void VspCurve::CreateTire( double Do, double W, double Ds, double Ws, double Dri
     curve_segment_type c1, c2;
 
 
-    if ( mode >= vsp::TIRE_BALLOON )
+    if ( mode == vsp::TIRE_BALLOON ||
+         mode == vsp::TIRE_BALLOON_WHEEL ||
+         mode == vsp::TIRE_BALLOON_FAIR_WHEEL )
     {
 
 
@@ -2591,6 +2656,219 @@ void VspCurve::CreateTire( double Do, double W, double Ds, double Ws, double Dri
     m_Curve.push_back( pc1 );
 }
 
+void VspCurve::CreateTRAClearance( double Wg, double Dg, double Wsg, double Dsg, double Hg, double D, double A, double Bmin, double Fh, double Cw, double Cr, double Sx, double Wmargin )
+{
+    double beta = 0.5 * M_PI;
+    double k = eli::constants::math < double >::cubic_bezier_circle_const() * tan( beta * 0.25 );
+
+    m_Curve.clear();
+    m_Curve.set_t0( 0.0 );
+
+    double dt = 1.0;
+    curve_segment_type clin, carc;
+    curve_point_type pt;
+
+    clin.resize( 1 ); // Linear
+    carc.resize( 3 ); // Cubic
+
+    double t;
+    oned_curve_segment_type c1d;
+    oned_curve_point_type x1d;
+    curve_segment_type c1, c2;
+
+    // ---- R1 ----
+    double R1 = Wg / 2.0 + Cw;
+
+    // ---- C1 ----
+    double C1y = Dg / 2.0 + Cr - ( Wg / 2.0 + Cw );
+
+    double C1x =
+            Wsg / 2.0 - std::sqrt(
+                SQ( Wg/2.0 + Cw - Sx ) -
+                SQ( Dsg/2.0 - C1y )
+            );
+
+    // ---- P1 ----
+    double P1x = C1x;
+    double P1y = Dg / 2.0 + Cr;
+
+    double P1ax = C1x + R1;
+    double P1ay = C1y;
+
+    // ---- ANG1 ----
+    double ANG1 =
+            std::atan( ( Dsg / 2.0 - C1y ) /
+                       ( Wsg / 2.0 - C1x ) );
+
+    // ---- C2 ----
+    double C2x = Wsg / 2.0;
+    double C2y = Dsg / 2.0;
+
+    // ---- C3 ----
+    double C3y = D / 2.0 + Hg / 2.0;
+
+    double C3x =
+            ( SQ( Wg/2.0 + Cw - Sx )
+              - SQ( Dsg/2.0 - C3y )
+              - SQ( Wsg/2.0 ) )
+            /
+            ( 2.0 * ( Wg / 2.0 + Cw - Sx ) - Wsg );
+
+    // ---- P2 ----
+    double P2x = C1x + R1 * std::cos( ANG1 );
+    double P2y = C1y + R1 * std::sin( ANG1 );
+
+    // ---- R2 ----
+    double R2 = Wg / 2.0 + Cw - C3x;
+
+    // ---- ANG2 ----
+    double ANG2 =
+            std::atan( ( Dsg / 2.0 - C3y ) /
+                       ( Wsg / 2.0 - C3x ) );
+
+    // ---- P3 ----
+    double P3x = C3x + R2 * std::cos( ANG2 );
+    double P3y = C3y + R2 * std::sin( ANG2 );
+
+    // ---- R3 ----
+    double term =
+            ( Wg / 2.0 ) + Cw - ( A / 2.0 ) - Bmin - Wmargin;
+
+    double R3 =
+            ( 4.0 * SQ( term ) +
+              SQ( Hg - 2.0*Fh ) )
+            /
+            ( 8.0 * term );
+
+    // ---- C4 ----
+    double C4x = Wg / 2.0 + Cw - R3;
+    double C4y = D / 2.0 + Hg / 2.0;
+
+    // ---- P4 ----
+    double P4x = Wg / 2.0 + Cw;
+    double P4y = D / 2.0 + Hg / 2.0;
+
+    double P4ax = C4x;
+    double P4ay = C4y - R3;;
+
+    double P4bx = C3x;
+    double P4by = C3y + R2;
+
+    // ---- P5 ----
+    double P5x = A / 2.0 + Bmin + Wmargin;
+    double P5y = D / 2.0 + Fh;
+
+
+    // Centerline to P5
+    pt << 0, P5x, 0;
+    clin.set_control_point( pt, 0 );
+    pt << 0, P5x, P5y;
+    clin.set_control_point( pt, 1 );
+    m_Curve.push_back( clin, dt );
+
+    // P5 to P4
+    pt << 0, P4ax, P4ay;
+    carc.set_control_point( pt, 0 );
+    pt << 0, P4ax + k * R3, P4ay;
+    carc.set_control_point( pt, 1 );
+    pt << 0, P4x, P4y - k * R3;
+    carc.set_control_point( pt, 2 );
+    pt << 0, P4x, P4y;
+    carc.set_control_point( pt, 3 );
+
+    x1d << -P5x;
+    c1d = carc.singledimensioncurve( 1 );
+    c1d.translate( x1d );
+    eli::geom::intersect::find_zero( t, c1d, 0.5 );
+
+    carc.split( c1, c2, t );
+
+    pt << 0, P5x, P5y;
+    c2.set_control_point( pt, 0 );
+    m_Curve.push_back( c2, dt );
+
+    // pt << 0, P5x, P5y;
+    // clin.set_control_point( pt, 0 );
+    // pt << 0, P4x, P4y;
+    // clin.set_control_point( pt, 1 );
+    // m_Curve.push_back( clin, dt );
+
+    // P4 to P3
+    pt << 0, P4x, P4y;
+    carc.set_control_point( pt, 0 );
+    pt << 0, P4x, P4y + k * R2;
+    carc.set_control_point( pt, 1 );
+    pt << 0, P4bx + k * R2, P4by;
+    carc.set_control_point( pt, 2 );
+    pt << 0, P4bx, P4by;
+    carc.set_control_point( pt, 3 );
+
+    x1d << -P3x;
+    c1d = carc.singledimensioncurve( 1 );
+    c1d.translate( x1d );
+    eli::geom::intersect::find_zero( t, c1d, 0.5 );
+
+    carc.split( c1, c2, t );
+
+    pt << 0, P3x, P3y;
+    c1.set_control_point( pt, 3 );
+    m_Curve.push_back( c1, dt );
+
+    // pt << 0, P4x, P4y;
+    // clin.set_control_point( pt, 0 );
+    // pt << 0, P3x, P3y;
+    // clin.set_control_point( pt, 1 );
+    // m_Curve.push_back( clin, dt );
+
+    // P3 to P2
+    pt << 0, P3x, P3y;
+    clin.set_control_point( pt, 0 );
+    pt << 0, P2x, P2y;
+    clin.set_control_point( pt, 1 );
+    m_Curve.push_back( clin, dt );
+
+    // P2 to P1
+    pt << 0, P1ax, P1ay;
+    carc.set_control_point( pt, 0 );
+    pt << 0, P1ax, P1ay + k * R1;
+    carc.set_control_point( pt, 1 );
+    pt << 0, P1x + k * R1, P1y;
+    carc.set_control_point( pt, 2 );
+    pt << 0, P1x, P1y;
+    carc.set_control_point( pt, 3 );
+
+    x1d << -P2x;
+    c1d = carc.singledimensioncurve( 1 );
+    c1d.translate( x1d );
+    eli::geom::intersect::find_zero( t, c1d, 0.5 );
+
+    carc.split( c1, c2, t );
+
+    pt << 0, P2x, P2y;
+    c2.set_control_point( pt, 0 );
+    m_Curve.push_back( c2, dt );
+
+    // pt << 0, P2x, P2y;
+    // clin.set_control_point( pt, 0 );
+    // pt << 0, P1x, P1y;
+    // clin.set_control_point( pt, 1 );
+    // m_Curve.push_back( clin, dt );
+
+    // P1 to C1
+    pt << 0, P1x, P1y;
+    clin.set_control_point( pt, 0 );
+    pt << 0, 0, P1y;
+    clin.set_control_point( pt, 1 );
+    m_Curve.push_back( clin, dt );
+
+    // First quadrant has been created.  Now, copy, reflect, and merge to complete curve.
+
+    piecewise_curve_type pc1 = m_Curve;
+    pc1.reflect_xz();
+    pc1.reverse();
+    m_Curve.push_back( pc1 );
+}
+
 void VspCurve::CreateAC25773( int side )
 {
     vector < vec3d > ctrl_pnts;
@@ -2665,3 +2943,17 @@ void MatchParameterSplits( piecewise_curve_type &c1, piecewise_curve_type &c2 )
         c2.split( pmap[i] );
     }
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that vector<VspCurve> relies on to avoid deep copies.
+// MSVC's std::map move operations are not noexcept (sentinel node allocation), so the
+// nothrow guarantee cannot hold for types holding Code-Eli piecewise members there --
+// vector reallocation copies these types on MSVC and moves them elsewhere.
+#if defined(_MSC_VER)
+static_assert( std::is_move_constructible< VspCurve >::value, "VspCurve must be move constructible" );
+static_assert( std::is_move_assignable< VspCurve >::value, "VspCurve must be move assignable" );
+#else
+static_assert( std::is_nothrow_move_constructible< VspCurve >::value, "VspCurve must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< VspCurve >::value, "VspCurve must be nothrow move assignable" );
+#endif

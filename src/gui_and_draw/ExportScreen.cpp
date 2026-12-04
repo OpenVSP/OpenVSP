@@ -9,6 +9,9 @@
 #include "ScreenMgr.h"
 #include "STEPOptionsScreen.h"
 #include "STEPStructureOptionsScreen.h"
+#include "SplitStitchOptionsScreen.h"
+#include "SurfaceIntersectionMgr.h"
+#include <FL/fl_ask.H>
 #include "IGESOptionsScreen.h"
 #include "IGESStructureOptionsScreen.h"
 #include "STLOptionsScreen.h"
@@ -21,7 +24,7 @@
 using namespace vsp;
 
 //==== Constructor ====//
-ExportScreen::ExportScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 200, 25 + 4*20 + 22*20 + 2*15 + 4*6, "Export" )
+ExportScreen::ExportScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 200, 25 + 4*20 + 24*20 + 2*15 + 4*6, "Export" )
 {
     m_SelectedSetIndex = DEFAULT_SET;
     m_DegenSetIndex = vsp::SET_NONE;
@@ -85,6 +88,8 @@ ExportScreen::ExportScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 200, 25 + 4*20 
     m_GenLayout.AddButton( m_STEPStructureButton, "Untrimmed STEP Struct (.stp)" );
     m_GenLayout.AddButton( m_IGESButton, "Untrimmed IGES (.igs)" );
     m_GenLayout.AddButton( m_IGESStructureButton, "Untrimmed IGES Struct (.igs)" );
+    m_GenLayout.AddButton( m_STEPStitchButton, "Split and Stitch STEP (.stp)" );
+    m_GenLayout.AddButton( m_IGESStitchButton, "Split and Stitch IGES (.igs)" );
     m_GenLayout.AddButton( m_BEMButton, "Blade Element (.bem)" );
     m_GenLayout.AddButton( m_DXFButton, "AutoCAD (.dxf)" );
     m_GenLayout.AddButton( m_SVGButton, "SVG (.svg)" );
@@ -106,7 +111,7 @@ bool ExportScreen::Update()
     Vehicle* vehiclePtr = m_ScreenMgr->GetVehiclePtr();
 
     m_ScreenMgr->LoadSetChoice( {&m_ExportSetChoice, &m_DegenSetChoice}, {m_SelectedSetIndex, m_DegenSetIndex}, true );
-    m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, m_SelectedModeChoice );
+    m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, vehiclePtr->m_ExportModeID );
 
     m_ModeSetToggleGroup.Update( vehiclePtr->m_UseModeExportFlag.GetID() );
 
@@ -130,7 +135,13 @@ bool ExportScreen::Update()
         m_ExportSetChoice.Deactivate();
         m_DegenSetChoice.Deactivate();
 
-        Mode *m = ModeMgr.GetMode( m_ModeIDs[m_SelectedModeChoice] );
+        // An unset or deleted mode falls back to the first, as the choice shows
+        if ( !ModeMgr.GetMode( vehiclePtr->m_ExportModeID ) && !m_ModeIDs.empty() )
+        {
+            vehiclePtr->m_ExportModeID = m_ModeIDs[0];
+        }
+
+        Mode *m = ModeMgr.GetMode( vehiclePtr->m_ExportModeID );
         if ( m )
         {
             if ( m_SelectedSetIndex != m->m_NormalSet() ||
@@ -162,7 +173,7 @@ void ExportScreen::Show()
 //==== Hide Screen ====//
 void ExportScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -241,6 +252,20 @@ void ExportScreen::ExportFile( string &newfile, int write_set, int degen_set, in
             newfile = m_ScreenMgr->FileChooser( "Write IGES Structures File?", "*.igs", vsp::SAVE );
         }
     }
+    else if ( type == EXPORT_STEP_STITCH )
+    {
+        if ( (( SplitStitchOptionsScreen* ) m_ScreenMgr->GetScreen( vsp::VSP_SPLIT_STITCH_OPTIONS_SCREEN ))->ShowSplitStitchOptionsScreen( true ) )
+        {
+            newfile = m_ScreenMgr->FileChooser( "Write Split and Stitched STEP File?", "*.stp", vsp::SAVE );
+        }
+    }
+    else if ( type == EXPORT_IGES_STITCH )
+    {
+        if ( (( SplitStitchOptionsScreen* ) m_ScreenMgr->GetScreen( vsp::VSP_SPLIT_STITCH_OPTIONS_SCREEN ))->ShowSplitStitchOptionsScreen( false ) )
+        {
+            newfile = m_ScreenMgr->FileChooser( "Write Split and Stitched IGES File?", "*.igs", vsp::SAVE );
+        }
+    }
     else if ( type == EXPORT_BEM )
     {
         if ( (( BEMOptionsScreen* ) m_ScreenMgr->GetScreen( vsp::VSP_BEM_OPTIONS_SCREEN ))->ShowBEMOptionsScreen() )
@@ -292,7 +317,19 @@ void ExportScreen::ExportFile( string &newfile, int write_set, int degen_set, in
 
     if ( newfile.size() != 0 && newfile[ newfile.size() - 1] != '/' )
     {
-        veh->ExportFile( newfile, write_set, degen_set, intSubsFlag, type, useMode, modeID );
+        if ( type == EXPORT_STEP_STITCH || type == EXPORT_IGES_STITCH )
+        {
+            string err = SurfaceIntersectionMgr.SplitStitchSurfaces( newfile, type == EXPORT_STEP_STITCH, write_set, degen_set,
+                                                                     useMode, modeID );
+            if ( !err.empty() )
+            {
+                fl_alert( "%s, %s not written", err.c_str(), newfile.c_str() );
+            }
+        }
+        else
+        {
+            veh->ExportFile( newfile, write_set, degen_set, intSubsFlag, type, useMode, modeID );
+        }
     }
 
 }
@@ -311,11 +348,7 @@ void ExportScreen::GuiDeviceCallBack( GuiDevice* device )
     int intSubsFlag = m_Subsurfs.GetFlButton()->value();
 
     bool useMode = veh->m_UseModeExportFlag();
-    string modeID;
-    if ( m_SelectedModeChoice >= 0 && m_SelectedModeChoice < m_ModeIDs.size() )
-    {
-        modeID = m_ModeIDs[ m_SelectedModeChoice ];
-    }
+    string modeID = veh->m_ExportModeID;
 
     if ( device == &m_XSecButton )
     {
@@ -373,6 +406,14 @@ void ExportScreen::GuiDeviceCallBack( GuiDevice* device )
     {
         ExportFile( newfile, m_SelectedSetIndex, m_DegenSetIndex, intSubsFlag, EXPORT_IGES_STRUCTURE, useMode, modeID );
     }
+    else if ( device == &m_STEPStitchButton )
+    {
+        ExportFile( newfile, m_SelectedSetIndex, m_DegenSetIndex, intSubsFlag, EXPORT_STEP_STITCH, useMode, modeID );
+    }
+    else if ( device == &m_IGESStitchButton )
+    {
+        ExportFile( newfile, m_SelectedSetIndex, m_DegenSetIndex, intSubsFlag, EXPORT_IGES_STITCH, useMode, modeID );
+    }
     else if ( device == &m_BEMButton )
     {
         ExportFile( newfile, m_SelectedSetIndex, m_DegenSetIndex, intSubsFlag, EXPORT_BEM, useMode, modeID );
@@ -424,7 +465,15 @@ void ExportScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_ModeChoice )
     {
-        m_SelectedModeChoice = m_ModeChoice.GetVal();
+        int indx = m_ModeChoice.GetVal();
+        if ( indx >= 0 && indx < ( int )m_ModeIDs.size() )
+        {
+            veh->m_ExportModeID = m_ModeIDs[ indx ];
+        }
+        else
+        {
+            veh->m_ExportModeID = "";
+        }
     }
     else if ( device == &m_CustomScriptButton )
     {

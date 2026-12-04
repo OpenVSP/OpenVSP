@@ -74,7 +74,8 @@ protected:
     string m_GroupText;
     string m_DescText;
 
-    int m_UserBrowserSelection;
+    vector < int > m_UserBrowserVec;
+    string m_TrackParmID; // parm to scroll into view after a delete or rename
 
     int m_NumParmsLast;
     void RebuildAdjustGroup();

@@ -24,7 +24,7 @@ public:
     virtual ~BORGeom();
 
     virtual void ComputeCenter();
-    virtual void Scale();
+    virtual void ApplyScale( double currentScale );
     virtual void AddDefaultSources( double base_len = 1.0 );
 
     virtual void OffsetXSecs( double off );
@@ -32,12 +32,15 @@ public:
     virtual void SetXSecCurveType( int type );
     virtual int GetXSecCurveType();
 
+    void CopyXSecCurve();
+    void PasteXSecCurve();
+
     XSecCurve* GetXSecCurve()       { return m_XSCurve; }
+
+    virtual double ComputeMAC();
 
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
-
-    virtual void AddLinkableParms( vector< string > & parm_vec, const string & link_container_id = string() );
 
     // Alternative to XSecSurf::ConvertToEdit for BOR components
     virtual EditCurveXSec* ConvertToEdit();
@@ -58,7 +61,7 @@ public:
 
 protected:
     virtual void UpdateSurf();
-    virtual void ChangeID( string id );
+    virtual void ChangeID( const string &id );
 
     virtual void UpdatePreTess();
 

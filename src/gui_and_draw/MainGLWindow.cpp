@@ -8,10 +8,11 @@
 #define _HAS_STD_BYTE 0
 #endif
 
-#define _USE_MATH_DEFINES
+#include <algorithm>
 #include <cmath>
 
 #include "MainGLWindow.h"
+#include "PlotNav.h"
 
 #include "Background3DMgr.h"
 #include "BORGeom.h"
@@ -68,7 +69,7 @@ using namespace VSPGraphic;
 namespace VSPGUI
 {
 VspGlWindow::VspGlWindow( int x, int y, int w, int h, ScreenMgr * mgr, DrawObj::ScreenEnum drawObjScreen )
-    : Fl_Gl_Window( x, y, w, h, "VSP GL Window" )
+    : Fl_Gl_Window( x, y, w, h, "VSP GL Window" ), m_Nav( this )
 {
     mode( FL_RGB | FL_ALPHA | FL_DEPTH | FL_DOUBLE | FL_MULTISAMPLE );
     m_GEngine = new VSPGraphic::GraphicEngine();
@@ -83,18 +84,18 @@ VspGlWindow::VspGlWindow( int x, int y, int w, int h, ScreenMgr * mgr, DrawObj::
     m_GEngine->getDisplay()->selectViewport( 0 );
 
     m_mouse_x = m_mouse_y = 0xFFFFFFF;
+    m_PointerInside = false;
+    m_ZTap = false;
+    m_ZDown = false;
 
     m_initialized = false;
 
     m_prevViewport = -1;
-    m_prevLB = m_prevRB = m_prevMB = glm::vec2( fNAN );
-    m_prevAltLB = m_prevCtrlLB = m_prevMetaLB = m_prevZLB = glm::vec2( fNAN );
-    m_prevLBRB = glm::vec2( fNAN );
+    m_EscCancelled = false;
 
     m_ScreenMgr = mgr;
 
     m_hasSetSize = false;
-    m_noRotate = false;
 
 #ifdef __APPLE__
 #if FL_API_VERSION >= 10304
@@ -112,6 +113,7 @@ void VspGlWindow::setWindowLayout( int row, int column )
     m_GEngine->getDisplay()->setDisplayLayout( row, column );
     m_GEngine->getDisplay()->resize( pixel_w(), pixel_h() );
     m_GEngine->getDisplay()->selectViewport( 0 );
+    m_prevViewport = 0;
 }
 
 void VspGlWindow::setView( VSPGraphic::Common::VSPenum type )
@@ -179,9 +181,16 @@ void VspGlWindow::draw()
 
         //Make sure the current width and height update
         m_ScreenMgr->GetScreen( vsp::VSP_SCREENSHOT_SCREEN )->Update();
+        m_ScreenMgr->GetScreen( vsp::VSP_VECTOR_SCREENSHOT_SCREEN )->Update();
     }
 
     m_GEngine->draw( m_mouse_x, m_mouse_y );
+}
+
+bool VspGlWindow::WriteVector( const std::string & fname, int filetype, bool autocrop, double scale )
+{
+    make_current();
+    return m_GEngine->dumpScreenVector( fname, filetype, autocrop, scale );
 }
 
 int VspGlWindow::handle( int fl_event )
@@ -196,6 +205,15 @@ int VspGlWindow::handle( int fl_event )
     m_mouse_x = x;
     m_mouse_y = y;
 
+    if ( fl_event == FL_ENTER || fl_event == FL_MOVE || fl_event == FL_DRAG || fl_event == FL_PUSH )
+    {
+        m_PointerInside = true;
+    }
+    else if ( fl_event == FL_LEAVE )
+    {
+        m_PointerInside = false;
+    }
+
     int dx = Fl::event_dx();
     int dy = Fl::event_dy();
 
@@ -207,22 +225,44 @@ int VspGlWindow::handle( int fl_event )
 
     case FL_LEAVE:
         cursor( FL_CURSOR_DEFAULT );
+        // A key released while the pointer is elsewhere, e.g. over an open menu, is never seen here.
+        m_Nav.ClearKeys();
+        m_ZTap = false;
+        m_ZDown = false;
+        m_EscCancelled = false;
         return 1;
 
     case FL_PUSH:
+    {
+        m_ZTap = false;
+
+        // Taking focus can handle other events first, which replace this one's location and state.
+        int ex = Fl::e_x;
+        int ey = Fl::e_y;
+        int estate = Fl::e_state;
+        int ekey = Fl::e_keysym;
+        take_focus();
+        Fl::e_x = ex;
+        Fl::e_y = ey;
+        Fl::e_state = estate;
+        Fl::e_keysym = ekey;
         OnPush( x, y );
         return 1;
+    }
 
     case FL_DRAG:
         OnDrag( x, y );
+        ViewChanged();
         return 1;
 
     case FL_RELEASE:
         OnRelease( x, y );
+        ViewChanged();
         return 1;
 
     case FL_MOUSEWHEEL:
         OnWheelScroll( dx, dy, x, y );
+        ViewChanged();
         return 1;
 
     case FL_MOVE:
@@ -242,6 +282,8 @@ int VspGlWindow::handle( int fl_event )
         return 1;
 
     case FL_UNFOCUS:
+        m_Nav.ClearKeys();
+        m_EscCancelled = false;
         return 1;
     }
     return Fl_Gl_Window::handle( fl_event );
@@ -358,7 +400,7 @@ void VspGlWindow::update()
 
         for( int i = 0; i < (int)drawObjs.size(); i++ )
         {
-            if( drawObjs[i]->m_Screen == m_LinkedScreen )
+            if( drawObjs[i]->m_Screen == m_LinkedScreen && drawObjs[i]->m_Visible )
             {
                 drawObjs[i]->m_GeomChanged = false;
             }
@@ -551,8 +593,10 @@ void VspGlWindow::UpdateViewportParms()
             Vehicle *veh = VehicleMgr.GetVehicle();
             if ( veh )
             {
+                veh->m_ViewFromCamera = true;
                 veh->m_ViewportSizeXValue.Set( pixel_w() );
                 veh->m_ViewportSizeYValue.Set( pixel_h() );
+                veh->m_ViewFromCamera = false;
             }
         }
     }
@@ -574,9 +618,18 @@ void VspGlWindow::UpdateCORParms()
             {
                 glm::vec3 center = getCOR();
 
+                // A drag turning about a pivot of its own shows the rotation center it goes back to.
+                glm::vec3 sticky;
+                if ( m_Nav.GetStickyCOR( m_GEngine->getDisplay()->getCamera(), sticky ) )
+                {
+                    center = -sticky;
+                }
+
+                veh->m_ViewFromCamera = true;
                 veh->m_CORXValue.Set( center.x );
                 veh->m_CORYValue.Set( center.y );
                 veh->m_CORZValue.Set( center.z );
+                veh->m_ViewFromCamera = false;
             }
         }
     }
@@ -597,8 +650,22 @@ void VspGlWindow::UpdatePanParms()
             if ( veh )
             {
                 glm::vec2 currentPan = getPanValues();
+
+                // With a pivot of a drag's own, show the pan that gives this image about the
+                // rotation center shown in the COR Parms.
+                VSPGraphic::Camera * camera = m_GEngine->getDisplay()->getCamera();
+                glm::vec3 sticky;
+                if ( camera && m_Nav.GetStickyCOR( camera, sticky ) )
+                {
+                    glm::dvec3 d = glm::dquat( camera->getViewRotation() ) * glm::dvec3( camera->getCOR() - sticky );
+                    currentPan.x += d.x;
+                    currentPan.y += d.y;
+                }
+
+                veh->m_ViewFromCamera = true;
                 veh->m_PanXPosValue.Set( currentPan.x );
                 veh->m_PanYPosValue.Set( currentPan.y );
+                veh->m_ViewFromCamera = false;
             }
         }
     }
@@ -618,7 +685,18 @@ void VspGlWindow::UpdateZoomParms()
 
             if ( veh )
             {
-                veh->m_ZoomValue.Set( getRelativeZoomValue() );
+                double zoom = getRelativeZoomValue();
+
+                veh->m_ViewFromCamera = true;
+                veh->m_ZoomValue.Set( zoom );
+                veh->m_ViewFromCamera = false;
+
+                // The Parm's limits are tighter than the camera's, so a clamped value goes back.
+                // The comparison allows for the camera's float, which sits just below the Parm's 1e-6.
+                if ( std::abs( veh->m_ZoomValue.Get() - zoom ) > 1.0e-6 * zoom )
+                {
+                    veh->m_ViewDirty = true;
+                }
             }
         }
     }
@@ -640,9 +718,11 @@ void VspGlWindow::UpdateRotationParms()
             {
                 glm::vec3 eulerValues = getRotationEulerAngles();
 
+                veh->m_ViewFromCamera = true;
                 veh->m_XRotationValue.Set( eulerValues[0] * ( 180.0 / M_PI ) );
                 veh->m_YRotationValue.Set( eulerValues[1] * ( 180.0 / M_PI ) );
                 veh->m_ZRotationValue.Set( eulerValues[2] * ( 180.0 / M_PI ) );
+                veh->m_ViewFromCamera = false;
             }
         }
     }
@@ -657,6 +737,179 @@ void VspGlWindow::UpdateAllViewParms()
     UpdateRotationParms();
 }
 
+void VspGlWindow::GetZoomLimits( double & lo, double & hi )
+{
+    lo = 0.0;
+    hi = 1.0e12;
+
+    MainVSPScreen* main = dynamic_cast< MainVSPScreen* >( m_ScreenMgr->GetScreen( vsp::VSP_MAIN_SCREEN ) );
+
+    if ( main && main->GetGLWindow() == this )
+    {
+        Vehicle *veh = VehicleMgr.GetVehicle();
+        if ( veh )
+        {
+            lo = veh->m_ZoomValue.GetLowerLimit();
+            hi = veh->m_ZoomValue.GetUpperLimit();
+        }
+    }
+}
+
+void VspGlWindow::ViewChanged()
+{
+    if ( m_ViewChangedCB )
+    {
+        m_ViewChangedCB();
+    }
+}
+
+bool VspGlWindow::GetPointer( int & ex, int & ey )
+{
+    if ( !m_PointerInside )
+    {
+        return false;
+    }
+    double ppu = pixels_per_unit();
+    ex = ( int )std::floor( m_mouse_x / ppu );
+    ey = h() - ( int )std::floor( m_mouse_y / ppu );
+    return ex >= 0 && ey >= 0 && ex < w() && ey < h();
+}
+
+bool VspGlWindow::ProbeSurface( int ex, int ey, glm::vec3 & hit, std::string * geomId,
+                                const std::vector < std::string > * onlyGeoms )
+{
+    if ( geomId )
+    {
+        geomId->clear();
+    }
+
+    if ( !m_initialized || !shown() )
+    {
+        return false;
+    }
+
+    make_current();
+
+    // The framebuffer pixel under the center of the screen point, origin at the lower left.
+    double ppu = pixels_per_unit();
+    int px = ( int )std::floor( ( ex + 0.5 ) * ppu );
+    int py = pixel_h() - 1 - ( int )std::floor( ( ey + 0.5 ) * ppu );
+
+    VSPGraphic::LayoutMgr * layout = m_GEngine->getDisplay()->getLayoutMgr();
+    int ivp = layout->findViewport( px, py );
+    if ( ivp < 0 )
+    {
+        return false;
+    }
+
+    // Two screen points either way.
+    int radius = ( int )std::ceil( 2.0 * ppu );
+
+    // The draw objects of the Geoms that may be hit.
+    std::set < unsigned int > only;
+    if ( onlyGeoms )
+    {
+        for ( std::unordered_map < std::string, ID >::iterator it = m_idMap.begin(); it != m_idMap.end(); ++it )
+        {
+            std::string base = it->second.geomID.substr( 0, vsp::ID_LENGTH_PARMCONTAINER );
+            if ( std::find( onlyGeoms->begin(), onlyGeoms->end(), base ) != onlyGeoms->end() )
+            {
+                only.insert( it->second.bufferID );
+            }
+        }
+        if ( only.empty() )
+        {
+            return false;
+        }
+    }
+    const std::set < unsigned int > * onlyp = nullptr;
+    if ( onlyGeoms )
+    {
+        onlyp = &only;
+    }
+
+    if ( !geomId )
+    {
+        return m_Probe.probe( m_GEngine->getScene(), layout->getViewports()[ ivp ], px, py, radius, hit, nullptr, onlyp );
+    }
+
+    unsigned int object = 0xFFFFFFFF;
+    if ( !m_Probe.probe( m_GEngine->getScene(), layout->getViewports()[ ivp ], px, py, radius, hit, &object, onlyp ) )
+    {
+        return false;
+    }
+
+    // A Geom's draw object IDs start with the Geom's ID: "_0", "Degen_Surf_0", "Arrows", ...
+    ID * id = _findID( object );
+    Vehicle * veh = VehicleMgr.GetVehicle();
+    if ( id && veh )
+    {
+        std::string base = id->geomID.substr( 0, vsp::ID_LENGTH_PARMCONTAINER );
+        if ( veh->FindGeom( base ) )
+        {
+            *geomId = base;
+        }
+    }
+    return true;
+}
+
+void VspGlWindow::ClickSelect( const std::string & geomId, bool add, bool toggle )
+{
+    Vehicle * veh = VehicleMgr.GetVehicle();
+    if ( !veh )
+    {
+        return;
+    }
+
+    vector < string > active = veh->GetActiveGeomVec();
+    vector < string >::iterator it = std::find( active.begin(), active.end(), geomId );
+
+    if ( geomId.empty() )
+    {
+        if ( add || toggle )
+        {
+            return;
+        }
+        active.clear();
+    }
+    else if ( toggle )
+    {
+        if ( it != active.end() )
+        {
+            active.erase( it );
+        }
+        else
+        {
+            active.push_back( geomId );
+        }
+    }
+    else if ( add )
+    {
+        if ( it == active.end() )
+        {
+            active.push_back( geomId );
+        }
+    }
+    else
+    {
+        active.clear();
+        active.push_back( geomId );
+    }
+
+    // Through the Geom screen, so its browser and the Geom's own screen follow.
+    ManageGeomScreen * geomScreen = dynamic_cast < ManageGeomScreen * >
+        ( m_ScreenMgr->GetScreen( vsp::VSP_MANAGE_GEOM_SCREEN ) );
+    if ( geomScreen )
+    {
+        geomScreen->SetActiveGeoms( active );
+    }
+    else
+    {
+        veh->SetActiveGeomVec( active );
+        m_ScreenMgr->SetUpdateFlag( true );
+    }
+}
+
 void VspGlWindow::_initGLEW()
 {
     if( !m_initialized )
@@ -667,10 +920,59 @@ void VspGlWindow::_initGLEW()
     }
 }
 
+
+// Hand the viewport the color scale that a visible color mapped object asked for, or turn it
+// off when nothing did.  The ramp is sampled here so the scale and the surfaces it explains
+// are coming from the same function.
+void VspGlWindow::_updateColorScale( const std::vector<DrawObj *> &objects )
+{
+    Display * dis = m_GEngine->getDisplay();
+
+    if ( !dis )
+    {
+        return;
+    }
+
+    VSPGraphic::Viewport * vpt = dis->getViewport();
+
+    if ( !vpt )
+    {
+        return;
+    }
+
+    for( int i = 0; i < (int)objects.size(); i++ )
+    {
+        if ( objects[i]->m_ColorScaleFlag && objects[i]->m_Visible )
+        {
+            const int nstop = 17;
+            std::vector < glm::vec3 > stops( nstop );
+
+            for ( int k = 0; k < nstop; k++ )
+            {
+                vec3d c = DrawObj::qualityColorRamp( ( double )k / ( double )( nstop - 1 ) );
+                stops[k] = glm::vec3( ( float )c.x(), ( float )c.y(), ( float )c.z() );
+            }
+
+            vpt->setColorScale( true, objects[i]->m_ColorScaleTitle,
+                                objects[i]->m_ColorScaleLoLabel,
+                                objects[i]->m_ColorScaleMidLabel,
+                                objects[i]->m_ColorScaleHiLabel, stops );
+            return;
+        }
+    }
+
+    std::vector < glm::vec3 > none;
+    vpt->setColorScale( false, "", "", "", "", none );
+}
+
 void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
 {
     // Check for changes in DrawObjs and adjust accordingly.
     _updateBuffer( objects );
+
+    // A color mapped object asks for a scale to read it by.  Asked for every frame, so it
+    // goes away by itself when whatever wanted it stops being drawn.
+    _updateColorScale( objects );
 
     // Get view Z vector for 3D background visibility check.
     Display * dis = m_GEngine->getDisplay();
@@ -690,9 +992,19 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 {
                     if ( objects[i]->m_VisibleDirFlag )
                     {
-                        if ( acos( std::abs( dot( objects[ i ]->m_VisibleDir, v ) ) ) * ( 180.0 / M_PI ) > objects[ i ]->m_VisTol )
+                        if ( objects[i]->m_VisibleDirBothFlag )
                         {
-                            objects[ i ]->m_Visible = false;
+                            if ( acos( std::abs( dot( objects[ i ]->m_VisibleDir, v ) ) ) * ( 180.0 / M_PI ) > objects[ i ]->m_VisTol )
+                            {
+                                objects[ i ]->m_Visible = false;
+                            }
+                        }
+                        else
+                        {
+                            if ( acos( dot( objects[ i ]->m_VisibleDir, v ) ) * ( 180.0 / M_PI ) > objects[ i ]->m_VisTol )
+                            {
+                                objects[ i ]->m_Visible = false;
+                            }
                         }
                     }
                 }
@@ -732,6 +1044,10 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
 
         VSPGraphic::Entity * eObj;
 
+        // A hidden object's data is sent to the graphics card when it is first drawn, not each
+        // time it changes, and its m_GeomChanged stays set until then.
+        bool loaddata = objects[i]->m_GeomChanged && objects[i]->m_Visible;
+
         switch( objects[i]->m_Type )
         {
         case DrawObj::VSP_SETTING:
@@ -767,7 +1083,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -797,7 +1113,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -827,7 +1143,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -857,7 +1173,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -887,7 +1203,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -917,7 +1233,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -947,7 +1263,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -977,7 +1293,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -1007,7 +1323,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -1037,7 +1353,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1067,7 +1383,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1095,7 +1411,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if ( objects[i]->m_GeomChanged )
+                if ( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1125,7 +1441,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if ( objects[i]->m_GeomChanged )
+                if ( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1155,7 +1471,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if ( objects[i]->m_GeomChanged )
+                if ( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1185,7 +1501,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if ( objects[i]->m_GeomChanged )
+                if ( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1215,7 +1531,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                                    objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                                    objects[i]->m_MaterialInfo.Shininess );
 
-                if ( objects[i]->m_GeomChanged )
+                if ( loaddata )
                 {
                     _loadQuadsData( eObj, objects[i] );
                 }
@@ -1243,7 +1559,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -1271,7 +1587,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadTrisData( eObj, objects[i] );
                 }
@@ -1299,7 +1615,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -1329,7 +1645,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -1359,7 +1675,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                     objects[i]->m_MaterialInfo.Specular, objects[i]->m_MaterialInfo.Emission,
                     objects[i]->m_MaterialInfo.Shininess );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadXSecData( eObj, objects[i] );
                 }
@@ -1392,10 +1708,13 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
             id = 0xFFFFFFFF;
         }
 
-        VSPGraphic::Probe * probe;
-        VSPGraphic::Ruler * ruler;
-        VSPGraphic::Protractor * protractor;
-        VSPGraphic::Routing * routing;
+        VSPGraphic::Probe * probe = nullptr;
+        VSPGraphic::Ruler * ruler = nullptr;
+        VSPGraphic::Protractor * protractor = nullptr;
+        VSPGraphic::Routing * routing = nullptr;
+
+        // As above, a hidden object's data waits until it is drawn.
+        bool loaddata = objects[i]->m_GeomChanged && objects[i]->m_Visible;
 
         switch( objects[i]->m_Type )
         {
@@ -1616,13 +1935,13 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 m_idMap[ idInfo.geomID ] = idInfo;
             }
             routing = dynamic_cast<VSPGraphic::Routing*> ( m_GEngine->getScene()->getObject( id ) );
-            if( ruler )
+            if( routing )
             {
                 routing->setVisibility( objects[i]->m_Visible );
 
                 routing->setLiveIndex( objects[i]->m_Routing.LiveIndex );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     routing->_v.clear();
                     int npt = objects[i]->m_PntVec.size();
@@ -1784,6 +2103,9 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
 
         Renderable * rObj;
 
+        // As above, a hidden marker's data waits until it is drawn.
+        bool loaddata = objects[i]->m_GeomChanged && objects[i]->m_Visible;
+
         switch( objects[i]->m_Type )
         {
         case DrawObj::VSP_POINTS:
@@ -1807,7 +2129,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 rObj->setPointSize( objects[i]->m_PointSize );
 
                 // Update buffer data if needed.
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadMarkData( rObj, objects[i] );
                 }
@@ -1836,7 +2158,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 rObj->setStipplePattern( stipplePattern );
                 rObj->setStippleFlag( stippleFlag );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadMarkData( rObj, objects[i] );
                 }
@@ -1864,7 +2186,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 rObj->setStipplePattern( stipplePattern );
                 rObj->setStippleFlag( stippleFlag );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadMarkData( rObj, objects[i] );
                 }
@@ -1892,7 +2214,7 @@ void VspGlWindow::_update( const std::vector<DrawObj *> &objects )
                 rObj->setStipplePattern( stipplePattern );
                 rObj->setStippleFlag( stippleFlag );
 
-                if( objects[i]->m_GeomChanged )
+                if( loaddata )
                 {
                     _loadMarkData( rObj, objects[i] );
                 }
@@ -2179,6 +2501,10 @@ void VspGlWindow::_loadTrisData( Renderable * destObj, DrawObj * drawObj )
     destObj->emptyVBuffer();
     destObj->appendVBuffer( data.data(), sizeof( float ) * data.size() );
 
+    // The points are drawn in order, without an element buffer.
+    destObj->emptyEBuffer();
+    destObj->enableEBuffer( false );
+
     if ( drawObj->m_WireColorVec.size() == drawObj->m_PntVec.size() )
     {
         std::vector<float> cdata( n * 4, 0.0f );
@@ -2220,11 +2546,13 @@ void VspGlWindow::_loadTrisData( Renderable * destObj, DrawObj * drawObj )
         destObj->emptyMeshCBuffer();
         destObj->appendMeshCBuffer( cdata.data(), sizeof( float ) * cdata.size());
         destObj->enableMeshCBuffer( true );
+        destObj->setVertexColorFlag( drawObj->m_VertexColorFlag );
     }
     else
     {
         destObj->emptyMeshCBuffer();
         destObj->enableMeshCBuffer( false );
+        destObj->setVertexColorFlag( false );
     }
 }
 
@@ -2331,9 +2659,14 @@ void VspGlWindow::_setClipping( DrawObj * drawObj )
 
 void VspGlWindow::OnPush( int x, int y )
 {
+    // Other buttons do nothing during a box selection, not even select a viewport.
+    if ( m_Nav.GetAction() == NAV_BOX_SELECT )
+    {
+        return;
+    }
+
     VSPGraphic::Display * display = m_GEngine->getDisplay();
     int ivp = display->selectViewport( x, y );
-    Vehicle* vPtr = VehicleMgr.GetVehicle();
 
     if ( ivp != m_prevViewport )
     {
@@ -2341,250 +2674,82 @@ void VspGlWindow::OnPush( int x, int y )
         m_prevViewport = ivp;
     }
 
-    if( Fl::event_button1() && Fl::event_button3() )
-    {
-        // LB + RB 
-        m_prevLBRB = glm::vec2( x, y );
-    }
-    else if( Fl::event_button1() )
-    {
-        bool alltrue = false;
-
-        if( Fl::event_shift() || vPtr->m_SelectBoxFlag() )
-        {
-            FitModelScreen * fitModelScreen = dynamic_cast< FitModelScreen* >
-                ( m_ScreenMgr->GetScreen( vsp::VSP_FIT_MODEL_SCREEN ) );
-            if ( fitModelScreen )
-            {
-                if (fitModelScreen->IsShown() )
-                {
-                    m_startShiftLB = glm::vec2( x, y );
-                    display->getLayoutMgr()->setStartXY( x, y );
-                    alltrue = true;
-                }
-            }
-        }
-
-        if( alltrue )
-        {
-        }
-        else if( m_prevKey == 'z' )
-        {
-            // z
-            m_prevZLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_alt() )
-        {
-            // Alt + LB
-            m_prevAltLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_ctrl() )
-        {
-            // Ctrl + LB
-            m_prevCtrlLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_state( FL_META ) )
-        {
-            // Meta + LB
-            m_prevMetaLB = glm::vec2( x, y );
-        }
-        else
-        {
-            // LB
-            glm::vec3 mouseInWorld = glm::vec3( fNAN );
-
-            // Getting mouse location in world space.  This is for selectLocation().
-            Viewport * vp = m_GEngine->getDisplay()->getViewport();
-            if( vp )
-            {
-                mouseInWorld = vp->screenToWorld( glm::vec2( m_mouse_x, m_mouse_y ) );
-            }
-
-            // Select highlighted.
-            if( m_GEngine->getScene()->selectHighlight() )
-            {
-                Selectable * selected = m_GEngine->getScene()->getLastSelected();
-                _sendFeedback( selected );
-            }
-            // Select location in world.
-            else if( !glm::any(glm::isnan(mouseInWorld)) &&
-                m_GEngine->getScene()->selectLocation( mouseInWorld.x, mouseInWorld.y, mouseInWorld.z ) )
-            {
-                Selectable * selected = m_GEngine->getScene()->getLastSelected();
-                _sendFeedback( selected );
-            }
-            // Rotation.
-            else
-            {
-                m_prevLB = glm::vec2( x, y );
-            }
-        }
-    }
-    else if( Fl::event_button2() )
-    {
-        // MB
-        m_prevMB = glm::vec2( x, y );
-    }
-    else if( Fl::event_button3() )
-    {
-        // RB
-        m_prevRB = glm::vec2( x, y );
-    }
+    m_Nav.Push( x, y );
     redraw();
+}
+
+bool VspGlWindow::StartsBoxSelect( int modifiers )
+{
+    FitModelScreen * fitModelScreen = dynamic_cast< FitModelScreen* >
+        ( m_ScreenMgr->GetScreen( vsp::VSP_FIT_MODEL_SCREEN ) );
+    if ( !fitModelScreen || !fitModelScreen->IsShown() )
+    {
+        return false;
+    }
+
+    if ( modifiers & FL_SHIFT )
+    {
+        return true;
+    }
+
+    Vehicle* vPtr = VehicleMgr.GetVehicle();
+    return vPtr && vPtr->m_SelectBoxFlag();
+}
+
+void VspGlWindow::BeginBoxSelect( int x, int y )
+{
+    m_GEngine->getDisplay()->getLayoutMgr()->setStartXY( x, y );
+}
+
+void VspGlWindow::EndBoxSelect( bool apply )
+{
+    if( apply && m_GEngine->getScene()->selectBox() )
+    {
+        _sendFeedback( m_GEngine->getScene()->getSelected() );
+    }
+    m_GEngine->getDisplay()->getLayoutMgr()->setStartXY( -1, -1 );
+}
+
+bool VspGlWindow::PickAtPress()
+{
+    glm::vec3 mouseInWorld = glm::vec3( fNAN );
+
+    // Getting mouse location in world space.  This is for selectLocation().
+    Viewport * vp = m_GEngine->getDisplay()->getViewport();
+    if( vp )
+    {
+        mouseInWorld = vp->screenToWorld( glm::vec2( m_mouse_x, m_mouse_y ) );
+    }
+
+    // Select highlighted.
+    if( m_GEngine->getScene()->selectHighlight() )
+    {
+        Selectable * selected = m_GEngine->getScene()->getLastSelected();
+        _sendFeedback( selected );
+        return true;
+    }
+
+    // Select location in world.
+    if( !glm::any(glm::isnan(mouseInWorld)) &&
+        m_GEngine->getScene()->selectLocation( mouseInWorld.x, mouseInWorld.y, mouseInWorld.z ) )
+    {
+        Selectable * selected = m_GEngine->getScene()->getLastSelected();
+        _sendFeedback( selected );
+        return true;
+    }
+
+    return false;
 }
 
 void VspGlWindow::OnDrag( int x, int y )
 {
-    VSPGraphic::Display * display = m_GEngine->getDisplay();
-    Vehicle* vPtr = VehicleMgr.GetVehicle();
-
-    if( Fl::event_button1() && Fl::event_button3() )
-    {
-        // LB + RB 
-        if( !glm::any(glm::isnan(m_prevLBRB)) )
-        {
-            display->zoom( ( int )m_prevLBRB.x, ( int )m_prevLBRB.y, x, y );
-            UpdateZoomParms();
-        }
-        m_prevLBRB = glm::vec2( x, y );
-    }
-    else if( Fl::event_button1() )
-    {
-        bool alltrue = false;
-        if( Fl::event_shift() || vPtr->m_SelectBoxFlag() )
-        {
-            FitModelScreen * fitModelScreen = dynamic_cast< FitModelScreen* >
-                ( m_ScreenMgr->GetScreen( vsp::VSP_FIT_MODEL_SCREEN ) );
-            if ( fitModelScreen )
-            {
-                if (fitModelScreen->IsShown() )
-                {
-                    if( glm::any(glm::isnan(m_startShiftLB)) )
-                    {
-                        m_startShiftLB = glm::vec2( x, y );
-                        display->getLayoutMgr()->setStartXY( x, y );
-                    }
-                    alltrue = true;
-                }
-            }
-        }
-
-        if( alltrue )
-        {
-        }
-        else if( m_prevKey == 'z' )
-        {
-            // z
-            if( !glm::any(glm::isnan(m_prevZLB)) )
-            {
-                display->rotateZ( ( int )m_prevZLB.x, ( int )m_prevZLB.y, x, y );
-                UpdateRotationParms();
-            }
-            m_prevZLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_alt() )
-        {
-            // Alt + LB
-            if( !glm::any(glm::isnan(m_prevAltLB)) )
-            {
-                display->pan( ( int )m_prevAltLB.x, ( int )m_prevAltLB.y, x, y );
-                UpdatePanParms();
-            }
-            m_prevAltLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_ctrl() )
-        {
-            // Ctrl + LB
-            if( !glm::any(glm::isnan(m_prevCtrlLB)) )
-            {
-                display->zoom( ( int )m_prevCtrlLB.x, ( int )m_prevCtrlLB.y, x, y );
-                UpdateZoomParms();
-            }
-            m_prevCtrlLB = glm::vec2( x, y );
-        }
-        else if( Fl::event_state( FL_META ) )
-        {
-            if( !glm::any(glm::isnan(m_prevMetaLB)) )
-            {
-                display->zoom( ( int )m_prevMetaLB.x, ( int )m_prevMetaLB.y, x, y );
-                UpdateZoomParms();
-            }
-            m_prevMetaLB = glm::vec2( x, y );
-        }
-        else if ( !m_noRotate )
-        {
-            // LB
-            if( !glm::any(glm::isnan(m_prevLB)) )
-            {
-                display->rotate( ( int )m_prevLB.x, ( int )m_prevLB.y, x, y );
-                UpdateRotationParms();
-            }
-            m_prevLB = glm::vec2( x, y );
-        }
-    }
-    else if( Fl::event_button2() )
-    {
-        // MB
-        if( !glm::any(glm::isnan(m_prevMB)) )
-        {
-            display->zoom( ( int )m_prevMB.x, ( int )m_prevMB.y, x, y );
-            UpdateZoomParms();
-        }
-        m_prevMB = glm::vec2( x, y );
-    }
-    else if( Fl::event_button3() )
-    {
-        // RB
-        if( !glm::any(glm::isnan(m_prevRB)) )
-        {
-            display->pan( ( int )m_prevRB.x, ( int )m_prevRB.y, x, y );
-            UpdatePanParms();
-        }
-        m_prevRB = glm::vec2( x, y );
-    }
+    m_Nav.Drag( x, y );
     redraw();
 }
 
 void VspGlWindow::OnRelease( int x, int y )
 {
-    VSPGraphic::Display * display = m_GEngine->getDisplay();
-    Vehicle* vPtr = VehicleMgr.GetVehicle();
-
-    // Reset buttons positions.
-    switch( Fl::event_button() )
-    {
-    case FL_LEFT_MOUSE:
-        m_prevLB = m_prevAltLB = m_prevCtrlLB = m_prevZLB = glm::vec2( fNAN );
-        m_prevMetaLB = glm::vec2( fNAN );
-        if( Fl::event_shift() || vPtr->m_SelectBoxFlag() )
-        {
-            FitModelScreen * fitModelScreen = dynamic_cast< FitModelScreen* >
-                ( m_ScreenMgr->GetScreen( vsp::VSP_FIT_MODEL_SCREEN ) );
-            if ( fitModelScreen )
-            {
-                if (fitModelScreen->IsShown() )
-                {
-
-                    if( m_GEngine->getScene()->selectBox() )
-                    {
-                        _sendFeedback( m_GEngine->getScene()->getSelected() );
-                    }
-                }
-            }
-        }
-        m_startShiftLB = glm::vec2( fNAN );
-        display->getLayoutMgr()->setStartXY( -1, -1 );
-
-        break;
-
-    case FL_RIGHT_MOUSE:
-        m_prevRB = glm::vec2( fNAN );
-        break;
-
-    case FL_MIDDLE_MOUSE:
-        m_prevMB = glm::vec2( fNAN );
-        break;
-    }
+    m_Nav.Release( x, y );
     redraw();
 }
 
@@ -2596,12 +2761,29 @@ int VspGlWindow::OnKeyup( int x, int y )
     unsigned key = Fl::event_key();
     key = tolower(key);  // not utf-8 safe, but oh well...
 
-    m_prevKey = '\0';
+    m_Nav.KeyUp( key );
 
     switch( key )
     {
+    case 'z':
+        if ( m_ZTap && m_Nav.LevelZUp() )
+        {
+            ViewChanged();
+        }
+        m_ZTap = false;
+        m_ZDown = false;
+        handled = 1;
+        break;
     case FL_Escape:
     {
+        // This Esc ended a gesture; it does not also clear the selection.
+        if ( m_EscCancelled )
+        {
+            m_EscCancelled = false;
+            handled = 1;
+            break;
+        }
+
         Vehicle* vPtr = VehicleMgr.GetVehicle();
         if ( vPtr )
         {
@@ -2613,134 +2795,21 @@ int VspGlWindow::OnKeyup( int x, int y )
         break;
     }
     case FL_F+1:
-        if( Fl::event_state( FL_SHIFT ) )
-        {
-            display->save( 0 );
-        }
-        else
-        {
-            display->load( 0 );
-
-            //===== Update Adjust View Screen with new values =====//
-            UpdateAllViewParms();
-
-        }
-        handled = 1;
-        break;
-
     case FL_F+2:
-        if( Fl::event_state( FL_SHIFT ) )
-        {
-            display->save( 1 );
-        }
-        else
-        {
-            display->load( 1 );
-
-            UpdateAllViewParms();
-        }
-        handled = 1;
-        break;
-
     case FL_F+3:
-        if( Fl::event_state( FL_SHIFT ) )
-        {
-            display->save( 2 );
-        }
-        else
-        {
-            display->load( 2 );
-
-            UpdateAllViewParms();
-        }
-        handled = 1;
-        break;
-
     case FL_F+4:
         if( Fl::event_state( FL_SHIFT ) )
         {
-            display->save( 3 );
+            display->save( key - ( FL_F + 1 ) );
         }
         else
         {
-            display->load( 3 );
+            display->load( key - ( FL_F + 1 ) );
 
             //===== Update Adjust View Screen with new values =====//
             UpdateAllViewParms();
         }
         handled = 1;
-        break;
-
-    case FL_Alt_L:
-    case FL_Alt_R:
-
-        // If mouse still pressed, start perform mouse action.
-        if( Fl::event_button1() )
-        {
-            m_prevLB = glm::vec2( x, y );
-
-            // Stop Alt+B control.
-            m_prevAltLB = glm::vec2( fNAN );
-        }
-        if( Fl::event_button2() )
-        {
-            m_prevMB = glm::vec2( x, y );
-        }
-        if( Fl::event_button3() )
-        {
-            m_prevRB = glm::vec2( x, y );
-        }
-        break;
-
-    case FL_Control_L:
-    case FL_Control_R:
-
-        // If mouse still pressed, start perform mouse action.
-        if( Fl::event_button1() )
-        {
-            m_prevLB = glm::vec2( x, y );
-
-            // Stop Alt+B control.
-            m_prevCtrlLB = glm::vec2( fNAN );
-        }
-        if( Fl::event_button2() )
-        {
-            m_prevMB = glm::vec2( x, y );
-        }
-        if( Fl::event_button3() )
-        {
-            m_prevRB = glm::vec2( x, y );
-        }
-        break;
-
-    case FL_Meta_L:
-    case FL_Meta_R:
-
-        // If mouse still pressed, start perform mouse action.
-        if( Fl::event_button1() )
-        {
-            m_prevLB = glm::vec2( x, y );
-
-            // Stop Alt+B control.
-            m_prevCtrlLB = glm::vec2( fNAN );
-        }
-        if( Fl::event_button2() )
-        {
-            m_prevMB = glm::vec2( x, y );
-        }
-        if( Fl::event_button3() )
-        {
-            m_prevRB = glm::vec2( x, y );
-        }
-        break;
-
-    case int('z'):
-        m_prevLB = glm::vec2( x, y );
-        m_prevMB = glm::vec2( x, y );
-        m_prevRB = glm::vec2( x, y );
-        m_prevCtrlLB = glm::vec2( x, y );
-        m_prevAltLB = glm::vec2( x, y );
-        m_prevZLB = glm::vec2( fNAN );
         break;
     }
     redraw();
@@ -2755,12 +2824,28 @@ int VspGlWindow::OnKeydown()
     unsigned key = Fl::event_key();
     key = tolower(key);  // not utf-8 safe, but oh well...
 
-    switch( key )
+    m_Nav.KeyDown( key );
+
+    // A tap of z alone levels the view on its release; z held with a drag rolls instead.  The
+    // press is kept from the menu's z shortcut, which would level it at once.
+    if ( key == 'z' && !Fl::event_state( FL_SHIFT | FL_CTRL | FL_ALT | FL_META ) )
     {
-        default:
-            m_prevKey = key;
-            break;
+        // Auto repeat sends more presses; only the first can start a tap.
+        if ( !m_ZDown && !Fl::event_state( FL_BUTTONS ) )
+        {
+            m_ZTap = true;
+        }
+        m_ZDown = true;
+        handled = 1;
     }
+
+    if ( key == FL_Escape && m_Nav.Cancel() )
+    {
+        m_EscCancelled = true;
+        UpdateAllViewParms();
+        handled = 1;
+    }
+
     redraw();
 
     return handled;
@@ -2768,54 +2853,10 @@ int VspGlWindow::OnKeydown()
 
 int VspGlWindow::OnWheelScroll( int dx, int dy, int x, int y )
 {
-    int handled = 1;
+    m_Nav.Wheel( dx, dy, x, y );
+    redraw();
 
-    float zoomChange = 1;
-    float zoomSpeed = 1.15; // size increase when zooming in
-
-    if ( dy > 0 ) // wheel pulled toward user
-    {
-        zoomChange = zoomSpeed;
-    }
-    else if ( dy < 0 ) // wheel pushed away from user
-    {
-        zoomChange = 1 / zoomSpeed;
-    }
-
-    if ( zoomChange != 1 )
-    {
-        Viewport* viewport = m_GEngine->getDisplay()->getViewport();
-        float width = viewport->width();
-        float height = viewport->height();
-        int mx = x - viewport->x();
-        int my = y - viewport->y();
-
-        float zoom = getRelativeZoomValue();
-        glm::vec2 pan = getPanValues();
-
-        float mousePosBeforeX, mousePosBeforeY;
-        mousePosBeforeX = ( ( ( zoom * width ) * ( ( mx / width ) - 0.5 ) - pan.x ) );
-        mousePosBeforeY = ( ( ( zoom * height ) * ( ( my / height ) - 0.5 ) - pan.y ) );
-
-        relativeZoom( getRelativeZoomValue() * zoomChange );
-
-        zoom *= zoomChange;
-        pan *= zoomChange;
-
-        float mousePosAfterX, mousePosAfterY;
-        mousePosAfterX = ( ( ( zoom * width ) * ( ( mx / width ) - 0.5 ) - pan.x ) );
-        mousePosAfterY = ( ( ( zoom * height ) * ( ( my / height ) - 0.5 ) - pan.y )  );
-
-        // cancel out any effect the zoom had on pan position, so that the same location remains under the mouse
-        relativePan( pan.x + mousePosAfterX - mousePosBeforeX , pan.y + mousePosAfterY - mousePosBeforeY );
-
-        UpdateZoomParms();
-        UpdatePanParms();
-
-        redraw();
-    }
-
-    return handled;
+    return 1;
 }
 
 void VspGlWindow::_sendFeedback( Selectable * selected )
@@ -2890,7 +2931,7 @@ void VspGlWindow::_sendFeedback( Selectable * selected )
         // this case where a geometry is selected, geometry's window becomes the new
         // focus.  The behavior locks up geometry selection process.  Set OpenGL
         // window back on focus so user can proceed without interruption.
-        focus(this);
+        Fl::focus( this );
     }
 
     // Routing Screen Feedback
@@ -3057,7 +3098,16 @@ EditXSecWindow::EditXSecWindow( int x, int y, int w, int h, ScreenMgr* mgr )
     : VspGlWindow( x, y, w, h, mgr, DrawObj::VSP_EDIT_CURVE_SCREEN )
 {
     m_LastHit = -1;
-    m_noRotate = true;
+    m_Nav.SetRotateEnabled( false );
+    m_BoxZoom = false;
+    m_Panning = false;
+    m_PointUsed = false;
+    m_PushButton = 0;
+    m_BoxX = m_BoxY = 0;
+    m_PanX = m_PanY = 0;
+    m_DragZooming = false;
+    m_ZoomY = 0;
+    m_ZoomAnchorX = m_ZoomAnchorY = 0;
 }
 
 void EditXSecWindow::update()
@@ -3087,26 +3137,300 @@ void EditXSecWindow::update()
 
 int EditXSecWindow::handle( int fl_event )
 {
-    int ret_val = VspGlWindow::handle( fl_event );
-
     CurveEditScreen* curve_editor = dynamic_cast <CurveEditScreen*>
         ( m_ScreenMgr->GetScreen( vsp::VSP_CURVE_EDIT_SCREEN ) );
     if ( !curve_editor )
     {
-        return ret_val;
+        return VspGlWindow::handle( fl_event );
     }
 
     XSecCurve* xsc = curve_editor->GetXSecCurve();
 
     if ( !xsc || xsc->GetType() != vsp::XS_EDIT_CURVE )
     {
-        return ret_val;
+        return VspGlWindow::handle( fl_event );
     }
 
     EditCurveXSec* edit_curve_xs = dynamic_cast<EditCurveXSec*>( xsc );
     assert( edit_curve_xs );
 
+    // The mouse in pixels from the lower left corner, as VspGlWindow::handle keeps it.
+    int x = Fl::event_x() * pixels_per_unit();
+    int y = ( h() - Fl::event_y() ) * pixels_per_unit();
 
+    // The mouse does what it does in the plots: a press does what the 3D view's binding for it does, a rotation
+    // drawing a box to zoom to, and a press that would go to a waiting pick there takes a control point here.  A
+    // double click shows the whole curve.
+    if ( fl_event == FL_PUSH )
+    {
+        bool dragging = m_LastHit != -1 || m_BoxZoom || m_Panning || m_DragZooming || m_PointUsed;
+
+        // A press of the button already dragging means its release never came, so that drag is dropped.
+        if ( dragging && Fl::event_button() == m_PushButton )
+        {
+            EndDrag( curve_editor );
+            dragging = false;
+        }
+
+        // A second button during a drag is ignored.
+        if ( dragging )
+        {
+            return 1;
+        }
+
+        m_PushButton = Fl::event_button();
+        m_mouse_x = x;
+        m_mouse_y = y;
+
+        if ( m_PushButton == FL_LEFT_MOUSE && Fl::event_clicks() > 0 )
+        {
+            Fl::event_clicks( 0 );
+            ResetView();
+            curve_editor->Update();
+            redraw();
+            return 1;
+        }
+
+        bool pick_first = false;
+        PlotNavAction action = PlotNavPress( pick_first );
+        if ( pick_first )
+        {
+            PushPoint( curve_editor, edit_curve_xs, x, y );
+            if ( m_LastHit != -1 || m_PointUsed )
+            {
+                curve_editor->Update();
+                redraw();
+                return 1;
+            }
+        }
+
+        if ( action == PLOT_NAV_BOX_ZOOM )
+        {
+            m_BoxZoom = true;
+            m_BoxX = x;
+            m_BoxY = y;
+            getGraphicEngine()->getDisplay()->getLayoutMgr()->setStartXY( x, y );
+        }
+        else if ( action == PLOT_NAV_PAN )
+        {
+            m_Panning = true;
+            m_PanX = x;
+            m_PanY = y;
+        }
+        else if ( action == PLOT_NAV_ZOOM )
+        {
+            m_DragZooming = true;
+            m_ZoomY = y;
+            AnchorPoint( GetPlotNavSettings().m_DragZoomAnchor, x, y, m_ZoomAnchorX, m_ZoomAnchorY );
+        }
+        else if ( action == PLOT_NAV_ZOOM_IN || action == PLOT_NAV_ZOOM_OUT )
+        {
+            int ax, ay;
+            AnchorPoint( GetPlotNavSettings().m_WheelAnchor, x, y, ax, ay );
+            double factor = 1.15;
+            if ( action == PLOT_NAV_ZOOM_IN )
+            {
+                factor = 1.0 / factor;
+            }
+            ZoomAt( ax, ay, factor );
+        }
+        curve_editor->Update();
+        redraw();
+        return 1;
+    }
+    else if ( fl_event == FL_DRAG )
+    {
+        m_mouse_x = x;
+        m_mouse_y = y;
+
+        if ( m_LastHit != -1 )
+        {
+            DragPoint( curve_editor, edit_curve_xs, x, y );
+            curve_editor->Update();
+            redraw();
+            return 1;
+        }
+        else if ( m_PointUsed )
+        {
+            return 1;
+        }
+        else if ( m_BoxZoom )
+        {
+            redraw();
+            return 1;
+        }
+        else if ( m_Panning )
+        {
+            float zoom = getRelativeZoomValue();
+            glm::vec2 pan = getPanValues();
+            relativePan( pan.x + zoom * ( x - m_PanX ), pan.y + zoom * ( y - m_PanY ) );
+            m_PanX = x;
+            m_PanY = y;
+            curve_editor->Update();
+            redraw();
+            return 1;
+        }
+        else if ( m_DragZooming )
+        {
+            // The rows are counted up from the bottom, so a move down is a fall in the row.
+            if ( y != m_ZoomY )
+            {
+                ZoomAt( m_ZoomAnchorX, m_ZoomAnchorY, PlotNavDragFactor( ( m_ZoomY - y ) / pixels_per_unit() ) );
+                m_ZoomY = y;
+            }
+            curve_editor->Update();
+            redraw();
+            return 1;
+        }
+        return 1;
+    }
+    else if ( fl_event == FL_RELEASE )
+    {
+        bool was_dragging = m_LastHit != -1 || m_BoxZoom || m_Panning || m_DragZooming || m_PointUsed;
+
+        // Only the button that started a drag ends it.
+        if ( was_dragging && Fl::event_button() != m_PushButton )
+        {
+            return 1;
+        }
+
+        if ( m_LastHit != -1 )
+        {
+            // Force update the parent Geom once the point is released
+            edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
+        }
+        else if ( m_BoxZoom )
+        {
+            ZoomToBox( m_BoxX, m_BoxY, x, y );
+        }
+        EndDrag( curve_editor );
+
+        if ( was_dragging )
+        {
+            curve_editor->Update();
+            redraw();
+        }
+        return 1;
+    }
+    else if ( fl_event == FL_MOUSEWHEEL )
+    {
+        // Sideways scrolling goes on to the parent.
+        if ( Fl::event_dy() == 0 )
+        {
+            return 0;
+        }
+        int ax, ay;
+        AnchorPoint( GetPlotNavSettings().m_WheelAnchor, x, y, ax, ay );
+        ZoomAt( ax, ay, PlotNavWheelFactor( Fl::event_dy() ) );
+        curve_editor->Update();
+        redraw();
+        return 1;
+    }
+
+    int ret_val = VspGlWindow::handle( fl_event );
+
+    // The view has one viewport, which keeps its camera.
+    if ( !getGraphicEngine()->getDisplay()->getViewport() )
+    {
+        getGraphicEngine()->getDisplay()->selectViewport( 0 );
+    }
+
+    return ret_val;
+}
+
+
+// Picks the control point under the mouse, and deletes it or splits the curve there when those are armed.
+void EditXSecWindow::PushPoint( CurveEditScreen* curve_editor, EditCurveXSec* edit_curve_xs, int x, int y )
+{
+    int izero = ViewZeroIndex( edit_curve_xs );
+
+    vec3d coord = PixelToCoord( x, y );
+
+    vec3d scalefac( 1, 1, 1 );
+    if ( !edit_curve_xs->m_AbsoluteFlag() )
+    {
+
+        scalefac.scale_x( edit_curve_xs->GetWidth() );
+        scalefac.scale_y( edit_curve_xs->GetHeight() );
+        scalefac.scale_z( edit_curve_xs->m_Depth() );
+        scalefac[izero] = 0;
+    }
+
+    // Diameter of point + 10% considered "hit"
+    double hit_r = pixels_per_unit() * 1.2 * edit_curve_xs->m_XSecPointSize.Get() / 2;
+
+    float zoom = getRelativeZoomValue();
+    m_LastHit = ihit( coord, hit_r * zoom, scalefac );
+
+    if ( m_LastHit != -1 )
+    {
+        edit_curve_xs->SetSelectPntID( m_LastHit );
+        curve_editor->UpdateIndexSelector( m_LastHit, false );
+    }
+
+    if ( curve_editor->GetDeleteActive() )
+    {
+        curve_editor->SetDeleteActive( false );
+
+        if ( m_LastHit >= 0 )
+        {
+            edit_curve_xs->DeletePt( m_LastHit );
+            edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
+        }
+        m_LastHit = -1;
+        m_PointUsed = true;
+    }
+
+    if ( curve_editor->GetSplitActive() )
+    {
+        curve_editor->SetSplitActive( false );
+
+        // Scale by width and height
+        vec3d split_pnt = coord;
+        if ( !edit_curve_xs->m_AbsoluteFlag() )
+        {
+            split_pnt.scale_x( edit_curve_xs->GetWidth() );
+            split_pnt.scale_y( edit_curve_xs->GetHeight() );
+            split_pnt.scale_z( edit_curve_xs->m_Depth() );
+        }
+
+        double u_curve;
+        VspCurve base_curve = edit_curve_xs->GetBaseEditCurve();
+
+        base_curve.OffsetX( -0.5 * edit_curve_xs->GetWidth() );
+        base_curve.ZeroI( izero );
+        base_curve.FindNearest01( u_curve, split_pnt );
+
+        edit_curve_xs->m_SplitU = u_curve;
+        int new_pnt = edit_curve_xs->Split01();
+        edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
+        curve_editor->UpdateIndexSelector( new_pnt );
+        m_LastHit = -1;
+        m_PointUsed = true;
+    }
+}
+
+void EditXSecWindow::DragPoint( CurveEditScreen* curve_editor, EditCurveXSec* edit_curve_xs, int x, int y )
+{
+    vec3d coord = PixelToCoord( x, y );
+
+    // Scale by width and height
+    vec3d move_pnt = coord;
+    if ( edit_curve_xs->m_AbsoluteFlag() )
+    {
+        move_pnt.scale_x( 1.0 / edit_curve_xs->GetWidth() );
+        move_pnt.scale_y( 1.0 / edit_curve_xs->GetHeight() );
+        move_pnt.scale_z( 1.0 / edit_curve_xs->m_Depth() );
+    }
+
+    edit_curve_xs->MovePnt( move_pnt, ViewZeroIndex( edit_curve_xs ) );
+
+    curve_editor->SetFreezeAxis( true );
+}
+
+// The coordinate a view of the curve leaves out.
+int EditXSecWindow::ViewZeroIndex( EditCurveXSec* edit_curve_xs )
+{
     int izero = -1;
     if ( edit_curve_xs->m_View() == vsp::VIEW_FRONT ) // X,Y
     {
@@ -3120,101 +3444,84 @@ int EditXSecWindow::handle( int fl_event )
     {
         izero = 0;
     }
-
-
-    if ( fl_event == FL_PUSH && !Fl::event_button2() )
-    {
-        vec3d coord = PixelToCoord( m_mouse_x, m_mouse_y );
-
-        vec3d scalefac( 1, 1, 1 );
-        if ( !edit_curve_xs->m_AbsoluteFlag() )
-        {
-
-            scalefac.scale_x( edit_curve_xs->GetWidth() );
-            scalefac.scale_y( edit_curve_xs->GetHeight() );
-            scalefac.scale_z( edit_curve_xs->m_Depth() );
-            scalefac[izero] = 0;
-        }
-
-        // Diameter of point + 10% considered "hit"
-        double hit_r = pixels_per_unit() * 1.2 * edit_curve_xs->m_XSecPointSize.Get() / 2;
-
-        float zoom = getRelativeZoomValue();
-        m_LastHit = ihit( coord, hit_r * zoom, scalefac );
-
-        if ( m_LastHit != -1 )
-        {
-            edit_curve_xs->SetSelectPntID( m_LastHit );
-            curve_editor->UpdateIndexSelector( m_LastHit, false );
-        }
-
-        if ( curve_editor->GetDeleteActive() )
-        {
-            curve_editor->SetDeleteActive( false );
-
-            if ( m_LastHit >= 0 )
-            {
-                edit_curve_xs->DeletePt( m_LastHit );
-            }
-        }
-
-        if ( curve_editor->GetSplitActive() )
-        {
-            curve_editor->SetSplitActive( false );
-
-            // Scale by width and height
-            vec3d split_pnt = coord;
-            if ( !edit_curve_xs->m_AbsoluteFlag() )
-            {
-                split_pnt.scale_x( edit_curve_xs->GetWidth() );
-                split_pnt.scale_y( edit_curve_xs->GetHeight() );
-                split_pnt.scale_z( edit_curve_xs->m_Depth() );
-            }
-
-            double u_curve;
-            VspCurve base_curve = edit_curve_xs->GetBaseEditCurve();
-
-            base_curve.OffsetX( -0.5 * edit_curve_xs->GetWidth() );
-            base_curve.ZeroI( izero );
-            base_curve.FindNearest01( u_curve, split_pnt );
-
-            edit_curve_xs->m_SplitU = u_curve;
-            int new_pnt = edit_curve_xs->Split01();
-            curve_editor->UpdateIndexSelector( new_pnt );
-        }
-    }
-    else if ( fl_event == FL_DRAG && m_LastHit != -1 && !Fl::event_button2() )
-    {
-        vec3d coord = PixelToCoord( m_mouse_x, m_mouse_y );
-
-        // Scale by width and height
-        vec3d move_pnt = coord;
-        if ( edit_curve_xs->m_AbsoluteFlag() )
-        {
-            move_pnt.scale_x( 1.0 / edit_curve_xs->GetWidth() );
-            move_pnt.scale_y( 1.0 / edit_curve_xs->GetHeight() );
-            move_pnt.scale_z( 1.0 / edit_curve_xs->m_Depth() );
-        }
-
-        edit_curve_xs->MovePnt( move_pnt, izero );
-
-        curve_editor->SetFreezeAxis( true );
-    }
-    else if ( fl_event == FL_RELEASE )
-    {
-        curve_editor->SetFreezeAxis( false );
-        // Force update the parent Geom once the point is released
-        edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
-    }
-
-    if ( fl_event == FL_RELEASE || fl_event == FL_DRAG || fl_event == FL_PUSH )
-    {
-        curve_editor->Update();
-    }
-
-    return ret_val;
+    return izero;
 }
 
+// Zooms so the box between two pixels fills the view, keeping its aspect; a box of a few pixels is a click.
+void EditXSecWindow::ZoomToBox( int x0, int y0, int x1, int y1 )
+{
+    int dw = std::abs( x1 - x0 );
+    int dh = std::abs( y1 - y0 );
+    double w = pixel_w();
+    double h = pixel_h();
+    if ( dw <= 4 * pixels_per_unit() || dh <= 4 * pixels_per_unit() || w <= 0 || h <= 0 )
+    {
+        return;
+    }
+
+    float zoom = getRelativeZoomValue();
+    glm::vec2 pan = getPanValues();
+
+    // The box's centre in the view's coordinates, which the view then centres.
+    double cx = zoom * w * ( 0.5 * ( x0 + x1 ) / w - 0.5 ) - pan.x;
+    double cy = zoom * h * ( 0.5 * ( y0 + y1 ) / h - 0.5 ) - pan.y;
+
+    double fit = std::max( dw / w, dh / h );
+    relativeZoom( zoom * fit );
+    relativePan( -cx, -cy );
+}
+
+// Ends a drag of any kind.
+void EditXSecWindow::EndDrag( CurveEditScreen* curve_editor )
+{
+    if ( m_LastHit != -1 )
+    {
+        curve_editor->SetFreezeAxis( false );
+    }
+    m_LastHit = -1;
+    m_BoxZoom = false;
+    m_Panning = false;
+    m_DragZooming = false;
+    m_PointUsed = false;
+    getGraphicEngine()->getDisplay()->getLayoutMgr()->setStartXY( -1, -1 );
+}
+
+// Zooms by a factor about a pixel, which keeps its place; a factor above 1 shows more of the curve.
+void EditXSecWindow::ZoomAt( int px, int py, double factor )
+{
+    double w = pixel_w();
+    double h = pixel_h();
+    if ( w <= 0 || h <= 0 || !( factor > 0 ) )
+    {
+        return;
+    }
+
+    // A pixel shows the point zoom * ( pixel - half the view ) - pan, which the new pan keeps.
+    float zoom = getRelativeZoomValue();
+    glm::vec2 pan = getPanValues();
+    double zoom1 = zoom * factor;
+    relativeZoom( zoom1 );
+    relativePan( pan.x + ( zoom1 - zoom ) * ( px - 0.5 * w ), pan.y + ( zoom1 - zoom ) * ( py - 0.5 * h ) );
+}
+
+// The pixel a zoom keeps fixed: the pointer's, or the middle of the view
+void EditXSecWindow::AnchorPoint( int anchor, int x, int y, int & ax, int & ay )
+{
+    ax = x;
+    ay = y;
+    if ( anchor == NAV_ANCHOR_CENTER )
+    {
+        ax = pixel_w() / 2;
+        ay = pixel_h() / 2;
+    }
+}
+
+// The whole curve, centred, as when the editor opens.
+void EditXSecWindow::ResetView()
+{
+    relativePan( 0, 0 );
+    InitZoom();
+}
 
 vec3d EditXSecWindow::PixelToCoord( int x_pix, int y_pix )
 {

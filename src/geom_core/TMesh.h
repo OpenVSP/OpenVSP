@@ -24,17 +24,18 @@
 #include "BndBox.h"
 #include "XmlUtil.h"
 
-#include <vector>               //jrg windows?? 
+#include <vector>               //jrg windows??
 #include <algorithm>            //jrg windows??
 #include <string>
+#include <set>
 #include <unordered_map>
-#include <deque>
+#include <unordered_set>
 #include <list>
 
 using std::vector;
 using std::string;
+using std::set;
 using std::unordered_map;
-using std::deque;
 using std::list;
 
 
@@ -54,6 +55,11 @@ class TBndBox;
 class NBndBox;
 class TMesh;
 class PGMesh;
+struct TMeshFaceZone;
+
+// Below this a triangle encloses nothing worth keeping.  Its area over the square of its
+// longest edge, so the test does not depend on the model's size.  See TMesh::AddTri.
+const double TRI_AREA_TOL = 1.0e-6;
 
 struct dba_point
 {
@@ -215,11 +221,10 @@ public:
     vector< TTri* > m_TriVec;               // For WaterTight Check
     vector< TEdge* > m_EdgeVec;         // For WaterTight Check
 
-    vector< TNode* > m_MergeVec;
-
 //  TNode* mapNode;
 
     int m_IsectFlag;
+    bool m_ScaleMark; // Already scaled, within one ApplyScale.
 
     enum { HAS_UNKNOWN = 0, HAS_XYZ = 1, HAS_UW = 2 };
 
@@ -239,7 +244,7 @@ public:
     {
         m_ParTri = par_tri;
     }
-    virtual TTri* GetParTri()
+    virtual TTri* GetParTri() const
     {
         return m_ParTri;
     }
@@ -397,10 +402,12 @@ public:
     vector<int> m_Tags;
     double m_Density;
     bool m_InvalidFlag;
+    bool m_ContactFlag; // Touches another tri where the intersection left no edge.
     int m_iQuad;
     int m_ID;
     int m_jref;
     int m_kref;
+    int m_FanID; // Collapsed-quad fan this tri belongs to; -1 if its quad did not collapse.
 
     TEdge* m_E0;
     TEdge* m_E1;
@@ -427,6 +434,7 @@ public:
     void AddTri( TTri* t );
     virtual void Intersect( TBndBox* iBox, bool UWFlag = false, bool checkSharedEdges = false );
     virtual void RayCast( const vec3d & orig, const vec3d & dir, vector<double> & tParmVec, vector <TTri*> & triVec ) const;
+    virtual void FindTrisNear( const vec3d & pnt, double tol, vector < TTri* > & triVec ) const;
 
     virtual bool CheckIntersect( TBndBox* iBox );
     virtual double MinDistance( TBndBox* iBox, double curr_min_dist, vec3d &p1, vec3d &p2 );
@@ -437,7 +445,12 @@ public:
     virtual double MaxDistanceRay( const vec3d &org, const vec3d &norm, double curr_max_dist, vec3d &p1, vec3d &p2 );
     virtual double MinDistanceRay( const vec3d &org, const vec3d &norm, double curr_min_dist, vec3d &p1, vec3d &p2 );
 
+    virtual double MinDistancePt( const vec3d &org, double curr_min_dist, vec3d &p1, vec3d &p2 );
+
+    virtual double MaxMinDistancePt( TBndBox* other_tbox, double curr_maximin, vec3d &p0, vec3d &p1 );
+
     virtual double MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptaxis, const vec3d& axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
+    virtual double MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
 
     BndBox m_Box;
     vector< TTri* > m_TriVec;
@@ -456,13 +469,21 @@ public:
     virtual void Wype();
 
     void copy( TMesh* m );
+
+    // The same, placed by a matrix as it is copied.
+    void copyPlaced( TMesh* m, const Matrix4d &mat, bool flipnormal );
+
     void copyFewerNodes( TMesh* m );
     void CopyFlatten( TMesh* m );
     void FlattenInPlace();
+    bool CheckEmpty();          // True if CopyFlatten would produce no tris (every tri, or all of its split tris, is ignored).  Breaks out on the first kept tri.
+    void UndoMeshIntersect();   // Restore the mesh to its pre-MeshIntersect() state: clear isect edges, ignore flags, split tris, and inside-surf classification.
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     virtual void DecodeXml( xmlNodePtr & node );
     virtual xmlNodePtr EncodeTriList( xmlNodePtr & node );
     virtual void DecodeTriList( xmlNodePtr & node, int num_tris );
+    virtual xmlNodePtr EncodeTagList( xmlNodePtr & node );
+    virtual void DecodeTagList( xmlNodePtr & node );
 
     void LoadGeomAttributes( const Geom* geomPtr );
     int  RemoveDegenerate();
@@ -475,7 +496,10 @@ public:
     double MaxDistance( const vec3d &org, const vec3d &norm, double curr_max_dist, vec3d &p1, vec3d &p2 );
     double MaxDistanceRay( const vec3d &org, const vec3d &norm, double curr_max_dist, vec3d &p1, vec3d &p2 );
     double MinDistanceRay( const vec3d &org, const vec3d &norm, double curr_min_dist, vec3d &p1, vec3d &p2 );
+    double MinDistancePt( const vec3d &org, double curr_min_dist, vec3d &p1, vec3d &p2 );
+    double MaxMinDistancePt( TMesh* other, double curr_maximin, vec3d &p0, vec3d &p1 );
     double MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptaxis, const vec3d& axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
+    double MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
     void Split();
 
     void MakeFromPGMesh( PGMesh *m );
@@ -501,6 +525,15 @@ public:
     void IgnoreNone();
 
     void DeterIntExt( const vector< TMesh* >& meshVec, const vec3d &dir = vec3d( 1.0, 0.000001, 0.000001 ) );
+    void DeterIntExtPiece( TTri* piece, int parent, const vector< TMesh* >& meshVec, const vec3d &dir, int own,
+                           const vector< TMeshFaceZone > & zones, const vector < int > & cand,
+                           const vector < bool > & known, const vector < bool > & coinc_parent, vector < TTri* > & decided );
+    void BuildRegions( vector < TTri* > & leaves, vector < int > & leaf_parent, vector < vector < int > > & regions );
+
+    // Record, while intersecting, which meshes touch each tri, for the next DeterIntExt.
+    void RecordTouches();
+    void AddTouch( TTri* tri, TMesh* tm );
+    void ClearTouches();
     void DeterIntExt( TMesh* mesh, const vec3d &dir = vec3d( 1.0, 0.000001, 0.000001 ) );
 
     void LoadBndBox();
@@ -517,19 +550,21 @@ public:
     virtual void FlipNormals();
     virtual void Transform( const Matrix4d & TransMat );
 
-    virtual void AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const int & iQuad );
-    virtual void AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const int & iQuad, const int & jref, const int & kref );
-    virtual void AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const int & iQuad );
-    virtual void AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const int & iQuad, const int & jref, const int & kref );
+    // The overloads returning bool answer false, having added nothing, for a triangle that
+    // encloses no area.  See TMesh::AddTri.
+    virtual bool AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const int & iQuad );
+    virtual bool AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const int & iQuad, const int & jref, const int & kref );
+    virtual bool AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const int & iQuad );
+    virtual bool AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const int & iQuad, const int & jref, const int & kref );
     virtual void AddTri( TNode* node0, TNode* node1, TNode* node2, const vec3d & norm, const int & iQuad, const int & jref, const int & kref );
     virtual void AddTri( TNode * node0, TNode * node1, TNode * node2, const vec3d & norm, const int & iQuad );
-    virtual void AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const vec3d & uw0,
+    virtual bool AddTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & norm, const vec3d & uw0,
                          const vec3d & uw1, const vec3d & uw2, const int & iQuad, const int & jref, const int & kref );
     virtual void AddTri( const TTri* tri );
     virtual void AddUWTri( const vec3d & uw0, const vec3d & uw1, const vec3d & uw2, const vec3d & norm, const int & iQuad );
 
     virtual void WriteIgnoredSTLTris( FILE* file_id, Matrix4d XFormMat );
-    virtual void WriteSTLTris( FILE* file_id, Matrix4d XFormMat );
+    virtual void WriteSTLTris( FILE* file_id, Matrix4d XFormMat, bool flipnormal = false );
     virtual void WriteInsideMStlTris( FILE* file_id, Matrix4d XFormMat, int minside );
 
     virtual void WriteIgnoredSTL( string fname, double scale = 1.0 );
@@ -546,8 +581,8 @@ public:
     virtual void WriteVSPGeomAlternateParts( FILE* file_id );
     virtual int WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag );
     virtual int CountVSPGeomPartTagTris( int part, int tag );
-    virtual void IdentifyWakes( vector < deque < TEdge > > &wakes );
-    virtual void WriteVSPGeomWakes( FILE* file_id, vector < deque < TEdge > > &wakes );
+    virtual void IdentifyWakes( vector < vector < TEdge > > &wakes );
+    virtual void WriteVSPGeomWakes( FILE* file_id, vector < vector < TEdge > > &wakes );
 
     virtual vec3d GetVertex( int index );
     virtual int   NumVerts();
@@ -634,6 +669,12 @@ public:
     bool m_DeleteMeFlag;
     vector< TTri* > m_NonClosedTriVec;
 
+    // Which meshes touch each tri, and which meshes this one was intersected with while recording, so
+    // the touches with them are complete.  Kept from Intersect to DeterIntExt.
+    bool m_RecordTouches;
+    std::unordered_map < TTri*, vector < TMesh* > > m_TouchMap;
+    std::unordered_set < TMesh* > m_TouchKnown;
+
     vector< vec3d > m_VertVec;
 
     // Surface type of parent surface.
@@ -684,7 +725,9 @@ void CreateTMeshVecFromPtsCheckFlat( const Geom * geom,
                             int indx, int platenum, int surftype, int cfdsurftype,
                             bool thicksurf, bool flipnormal, bool skipnegflipnormal, int &iQuad );
 
-void BuildTMeshTris( TMesh *tmesh, bool f_norm, double wmax, int platenum, int n_ref, int &iQuad  );
+// Build the triangles of one patch.  False if every section of it was degenerate, in which
+// case nothing was built and the patch is not worth keeping.
+bool BuildTMeshTris( TMesh *tmesh, bool f_norm, double wmax, int platenum, int n_ref, int &iQuad  );
 
 vector<TMesh*> CopyTMeshVec( const vector<TMesh*> &tmv );
 void DeleteTMeshVec(  vector<TMesh*> &tmv );
@@ -705,8 +748,10 @@ vector< int > GetTMeshCopyIndex( vector<TMesh*> &tmv );
 vector< double > GetTMeshWmins( vector<TMesh*> &tmv );
 vector< double > GetTMeshUscale( vector<TMesh*> &tmv );
 vector< double > GetTMeshWscale( vector<TMesh*> &tmv );
+set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv );
 void SubTagTris( bool tag_subs, vector<TMesh*> &tmv, const vector < string > & sub_vec = vector < string > () );
 void RefreshTagMaps( vector<TMesh*> &tmv );
+bool TagMapsCover( const vector< TTri* > &trivec );
 
 double FindMinDistance(const vector< TMesh* > & tmesh_vec, const vector< TMesh* > & other_tmesh_vec, bool & intersect_flag );
 double FindMaxMinDistance( const vector< TMesh* > & mesh_1, const vector< TMesh* > & mesh_2 );
@@ -714,7 +759,7 @@ bool CheckIntersect( const vector<TMesh*> & tmesh_vec, const vector<TMesh*> & ot
 bool CheckIntersect( const vector<TMesh*> & tmesh_vec, const vec3d &org, const vec3d &norm );
 bool CheckIntersect( Geom* geom_ptr, const vector<TMesh*> & other_tmesh_vec );
 bool CheckSelfIntersect( const vector<TMesh*> & tmesh_vec );
-void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double > &azvec, const vector < double > & elvec, const vector < vec3d > & cen_vec, const string & resid, const vector<string> & cutout_vec );
+void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double > &azvec, const vector < double > & elvec, const vector < vec3d > & cen_vec, vector < TMesh *> &fov_vec, const string & resid, const vector<string> & cutout_vec );
 void LookAtVisibility( TMesh *primary_tm, const vec3d & dir, double n2, const string & resid, vector< TMesh* > & result_tmv );
 void PlaneInterferenceCheck(  TMesh *primary_tm, const vec3d & org, const vec3d & norm, const string & resid, vector< TMesh* > & result_tmv );
 void CCEInterferenceCheck(  TMesh *primary_tm, TMesh *secondary_tm, const string & resid, vector< TMesh* > & result_tmv );
@@ -740,8 +785,23 @@ TMesh* OctantSplitMesh( TMesh* tm );
 
 TMesh* MakeConvexHull(const vector< TMesh* > & tmesh_vec );
 
+// Around each mesh, the box within which a point may lie on one of its faces, and the distance
+// that counts as on a face.
+struct TMeshFaceZone
+{
+    vec3d m_Lo;
+    vec3d m_Hi;
+    double m_Tol;
+};
+void BuildFaceZones( const vector< TMesh* >& meshVec, vector< TMeshFaceZone > & zones );
+
 void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &dir );
+void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &dir, int own, const vector< TMeshFaceZone > & zones );
+void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &dir, int own, const vector< TMeshFaceZone > & zones,
+                     const vector < int > & cand );
 bool DeterIntExtTri( TTri* tri, TMesh* mesh, const vec3d &dir = vec3d( 1.0, 0.000001, 0.000001 )  );
+bool OnCoincidentFace( TTri* tri, const vector< TMesh* >& meshVec, int own, const vector< TMeshFaceZone > & zones,
+                       const vector < int > & cand );
 
 void WriteStl( const string &file_name, const vector< TMesh* >& meshVec );
 void WriteInsideMStl( const string &file_name, const vector< TMesh* >& meshVec, int minside );
@@ -752,5 +812,100 @@ void MakeThreePts( const vec3d & org, const vec3d & norm, vector <vec3d> &threep
 TMesh* MakeSlice( const vec3d & org, const vec3d & norm, const double & len );
 TMesh* MakeSlice( const int &swdir, const double & len );
 double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, int numSlices, int swdir, vector < double > &slicevec, bool mpslice = true, bool tesselate = true, bool autoBounds = true, double start = 0, double end = 0, int slctype = vsp::CFD_STRUCTURE );
+
+double CalcMeshDeviation( TMesh *tm, const vec3d &cen, const vec3d &norm );
+void FitPlaneToMesh( TMesh *tm, vec3d &cen, vec3d &norm );
+TMesh* MakeCutter( TMesh *tm, const vec3d &norm );
+void CutMesh( TMesh *target_tm, TMesh *cutter_tm );
+void TrimTMeshSequence( vector < TMesh* > tmvec );
+void TrimCoplanarPatches( vector < TMesh* > &tmv );
+void MergeCoplanarSplitPatches( vector < TMesh* > &tmv );
+void MergeCoplanarTrimGroups( vector < TMesh* > &tmv );
+void MergeDegenCruciformTMeshes( vector < TMesh* > &tmv );
+void ForceSymmSmallYZero( vector < TMesh* > &tmv );
+TMesh* AddHalfBox( const vector < TMesh* > &tmv, const string &id );
+void IgnoreYLessThan( vector < TMesh* > &tmv, const double &ytol );
+TMesh* GetMeshByID( const vector < TMesh* > &tmv, const string &id );
+
+void DumpMeshes( const vector < TMesh* > &tmv, const string &prefix );
+void CreatePrism( vector< TetraMassProp* >& tetraVec, TTri* tri, double len, int idir );
+
+void BuildTriVec( const TMesh* mesh, vector< TTri* > &trivec );
+void BuildTriVec( const vector< TMesh* > &meshvec, vector< TTri* > &trivec );
+void IndexTriVec( vector< TTri* > &trivec, vector< TNode* > &nodvec );
+void IgnoreDegenTris( vector< TTri* > &trivec );
+void BuildIndexedMesh( const vector< TMesh* > &tmv, const vector< TMesh* > &slicevec,
+                       bool viewMesh, bool viewSlice,
+                       vector< TTri* > &trivec, vector< TNode* > &nodvec );
+
+//=============================================================================
+// Indexed Mesh API
+// These functions operate on a pre-built indexed representation of a mesh
+// (vector<TTri*> + vector<TNode*>).  They may eventually become part of a
+// dedicated IndexedTriMesh class.
+//=============================================================================
+
+void WriteStlByTag( FILE* file_id, int tag, const vector< TTri* > &trivec, const Matrix4d &trans, bool flipnormal = false );
+
+void WriteNascartPnts( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+void WriteCart3DPnts( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+void WriteOBJPnts( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+void WriteVSPGeomPnts( FILE* file_id, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+int  WriteGMshNodes( FILE* fp, int node_offset, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+void WriteFacetNodes( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );
+
+int  WriteNascartTris( FILE* fp, int off, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal = false );
+int  WriteCart3DTris( FILE* fp, int off, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal = false );
+int  WriteOBJTris( FILE* fp, int off, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal = false );
+int  WriteVSPGeomTris( FILE* file_id, int offset, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal = false );
+int  WriteVSPGeomAlternateTris( FILE* file_id, int noffset, int &tcount, const vector< TTri* > &trivec, const vector< TNode* > &nodvec, bool flipnormal = false );
+int  WriteGMshTris( FILE* fp, int node_offset, int tri_offset, const vector< TTri* > &trivec, bool flipnormal = false );
+
+void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
+                         const vector< TMesh* > &tmv, const vector< TTri* > &trivec, const vector< TNode* > &nodvec,
+                         bool flipnormal = false );
+int  WriteNascartParts( FILE* fp, int off, const vector< TMesh* > &tmv );
+int  WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec );
+int  WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, bool flipnormal = false );
+int  WriteVSPGeomAlternateParts( FILE* file_id, int &tcount, const vector< TTri* > &trivec, bool flipnormal = false );
+
+int  WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag, const vector< TTri* > &trivec );
+int  CountVSPGeomPartTagTris( int part, int tag, const vector< TTri* > &trivec );
+int  WriteVSPGeomParts( FILE* file_id, int tri_offset, const vector < int > &parts, const vector< TTri* > &trivec );
+int  CountVSPGeomParts( const vector < int > &parts, const vector< TTri* > &trivec );
+
+void WriteVSPGeomParents( FILE* file_id, int &tcount, const vector< TTri* > &trivec );
+
+void IdentifyWakes( const vector< TTri* > &trivec, vector< vector< TEdge > > &wakes, vector< vector< vec3d > > &polyvec );
+int  WriteVSPGeomWakes( FILE* file_id, int offset, const vector< vector< TEdge > > &wakes, const vector< TNode* > &nodvec );
+
+//=============================================================================
+// Mesh Analysis
+// Standalone versions of MeshGeom's IntersectTrim, AreaSlice, and MassSlice
+// that operate on caller-owned vectors.  MeshGeom's member functions are
+// thin wrappers that handle Geom/Vehicle-specific bookkeeping (scale Parms,
+// export filenames) and then delegate here.
+//=============================================================================
+
+class DegenGeom;
+class Results;
+
+void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbox,
+                    bool degen, int intSubsFlag, bool halfFlag, bool deleteopen,
+                    const vector<string> &sub_vec,
+                    Results *res, MeshInfo &info );
+
+void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, MeshInfo &info, Results *res );
+
+void AreaSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, const BndBox &bbox,
+                int numSlices, vec3d norm_axis, bool autoBounds, double start, double end,
+                bool measureduct, Results *res );
+
+void MassSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, BndBox &bbox,
+                vector<DegenGeom> &degenGeom, bool degen, int numSlices, int idir,
+                double &totalMass, vec3d &centerOfGrav,
+                vec3d &IxxIyyIzz, vec3d &IxyIxzIyz,
+                const vector<TetraMassProp*> &pointMassVec,
+                Results *res );
 
 #endif

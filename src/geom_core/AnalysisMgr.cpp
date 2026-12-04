@@ -23,7 +23,8 @@
 #include "ModeMgr.h"
 #include "GeometryAnalysisMgr.h"
 
-#include "VSP_Geom_API.h"
+#include "APIDefines.h"
+#include "MessageMgr.h"
 
 // RWCollection has wrapper for NVC Add to gatekeep against unsupported datatypes
 void RWCollection::Add( NameValData* d )
@@ -71,10 +72,12 @@ AnalysisMgrSingleton::~AnalysisMgrSingleton()
 void AnalysisMgrSingleton::Init()
 {
     RegisterBuiltins();
-    // CFD Mesh analyses are registered here since the geom_core and vsp projects can't call
-    // cfd_mesh directly. Calling the API function here allows support for cfd_mesh
-    // analysis from the GUI, script, API test, and python interfaces. 
-    vsp::RegisterCFDMeshAnalyses();
+
+    // The meshing analyses live in a library this one cannot see, and must not -- the core
+    // does not depend on the layers built on it.  Ask for them rather than reaching up for
+    // them; whoever provides them is listening.  Sent on every Init because Renew empties the
+    // book first, so they have to be written back in each time.
+    MessageMgr::getInstance().Send( "RegisterAnalyses", "Register" );
 }
 
 void AnalysisMgrSingleton::Wype()
@@ -169,9 +172,25 @@ string AnalysisMgrSingleton::ExecAnalysis( const string & analysis )
 
     std::clock_t start = std::clock();
 
+    // An input the analysis looks for but never defined is one a caller cannot set, and that
+    // the analysis silently goes without.
+    analysis_ptr->m_Inputs.StartMissedNames();
+
     string res = analysis_ptr->Execute();
 
+    vector < string > missed = analysis_ptr->m_Inputs.StopMissedNames();
+
     m_AnalysisExecutionDuration = ( std::clock() - start ) / (double)CLOCKS_PER_SEC;
+
+    for ( int i = 0; i < ( int )missed.size(); i++ )
+    {
+        string msg = "Error: analysis " + analysis + " looked up input " + missed[i] + ", which it does not define.\n";
+        MessageData errMsgData;
+        errMsgData.m_String = "Error";
+        errMsgData.m_IntVec.push_back( vsp::VSP_UNDEFINED_ANALYSIS_INPUT );
+        errMsgData.m_StringVec.push_back( msg );
+        MessageMgr::getInstance().SendAll( errMsgData );
+    }
 
     Results* res_ptr = ResultsMgr.FindResultsPtr( res );
     if ( res_ptr )
@@ -578,13 +597,7 @@ void AnalysisMgrSingleton::SetIntAnalysisInput( const string & analysis, const s
         return;
     }
 
-    NameValData* inpt_ptr = analysis_ptr->m_Inputs.FindPtr( name, index );
-    if ( !inpt_ptr )
-    {
-        return;
-    }
-
-    inpt_ptr->SetIntData( d );
+    analysis_ptr->m_Inputs.SetIntData( name, d, index );
 }
 
 void AnalysisMgrSingleton::SetDoubleAnalysisInput( const string & analysis, const string & name, const vector< double > & d, int index ) const
@@ -595,13 +608,7 @@ void AnalysisMgrSingleton::SetDoubleAnalysisInput( const string & analysis, cons
         return;
     }
 
-    NameValData* inpt_ptr = analysis_ptr->m_Inputs.FindPtr( name, index );
-    if ( !inpt_ptr )
-    {
-        return;
-    }
-
-    inpt_ptr->SetDoubleData( d );
+    analysis_ptr->m_Inputs.SetDoubleData( name, d, index );
 }
 
 void AnalysisMgrSingleton::SetStringAnalysisInput( const string & analysis, const string & name, const vector< string > & d, int index ) const
@@ -612,13 +619,7 @@ void AnalysisMgrSingleton::SetStringAnalysisInput( const string & analysis, cons
         return;
     }
 
-    NameValData* inpt_ptr = analysis_ptr->m_Inputs.FindPtr( name, index );
-    if ( !inpt_ptr )
-    {
-        return;
-    }
-
-    inpt_ptr->SetStringData( d );
+    analysis_ptr->m_Inputs.SetStringData( name, d, index );
 }
 
 void AnalysisMgrSingleton::SetVec3dAnalysisInput( const string & analysis, const string & name, const vector< vec3d > & d, int index ) const
@@ -629,13 +630,7 @@ void AnalysisMgrSingleton::SetVec3dAnalysisInput( const string & analysis, const
         return;
     }
 
-    NameValData* inpt_ptr = analysis_ptr->m_Inputs.FindPtr( name, index );
-    if ( !inpt_ptr )
-    {
-        return;
-    }
-
-    inpt_ptr->SetVec3dData( d );
+    analysis_ptr->m_Inputs.SetVec3dData( name, d, index );
 }
 
 void AnalysisMgrSingleton::RegisterBuiltins()
@@ -825,10 +820,10 @@ string BEMAnalysis::Execute()
 
         if ( geom )
         {
-            PropGeom* pgeom = dynamic_cast < PropGeom* > ( geom );
-            if ( pgeom )
+            PropGeom* behavior_prop = dynamic_cast < PropGeom* > ( geom->GetBehaviorGeom() );
+            if ( behavior_prop )
             {
-                res = pgeom->BuildBEMResults();
+                res = behavior_prop->BuildBEMResults();
                 Results* resptr = ResultsMgr.FindResultsPtr( res );
 
                 if ( export_flag && resptr )
@@ -857,12 +852,12 @@ void CompGeomAnalysis::SetDefaults()
     m_Inputs.Add( new NameValData( "DegenSet", vsp::SET_NONE, "Degenerate geometry Set for analysis." ) );
     m_Inputs.Add( new NameValData( "HalfMeshFlag", 0, "Flag to control whether Y >= 0 half mesh is generated." ) );
     m_Inputs.Add( new NameValData( "SubSurfFlag", 1, "Flag to control whether subsurfaces are used in analysis." ) );
-    m_Inputs.Add( new NameValData( "ModeID", string( "" ), "ID for Mode to use for analysis." ) );
 
     Vehicle *veh = VehicleMgr.GetVehicle();
 
     if ( veh )
     {
+        m_Inputs.Add( new NameValData( "ModeID", veh->m_CompGeomModeID, "ID for Mode to use for analysis." ) );
         m_Inputs.Add( new NameValData( "WriteTXTFlag", veh->getExportCompGeomTxtFile(), "Flag to control whether TXT file is written." ) );
         m_Inputs.Add( new NameValData( "WriteCSVFlag", veh->getExportCompGeomCsvFile(), "Flag to control whether CSV file is written." ) );
         m_Inputs.Add( new NameValData( "UseModeFlag", veh->m_UseModeCompGeomFlag(), "Flag to control whether Modes are used instead of Sets." ) );
@@ -884,6 +879,7 @@ string CompGeomAnalysis::Execute()
         int useModeFlag = 0;
         string modeID;
 
+        int prevTxtFile = veh->getExportCompGeomTxtFile();
         int prevCsvFile = veh->getExportCompGeomCsvFile();
 
         NameValData *nvd = nullptr;
@@ -943,6 +939,7 @@ string CompGeomAnalysis::Execute()
 
         res = ResultsMgr.FindLatestResultsID( "Comp_Geom" );
 
+        veh->setExportCompGeomTxtFile( prevTxtFile );
         veh->setExportCompGeomCsvFile( prevCsvFile );
     }
 
@@ -1027,12 +1024,12 @@ void DegenGeomAnalysis::SetDefaults()
 {
     m_Inputs.Clear();
     m_Inputs.Add( new NameValData( "Set", vsp::SET_ALL, "Geometry Set for analysis." ) );
-    m_Inputs.Add( new NameValData( "ModeID", string( "" ), "ID for Mode to use for analysis." ) );
 
     Vehicle *veh = VehicleMgr.GetVehicle();
 
     if ( veh )
     {
+        m_Inputs.Add( new NameValData( "ModeID", veh->m_DegenGeomModeID, "ID for Mode to use for analysis." ) );
         m_Inputs.Add( new NameValData( "WriteCSVFlag", veh->getExportDegenGeomCsvFile(), "Flag to control whether CSV file is written." ) );
         m_Inputs.Add( new NameValData( "WriteMFileFlag", veh->getExportDegenGeomMFile(), "Flag to control whether Matlab file is written." ) );
         m_Inputs.Add( new NameValData( "UseModeFlag", veh->m_UseModeDegenGeomFlag(), "Flag to control whether Modes are used instead of Sets." ) );
@@ -1197,8 +1194,19 @@ string EmintonLordAnalysis::Execute()
             area_vec = nvd->GetDoubleData();
         }
 
+        // The integral needs an area at each of at least three stations.
         int n = x_vec.size();
-        vector < double > coeff(n-2);
+        if ( n < 3 || area_vec.size() != x_vec.size() )
+        {
+            MessageData errMsgData;
+            errMsgData.m_String = "Error";
+            errMsgData.m_IntVec.push_back( vsp::VSP_INVALID_INPUT_VAL );
+            errMsgData.m_StringVec.push_back( "Error: EmintonLord needs X_vec and Area_vec of the same length, at least 3.\n" );
+            MessageMgr::getInstance().SendAll( errMsgData );
+            return string();
+        }
+
+        vector < double > coeff( n - 2 );
 
         double Donq = WaveDragMgr.WaveDrag( x_vec, area_vec, coeff );
 
@@ -1282,11 +1290,11 @@ void MassPropAnalysis::SetDefaults()
     m_Inputs.Clear();
     m_Inputs.Add( new NameValData( "Set", vsp::SET_ALL, "Geometry Set for analysis." ) );
     m_Inputs.Add( new NameValData( "DegenSet", vsp::SET_NONE, "Degenerate geometry Set for analysis." ) );
-    m_Inputs.Add( new NameValData( "ModeID", string( "" ), "ID for Mode to use for analysis." ) );
 
     Vehicle *veh = VehicleMgr.GetVehicle();
     if ( veh )
     {
+        m_Inputs.Add( new NameValData( "ModeID", veh->m_MassPropModeID, "ID for Mode to use for analysis." ) );
         m_Inputs.Add( new NameValData( "NumMassSlices", veh->m_NumMassSlices.Get(), "Number of slices." ) );
         m_Inputs.Add( new NameValData( "MassSliceDir", veh->m_MassSliceDir.Get(), "Direction for mass property slicing." ) );
         m_Inputs.Add( new NameValData( "UseModeFlag", veh->m_UseModeMassFlag(), "Flag to control whether Modes are used instead of Sets." ) );
@@ -1382,7 +1390,7 @@ void ParasiteDragFullAnalysis::SetDefaults()
 
         // Friction Coefficient Eqn Choice
         m_Inputs.Add( new NameValData( "LamCfEqnChoice",    ParasiteDragMgr.m_LamCfEqnType.Get(), "Laminar skin friction coefficient equation enum." ) );
-        m_Inputs.Add( new NameValData( "TurbCfEqnChoice",   ParasiteDragMgr.m_TurbCfEqnType.Get(), "Trubulent skin friction coefficient equation enum." ) );
+        m_Inputs.Add( new NameValData( "TurbCfEqnChoice",   ParasiteDragMgr.m_TurbCfEqnType.Get(), "Turbulent skin friction coefficient equation enum." ) );
 
         // Unit Choice
         m_Inputs.Add( new NameValData( "LengthUnit",        ParasiteDragMgr.m_LengthUnit.Get(), "Model length unit enum." ) );
@@ -1402,15 +1410,15 @@ void ParasiteDragFullAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "Temperature",          ParasiteDragMgr.m_Temp.Get(), "Temperature." ) );
         m_Inputs.Add( new NameValData( "Pressure",             ParasiteDragMgr.m_Pres.Get(), "Pressure." ) );
         m_Inputs.Add( new NameValData( "Density",              ParasiteDragMgr.m_Rho.Get(), "Density." ) );
-        m_Inputs.Add( new NameValData( "DynaVisc",           ParasiteDragMgr.m_DynaVisc.Get(), "Dynamic viscoscity" ) );
+        m_Inputs.Add( new NameValData( "DynaVisc",           ParasiteDragMgr.m_DynaVisc.Get(), "Dynamic viscosity" ) );
         m_Inputs.Add( new NameValData( "SpecificHeatRatio",  ParasiteDragMgr.m_SpecificHeatRatio.Get(), "Ratio of specific heats" ) );
-        m_Inputs.Add( new NameValData( "KineVisc",           ParasiteDragMgr.m_KineVisc.Get(), "Kinematic viscoscity" ) );
+        m_Inputs.Add( new NameValData( "KineVisc",           ParasiteDragMgr.m_KineVisc.Get(), "Kinematic viscosity" ) );
         m_Inputs.Add( new NameValData( "Mach",               ParasiteDragMgr.m_Mach.Get(), "Mach." ) );
         m_Inputs.Add( new NameValData( "Re_L",               ParasiteDragMgr.m_ReqL.Get(), "Reynolds number per unit length." ) );
 
         // Reference Area
         m_Inputs.Add( new NameValData( "RefFlag", ParasiteDragMgr.m_RefFlag.Get(), "Flag to control how reference quantities are set." ) );
-        m_Inputs.Add( new NameValData( "WingID",  string( "" ), "Reference wing GeomID." ) );
+        m_Inputs.Add( new NameValData( "WingID",  ParasiteDragMgr.m_RefGeomID, "Reference wing GeomID." ) );
         m_Inputs.Add( new NameValData( "Sref",    ParasiteDragMgr.m_Sref.Get(), "Reference area." ) );
 
         // Use previous Degen Geom
@@ -1496,6 +1504,7 @@ string ParasiteDragFullAnalysis::Execute()
         if ( nvd )
         {
             ParasiteDragMgr.m_TempUnit.Set( nvd->GetInt( 0 ) );
+            ParasiteDragMgr.UpdateTempLimits();
         }
         nvd = m_Inputs.FindPtr( "AltLengthUnit", 0 );
         if ( nvd )
@@ -1589,7 +1598,6 @@ string ParasiteDragFullAnalysis::Execute()
         {
             ParasiteDragMgr.m_ReqL.Set( nvd->GetDouble( 0 ) );
         }
-        nvd = m_Inputs.FindPtr( "Medium", 0 );
 
         // Reference Area
         int refFlagOrig = ParasiteDragMgr.m_RefFlag.Get();
@@ -1604,6 +1612,17 @@ string ParasiteDragFullAnalysis::Execute()
         if ( nvd )
         {
             ParasiteDragMgr.m_RefGeomID = nvd->GetString( 0 );
+
+            // An ID of no Geom is dropped for the first wing; ReportRefWing reports the rest
+            if ( ParasiteDragMgr.m_RefFlag() == vsp::COMPONENT_REF && !ParasiteDragMgr.m_RefGeomID.empty() &&
+                 !VehicleMgr.GetVehicle()->FindGeom( ParasiteDragMgr.m_RefGeomID ) )
+            {
+                MessageData errMsgData;
+                errMsgData.m_String = "Error";
+                errMsgData.m_IntVec.push_back( vsp::VSP_INVALID_ID );
+                errMsgData.m_StringVec.push_back( "Error:  No reference wing '" + ParasiteDragMgr.m_RefGeomID + "'; using the first wing." );
+                MessageMgr::getInstance().SendAll( errMsgData );
+            }
         }
 
         if ( ParasiteDragMgr.m_RefFlag.Get() == vsp::MANUAL_REF )
@@ -1651,6 +1670,7 @@ string ParasiteDragFullAnalysis::Execute()
         ParasiteDragMgr.m_LengthUnit.Set( lengthUnitChoiceOrig );
         ParasiteDragMgr.m_VinfUnitType.Set( velocityUnitChoiceOrig );
         ParasiteDragMgr.m_TempUnit.Set( tempUnitChoiceOrig );
+        ParasiteDragMgr.UpdateTempLimits();
         ParasiteDragMgr.m_AltLengthUnit.Set( altLengthUnitOrig );
         ParasiteDragMgr.m_PresUnit.Set( presUnitOrig );
 
@@ -1703,7 +1723,7 @@ void PlanarSliceAnalysis::SetDefaults()
 
     m_Inputs.Add( new NameValData( "Set", vsp::SET_ALL, "Geometry Set for analysis." ) );
     m_Inputs.Add( new NameValData( "NumSlices", veh->m_NumPlanerSlices.Get(), "Number of slices." ) );
-    m_Inputs.Add( new NameValData( "ModeID", string( "" ), "ID for Mode to use for analysis." ) );
+    m_Inputs.Add( new NameValData( "ModeID", veh->m_PlanarSlicesModeID, "ID for Mode to use for analysis." ) );
     m_Inputs.Add( new NameValData( "UseModeFlag", veh->m_UseModePlanarSlicesFlag(), "Flag to control whether Modes are used instead of Sets." ) );
 
     vec3d norm;
@@ -1839,6 +1859,7 @@ void ProjectionAnalysis::SetDefaults()
 
     m_Inputs.Add( new NameValData( "TargetHullFlag", false, "Target Convex Hull flag." ) );
     m_Inputs.Add( new NameValData( "BoundaryHullFlag", false, "Boundary Convex Hull flag." ) );
+    m_Inputs.Add( new NameValData( "DiskSegmentBreakdown", false, "Disk segment breakdown flag." ) );
 
     m_Inputs.Add( new NameValData( "Direction", vec3d( 1.0, 0.0, 0.0 ), "Direction vector." ) );
 }
@@ -1925,18 +1946,19 @@ string ProjectionAnalysis::Execute()
         boundaryhullflag = nvd->GetBool( 0 );
     }
 
+    bool diskSegmentBreakdown = false;
+    nvd = m_Inputs.FindPtr( "DiskSegmentBreakdown", 0 );
+    if ( nvd )
+    {
+        diskSegmentBreakdown = nvd->GetBool( 0 );
+    }
+
     vec3d dir = vec3d( 1.0, 0.0, 0.0 );
     nvd = m_Inputs.FindPtr( "Direction", 0 );
     if ( nvd )
     {
         dir = nvd->GetVec3d( 0 );
     }
-
-    if ( directionType != vsp::VEC_PROJ)
-    {
-        dir = ProjectionMgr.GetDirection( directionType, directionGeomID );
-    }
-
 
     if ( targetType == vsp::MODE_TARGET )
     {
@@ -1946,6 +1968,17 @@ string ProjectionAnalysis::Execute()
             m->ApplySettings();
             targetSet = m->m_NormalSet();
         }
+    }
+
+    // After the Mode, which can move the direction Geom.
+    if ( directionType != vsp::VEC_PROJ)
+    {
+        dir = ProjectionMgr.GetDirection( directionType, directionGeomID );
+    }
+
+    if ( !ProjectionMgr.CheckDirection( directionType, directionGeomID, dir ) )
+    {
+        return string();
     }
 
     Results* res = nullptr;
@@ -1965,21 +1998,21 @@ string ProjectionAnalysis::Execute()
         case vsp::SET_BOUNDARY:
             if ( targetType == vsp::SET_TARGET || targetType == vsp::MODE_TARGET )
             {
-                res = ProjectionMgr.Project( targetSet, targethullflag, boundarySet, boundaryhullflag, dir);
+                res = ProjectionMgr.Project( targetSet, targethullflag, boundarySet, boundaryhullflag, dir, diskSegmentBreakdown );
             }
             else
             {
-                res = ProjectionMgr.Project( targetGeomID, targethullflag, boundarySet, boundaryhullflag, dir);
+                res = ProjectionMgr.Project( targetGeomID, targethullflag, boundarySet, boundaryhullflag, dir, diskSegmentBreakdown );
             }
             break;
         case vsp::GEOM_BOUNDARY:
             if ( targetType == vsp::SET_TARGET || targetType == vsp::MODE_TARGET )
             {
-                res = ProjectionMgr.Project( targetSet, targethullflag, boundaryGeomID, boundaryhullflag, dir);
+                res = ProjectionMgr.Project( targetSet, targethullflag, boundaryGeomID, boundaryhullflag, dir, diskSegmentBreakdown );
             }
             else
             {
-                res = ProjectionMgr.Project( targetGeomID, targethullflag, boundaryGeomID, boundaryhullflag, dir);
+                res = ProjectionMgr.Project( targetGeomID, targethullflag, boundaryGeomID, boundaryhullflag, dir, diskSegmentBreakdown );
             }
             break;
     }
@@ -2053,10 +2086,16 @@ void VSPAEROComputeGeometryAnalysis::SetDefaults()
 
         m_Inputs.Add( new NameValData( "UseModeFlag", VSPAEROMgr.m_UseMode(), "Flag to control whether Modes are used instead of Sets." ) );
         m_Inputs.Add( new NameValData( "ModeID", VSPAEROMgr.m_ModeID, "ID for Mode to use for analysis." ) );
+        m_Inputs.Add( new NameValData( "SingleGeomID", VSPAEROMgr.m_SingleGeomID , "ID for single lifting surface to use for analysis." ) );
 
         m_Inputs.Add( new NameValData( "CullFrac", VSPAEROMgr.m_CullFrac.Get(), "Area fraction of thin orphan regions to cull." ) );
         m_Inputs.Add( new NameValData( "CullFracFlag", VSPAEROMgr.m_CullFracFlag.Get(), "Flag to enable orphan culling." ) );
         m_Inputs.Add( new NameValData( "FindBodyWakesFlag", VSPAEROMgr.m_FindBodyWakesFlag.Get(), "Flag to control whether body wakes are detected." ) );
+
+        m_Inputs.Add( new NameValData( "MergeDegenTriRegionsFlag", VSPAEROMgr.m_MergeDegenTriRegionsFlag.Get(), "Flag to control whether merge degenerate triangle regions." ) );
+
+        m_Inputs.Add( new NameValData( "CleanIntersectionsFlag", VSPAEROMgr.m_CleanIntersectionsFlag.Get(), "Flag to clean intersections." ) );
+        m_Inputs.Add( new NameValData( "CleanIntersectionsLenRatio", VSPAEROMgr.m_CleanIntersectionsLenRatio.Get(), "Length ratio of intersection segments to clean." ) );
     }
     else
     {
@@ -2103,8 +2142,15 @@ string VSPAEROComputeGeometryAnalysis::Execute()
             VSPAEROMgr.m_ModeID = nvd->GetString( 0 );
         }
 
+        string singleIDOrig = VSPAEROMgr.m_SingleGeomID;
+        nvd = m_Inputs.FindPtr( "SingleGeomID", 0 );
+        if ( nvd )
+        {
+            VSPAEROMgr.m_SingleGeomID = nvd->GetString( 0 );
+        }
+
         int nrefOrig = VSPAEROMgr.m_NRef.Get();
-        nvd = m_Inputs.FindPtr( "Nref", 0 );
+        nvd = m_Inputs.FindPtr( "NRef", 0 );
         if ( nvd )
         {
             VSPAEROMgr.m_NRef.Set( nvd->GetInt( 0 ) );
@@ -2138,6 +2184,27 @@ string VSPAEROComputeGeometryAnalysis::Execute()
             VSPAEROMgr.m_FindBodyWakesFlag.Set( nvd->GetInt( 0 ) );
         }
 
+        bool mergeDegenTriRegionsFlagOrig = VSPAEROMgr.m_MergeDegenTriRegionsFlag.Get();
+        nvd = m_Inputs.FindPtr( "MergeDegenTriRegionsFlag", 0 );
+        if ( nvd )
+        {
+            VSPAEROMgr.m_MergeDegenTriRegionsFlag.Set( nvd->GetInt( 0 ) );
+        }
+
+        bool cleanIntersectionsFlagOrig = VSPAEROMgr.m_CleanIntersectionsFlag.Get();
+        nvd = m_Inputs.FindPtr( "CleanIntersectionsFlag", 0 );
+        if ( nvd )
+        {
+            VSPAEROMgr.m_CleanIntersectionsFlag.Set( nvd->GetInt( 0 ) );
+        }
+
+        double cleanIntersectionsLenRatioOrig = VSPAEROMgr.m_CleanIntersectionsLenRatio.Get();
+        nvd = m_Inputs.FindPtr( "CleanIntersectionsLenRatio", 0 );
+        if ( nvd )
+        {
+            VSPAEROMgr.m_CleanIntersectionsLenRatio.Set( nvd->GetDouble(0) );
+        }
+
         //==== Execute Analysis ====//
         resId = VSPAEROMgr.ComputeGeometry();
 
@@ -2146,11 +2213,15 @@ string VSPAEROComputeGeometryAnalysis::Execute()
         VSPAEROMgr.m_ThinGeomSet.Set( geomThinSetOrig );
         VSPAEROMgr.m_UseMode.Set( useModeOrig );
         VSPAEROMgr.m_ModeID = modeIDOrig;
+        VSPAEROMgr.m_SingleGeomID = singleIDOrig;
         VSPAEROMgr.m_NRef.Set( nrefOrig );
         VSPAEROMgr.m_Symmetry.Set( symmetryOrig );
         VSPAEROMgr.m_CullFrac.Set( cullfracOrig );
         VSPAEROMgr.m_CullFracFlag.Set( cullfracflagOrig );
         VSPAEROMgr.m_FindBodyWakesFlag.Set( findbodywakesflagOrig );
+        VSPAEROMgr.m_MergeDegenTriRegionsFlag.Set( mergeDegenTriRegionsFlagOrig );
+        VSPAEROMgr.m_CleanIntersectionsFlag.Set( cleanIntersectionsFlagOrig );
+        VSPAEROMgr.m_CleanIntersectionsLenRatio.Set( cleanIntersectionsLenRatioOrig );
     }
 
     return resId;
@@ -2180,7 +2251,9 @@ string VSPAERODegenGeomAnalysis::Execute()
     return resId;
 }
 
-VSPAEROReadPreviousAnalysis::VSPAEROReadPreviousAnalysis() : Analysis( "VSPAEROReadPreviousAnalysis", "Read prior VSPAERO analysis from file." )
+VSPAEROReadPreviousAnalysis::VSPAEROReadPreviousAnalysis() : Analysis( "VSPAEROReadPreviousAnalysis",
+    "Read prior VSPAERO analysis from file.  The Results read are added to those already held, which are kept; "
+    "FindLatestResultsID finds the ones just read." )
 {
 }
 
@@ -2270,7 +2343,7 @@ void VSPAEROSweepAnalysis::SetDefaults()
         //Reference area, lengths
         m_Inputs.Add( new NameValData( "RefFlag",           VSPAEROMgr.m_RefFlag.Get()           , "Flag to control how reference quantities are set." ) );
         m_Inputs.Add( new NameValData( "MACFlag",           VSPAEROMgr.m_MACFlag.Get()           , "Flag to use MAC instead of Cave for cref." ) );
-        m_Inputs.Add( new NameValData( "ScurveFlag",        VSPAEROMgr.m_SCurveFlag.Get()        , "Flag to use Scurve instead of Stot for Sref." ) );
+        m_Inputs.Add( new NameValData( "SCurveFlag",        VSPAEROMgr.m_SCurveFlag.Get()        , "Flag to use Scurve instead of Stot for Sref." ) );
         m_Inputs.Add( new NameValData( "WingID",            VSPAEROMgr.m_RefGeomID               , "Reference wing GeomID." ) );
         m_Inputs.Add( new NameValData( "Sref",              VSPAEROMgr.m_Sref.Get()              , "Reference area." ) );
         m_Inputs.Add( new NameValData( "bref",              VSPAEROMgr.m_bref.Get()              , "Reference span." ) );
@@ -2280,7 +2353,7 @@ void VSPAEROSweepAnalysis::SetDefaults()
         //TODO add flag to identify if this is manual or computed
         m_Inputs.Add( new NameValData( "CGGeomSet",         VSPAEROMgr.m_CGGeomSet.Get()         , "Geometry set for center of gravity computation." ) );
         m_Inputs.Add( new NameValData( "CGDegenSet",        VSPAEROMgr.m_CGDegenSet.Get()        , "Geometry degen set for center of gravity computation." ) );
-        m_Inputs.Add( new NameValData( "UseCGModeFlag",     VSPAEROMgr.m_CGUseMode.Get()         , "Flag to control whether Modes are used instead of Sets for mass properties." ) );
+        m_Inputs.Add( new NameValData( "CGUseModeFlag",     VSPAEROMgr.m_CGUseMode.Get()         , "Flag to control whether Modes are used instead of Sets for mass properties." ) );
         m_Inputs.Add( new NameValData( "CGModeID",          VSPAEROMgr.m_CGModeID                , "ID for Mode to use for analysis." ) );
         m_Inputs.Add( new NameValData( "NumMassSlice",      VSPAEROMgr.m_NumMassSlice.Get()      , "Number of slices for CG computation." ) );
         m_Inputs.Add( new NameValData( "MassSliceDir",    VSPAEROMgr.m_MassSliceDir.Get()        , "Slicing direction for mass properties." ) );

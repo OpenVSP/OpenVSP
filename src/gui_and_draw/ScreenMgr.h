@@ -29,12 +29,17 @@
 class ScreenMgr : MessageBase
 {
 public:
+    // The main menu, whose shortcuts the global handler runs from every window
+    static void SetMainMenu( Fl_Menu_* menu );
+
     ScreenMgr( Vehicle* vPtr );
     virtual ~ScreenMgr();
 
     virtual void FirstShow();
 
     virtual void ShowScreen( int id );
+    // Shows the screen, opening it beside another one
+    void ShowScreenBeside( int id, VspScreen* other );
     virtual void HideScreen( int id );
     virtual Vehicle* GetVehiclePtr()
     {
@@ -63,6 +68,13 @@ public:
 
     virtual void MessageCallback( const MessageBase* from, const MessageData& data );
 
+    // Show the console text other threads have left for the main thread.
+    void ShowPendingText();
+
+    // Whether the main thread is running FLTK's event loop.  Safe from any thread.
+    bool IsEventLoopRunning();
+    void SetEventLoopRunning( bool running );
+
 
     bool CheckRunGui();
     void SetRunGui( bool r );
@@ -81,11 +93,18 @@ public:
     void APIHideScreen( int s );
     void APIShowScreen( int s );
 
+    // Change the window mode for this session, from any thread; the preference is left as it is.
+    void APISetWindowModeImplementation( int mode );
+    void APISetWindowMode( int mode );
+
     void APIUpdateGUIImplementation();
     void APIUpdateGUI();
 
     void APIScreenGrabImplementation( const string & fname, int w, int h, bool transparentBG, bool autocrop );
     void APIScreenGrab( const string & fname, int w, int h, bool transparentBG, bool autocrop );
+
+    bool APIVectorScreenGrabImplementation( const string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth, double pageheight, int pageunits );
+    bool APIVectorScreenGrab( const string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth, double pageheight, int pageunits );
 
     bool IsGUIElementDisabled( int e ) const;
     void SetGUIElementDisable( int e, bool state );
@@ -100,10 +119,6 @@ public:
     condition_variable m_TaskCV;
     bool m_TaskComplete;
 
-    mutex m_ScreenGrabMutex;
-    condition_variable m_ScreenGrabCV;
-    bool m_ScreenGrabComplete;
-
     void LoadSetChoice( Choice &choice, const int &selected, bool includeNone = false, int istart = 0 );
     void LoadSetChoice( const vector < Choice* > &choicevec, const vector <int> &selectedvec, bool includeNone = false, int istart = 0 );
     void LoadSetChoice( const vector < Choice* > &choicevec, const vector <string> &selectedIDvec, bool includeNone = false, int istart = 0 );
@@ -112,6 +127,19 @@ public:
     void LoadModeChoice( Choice & choice, vector < string > &modeIDVec, const string &selModeID );
 
     void LoadModeChoice( const vector < Choice* > &choicevec, vector < string > &modeIDVec, const vector <string> &selModeIDvec );
+
+    // Writes images of the screens for testing and documentation; see ScreenDumper::Dump
+    int DumpScreens( int screen, int geom_screen, const string &dir, double scale );
+
+    // Screens shown as windows of their own, or inside the main window over the 3D view: a vsp::WINDOW_MODE
+    void SetWindowMode( int mode );
+    int GetWindowMode()
+    {
+        return m_WindowMode;
+    }
+    // The window mode kept in the user's preferences, which VSP starts in
+    static int GetWindowModePref();
+    static void SetWindowModePref( int mode );
 
 protected:
 
@@ -137,11 +165,23 @@ protected:
 
     bool m_RunGUI;
 
+    // Console text sent from threads other than the main one, waiting for the timer to show it.  The text is
+    // kept only while the event loop runs, since nothing shows it otherwise; the mutex guards both.
+    mutex m_PendingTextMutex;
+    vector < MessageData > m_PendingText;
+    bool m_EventLoopRunning;
+
     unsigned long m_UpdateCount;
 
     vector < bool > m_DisabledGUIElements;
     vector < bool > m_DisabledGUIScreens;
     vector < bool > m_DisabledGeomScreens;
+
+    // Every screen with a window but the main one, the Geom screens included
+    void GetWindowScreens( vector< VspScreen* > &screens );
+    void KeepBrowsersInPanel( bool keep );
+
+    int m_WindowMode;
 };
 
 

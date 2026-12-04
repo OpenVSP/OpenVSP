@@ -46,7 +46,6 @@
 
 #include <string>
 #include <vector>
-#include <deque>
 #include <stack>
 #include <memory>
 
@@ -103,13 +102,33 @@ public:
     string CreateGeom( const GeomType & type );
     string AddGeom( const GeomType & type );
     string AddGeom( Geom* add_geom );
-    string AddMeshGeom( int normal_set, int degen_set = vsp::SET_NONE, bool suppressdisks = false, bool skipnegflipnormal = false, int n_ref = 0, bool checkFlat = false );
+    string AddMeshGeom( int normal_set, int degen_set = vsp::SET_NONE, bool suppressdisks = false, bool skipnegflipnormal = false, int n_ref = 0, bool checkFlat = false, const string & singleGeomID = string() );
+    string AddMeshGeom( BndBox & bbox, int normal_set, int degen_set = vsp::SET_NONE, bool suppressdisks = false, bool skipnegflipnormal = false, int n_ref = 0, bool checkFlat = false, const string & singleGeomID = string() );
+
+    void SetSavedXSec( XSec * xSec );
+    XSec * GetSavedXSec();
+    void DeleteSavedXSec();
+    void SetSavedXSecCurve( XSecCurve * xSecCurve );
+    XSecCurve * GetSavedXSecCurve();
+    void DeleteSavedXSecCurve();
+
+    // Copying a curve replaces whatever the clipboard held.
+    void SaveXSecCurve( XSecCurve * source );
+    // The curve a paste takes: the copied curve, or the curve of the copied section.
+    XSecCurve * GetXSecCurveToPaste();
 
     vector< TMesh* > CreateTMeshVec( int normal_set );
     vector< TMesh* > CreateTMeshVec( const vector < string > &geom_vec );
     vector< TMesh* > CreateTMeshVec( const string &geomid );
 
-    virtual void AddLinkableContainers( vector< string > & linkable_container_vec );
+    vector< TMesh* > CreateTMeshVec( int normal_set, BndBox & bbox );
+    vector< TMesh* > CreateTMeshVec( const vector < string > &geom_vec, BndBox & bbox );
+    vector< TMesh* > CreateTMeshVec( const string &geomid, BndBox & bbox );
+
+    vector< TetraMassProp* > CreateTetraMassPropVec( int set );
+    vector< TetraMassProp* > CreateTetraMassPropVec( const string &geomid );
+
+    virtual void AddTopContainerIDs( vector< string > & container_ids );
 
     //==== Get All Geoms (Does NOT Return Collapsed Geoms if check_display_flag == true) ====//
     vector< string > GetGeomVec( bool check_display_flag = false );
@@ -124,21 +143,58 @@ public:
 
     bool IsGeomActive( const string & geom_id );
     void ReorderActiveGeom( int direction );
+    void ReorderGeom( const string &geom_id, int action );
     void ReparentActiveGeom( int direction );
 
     void CutActiveGeomVec();
     void DeleteActiveGeomVec();
     void CopyActiveGeomVec();
     void DeleteGeomVec( const vector<string> & del_vec );
-    void DeleteGeom( const string & geom_id );
+
+    // As above, first handling each Clone of the removed Geoms per clone_delete
+    // (vsp::CLONE_DELETE_TYPE) while the originals still exist.
+    void CutActiveGeomVec( int clone_delete );
+    void DeleteActiveGeomVec( int clone_delete );
+    void DeleteGeomVec( const vector<string> & del_vec, int clone_delete );
+
+    // Clones of these Geoms that are not themselves in the list.
+    vector< string > FindClonesOf( const vector<string> & geom_id_vec );
+
+    // FindClonesOf, followed recursively through Clones of Clones.
+    vector< string > FindAllClonesOf( const vector<string> & geom_id_vec );
+
+    // A Clone of each, keeping the hierarchy among them.  Returns the new IDs.
+    vector< string > CloneGeomVec( const vector<string> & geom_id_vec, const string & name_suffix = "_Clone" );
+
+    // Swaps a Clone for a full copy of the Geom it shows, keeping the Clone's ID, name and
+    // place in the tree.  Returns that ID, or an empty string on failure.
+    string ReplaceCloneGeom( const string & clone_id );
     void AddTopGeomID( const string & geom_id, const string &insert_after_id = string() );
     void RemoveTopGeomID( const string & geom_id );
     void CutGeomVec( const vector<string> & cut_vec );
+    void CutGeomVec( const vector<string> & cut_vec, int clone_delete );
     void RemoveGeomVecFromHierarchy( const vector<string> & cut_vec );
     void DeleteClipBoard();
     vector< string > PasteClipboard();
     bool IDinClipboard( const string & id );
     vector< string > CopyGeomVec( const vector<string> & geom_vec );
+
+    // Replaces a Fuselage with a Stack of the same shape, in the Fuselage's place in the tree
+    // and under its ID.  Returns that ID, or an empty string if it cannot be converted.
+    string ConvertFuselageToStack( const string & fuse_id );
+
+    // Makes a Stack of the same surface as an MDC_BOD, and answers its ID, or an empty string if it cannot be made.
+    // Where replace_flag is set the Stack goes in the MDC_BOD's place in the model, under its name and with its
+    // children, subsurfaces, structures, mesh sources, textures and attributes, and the MDC_BOD is deleted.  Where it
+    // is not set the Stack is added beside the MDC_BOD, which is left as it was.  No ID is kept.
+    string ConvertMdcBodToStack( const string & mdc_bod_id, bool replace_flag );
+
+    // Makes a Wing of the same surfaces as an MDC_FIN, and answers its ID and the IDs of the Clones of it that make the
+    // rest of the surfaces; answers none if they cannot be made.  Where replace_flag is set the Wing and its Clones go
+    // in the MDC_FIN's place in the model, under its name, and it is deleted; its children, structures, mesh sources,
+    // textures and attributes go to the Wing, except for those on a surface the Wing does not have.  Where it is not
+    // set they are added beside the MDC_FIN, which is left as it was.  No ID is kept.
+    vector< string > ConvertMdcFinToWing( const string & finset_id, bool replace_flag );
 
     void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
 
@@ -150,6 +206,7 @@ public:
     void NoShowSet( int index );
     void ShowSet( int index );
     vector< string > GetGeomSet( int index );
+    vector< string > GetGeomsInBothSets( int set_a, int set_b );
     string GetGeomSetAttrColl( int index );
 
     void SetNormalDisplayType( int index );
@@ -161,13 +218,9 @@ public:
     void CopyPasteSet(int copyIndex, int pasteIndex);
 
     //==== Geom Type Data =====//
-    vector< string > GetValidTypeGeoms();
-    vector< GeomType > GetEditableGeomTypes();
-
     int GetNumGeomTypes()                                    { return ( int )m_GeomTypeVec.size(); }
     int GetNumFixedGeomTypes();
     GeomType GetGeomType( int index );
-    void SetGeomType( int index, const GeomType & type );
 
     BndBox GetBndBox()                                        { return m_BBox; }
     BndBox GetScaleIndependentBndBox()                        { return m_ScaleIndependentBBox; }
@@ -185,10 +238,12 @@ public:
 
     bool ExistMesh( int set );
     bool ExistType( int set, int geomtype );
+    bool ExistGeomType( int set, int geomtype );
 
     vector < string > GetPtCloudGeoms();
 
-    int ReadXMLFile( const string & file_name );
+    // replace_model: once the file is found to be a model, renew this one and take the file's name.
+    int ReadXMLFile( const string & file_name, bool replace_model = false );
     int ReadXMLFileGeomsOnly( const string & file_name );
 
     void SetVSP3FileName( const string & f_name );
@@ -228,7 +283,7 @@ public:
     bool WriteXMLFile( const string & file_name, int set );
     void WriteXSecFile( const string & file_name, int write_set, bool useMode, const string& modeID );
     void WritePLOT3DFile( const string & file_name, int write_set, bool useMode, const string &modeID );
-    string WriteSTLFile( const string & file_name, int write_set, bool useMode, const string &modeID );
+    string WriteSTLFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
     string WriteTaggedMSSTLFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
     string WriteFacetFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
     string WriteTRIFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
@@ -237,7 +292,7 @@ public:
     string WriteNascartFiles( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
     string WriteGmshFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID );
     void WriteX3DFile( const string & file_name, int write_set, bool useMode, const string &modeID );
-    static void WriteX3DMaterial( xmlNodePtr node, Material * material );
+    static void WriteX3DMaterial( xmlNodePtr node, const Material * material );
     void WriteX3DViewpoints( xmlNodePtr node );
 
     static void WriteX3DViewpointProps( xmlNodePtr node, const string &orients, const string &cents, const string &posits, const string &sfov, const string &name );
@@ -265,6 +320,7 @@ public:
     void WriteVehProjectionLinesDXF( FILE * file_name, const BndBox &dxfbox );
     void WriteVehProjectionLinesSVG( xmlNodePtr root, const BndBox &svgbox );
 
+    vector < vec3d > ControlSurfaceHingeLine( const string & id, int isurf );
     void WriteControlSurfaceFile( const string & file_name, const vector < string > &gidvec, const vector < int > &partvec, const vector < int > &surfvec, vector < string > &all_fnames );
 
     vector< vector < vec3d > > GetVehProjectionLines( int view, const vec3d &offset );
@@ -278,8 +334,11 @@ public:
         return m_VehProjectVec3d[dir_index];
     }
 
-    void FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs );
-    void FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs );
+    // nthread surfaces are split at once.  The list comes out the same however many there are.
+    void FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, bool symcut = false, bool cfdcaps = false,
+                         int nthread = 1 );
+    void FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, bool symcut = false, bool cfdcaps = false,
+                        int nthread = 1 );
     //==== Computation File Names ====//
     string getExportFileName( int type );
     void setExportFileName( int type, const string &f_name );
@@ -301,8 +360,8 @@ public:
     string ImportV2File( const string & file_name );
 
     //Comp Geom
-    string CompGeom( int set, int degenset, int halfFlag, int intSubsFlag = 1, bool hideset = true, bool suppressdisks = false, bool useMode = false, const string &modeID = string(), int n_ref = 0, const vector < string > & sub_vec = vector < string > () );
-    string CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag = 1, int degenset = vsp::SET_NONE, bool hideset = true, bool suppressdisks = false, bool useMode = false, const string &modeID = string(), int n_ref = 0, const vector < string > & sub_vec = vector < string > () );
+    string CompGeom( int set, int degenset, int halfFlag, int intSubsFlag = 1, bool hideset = true, bool suppressdisks = false, bool useMode = false, const string &modeID = string(), int n_ref = 0, const vector < string > & sub_vec = vector < string > (), const string & singleGeomID = string() );
+    string CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag = 1, int degenset = vsp::SET_NONE, bool hideset = true, bool suppressdisks = false, bool useMode = false, const string &modeID = string(), int n_ref = 0, const vector < string > & sub_vec = vector < string > (), const string & singleGeomID = string() );
     string MassProps( int set, int degen_set, int numSlices, int idir = vsp::X_DIR, bool hidegeom = true, bool writefile = true, bool useMode = false, const string &modeID = string() );
     string MassPropsAndFlatten( int set, int degen_set, int numSlices, int idir = vsp::X_DIR, bool hidegeom = true, bool writefile = true, bool useMode = false, const string &modeID = string() );
     string PSlice( int set, int numSlices, const vec3d &norm, bool autoBoundsFlag, double start, double end, bool measureduct, bool useMode, const string &modeID );
@@ -353,6 +412,13 @@ public:
     virtual void SetXSecLineColor( const vec3d &color )        { m_XSecLineColor = color; }
 
     double ComputeStructuresScaleFactor();
+
+    // The length unit of the structures' analysis unit system, or -1.
+    int GetStructLenUnit();
+
+    // The length unit the structures' own geometry is in: the model's, when it is known, and
+    // otherwise the analysis unit, which the structures then take the model to be in.
+    int GetStructGeomLenUnit();
 
     // ===== Getter for Blank NameValData ==== //
     NameValData* GetBlankNvd()
@@ -501,10 +567,13 @@ public:
 
     // DesignVarMgr
     IntParm m_WorkingXDDMType;
+    Parm m_WorkingDVMin;
+    Parm m_WorkingDVMax;
 
     // FitModelMgr
     BoolParm m_SelectOneFlag;
     BoolParm m_SelectBoxFlag;
+    IntParm m_SurfIndx;
     IntParm m_UType;
     IntParm m_WType;
     Parm m_UTargetPt;
@@ -515,6 +584,7 @@ public:
     BoolParm m_TargetHullFlag;
     IntParm m_BoundaryType;
     BoolParm m_BoundaryHullFlag;
+    BoolParm m_DiskSegmentBreakdownFlag;
     IntParm m_DirectionType;
     Parm m_XComp;
     Parm m_YComp;
@@ -535,12 +605,23 @@ public:
 
     bool m_ViewDirty;
 
+    // True while the camera writes its own state to the view Parms, which need not be sent back.
+    bool m_ViewFromCamera;
+
     // ScreenshotScreen
     FractionParm m_NewRatioValue;
     IntParm m_NewWidthValue;
     IntParm m_NewHeightValue;
     BoolParm m_TransparentBGFlag;
     BoolParm m_AutoCropFlag;
+
+    // VectorScreenshotScreen
+    IntParm m_VecFileType;
+    BoolParm m_VecAutoCropFlag;
+    BoolParm m_VecScaleToPageFlag;
+    Parm m_VecPageWidth;
+    Parm m_VecPageHeight;
+    IntParm m_VecPageUnits;
 
     // UserParmScreen
     Parm m_UserParmVal;
@@ -573,6 +654,13 @@ public:
     BoolParm m_UseModeCompGeomFlag;
     BoolParm m_UseModeExportFlag;
     BoolParm m_UseModeDegenGeomFlag;
+
+    // The Mode each of the UseMode flags selects
+    string m_CompGeomModeID;
+    string m_MassPropModeID;
+    string m_DegenGeomModeID;
+    string m_PlanarSlicesModeID;
+    string m_ExportModeID;
 
     BoolParm m_exportCompGeomTxtFile;
     BoolParm m_exportCompGeomCsvFile;
@@ -617,6 +705,9 @@ protected:
     vector< string > m_ActiveGeom;              // Currently Active Geoms
     vector< string > m_TopGeom;                 // Top (no Parent) Geom IDs
     vector< string > m_ClipBoard;               // Clipboard IDs
+
+    XSec * m_SavedXSec;
+    XSecCurve * m_SavedXSecCurve;
 
     vector< string > m_SetNameVec;
 
@@ -675,6 +766,15 @@ protected:
     void AddDefaultAttributes();
 
 private:
+
+    // Erase and free a Geom without touching the hierarchy.  Only DeleteGeomVec calls this,
+    // after RemoveGeomVecFromHierarchy has detached it.
+    void DeleteGeom( const string & geom_id );
+
+    // Handles each Clone of these Geoms per clone_delete.  Returns these plus any Clones to
+    // delete with them.
+    vector< string > SettleClonesOf( const vector<string> & geom_id_vec, int clone_delete );
+
 
     void Wype();
 };

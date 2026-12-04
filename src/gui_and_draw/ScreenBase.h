@@ -33,6 +33,23 @@
 class ScreenMgr;
 class Vehicle;
 class Geom;
+class VspCaptiveLayer;
+class VspCaptiveFrame;
+class VspSidePanel;
+
+// The Fl_Color matching one of DrawObj's, so a divider can key the controls beneath it to
+// the vectors drawn in the 3D view.
+Fl_Color DrawObjKeyColor( int drawobjcolor );
+
+// The folder and scale a screen dump writes with, one manifest line per image written, and the
+// number of files that could not be written
+struct ScreenDumpLog
+{
+    string m_Dir;
+    double m_Scale = 1.0;
+    vector< string > m_Lines;
+    int m_NumFailed = 0;
+};
 
 //====VspScreen ====//
 class  VspScreen
@@ -73,6 +90,33 @@ public:
     virtual bool Update();
     virtual void GetCollIDs( vector < string > &collIDVec ) {};
 
+    // Moves the window into a frame inside the main window, over the 3D view, or with nullptr back out to a window of
+    // its own; Show, Hide and IsShown then act on the frame.  A screen shown stays shown.
+    void SetCaptive( VspCaptiveLayer* layer );
+
+    // Keeps the screen in the side panel inside the main window, in either window mode, or gives it back as a window
+    // of its own
+    void SetSidePanel( VspSidePanel* panel );
+
+    // Leaves room of this width at the right of the title row, for a control put there from outside
+    virtual void SetTitleReserve( int w )                          {}
+
+    // Places the screen, if it is not shown, beside another one: its upper-right corner against the other's upper-left,
+    // in either window mode
+    void PlaceBeside( VspScreen* other );
+
+    VspCaptiveFrame* GetCaptiveFrame()
+    {
+        return m_CaptiveFrame;
+    }
+    // Closes the screen from its frame's close button, as its own window's close box does
+    void CloseFromFrame();
+
+    void AddResizeSpacer();
+    void SetGrowWidget( Fl_Widget* w, Fl_Group* top = nullptr );
+    Fl_Box* AddGrowBox( Fl_Group* g, int x, int y, int w, int h );
+    void KeepHeights( Fl_Group* g );
+
     ScreenMgr* GetScreenMgr()
     {
         return m_ScreenMgr;
@@ -88,6 +132,15 @@ public:
         return m_ScreenType;
     }
 
+    // The name a screen dump's files take; a screen without one is not dumped
+    virtual string GetDumpName()
+    {
+        return m_DumpName;
+    }
+
+    // Writes a PNG and an EPS of the window, one of each per page of every tab set
+    void ScreenDump( ScreenDumpLog &log );
+
     /*!
     * Return Feedback Group Name.  Feedback Group Name identifies which GUI
     * is waiting on feedback.  By default, the names is "".  The name can
@@ -98,13 +151,31 @@ public:
 
 protected:
 
+    // Fills the screen's panels before a dump, by selecting the first item of each list
+    virtual void PrepareDump()                          {}
+
+    // The title a frame inside the main window shows
+    virtual string GetCaptiveTitle();
+
     ScreenMgr* m_ScreenMgr;
 
     Fl_Double_Window* m_FLTK_Window;
 
+    VspCaptiveFrame* m_CaptiveFrame;
+    VspSidePanel* m_SidePanel;
+
+    // The height of the strip below the widgets that takes the window's growth, or 0
+    int m_SpacerH;
+
     int m_ScreenType;
 
     Geom* m_PrevGeom;
+
+    string m_DumpName;
+
+private:
+
+    void DumpWindow( const string &name, ScreenDumpLog &log );
 
 };
 
@@ -134,6 +205,10 @@ public:
     virtual void SetTitle( const string& title );
     string GetTitle();
 
+    // The title, and the help button if there is one, move over to leave the room, as the title does for the help
+    // button
+    virtual void SetTitleReserve( int w );
+
     virtual bool Update()
     {
         VspScreen::Update();
@@ -147,6 +222,8 @@ public:
     }
 
 protected:
+
+    virtual string GetCaptiveTitle();
 
     Fl_Box* m_FL_TitleBox;
     Fl_Button* m_MasterHelpButton;
@@ -223,6 +300,110 @@ public:
     AttributeEditor m_AttributeEditor;
 };
 
+//==== End Cap Type Group ====//
+// The controls one kind of end cap uses.  A control the kind does not use is never built.
+class EndCapTypeGroup
+{
+public:
+    EndCapTypeGroup();
+
+    // How a kind uses a control that only some states of the cap use.
+    enum
+    {
+        NEVER,
+        ALWAYS,
+        TRUNC_ONLY, // only when truncated
+        UNTRUNC_ONLY, // only when not
+    };
+
+    // What the kind uses besides length and offset, set before Build.
+    void SetSweep( bool sweep )                       { m_HasSweep = sweep; }
+    void SetExtra( const string& label, double range = 1, const char* format = "%6.5f" );
+    void SetRadius( int use )                         { m_Radius = use; }
+    void SetTrunc( bool trunc )                       { m_HasTrunc = trunc; }
+    void SetShear( int use )                          { m_Shear = use; }
+    void SetScaled( int use )                         { m_Scaled = use; }
+
+    // The number of lines the group takes.
+    int NumLines();
+
+    void Build( GroupLayout& parent, int h, int button_w );
+    void Update( Geom* geom_ptr, bool umax, const string& extra_id = string() );
+
+    GroupLayout m_Layout;
+
+protected:
+    static bool Uses( int use, bool trunc );
+
+    int NumToggles();
+
+    bool m_HasSweep;
+    bool m_HasExtra;
+    string m_ExtraLabel;
+    double m_ExtraRange;
+    const char* m_ExtraFormat;
+    int m_Radius;
+    bool m_HasTrunc;
+    int m_Shear;
+    int m_Scaled;
+
+    SliderAdjRange2Input m_LenSlider;
+    SliderAdjRange2Input m_OffsetSlider;
+    SliderAdjRange2Input m_RadiusSlider;
+    SliderAdjRangeInput m_ExtraSlider;
+    ToggleButton m_TruncButton;
+    ToggleButton m_ScaledButton;
+    ToggleButton m_ShearButton;
+    ToggleButton m_SweepFlagButton;
+};
+
+//==== End Cap GUI ====//
+// The type and Rel/Abs choice for the cap at one end, over a group per kind of cap.  Only the chosen
+// kind's group shows, so the space taken is that of the kind with the most controls.
+class EndCapGUI
+{
+public:
+    EndCapGUI();
+
+    void Build( GroupLayout& layout, VspScreen* screen, const string& label );
+    void Update( Geom* geom_ptr, bool umax );
+
+protected:
+    void DisplayGroup( EndCapTypeGroup* group );
+
+    // Every kind's group.
+    vector< EndCapTypeGroup* > Groups();
+
+    EndCapTypeGroup* m_CurrDisplayGroup;
+
+    Choice m_TypeChoice;
+    ToggleButton m_RelToggle;
+    ToggleButton m_AbsToggle;
+    ToggleRadioGroup m_DimToggleGroup;
+
+    EndCapTypeGroup m_BasicGroup; // Round, Edge
+    EndCapTypeGroup m_SharpGroup;
+    EndCapTypeGroup m_PointGroup;
+    EndCapTypeGroup m_ConeGroup;
+    EndCapTypeGroup m_OgiveGroup; // Ogive, Ogive Surf
+    EndCapTypeGroup m_PowerLawGroup;
+    EndCapTypeGroup m_VonKarmanGroup;
+    EndCapTypeGroup m_SearsHaackGroup;
+};
+
+//==== Leading Edge Radius GUI ====//
+// The leading edge radius of an airfoil that can be rounded, and below it what the section keeps when it is.
+class LERadiusGUI
+{
+public:
+    void Build( GroupLayout& layout );
+    void Update( const string& radius_id, const string& type_id );
+
+protected:
+    SliderAdjRangeInput m_RadiusSlider;
+    Choice m_KeepChoice;
+};
+
 //==== Geom Screen ====//
 class GeomScreen : public TabScreen
 {
@@ -258,6 +439,7 @@ public:
     GroupLayout m_MassPropLayout;
 
     GroupLayout m_SymmLayout;
+    GroupLayout m_FlipLayout;
     GroupLayout m_AttachLayout;
     GroupLayout m_AttachLayoutTransHeader;
     GroupLayout m_AttachLayoutRotHeader;
@@ -268,7 +450,6 @@ public:
     ColorPicker m_ColorPicker;
     Choice m_MaterialChoice;
     TriggerButton m_CustomMaterialButton;
-    Choice m_ExportNameChoice;
 
     //==== Tessellation ====//
     SliderInput m_NumUSlider;
@@ -304,6 +485,10 @@ public:
     CheckButtonBit m_XYSymToggle;
     CheckButtonBit m_XZSymToggle;
     CheckButtonBit m_YZSymToggle;
+
+    CheckButtonBit m_XYFlipToggle;
+    CheckButtonBit m_XZFlipToggle;
+    CheckButtonBit m_YZFlipToggle;
 
     ToggleButton m_AxialNoneToggle;
     ToggleButton m_AxialXToggle;
@@ -359,6 +544,9 @@ public:
     int m_SubSurfTab_ind;
     GroupLayout* m_CurSubDispGroup;
     ColResizeBrowser* m_SubSurfBrowser;
+    vector < int > m_SubSurfSelVec;
+    // The geom the sub-surface selection was made on
+    string m_SubSurfSelGeomID;
     TriggerButton m_SSMoveTopButton;
     TriggerButton m_SSMoveUpButton;
     TriggerButton m_SSMoveDownButton;
@@ -436,6 +624,9 @@ public:
 
     Choice m_SSXSecTypeChoice;
     TriggerButton m_SSXSCShowXSecButton;
+
+    TriggerButton m_SSXSecCopyButton;
+    TriggerButton m_SSXSecPasteButton;
 
     TriggerButton m_SSXSCConvertCEDITButton;
     GroupLayout m_SSXSCConvertCEDITGroup;
@@ -523,11 +714,17 @@ public:
     GroupLayout m_SSXSCBiconvexGroup;
     SliderAdjRangeInput m_SSXSCBiconvexChordSlider;
     SliderAdjRangeInput m_SSXSCBiconvexThickChordSlider;
+    SliderAdjRangeInput m_SSXSCBiconvexThickFracUpSlider;
+    SliderAdjRangeInput m_SSXSCBiconvexThickLocSlider;
+    SliderAdjRangeInput m_SSXSCBiconvexThickLocLowSlider;
+    ToggleButton m_SSXSCBiconvexCircleArcToggle;
+    LERadiusGUI m_SSXSCBiconvexLERadius;
 
     GroupLayout m_SSXSCWedgeGroup;
     SliderAdjRangeInput m_SSXSCWedgeChordSlider;
     SliderAdjRangeInput m_SSXSCWedgeThickChordSlider;
     SliderAdjRangeInput m_SSXSCWedgeZCamberSlider;
+    LERadiusGUI m_SSXSCWedgeLERadius;
     ToggleButton m_SSXSCWedgeSymmThickButton;
     SliderAdjRangeInput m_SSXSCWedgeThickLocSlider;
     SliderAdjRangeInput m_SSXSCWedgeThickLocLowSlider;
@@ -638,9 +835,6 @@ public:
     SliderAdjRangeInput m_SSXSCOneSixSeriesChordSlider;
     SliderAdjRangeInput m_SSXSCOneSixSeriesThickChordSlider;
     SliderAdjRangeInput m_SSXSCOneSixSeriesCLiSlider;
-    SliderAdjRangeInput m_SSXSCOneSixSeriesCamberLocSlider;
-    SliderAdjRangeInput m_SSXSCOneSixSeriesThicknessLocSlider;
-    SliderAdjRangeInput m_SSXSCOneSixSeriesLERadIndexSlider;
     CheckButton m_SSXSCOneSixSeriesSharpTEButton;
     TriggerButton m_SSXSCOneSixSeriesFitCSTButton;
     Counter m_SSXSCOneSixSeriesDegreeCounter;
@@ -712,6 +906,8 @@ public:
     SliderAdjRangeInput m_IyzSlider;
 
 protected:
+    virtual void PrepareDump();
+
     bool m_RotActive;
     string m_GeomTypeName;
 
@@ -727,6 +923,18 @@ protected:
 };
 
 //==== Skin Screen ====//
+// The Curve divider, and Copy Curve and Paste Curve under it when given.
+void AddXSecCurveHeader( GroupLayout & layout, TriggerButton* copy_button = nullptr, TriggerButton* paste_button = nullptr );
+
+// The curve types a cross section can take, in menu order.
+void AddXSecCurveTypes( Choice & type_choice, bool include_point = true );
+
+// One line for a cross section curve: Type, Show, Convert CEDIT (Edit Curve takes its place when the curve
+// is an Edit Curve) and, when given, the curve's Alias.  The Type label is label_w wide.
+void AddXSecCurveTypeLine( GroupLayout & layout, int label_w, Choice & type_choice, TriggerButton & show_button,
+                           GroupLayout & convert_group, TriggerButton & convert_button,
+                           GroupLayout & edit_group, TriggerButton & edit_button, StringInput* alias_input = nullptr );
+
 class XSecScreen : public GeomScreen
 {
 public:
@@ -762,6 +970,9 @@ protected:
     IndexSelector m_XSecIndexSelector; // Not used for BORGeom
     StringInput m_XSecNameInput;
     StringInput m_XSecCurveNameInput;
+
+    TriggerButton m_CopyXSecCurve;
+    TriggerButton m_PasteXSecCurve;
 
     Choice m_XSecTypeChoice;
     TriggerButton m_ShowXSecButton;
@@ -865,11 +1076,17 @@ protected:
     GroupLayout m_BiconvexGroup;
     SliderAdjRangeInput m_BiconvexChordSlider;
     SliderAdjRangeInput m_BiconvexThickChordSlider;
+    SliderAdjRangeInput m_BiconvexThickFracUpSlider;
+    SliderAdjRangeInput m_BiconvexThickLocSlider;
+    SliderAdjRangeInput m_BiconvexThickLocLowSlider;
+    ToggleButton m_BiconvexCircleArcToggle;
+    LERadiusGUI m_BiconvexLERadius;
 
     GroupLayout m_WedgeGroup;
     SliderAdjRangeInput m_WedgeChordSlider;
     SliderAdjRangeInput m_WedgeThickChordSlider;
     SliderAdjRangeInput m_WedgeZCamberSlider;
+    LERadiusGUI m_WedgeLERadius;
     ToggleButton m_WedgeSymmThickButton;
     SliderAdjRangeInput m_WedgeThickLocSlider;
     SliderAdjRangeInput m_WedgeThickLocLowSlider;
@@ -981,9 +1198,6 @@ protected:
     SliderAdjRangeInput m_OneSixSeriesChordSlider;
     SliderAdjRangeInput m_OneSixSeriesThickChordSlider;
     SliderAdjRangeInput m_OneSixSeriesCLiSlider;
-    SliderAdjRangeInput m_OneSixSeriesCamberLocSlider;
-    SliderAdjRangeInput m_OneSixSeriesThicknessLocSlider;
-    SliderAdjRangeInput m_OneSixSeriesLERadIndexSlider;
     CheckButton m_OneSixSeriesSharpTEButton;
     TriggerButton m_OneSixSeriesFitCSTButton;
     Counter m_OneSixSeriesDegreeCounter;
@@ -997,6 +1211,7 @@ protected:
     bool m_XSecNameInputControlled; // Flag to determine if the GUI has separate controls between XSec and XSecCurve name inputs
 
     bool m_XSecDriversActive; // Flag indicating if the width, area, etc. drivers should be shown
+    bool m_XSecCurveCopyPasteActive; // Flag indicating if Copy Curve and Paste Curve should be shown
 
 };
 
@@ -1017,15 +1232,48 @@ public:
 
 protected:
 
+    virtual void PrepareDump();
+
     GroupLayout m_SkinLayout;
+
+    // The Skinning tab carries its own tabs: the four fixed sides, and the user defined
+    // spines that can be added between them.
+    Fl_Tabs* m_SkinTabs;
+    GroupLayout m_SpineLayout;
 
     IndexSelector m_SkinIndexSelector;
 
     StringInput m_SkinXSecCurveNameInput;
 
+    //==== Spines sub tab ====//
+    ColResizeBrowser* m_SpineBrowser;
+    int m_ActiveSpine;
+
+    // Which Geom m_ActiveSpine refers to, so it is not carried to another one.
+    string m_ActiveSpineGeomID;
+
+    SliderAdjRangeInput m_SpineWSlider;
+    TriggerButton m_AddSpineButton;
+    TriggerButton m_DelSpineButton;
+    TriggerButton m_DelAllSpinesButton;
+    ToggleButton m_SpineLRSymButton;
+    ToggleButton m_SpineTBSymButton;
+
+    SkinHeader m_SpineHeader;
+    SkinControl m_SpineAngleSkinControl;
+    SkinControl m_SpineSlewSkinControl;
+    SkinControl m_SpineStrengthSkinControl;
+    SkinControl m_SpineCurvatureSkinControl;
+
+    virtual void UpdateSpineBrowser( SkinXSec* xs );
+
     ToggleButton m_AllSymButton;
     TriggerButton m_ClearSkinningButton;
     TriggerButton m_ClearAllSkinningButton;
+    ToggleButton m_ShowSkinningTanToggle;
+    ToggleButton m_ShowSkinningCurveToggle;
+
+    ToggleButton m_CurveBasisToggle;
     SkinHeader m_TopHeader;
     SkinControl m_TopAngleSkinControl;
     SkinControl m_TopSlewSkinControl;
@@ -1077,6 +1325,8 @@ protected:
     Choice m_EngineGeomIOChoice;
     Choice m_EngineGeomInChoice;
     Choice m_EngineGeomOutChoice;
+
+    ToggleButton m_EngineShowStationsToggle;
 
     ToggleRadioGroup m_EngineInFaceToggleGroup;
     ToggleButton m_EngineInFaceUToggle;
@@ -1201,6 +1451,7 @@ protected:
     GroupLayout m_BlendLayout;
 
     IndexSelector m_BlendIndexSelector;
+    ToggleButton m_ShowBlendingToggle;
 
     GroupLayout m_InLELayout;
     Choice m_InLEChoice;
@@ -1241,8 +1492,10 @@ public:
     virtual void UpdateDrawObj();
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
 
-    virtual void SetXSecCurve( XSecCurve* xsc ) { m_XSecCurve = xsc; };
+    virtual void SetXSecCurve( const string &xsc_id ) { m_XSecCurveID = xsc_id; };
 protected:
+
+    virtual XSecCurve* GetXSecCurve();
 
     VSPGUI::VspSubGlWindow * m_GlWin;
 
@@ -1268,7 +1521,7 @@ protected:
 
     TriggerButton m_ResetDefaults;
 
-    XSecCurve * m_XSecCurve;
+    string m_XSecCurveID;
 
     DrawObj m_CurveDO;
 };

@@ -125,18 +125,13 @@ bool AeroStructScreen::Update()
 
     m_DynPressSlider.Update( AeroStructMgr.m_DynPress.GetID() );
 
-    VSPAEROScreen * AeroScreen = dynamic_cast < VSPAEROScreen* > ( m_ScreenMgr->GetScreen( vsp::VSP_VSPAERO_SCREEN ) );
-
-    if ( AeroScreen )
+    if ( veh->GetVSPAEROFound() && !VSPAEROMgr.m_SolverThreadActive )
     {
-        if ( veh->GetVSPAEROFound() && !AeroScreen->m_SolverThreadIsRunning )
-        {
-            m_ExecuteVSPAERO.Activate();
-        }
-        else
-        {
-            m_ExecuteVSPAERO.Deactivate();
-        }
+        m_ExecuteVSPAERO.Activate();
+    }
+    else
+    {
+        m_ExecuteVSPAERO.Deactivate();
     }
 
     if ( !AeroStructMgr.m_ADBFileFound )
@@ -336,7 +331,7 @@ void AeroStructScreen::Show()
 //==== Hide Screen ====//
 void AeroStructScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -665,6 +660,14 @@ void * aerostruct_feamesh_thread_fun( void *data )
 
 void AeroStructScreen::LaunchBatchFEAMesh( const vector < string > &idvec )
 {
+    // Update every structure in the batch here, on the main thread, before the worker
+    // starts: GenerateFeaMesh no longer updates them itself.
+    for ( int i = 0; i < ( int )idvec.size(); i++ )
+    {
+        FeaMeshMgr.SetFeaMeshStructID( idvec[i] );
+        FeaMeshMgr.UpdateStructure();
+    }
+
     // Set m_FeaMeshInProgress to ensure m_MonitorProcess does not terminate prematurely
     FeaMeshMgr.SetFeaMeshInProgress( true );
 

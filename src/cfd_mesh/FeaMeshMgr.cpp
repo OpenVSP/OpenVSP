@@ -16,6 +16,9 @@
 #include "StlHelper.h"
 #include "MessageMgr.h"
 #include "VspUtil.h"
+#include "ResultsMgr.h"
+
+#include <map>
 
 //=============================================================//
 //=============================================================//
@@ -54,6 +57,15 @@ FeaMeshMgrSingleton::~FeaMeshMgrSingleton()
 }
 
 // Cleanup done between mesh generation runs.
+void FeaMeshMgrSingleton::UpdateStructure()
+{
+    FeaStructure* fea_struct = StructureMgr.GetFeaStruct( m_FeaStructID );
+    if ( fea_struct )
+    {
+        fea_struct->Update();
+    }
+}
+
 void FeaMeshMgrSingleton::CleanUp()
 {
     CfdMeshMgrSingleton::CleanUp();
@@ -62,6 +74,12 @@ void FeaMeshMgrSingleton::CleanUp()
     m_SimpleMaterialVec.clear();
 
     m_IntersectComplete = false;
+}
+
+void FeaMeshMgrSingleton::RenewMesh()
+{
+    CleanUp();
+    CleanMeshMap();
 }
 
 // Cleanup done on file-load.
@@ -162,7 +180,8 @@ void FeaMeshMgrSingleton::LoadSkins()
 
             int skin_index = fea_struct->GetFeaPartIndex( prt );
 
-            skin->FetchFeaXFerSurf( skinxfersurfs, 0, fea_struct->GetUSuppress(), fea_struct->GetWSuppress() );
+            skin->FetchFeaXFerSurf( skinxfersurfs, 0, fea_struct->GetUSuppress(), fea_struct->GetWSuppress(),
+                                    GetSettingsPtr()->m_SplitJoinSurfsFlag );
 
             // Load Skin XFerSurf to m_SurfVec
             LoadSurfs( skinxfersurfs, GetMeshPtr()->m_LenScale );
@@ -373,6 +392,11 @@ void FeaMeshMgrSingleton::TransferSubSurfData()
     {
         // Identify number of FeaSubSurfaces
         GetMeshPtr()->m_NumFeaSubSurfs = m_SimpleSubSurfaceVec.size();
+        GetMeshPtr()->m_FeaSubSurfNumChainsVec.resize( GetMeshPtr()->m_NumFeaSubSurfs );
+        for ( size_t i = 0; i < GetMeshPtr()->m_NumFeaSubSurfs; i++ )
+        {
+            GetMeshPtr()->m_FeaSubSurfNumChainsVec[i] = 0;
+        }
         // Duplicate subsurface data in mesh data structure so it will be available
         // after mesh generation is complete.
         GetMeshPtr()->m_SimpleSubSurfaceVec = m_SimpleSubSurfaceVec;
@@ -397,7 +421,7 @@ void FeaMeshMgrSingleton::TransferBCData()
     }
 }
 
-bool FeaMeshMgrSingleton::CheckPropMat()
+bool FeaMeshMgrSingleton::CheckPropMat( vector < SimpleSubSurface > &ssvec, FeaMesh* mesh )
 {
     bool pass = true;
 
@@ -413,50 +437,50 @@ bool FeaMeshMgrSingleton::CheckPropMat()
         }
     }
 
-    for ( size_t i = 0; i < m_SimpleSubSurfaceVec.size(); i++ )
+    for ( size_t i = 0; i < ssvec.size(); i++ )
     {
-        if ( m_SimpleSubSurfaceVec[ i ].m_KeepDelShellElements == vsp::FEA_KEEP )
+        if ( ssvec[ i ].m_KeepDelShellElements == vsp::FEA_KEEP )
         {
-            if ( m_SimpleSubSurfaceVec[ i ].GetFeaPropertyIndex() == -1 )
+            if ( ssvec[ i ].GetFeaPropertyIndex() == -1 )
             {
-                snprintf( buf, sizeof( buf ), "Could not find subsurface shell property '%s'\n", m_SimpleSubSurfaceVec[ i ].GetFeaPropertyID().c_str() );
+                snprintf( buf, sizeof( buf ), "Could not find subsurface shell property '%s'\n", ssvec[ i ].GetFeaPropertyID().c_str() );
                 addOutputText( string( buf ) );
                 pass = false;
             }
         }
-        if ( m_SimpleSubSurfaceVec[ i ].m_CreateBeamElements )
+        if ( ssvec[ i ].m_CreateBeamElements )
         {
-            if ( m_SimpleSubSurfaceVec[ i ].GetCapFeaPropertyIndex() == -1 )
+            if ( ssvec[ i ].GetCapFeaPropertyIndex() == -1 )
             {
-                snprintf( buf, sizeof( buf ), "Could not find subsurface cap property '%s'\n", m_SimpleSubSurfaceVec[ i ].GetCapFeaPropertyID().c_str() );
+                snprintf( buf, sizeof( buf ), "Could not find subsurface cap property '%s'\n", ssvec[ i ].GetCapFeaPropertyID().c_str() );
                 addOutputText( string( buf ) );
                 pass = false;
             }
         }
     }
 
-    if ( GetMeshPtr() )
+    if ( mesh )
     {
-        for ( size_t i = 0; i < GetMeshPtr()->m_FeaPartPropertyIndexVec.size(); i++ )
+        for ( size_t i = 0; i < mesh->m_FeaPartPropertyIndexVec.size(); i++ )
         {
-            if ( GetMeshPtr()->m_FeaPartKeepDelShellElementsVec[i] == vsp::FEA_KEEP )
+            if ( mesh->m_FeaPartKeepDelShellElementsVec[i] == vsp::FEA_KEEP )
             {
-                if ( GetMeshPtr()->m_FeaPartPropertyIndexVec[ i ] == -1 )
+                if ( mesh->m_FeaPartPropertyIndexVec[ i ] == -1 )
                 {
-                    snprintf( buf, sizeof( buf ), "Could not find part shell property '%s'\n", GetMeshPtr()->m_FeaPartPropertyIDVec[ i ].c_str() );
+                    snprintf( buf, sizeof( buf ), "Could not find part shell property '%s'\n", mesh->m_FeaPartPropertyIDVec[ i ].c_str() );
                     addOutputText( string( buf ) );
                     pass = false;
                 }
             }
         }
 
-        for ( size_t i = 0; i < GetMeshPtr()->m_FeaPartCapPropertyIndexVec.size(); i++ )
+        for ( size_t i = 0; i < mesh->m_FeaPartCapPropertyIndexVec.size(); i++ )
         {
-            if ( GetMeshPtr()->m_FeaPartCreateBeamElementsVec[i] )
+            if ( mesh->m_FeaPartCreateBeamElementsVec[i] )
             {
-                if ( GetMeshPtr()->m_FeaPartCapPropertyIndexVec[ i ] == -1 )
+                if ( mesh->m_FeaPartCapPropertyIndexVec[ i ] == -1 )
                 {
-                    snprintf( buf, sizeof( buf ), "Could not find part cap property '%s'\n", GetMeshPtr()->m_FeaPartCapPropertyIDVec[ i ].c_str() );
+                    snprintf( buf, sizeof( buf ), "Could not find part cap property '%s'\n", mesh->m_FeaPartCapPropertyIDVec[ i ].c_str() );
                     addOutputText( string( buf ) );
                     pass = false;
                 }
@@ -467,6 +491,29 @@ bool FeaMeshMgrSingleton::CheckPropMat()
     return pass;
 }
 
+vector < string > FeaMeshMgrSingleton::GetSimplePropertyIDVec()
+{
+    vector < string > prop_id_vec( m_SimplePropertyVec.size() );
+    for ( int i = 0; i < m_SimplePropertyVec.size(); i++ )
+    {
+        prop_id_vec[i] = m_SimplePropertyVec[i].m_ID;
+    }
+    return prop_id_vec;
+}
+
+// A mesh written after properties or materials change is written with them as they now are.
+bool FeaMeshMgrSingleton::IndexAndCheckPropMat( FeaMesh* mesh )
+{
+    mesh->IndexFeaProperties( GetSimplePropertyIDVec() );
+
+    if ( !CheckPropMat( mesh->m_SimpleSubSurfaceVec, mesh ) )
+    {
+        addOutputText( "Material or property not identified.  No mesh files written.\n" );
+        return false;
+    }
+    return true;
+}
+
 void FeaMeshMgrSingleton::GenerateFeaMesh()
 {
     m_FeaMeshInProgress = true;
@@ -475,21 +522,17 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
     addOutputText( "Init Timer\n" );
 #endif
 
-    FeaStructure* fea_struct = StructureMgr.GetFeaStruct( m_FeaStructID );
-    if ( fea_struct )
-    {
-        fea_struct->Update();
-    }
-
+    // The structure is updated by whoever starts the mesh, on the model's own thread --
+    // doing it here raced the screen, which updates the same structure on every refresh.
     addOutputText( "Transfer Mesh Settings\n" );
     TransferMeshSettings();
 
-    addOutputText( "Load Surfaces\n" );
     LoadSurfaces();
 
     if ( m_SurfVec.size() == 0 )
     {
         addOutputText( "No Surfaces.  Done.\n" );
+        RecordResults();
         m_FeaMeshInProgress = false;
         MessageMgr::getInstance().Send( "ScreenMgr", "UpdateAllScreens" );
         return;
@@ -515,9 +558,10 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
     addOutputText( "Transfer Subsurf Data\n" );
     TransferSubSurfData();
 
-    if ( !CheckPropMat() )
+    if ( !CheckPropMat( m_SimpleSubSurfaceVec, GetMeshPtr() ) )
     {
         addOutputText( "Material or property not identified.\n" );
+        RecordResults();
         m_FeaMeshInProgress = false;
         MessageMgr::getInstance().Send( "ScreenMgr", "UpdateAllScreens" );
         return;
@@ -532,7 +576,6 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
     addOutputText( "Merge Co-Planar Parts\n" );
     MergeCoplanarParts();
 
-    addOutputText( "Add Structure Parts\n" );
     AddStructureSurfParts();
 
     addOutputText( "Clean Merge Surfs\n" );
@@ -567,14 +610,13 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
     AddDegenCornerChains();
     }
 
-    addOutputText( "Binary Adaptation Curve Approximation\n" );
-    BinaryAdaptIntCurves();
+    RecordIntCurves();
 
     m_IntersectComplete = true;
 
     if ( m_CADOnlyFlag )
     {
-        UpdateDrawObjs();
+        m_DrawObjsStale = true;
 
         addOutputText( "Finished\n" );
 
@@ -596,7 +638,6 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
     addOutputText( "Set Fixed Points\n" );
     SetFixPointSurfaceNodes();
 
-    addOutputText( "Remesh\n" );
     Remesh( CfdMeshMgrSingleton::VOCAL_OUTPUT );
 
     if ( GetMeshPtr() && GetMeshPtr()->m_StructSettings.m_ConvertToQuadsFlag )
@@ -605,11 +646,9 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
         ConvertToQuads();
     }
 
-    addOutputText( "ConnectBorderNodes\n" );
     ConnectBorderNodes( false );        // No Wakes
     ConnectBorderNodes( true );         // Only Wakes
 
-    addOutputText( "Post Mesh\n" );
     PostMesh();
 
     addOutputText( "Build Single Tag Map\n" );
@@ -632,12 +671,111 @@ void FeaMeshMgrSingleton::GenerateFeaMesh()
 
     GetMeshPtr()->m_MeshReady = true;
 
-    UpdateDrawObjs();
+    RecordResults();
+
+    GetMeshPtr()->m_MeshDOUpToDate = false;
+    m_DrawObjsStale = true;
 
     addOutputText( "Finished\n" );
 
     m_FeaMeshInProgress = false;
     MessageMgr::getInstance().Send( "ScreenMgr", "UpdateAllScreens" );
+}
+
+// A structure's mesh is open by design -- a part's edge stops where the part does, and a half
+// mesh stops at the symmetry plane -- and every joint between parts puts more than two elements
+// on one edge, so the CFD mesher's watertight verdict means nothing here.  What is reported in
+// its place is the free edges, those of one shell element alone, which is how a structure's
+// connections are checked: a part that should meet another and does not shows up there.
+void FeaMeshMgrSingleton::RecordResults()
+{
+    m_LastResultID = string();
+
+    Results* res = ResultsMgr.CreateResults( "FEAMesh", "FEA mesh generation results." );
+
+    if ( !res )
+    {
+        return;
+    }
+
+    m_LastResultID = res->GetID();
+
+    FeaMesh* mesh = GetMeshPtr();
+
+    int num_nodes = 0;
+    int num_els = 0;
+    int num_tris = 0;
+    int num_quads = 0;
+    int num_beams = 0;
+    int num_free_edges = 0;
+
+    if ( mesh && mesh->m_MeshReady )
+    {
+        num_nodes = ( int )mesh->m_NumNodes;
+        num_els = ( int )mesh->m_NumEls;
+        num_tris = ( int )mesh->m_NumTris;
+        num_quads = ( int )mesh->m_NumQuads;
+        num_beams = ( int )mesh->m_NumBeams;
+
+        // Each shell element's edges, between corners, by the numbers the nodes are written with.
+        vector< pair< long long int, long long int > > edges;
+
+        for ( int i = 0; i < ( int )mesh->m_FeaElementVec.size(); i++ )
+        {
+            FeaElement* el = mesh->m_FeaElementVec[i];
+            int type = el->GetElementType();
+
+            if ( type != FeaElement::FEA_TRI_3 && type != FeaElement::FEA_TRI_6 &&
+                 type != FeaElement::FEA_QUAD_4 && type != FeaElement::FEA_QUAD_8 )
+            {
+                continue;
+            }
+
+            int ncorner = ( int )el->m_Corners.size();
+
+            for ( int j = 0; j < ncorner; j++ )
+            {
+                long long int a = el->m_Corners[j]->m_Index;
+                long long int b = el->m_Corners[( j + 1 ) % ncorner]->m_Index;
+
+                if ( a == b )
+                {
+                    continue;
+                }
+
+                if ( a > b )
+                {
+                    std::swap( a, b );
+                }
+
+                edges.push_back( make_pair( a, b ) );
+            }
+        }
+
+        // An edge listed once is free.
+        std::sort( edges.begin(), edges.end() );
+        size_t e = 0;
+        while ( e < edges.size() )
+        {
+            size_t f = e + 1;
+            while ( f < edges.size() && edges[f] == edges[e] )
+            {
+                f++;
+            }
+            if ( f - e == 1 )
+            {
+                num_free_edges++;
+            }
+            e = f;
+        }
+    }
+
+    res->Add( new NameValData( "Num_Nodes", num_nodes, "Number of nodes in the mesh." ) );
+    res->Add( new NameValData( "Num_Els", num_els, "Number of elements in the mesh." ) );
+    res->Add( new NameValData( "Num_Tris", num_tris, "Number of triangular shell elements." ) );
+    res->Add( new NameValData( "Num_Quads", num_quads, "Number of quadrilateral shell elements." ) );
+    res->Add( new NameValData( "Num_Beams", num_beams, "Number of beam elements." ) );
+    res->Add( new NameValData( "Num_Free_Edges", num_free_edges, "Number of shell element edges with no other shell element on them." ) );
 }
 
 void FeaMeshMgrSingleton::ExportFeaMesh( const string &structID )
@@ -650,6 +788,11 @@ void FeaMeshMgrSingleton::ExportFeaMesh( const string &structID )
         mesh->m_StructSettings.CopyPostOpFrom( fea_struct->GetStructSettingsPtr() );
 
         TransferPropMatData();
+
+        if ( !IndexAndCheckPropMat( mesh ) )
+        {
+            return;
+        }
 
         mesh->ExportFeaMesh();
     }
@@ -669,23 +812,6 @@ void FeaMeshMgrSingleton::ExportCADFiles()
         GetMeshPtr()->m_StructSettings.CopyPostOpFrom( fea_struct->GetStructSettingsPtr());
     }
 
-    if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_SRF_FILE_NAME ) )
-    {
-        WriteSurfsIntCurves( GetSettingsPtr()->GetExportFileName( vsp::FEA_SRF_FILE_NAME ) );
-    }
-
-    if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_CURV_FILE_NAME ) )
-    {
-        WriteGridToolCurvFile( GetSettingsPtr()->GetExportFileName( vsp::FEA_CURV_FILE_NAME ),
-                               GetSettingsPtr()->m_ExportRawFlag );
-    }
-
-    if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_PLOT3D_FILE_NAME ) )
-    {
-        WritePlot3DFile( GetSettingsPtr()->GetExportFileName( vsp::FEA_PLOT3D_FILE_NAME ),
-                         GetSettingsPtr()->m_ExportRawFlag );
-    }
-
     if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME ) || GetSettingsPtr()->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME ) )
     {
         BuildNURBSCurvesVec(); // Note: Must be called before BuildNURBSSurfMap
@@ -693,24 +819,14 @@ void FeaMeshMgrSingleton::ExportCADFiles()
         BuildNURBSSurfMap();
     }
 
-    if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME ) )
-    {
-        string delim = StringUtil::get_delim( GetSettingsPtr()->m_CADLabelDelim );
+    string delim = StringUtil::get_delim( GetSettingsPtr()->m_CADLabelDelim );
 
-        WriteIGESFile( GetSettingsPtr()->GetExportFileName( vsp::FEA_IGES_FILE_NAME ), GetSettingsPtr()->m_CADLenUnit,
-                       GetSettingsPtr()->m_CADLabelID, GetSettingsPtr()->m_CADLabelSurfNo, GetSettingsPtr()->m_CADLabelSplitNo,
-                       GetSettingsPtr()->m_CADLabelName, delim );
-    }
-
-    if ( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME ) )
-    {
-        string delim = StringUtil::get_delim( GetSettingsPtr()->m_CADLabelDelim );
-
-        WriteSTEPFile( GetSettingsPtr()->GetExportFileName( vsp::FEA_STEP_FILE_NAME ), GetSettingsPtr()->m_CADLenUnit,
-                       GetSettingsPtr()->m_STEPTol, GetSettingsPtr()->m_STEPMergePoints,
-                       GetSettingsPtr()->m_CADLabelID, GetSettingsPtr()->m_CADLabelSurfNo, GetSettingsPtr()->m_CADLabelSplitNo,
-                       GetSettingsPtr()->m_CADLabelName, delim, GetSettingsPtr()->m_STEPRepresentation );
-    }
+    // The surfaces were scaled into the structures' analysis unit for meshing.
+    WriteNURBSSurfsCAD( GetSettingsPtr()->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME ), GetSettingsPtr()->GetExportFileName( vsp::FEA_IGES_FILE_NAME ),
+                        GetSettingsPtr()->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME ), GetSettingsPtr()->GetExportFileName( vsp::FEA_STEP_FILE_NAME ),
+                        m_Vehicle->GetStructLenUnit(), GetSettingsPtr()->m_STEPTol, GetSettingsPtr()->m_STEPMergePoints,
+                        GetSettingsPtr()->m_CADLabelID, GetSettingsPtr()->m_CADLabelSurfNo, GetSettingsPtr()->m_CADLabelSplitNo,
+                        GetSettingsPtr()->m_CADLabelName, delim, GetSettingsPtr()->m_STEPRepresentation );
 
 }
 
@@ -766,7 +882,18 @@ void FeaMeshMgrSingleton::MergeCoplanarParts()
 
                     if ( ( dist_pnt_2_plane( pntA, all_norm_vec[i], pntB ) <= FLT_EPSILON ) && Compare( temp_bboxA, temp_bboxB ) )
                     {
+                        // Merging L/R (etc.) symmetry copies of a coplanar part (e.g. XY tray floor).
+                        // Surf::Intersect only pairs matching FeaSymmIndex when >= 0; keep FeaSymmIndex=-1
+                        // so one merged plane still cuts both mirrored skins/webs and remains a single mesh.
+                        bool cross_symm = ( all_surf_vec[i].GetFeaSymmIndex() >= 0 &&
+                                            all_surf_vec[j].GetFeaSymmIndex() >= 0 &&
+                                            all_surf_vec[i].GetFeaSymmIndex() != all_surf_vec[j].GetFeaSymmIndex() );
+
                         VspSurf new_surf = all_surf_vec[i];
+                        if ( cross_symm )
+                        {
+                            new_surf.SetFeaSymmIndex( -1 );
+                        }
 
                         vec3d maxA = bboxA.GetMax();
                         vec3d maxB = bboxB.GetMax();
@@ -814,6 +941,10 @@ void FeaMeshMgrSingleton::MergeCoplanarParts()
                             new_surf.Offset( -1 * centerA );
                             new_surf.Scale( scale_factor );
                             new_surf.Offset( new_center );
+                            if ( cross_symm )
+                            {
+                                new_surf.SetFeaSymmIndex( -1 );
+                            }
                         }
 
                         fea_part_vec[all_feaprt_ind_vec[i]]->DeleteFeaPartSurf( feaprt_surf_ind_vec[i] );
@@ -877,16 +1008,22 @@ void FeaMeshMgrSingleton::AddStructureSurfParts()
 
         vector < FeaPart* > fea_part_vec = fea_struct->GetFeaPartVec();
 
+        // One bar for all the parts.
+        ProgressStage bar( this, "Structure Parts", ( int )GetMeshPtr()->m_NumFeaParts );
+
         //===== Add FeaParts ====//
         for ( unsigned int i = 0; i < GetMeshPtr()->m_NumFeaParts; i++ ) // Do Not Assume Skin is Index 0
         {
+            bar.Step();
+
             if ( !fea_struct->FeaPartIsFixPoint( i ) &&
                  !fea_struct->FeaPartIsSkin( i ) &&
                  !fea_struct->FeaPartIsTrim( i ) )
             {
                 vector< XferSurf > partxfersurfs;
 
-                fea_part_vec[i]->FetchFeaXFerSurf( partxfersurfs, -9999 + ( i - 1 ) );
+                fea_part_vec[i]->FetchFeaXFerSurf( partxfersurfs, -9999 + ( i - 1 ), std::vector< double >(),
+                                                   std::vector< double >(), GetSettingsPtr()->m_SplitJoinSurfsFlag );
 
                 // Load FeaPart XFerSurf to m_SurfVec
                 LoadSurfs( partxfersurfs, GetMeshPtr()->m_LenScale, start_surf_id );
@@ -903,6 +1040,23 @@ void FeaMeshMgrSingleton::AddStructureSurfParts()
             }
         }
     }
+}
+
+// A fix point is given in the parent surface's parameters.  A patch cut from that surface is
+// not always a plain piece of it -- a wing's trailing edge patch is the strip at one end of w
+// joined to the strip at the other -- so the patch has to be asked where the point falls in
+// its own terms.  A point the patch does not cover is handed back unchanged; it was never
+// going to be used, and an invented number would be worse than the original.
+static vec2d FixPointPatchUW( const Surf *srf, const vec2d &uw )
+{
+    double u, w;
+
+    if ( srf->ToPatchUW( uw.x(), uw.y(), u, w ) )
+    {
+        return vec2d( u, w );
+    }
+
+    return uw;
 }
 
 void FeaMeshMgrSingleton::AddStructureFixPoints()
@@ -967,11 +1121,13 @@ void FeaMeshMgrSingleton::AddStructureFixPoints()
                                 // values of the parameter are valid on both patches.  This is not true when you reach the max/min
                                 // limit of a patch.  I.e. W=0.0 and W=1.0 are the same point, but both do not get added by this
                                 // logic.
-                                if ( m_SurfVec[k]->ValidUW( fxpt.m_UW, 0.0 ) )
+                                vec2d puw = FixPointPatchUW( m_SurfVec[k], fxpt.m_UW );
+
+                                if ( m_SurfVec[k]->ValidUW( puw, 0.0 ) )
                                 {
                                     surf_index.push_back( k );
 
-                                    int border = m_SurfVec[k]->UWPointOnBorder( fxpt.m_UW.x(), fxpt.m_UW.y(), 1e-6 );
+                                    int border = m_SurfVec[k]->UWPointOnBorder( puw.x(), puw.y(), 1e-6 );
                                     if ( border != SurfCore::NOBNDY )
                                     {
                                         onborder = true;
@@ -1052,7 +1208,7 @@ void FeaMeshMgrSingleton::ForceSurfaceFixPoints( int surf_indx, vector < vec2d >
                     {
                         if ( fxpt.m_BorderFlag[ j ] == SURFACE_FIX_POINT )  // Should be redundant by now, but to be safe.
                         {
-                            adduw.push_back( fxpt.m_UW );
+                            adduw.push_back( FixPointPatchUW( m_SurfVec[ surf_indx ], fxpt.m_UW ) );
                         }
                     }
                 }
@@ -1153,19 +1309,61 @@ void FeaMeshMgrSingleton::RemoveTrimTris()
     double trimtol = 0.01 * GetGridDensityPtr()->m_MinLen;
     if ( GetMeshPtr()->m_TrimVec.size() > 0 ) // Skip if there are no trim groups.
     {
-        for ( int s = 0; s < ( int ) m_SurfVec.size(); ++s ) // every surface
+        int nsurf = ( int ) m_SurfVec.size();
+
+        // The trim groups that can cull a point of each surface.  A group made for another
+        // symmetry copy culls none of them.
+        vector < vector < int > > surf_trims( nsurf );
+        for ( int s = 0; s < nsurf; ++s )
+        {
+            int isymm = m_SurfVec[ s ]->GetFeaSymmIndex();
+            for ( int i = 0; i < GetMeshPtr()->m_TrimVec.size(); i++ )
+            {
+                if ( isymm < 0 || isymm == GetMeshPtr()->m_TrimVec[i].m_TrimSymm )
+                {
+                    surf_trims[ s ].push_back( i );
+                }
+            }
+        }
+
+        // The center of every face, found side by side, each surface by one thread.
+        vector < vector < vec3d > > surf_cp( nsurf );
+        RunStage( "Trim Face Centers", nsurf, [&]( int s )
+        {
+            if ( surf_trims[ s ].empty() )
+            {
+                return;
+            }
+
+            const list < Face * > &faceList = m_SurfVec[ s ]->GetMesh()->GetFaceList();
+            surf_cp[ s ].reserve( faceList.size() );
+            for ( list < Face * >::const_iterator t = faceList.begin(); t != faceList.end(); ++t )
+            {
+                surf_cp[ s ].push_back( ( *t )->ComputeCenterPnt( m_SurfVec[ s ] ) );
+            }
+        } );
+
+        for ( int s = 0; s < nsurf; ++s ) // every surface
         {
             bool delSomeTris = false;
 
-            list < Face * > faceList = m_SurfVec[ s ]->GetMesh()->GetFaceList();
-            for ( list < Face * >::iterator t = faceList.begin(); t != faceList.end(); ++t ) // every triangle
+            const list < Face * > &faceList = m_SurfVec[ s ]->GetMesh()->GetFaceList();
+            const vector < int > &trims = surf_trims[ s ];
+            if ( trims.empty() )
             {
-                vec3d cp = ( *t )->ComputeCenterPnt( m_SurfVec[ s ] );
+                continue;
+            }
 
-                for ( int i = 0; i < GetMeshPtr()->m_TrimVec.size(); i++ )
+            int k = 0;
+            for ( list < Face * >::const_iterator t = faceList.begin(); t != faceList.end(); ++t ) // every triangle
+            {
+                const vec3d &cp = surf_cp[ s ][ k ];
+                k++;
+
+                for ( size_t m = 0; m < trims.size(); m++ )
                 {
                     // This seems convoluted, but it needs to be cumulative.
-                    if ( GetMeshPtr()->m_TrimVec[i].CullPtByTrimGroup( cp, m_SurfVec[s]->GetFeaSymmIndex(), trimtol ) )
+                    if ( GetMeshPtr()->m_TrimVec[ trims[m] ].CullPtByTrimGroup( cp, m_SurfVec[s]->GetFeaSymmIndex(), trimtol ) )
                     {
                         ( *t )->deleteFlag = true;
                         delSomeTris = true;
@@ -1188,20 +1386,26 @@ void FeaMeshMgrSingleton::CheckDuplicateSSIntersects()
     //  This is done to ensure no duplicate beam elements are created along the intersection curve. At this
     //  time, priority is given to the earlier SubSurface (lower index).
 
-    list< ISegChain* >::iterator c1;
-    list< ISegChain* >::iterator c2;
-    int c1_index = -1;
+    vector< ISegChain* > chains( m_ISegChainList.begin(), m_ISegChainList.end() );
 
-    for ( c1 = m_ISegChainList.begin(); c1 != m_ISegChainList.end(); ++c1 )
+    // The chains of each tessellation size, in list order.  Only chains of one size can match.
+    std::map< size_t, vector< int > > by_size;
+    for ( int i = 0; i < (int)chains.size(); i++ )
     {
-        c1_index++;
-        int c2_index = -1;
+        by_size[ chains[i]->m_TessVec.size() ].push_back( i );
+    }
+
+    for ( int c1_index = 0; c1_index < (int)chains.size(); c1_index++ )
+    {
+        ISegChain** c1 = &chains[ c1_index ];
 
         if ( !( *c1 )->m_BorderFlag && ( *c1 )->m_SSIntersectIndex >= 0 )
         {
-            for ( c2 = m_ISegChainList.begin(); c2 != m_ISegChainList.end(); ++c2 )
+            const vector< int > &same = by_size[ ( *c1 )->m_TessVec.size() ];
+            for ( size_t k = 0; k < same.size(); k++ )
             {
-                c2_index++;
+                int c2_index = same[k];
+                ISegChain** c2 = &chains[ c2_index ];
 
                 if ( !( *c2 )->m_BorderFlag && ( *c2 )->m_SSIntersectIndex >= 0 && c1_index != c2_index )
                 {
@@ -1238,6 +1442,19 @@ void FeaMeshMgrSingleton::CheckDuplicateSSIntersects()
             }
         }
     }
+}
+
+// The index of the subsurface carrying a mesh tag, or -1 when none does.
+static int SimpSubSurfIndexFromTag( const vector < SimpleSubSurface > &ssvec, int tag )
+{
+    for ( int i = 0; i < (int)ssvec.size(); i++ )
+    {
+        if ( ssvec[i].m_Tag == tag )
+        {
+            return i;
+        }
+    }
+    return -1;
 }
 
 void FeaMeshMgrSingleton::BuildFeaMesh()
@@ -1364,10 +1581,18 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
             }
 
             int ichain = 0;
-            if ( FeaPartIndex >=0 )
+            if ( FeaPartIndex >= 0 )
             {
-                ichain = GetMeshPtr()->m_FeaPartNumChainsVec[ FeaPartIndex ];
-                GetMeshPtr()->m_FeaPartNumChainsVec[ FeaPartIndex ]++;
+                if ( ( *c )->m_SSIntersectIndex >= 0 )
+                {
+                    ichain = GetMeshPtr()->m_FeaSubSurfNumChainsVec[ ( *c )->m_SSIntersectIndex ];
+                    GetMeshPtr()->m_FeaSubSurfNumChainsVec[ ( *c )->m_SSIntersectIndex ]++;
+                }
+                else
+                {
+                    ichain = GetMeshPtr()->m_FeaPartNumChainsVec[ FeaPartIndex ];
+                    GetMeshPtr()->m_FeaPartNumChainsVec[ FeaPartIndex ]++;
+                }
             }
 
             int normsurfindx = vector_find_val( m_SurfVec, NormSurf );
@@ -1437,8 +1662,13 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
         }
     }
 
+    // Where each surface's faces start in all_face_vec.
+    vector < int > face_start( m_SurfVec.size() + 1 );
+
     for ( int s = 0; s < (int)m_SurfVec.size(); s++ )
     {
+        face_start[s] = (int)all_face_vec.size();
+
         vector < vec2d > uw_vec_curr = m_SurfVec[s]->GetMesh()->GetSimpUWPntVec();
         vector < vec3d > pnt_vec_curr = m_SurfVec[s]->GetMesh()->GetSimpPntVec();
         vector < SimpFace > face_vec_curr = m_SurfVec[ s ]->GetMesh()->GetSimpFaceVec();
@@ -1465,6 +1695,7 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
             uw_surf_ind_vec.push_back( s );
         }
     }
+    face_start[ m_SurfVec.size() ] = (int)all_face_vec.size();
 
     if ( all_pnt_vec.size() == 0 )
     {
@@ -1478,7 +1709,7 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
     pnCloud.AddPntNodes( all_pnt_vec );
 
     //==== Compute Tol ====//
-    double tol = 0.0001 * GetGridDensityPtr()->m_MinLen;
+    double tol = PT_MERGE_TOL;
 
     //==== Use NanoFlann to Find Close Points and Group ====//
     IndexPntNodes( pnCloud, tol );
@@ -1521,129 +1752,63 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
         }
     }
 
-    GetMeshPtr()->m_FeaElementVec.reserve( GetMeshPtr()->m_FeaElementVec.size() + all_face_vec.size() );
-    // Build FeaTris
     for ( int i = 0; i < (int)all_face_vec.size(); i++ )
     {
         vec3d pnt0 = node_vec[all_face_vec[i].ind0];
         vec3d pnt1 = node_vec[all_face_vec[i].ind1];
         vec3d pnt2 = node_vec[all_face_vec[i].ind2];
 
-        vec3d avg_pnt;
+        if ( all_face_vec[i].CheckDegen() )
+        {
+            printf( "Degenerate face detected\n" );
+            printf( "face: %d nodes: %d %d %d ", i, all_face_vec[i].ind0, all_face_vec[i].ind1, all_face_vec[i].ind2 );
+
+            if ( all_face_vec[i].m_isQuad )
+            {
+                printf( "%d\n", all_face_vec[i].ind3 );
+            }
+            else
+            {
+                printf( "\n" );
+            }
+            pnt0.print( "p0 " );
+            pnt1.print( "p1 " );
+            pnt2.print( "p2 " );
+
+            if ( all_face_vec[i].m_isQuad )
+            {
+                const vec3d& pnt3 = node_vec[all_face_vec[i].ind3];
+                pnt3.print( "p3 " );
+            }
+            printf( "\n\n" );
+        }
+    }
+
+    // Build FeaTris.  A face is projected onto its own surface, which only one thread may
+    // evaluate at a time, so the surfaces are taken side by side.
+    vector < FeaElement* > face_elem( all_face_vec.size(), nullptr );
+    int nsurf = (int)m_SurfVec.size();
+    RunStage( "Build FEA Elements", nsurf, [&]( int isurf )
+    {
+        for ( int i = face_start[isurf]; i < face_start[isurf + 1]; i++ )
+        {
+            face_elem[i] = BuildFeaShellElement( i, all_face_vec, tri_surf_ind_vec, node_vec, new_uw_vec, new_uw_surf_ind_vec, highorder );
+        }
+    } );
+
+    GetMeshPtr()->m_FeaElementVec.reserve( GetMeshPtr()->m_FeaElementVec.size() + all_face_vec.size() );
+    for ( int i = 0; i < (int)all_face_vec.size(); i++ )
+    {
         if ( all_face_vec[i].m_isQuad )
         {
-            const vec3d& pnt3 = node_vec[all_face_vec[i].ind3];
-            avg_pnt = ( pnt0 + pnt1 + pnt2 + pnt3 ) / 4.0;
-        }
-        else
-        {
-            avg_pnt = ( pnt0 + pnt1 + pnt2 ) / 3.0;
-        }
-
-
-        // Determine initial guess for uw near SimpTri center (uw points defining SimpTri can be from different surfaces after adjustments) 
-        vec2d uw_guess;
-
-        if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind0] )
-        {
-            uw_guess = new_uw_vec[all_face_vec[i].ind0];
-        }
-        else if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind1] )
-        {
-            uw_guess = new_uw_vec[all_face_vec[i].ind1];
-        }
-        else if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind2] )
-        {
-            uw_guess = new_uw_vec[all_face_vec[i].ind2];
-        }
-        else if ( all_face_vec[i].m_isQuad && tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind3] )
-        {
-            uw_guess = new_uw_vec[all_face_vec[i].ind3];
-        }
-        else
-        {
-            uw_guess.set_x( m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->GetMidU() );
-            uw_guess.set_y( m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->GetMidW() );
-        }
-
-        FeaElement* elem = nullptr;
-        if( all_face_vec[i].m_isQuad )
-        {
-            elem = new FeaQuad;
-            ((FeaQuad*)elem)->Create( node_vec[all_face_vec[i].ind0], node_vec[all_face_vec[i].ind1], node_vec[all_face_vec[i].ind2], node_vec[all_face_vec[i].ind3], highorder );
             GetMeshPtr()->m_NumQuads++;
         }
         else
         {
-            elem = new FeaTri;
-            ((FeaTri*)elem)->Create( node_vec[all_face_vec[i].ind0], node_vec[all_face_vec[i].ind1], node_vec[all_face_vec[i].ind2], highorder );
             GetMeshPtr()->m_NumTris++;
         }
-        elem->SetFeaPartIndex( m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartIndex() );
-        elem->SetFeaPartSurfNum( m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum() );
-        elem->SetReason( all_face_vec[i].m_reason );
 
-        vec2d closest_uw = m_SurfVec[tri_surf_ind_vec[i]]->ClosestUW( avg_pnt, uw_guess[0], uw_guess[1] );
-
-        // Determine tangent u-direction for orientation vector at tri midpoint
-        vec3d orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1] );
-
-        // Check for subsurface:
-        if ( all_face_vec[i].m_Tags.size() == 2 )
-        {
-            // First index of m_Tags is the parent surface. Second index is subsurface index which begins 
-            //  from the last FeaPart surface index (FeaFixPoints are not tagged; they are not surfaces)
-            // Tag numbering offset is established in CfdMeshMgrSingleton::SetSimpSubSurfTags() which is called from
-            // CfdMeshMgrSingleton::SubTagTris().  The offset is based on the number of surfaces encountered, typically
-            // one per FeaPart.  However, FixPoints and Trim Parts don't have surfaces associated with them.
-            int ssindex = all_face_vec[i].m_Tags[1] - ( GetMeshPtr()->m_NumFeaParts - GetMeshPtr()->m_NumFeaFixPoints - GetMeshPtr()->m_NumFeaTrimParts ) - 1;
-
-            if ( ssindex <= m_SimpleSubSurfaceVec.size() )
-            {
-                elem->SetFeaSSIndex( ssindex );
-
-                int type = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationType();
-                vector < vec3d > ovec = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationVec();
-                int surf_num = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum();
-                const vec3d& defaultorientation = ovec[ surf_num ];
-                orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1], type, defaultorientation );
-            }
-            if ( false ) // else
-            {
-                printf( "Error:  Failed to match subsurface for element properties.\n" );
-            }
-        }
-        else if ( all_face_vec[i].m_Tags.size() > 2 )
-        {
-            // Give priority to first tagged subsurface in the event of overlap.  Potential to do something more sophisticated later.
-            int ssindex = all_face_vec[i].m_Tags[1] - ( GetMeshPtr()->m_NumFeaParts - GetMeshPtr()->m_NumFeaFixPoints - GetMeshPtr()->m_NumFeaTrimParts ) - 1;
-
-            if ( ssindex <= m_SimpleSubSurfaceVec.size() )
-            {
-                elem->SetFeaSSIndex( ssindex );
-
-                int type = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationType();
-                vector < vec3d > ovec = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationVec();
-                int surf_num = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum();
-                const vec3d& defaultorientation = ovec[ surf_num ];
-                orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1], type, defaultorientation );
-            }
-            if ( false ) // else
-            {
-                printf( "Error:  Failed to match subsurface for element properties.\n" );
-            }
-        }
-
-        // Project orientation vector into plane of element.  Will be trivial for u-direction orientation, but
-        // should allow NASTRAN and CalculiX equivalence for other cases.
-        vec3d norm = m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->CompNorm( closest_uw[0], closest_uw[1] );
-        orient_vec = proj_vec_to_plane( orient_vec, norm );
-
-        orient_vec.normalize();
-
-        elem->m_Orientation = orient_vec;
-
-        GetMeshPtr()->m_FeaElementVec.push_back( elem );
+        GetMeshPtr()->m_FeaElementVec.push_back( face_elem[i] );
         GetMeshPtr()->m_NumEls++;
     }
 
@@ -1667,6 +1832,124 @@ void FeaMeshMgrSingleton::BuildFeaMesh()
     }
 }
 
+// The shell element for face i of all_face_vec, which lies on surface tri_surf_ind_vec[i].
+FeaElement* FeaMeshMgrSingleton::BuildFeaShellElement( int i, vector < SimpFace > &all_face_vec, const vector < int > &tri_surf_ind_vec, vector < vec3d > &node_vec, const vector < vec2d > &new_uw_vec, const vector < int > &new_uw_surf_ind_vec, bool highorder )
+{
+    vec3d pnt0 = node_vec[all_face_vec[i].ind0];
+    vec3d pnt1 = node_vec[all_face_vec[i].ind1];
+    vec3d pnt2 = node_vec[all_face_vec[i].ind2];
+
+    vec3d avg_pnt;
+    if ( all_face_vec[i].m_isQuad )
+    {
+        const vec3d& pnt3 = node_vec[all_face_vec[i].ind3];
+        avg_pnt = ( pnt0 + pnt1 + pnt2 + pnt3 ) / 4.0;
+    }
+    else
+    {
+        avg_pnt = ( pnt0 + pnt1 + pnt2 ) / 3.0;
+    }
+
+    // Determine initial guess for uw near SimpTri center (uw points defining SimpTri can be from different surfaces after adjustments) 
+    vec2d uw_guess;
+
+    if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind0] )
+    {
+        uw_guess = new_uw_vec[all_face_vec[i].ind0];
+    }
+    else if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind1] )
+    {
+        uw_guess = new_uw_vec[all_face_vec[i].ind1];
+    }
+    else if ( tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind2] )
+    {
+        uw_guess = new_uw_vec[all_face_vec[i].ind2];
+    }
+    else if ( all_face_vec[i].m_isQuad && tri_surf_ind_vec[i] == new_uw_surf_ind_vec[all_face_vec[i].ind3] )
+    {
+        uw_guess = new_uw_vec[all_face_vec[i].ind3];
+    }
+    else
+    {
+        uw_guess.set_x( m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->GetMidU() );
+        uw_guess.set_y( m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->GetMidW() );
+    }
+
+    FeaElement* elem = nullptr;
+    if( all_face_vec[i].m_isQuad )
+    {
+        elem = new FeaQuad;
+        ((FeaQuad*)elem)->Create( node_vec[all_face_vec[i].ind0], node_vec[all_face_vec[i].ind1], node_vec[all_face_vec[i].ind2], node_vec[all_face_vec[i].ind3], highorder );
+    }
+    else
+    {
+        elem = new FeaTri;
+        ((FeaTri*)elem)->Create( node_vec[all_face_vec[i].ind0], node_vec[all_face_vec[i].ind1], node_vec[all_face_vec[i].ind2], highorder );
+    }
+    elem->SetFeaPartIndex( m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartIndex() );
+    elem->SetFeaPartSurfNum( m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum() );
+    elem->SetReason( all_face_vec[i].m_reason );
+
+    vec2d closest_uw = m_SurfVec[tri_surf_ind_vec[i]]->ClosestUW( avg_pnt, uw_guess[0], uw_guess[1] );
+
+    // Determine tangent u-direction for orientation vector at tri midpoint
+    vec3d orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1] );
+
+    // Check for subsurface:
+    if ( all_face_vec[i].m_Tags.size() == 2 )
+    {
+        // First index of m_Tags is the parent surface.  Second index is the tag of a subsurface, set in
+        // CfdMeshMgrSingleton::SetSimpSubSurfTags().
+        int ssindex = SimpSubSurfIndexFromTag( m_SimpleSubSurfaceVec, all_face_vec[i].m_Tags[1] );
+
+        if ( ssindex >= 0 )
+        {
+            elem->SetFeaSSIndex( ssindex );
+
+            int type = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationType();
+            vector < vec3d > ovec = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationVec();
+            int surf_num = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum();
+            const vec3d& defaultorientation = ovec[ surf_num ];
+            orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1], type, defaultorientation );
+        }
+        if ( false ) // else
+        {
+            printf( "Error:  Failed to match subsurface for element properties.\n" );
+        }
+    }
+    else if ( all_face_vec[i].m_Tags.size() > 2 )
+    {
+        // Give priority to first tagged subsurface in the event of overlap.  Potential to do something more sophisticated later.
+        int ssindex = SimpSubSurfIndexFromTag( m_SimpleSubSurfaceVec, all_face_vec[i].m_Tags[1] );
+
+        if ( ssindex >= 0 )
+        {
+            elem->SetFeaSSIndex( ssindex );
+
+            int type = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationType();
+            vector < vec3d > ovec = m_SimpleSubSurfaceVec[ssindex].GetFeaOrientationVec();
+            int surf_num = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaPartSurfNum();
+            const vec3d& defaultorientation = ovec[ surf_num ];
+            orient_vec = m_SurfVec[tri_surf_ind_vec[i]]->GetFeaElementOrientation( closest_uw[0], closest_uw[1], type, defaultorientation );
+        }
+        if ( false ) // else
+        {
+            printf( "Error:  Failed to match subsurface for element properties.\n" );
+        }
+    }
+
+    // Project orientation vector into plane of element.  Will be trivial for u-direction orientation, but
+    // should allow NASTRAN and CalculiX equivalence for other cases.
+    vec3d norm = m_SurfVec[tri_surf_ind_vec[i]]->GetSurfCore()->CompNorm( closest_uw[0], closest_uw[1] );
+    orient_vec = proj_vec_to_plane( orient_vec, norm );
+
+    orient_vec.normalize();
+
+    elem->m_Orientation = orient_vec;
+
+    return elem;
+}
+
 void FeaMeshMgrSingleton::SetFixPointSurfaceNodes()
 {
     if ( !GetMeshPtr() )
@@ -1688,7 +1971,8 @@ void FeaMeshMgrSingleton::SetFixPointSurfaceNodes()
                     {
                         string fix_point_name = GetMeshPtr()->m_FeaPartNameVec[ fxpt.m_FeaPartIndex ];
 
-                        if ( m_SurfVec[ fxpt.m_SurfInd[j][0] ]->GetMesh()->SetFixPoint( fxpt.m_Pnt[j], fxpt.m_UW ) )
+                        if ( m_SurfVec[ fxpt.m_SurfInd[j][0] ]->GetMesh()->SetFixPoint( fxpt.m_Pnt[j],
+                                 FixPointPatchUW( m_SurfVec[ fxpt.m_SurfInd[j][0] ], fxpt.m_UW ) ) )
                         {
                             // No message on success.
                         }
@@ -1735,18 +2019,21 @@ void FeaMeshMgrSingleton::SetFixPointBorderNodes()
                         {
                             vec2d closest_uwA, closest_uwB;
 
-                            if ( ( *c )->m_SurfA->ValidUW( fxpt.m_UW ) )
+                            vec2d puwA = FixPointPatchUW( ( *c )->m_SurfA, fxpt.m_UW );
+                            vec2d puwB = FixPointPatchUW( ( *c )->m_SurfB, fxpt.m_UW );
+
+                            if ( ( *c )->m_SurfA->ValidUW( puwA ) )
                             {
-                                closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
+                                closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], puwA[0], puwA[1] );
                             }
                             else
                             {
                                 closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j] );
                             }
 
-                            if ( ( *c )->m_SurfB->ValidUW( fxpt.m_UW ) )
+                            if ( ( *c )->m_SurfB->ValidUW( puwB ) )
                             {
-                                closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
+                                closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], puwB[0], puwB[1] );
                             }
                             else
                             {
@@ -1783,17 +2070,10 @@ void FeaMeshMgrSingleton::SetFixPointBorderNodes()
                                 addOutputText( message );
                                 split = true;
                             }
-                            else // Free memory
-                            {
-                                if ( p0 )
-                                {
-                                    delete p0;
-                                }
-                                if ( p1 )
-                                {
-                                    delete p1;
-                                }
-                            }
+
+                            // AddBorderSplit copies the u,w, so the Puws are freed either way.
+                            delete p0;
+                            delete p1;
                         }
 
                         if ( split )
@@ -1854,7 +2134,8 @@ void FeaMeshMgrSingleton::CheckFixPointIntersects()
                                     // Compare FeaFixPoint to closest point on other surface
                                     if ( dist( closest_pnt, fxpt.m_Pnt[j] ) <= tol )
                                     {
-                                        vec2d closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
+                                        vec2d puwA = FixPointPatchUW( ( *c )->m_SurfA, fxpt.m_UW );
+                                        vec2d closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], puwA[0], puwA[1] );
                                         vec2d closest_uwB = closest_uw;
 
                                         if ( ( *c )->m_SurfA->ValidUW( closest_uwA ) )
@@ -1890,7 +2171,8 @@ void FeaMeshMgrSingleton::CheckFixPointIntersects()
                                     if ( dist( closest_pnt, fxpt.m_Pnt[j] ) <= tol )
                                     {
                                         vec2d closest_uwA = closest_uw;
-                                        vec2d closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
+                                        vec2d puwB = FixPointPatchUW( ( *c )->m_SurfB, fxpt.m_UW );
+                                        vec2d closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], puwB[0], puwB[1] );
 
                                         if ( ( *c )->m_SurfA->ValidUW( closest_uwA ) )
                                         {
@@ -1912,14 +2194,22 @@ void FeaMeshMgrSingleton::CheckFixPointIntersects()
                                     }
                                 }
                             }
-                            else if ( ( *c )->m_SurfA == ( *c )->m_SurfB && ( *c )->m_SurfA->GetSurfID() == fxpt.m_SurfInd[j][0] ) // Indicates SubSurface Edge
+                            else if ( ( *c )->m_SurfA == ( *c )->m_SurfB && ( *c )->m_SurfA == m_SurfVec[fxpt.m_SurfInd[j][0]] ) // Indicates SubSurface Edge
                             {
                                 double closest_dist = FLT_MAX;
+                                double ss_tol = tol;
 
-                                for ( size_t m = 0; m < ( *c )->m_ISegDeque.size(); m++ )
+                                // Straight ISeg chords on curved constant-U/W subsurface lines can be far from
+                                // the true edge in 3D.  Use a looser tolerance on wing skins.
+                                if ( ( *c )->m_SurfA->GetCompID() >= 0 )
                                 {
-                                    vec3d ipnt0 = ( *c )->m_ISegDeque[m]->m_IPnt[0]->m_Pnt;
-                                    vec3d ipnt1 = ( *c )->m_ISegDeque[m]->m_IPnt[1]->m_Pnt;
+                                    ss_tol = 1e-1;
+                                }
+
+                                for ( size_t m = 0; m < ( *c )->m_ISegVec.size(); m++ )
+                                {
+                                    vec3d ipnt0 = ( *c )->m_ISegVec[m]->m_IPnt[0]->m_Pnt;
+                                    vec3d ipnt1 = ( *c )->m_ISegVec[m]->m_IPnt[1]->m_Pnt;
 
                                     // Find perpendicular distance from FeaFixPoint to ISeg
                                     double distance = ( cross(( fxpt.m_Pnt[j] - ipnt0 ), ( fxpt.m_Pnt[j] - ipnt1 ) ).mag() ) / ( ( ipnt1 - ipnt0 ).mag() );
@@ -1930,10 +2220,12 @@ void FeaMeshMgrSingleton::CheckFixPointIntersects()
                                     }
                                 }
 
-                                if ( closest_dist < tol )
+                                if ( closest_dist < ss_tol )
                                 {
-                                    vec2d closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
-                                    vec2d closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], fxpt.m_UW[0], fxpt.m_UW[1] );
+                                    vec2d puwA = FixPointPatchUW( ( *c )->m_SurfA, fxpt.m_UW );
+                                    vec2d puwB = FixPointPatchUW( ( *c )->m_SurfB, fxpt.m_UW );
+                                    vec2d closest_uwA = ( *c )->m_SurfA->ClosestUW( fxpt.m_Pnt[j], puwA[0], puwA[1] );
+                                    vec2d closest_uwB = ( *c )->m_SurfB->ClosestUW( fxpt.m_Pnt[j], puwB[0], puwB[1] );
 
                                     if ( ( *c )->m_SurfA->ValidUW( closest_uwA ) )
                                     {
@@ -1964,17 +2256,10 @@ void FeaMeshMgrSingleton::CheckFixPointIntersects()
                                 addOutputText( message );
                                 split = true;
                             }
-                            else // Free memory
-                            {
-                                if ( p0 )
-                                {
-                                    delete p0;
-                                }
-                                if ( p1 )
-                                {
-                                    delete p1;
-                                }
-                            }
+
+                            // AddBorderSplit copies the u,w, so the Puws are freed either way.
+                            delete p0;
+                            delete p1;
                         }
 
                         if ( split )
@@ -2014,8 +2299,8 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
 
             for ( size_t i = 0; i < all_split_pnt_vec.size(); i++ )
             {
-                if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, all_split_pnt_vec[i] ) <= FLT_EPSILON ) ||
-                    ( dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, all_split_pnt_vec[i] ) <= FLT_EPSILON ) )
+                if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, all_split_pnt_vec[i] ) <= FLT_EPSILON ) ||
+                    ( dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, all_split_pnt_vec[i] ) <= FLT_EPSILON ) )
                 {
                     split_pnt_vec.push_back( all_split_pnt_vec[i] );
                     split_uw_vec.push_back( all_split_uw_vec[i] );
@@ -2073,19 +2358,32 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
                 // Get all SubSurfaces for the specified geom
                 vector < SimpleSubSurface > ss_vec = GetSimpSubSurfs( surf_vec[i]->GetGeomID(), surf_vec[i]->GetMainSurfID(), surf_vec[i]->GetCompID() );
 
+                // Everything below this point -- the chain's split points, the surface
+                // limits, the clamping -- is in the patch's parameters.  The subsurface is
+                // in the Geom's, so it is clipped and converted per region up front and the
+                // rest of the comparison is left to work in one space.
+                vector < UWRegion > regvec = surf_vec[i]->GetUWRegionsOrWhole();
+
                 int ss = 0;
 
                 while ( ss < (int)ss_vec.size() && ( *c )->m_BorderFlag && ( *c )->m_SSIntersectIndex < 0 )
                 {
                     if ( ss_vec[ss].m_CreateBeamElements ) // Only consider SubSurface if cap intersections is flagged
                     {
-                        // Split SubSurfs
-                        ss_vec[ss].SplitSegsU( surf_vec[i]->GetSurfCore()->GetMinU() );
-                        ss_vec[ss].SplitSegsU( surf_vec[i]->GetSurfCore()->GetMaxU() );
-                        ss_vec[ss].SplitSegsW( surf_vec[i]->GetSurfCore()->GetMinW() );
-                        ss_vec[ss].SplitSegsW( surf_vec[i]->GetSurfCore()->GetMaxW() );
+                      for ( int ir = 0; ir < (int)regvec.size() && ( *c )->m_BorderFlag && ( *c )->m_SSIntersectIndex < 0; ir++ )
+                      {
+                        const UWRegion &reg = regvec[ir];
 
-                        vector < vector< SSLineSeg > >& segsvec = ss_vec[ss].GetSplitSegs();
+                        // Splitting modifies the subsurface, so each region starts from a copy.
+                        SimpleSubSurface ssurf = ss_vec[ss];
+
+                        // Split SubSurfs
+                        ssurf.SplitSegsU( reg.m_UMin );
+                        ssurf.SplitSegsU( reg.m_UMax );
+                        ssurf.SplitSegsW( reg.m_WMin );
+                        ssurf.SplitSegsW( reg.m_WMax );
+
+                        vector < vector< SSLineSeg > >& segsvec = ssurf.GetSplitSegs();
 
                         // Build Intersection Chains
                         int j = 0;
@@ -2099,6 +2397,11 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
                             {
                                 vec3d lp0 = segs[ls].GetP0();
                                 vec3d lp1 = segs[ls].GetP1();
+
+                                // Into the patch's parameters before anything is compared.
+                                lp0 = vec3d( reg.ToPatchU( lp0.x() ), reg.ToPatchW( lp0.y() ), 0.0 );
+                                lp1 = vec3d( reg.ToPatchU( lp1.x() ), reg.ToPatchW( lp1.y() ), 0.0 );
+
                                 vec2d uw_pnt0 = vec2d( lp0.x(), lp0.y() );
                                 vec2d uw_pnt1 = vec2d( lp1.x(), lp1.y() );
 
@@ -2173,12 +2476,12 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
                                     ( std::abs( uw_pnt0[1] - max_w ) < tol && std::abs( uw_pnt1[1] - max_w ) < tol ) ||
                                      ( std::abs( uw_pnt0[0] - min_u ) < tol && std::abs( uw_pnt1[0] - min_u ) < tol ) ||
                                      ( std::abs( uw_pnt0[1] - min_w ) < tol && std::abs( uw_pnt1[1] - min_w ) < tol ) )
-                                        && ss_vec[ss].GetPolyFlag() )
+                                        && ssurf.GetPolyFlag() )
                                 {
-                                    if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Puws[0]->m_UW, uw_pnt0 ) <= FLT_EPSILON
-                                         && dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Puws.back()->m_UW, uw_pnt1 ) <= FLT_EPSILON )
-                                         || ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Puws[0]->m_UW, uw_pnt1 ) <= FLT_EPSILON
-                                         && dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Puws.back()->m_UW, uw_pnt0 ) <= FLT_EPSILON ) )
+                                    if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Puws[0]->m_UW, uw_pnt0 ) <= FLT_EPSILON
+                                         && dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Puws.back()->m_UW, uw_pnt1 ) <= FLT_EPSILON )
+                                         || ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Puws[0]->m_UW, uw_pnt1 ) <= FLT_EPSILON
+                                         && dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Puws.back()->m_UW, uw_pnt0 ) <= FLT_EPSILON ) )
                                     {
                                         // The border curve is also a SubSurface intersection curve, and has not been split by other curves
                                         ( *c )->m_SSIntersectIndex = ss;
@@ -2271,10 +2574,10 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
 
                                                 if ( split_on_ss_edge )
                                                 {
-                                                    if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                    if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
                                                             && dist( ( *c )->m_TessVec.back()->m_Pnt, corner1 ) <= FLT_EPSILON
                                                             && dist( ( *c )->m_TessVec[0]->m_Pnt, corner0 ) > FLT_EPSILON )
-                                                            || ( dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                            || ( dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
                                                             && dist( ( *c )->m_TessVec[0]->m_Pnt, corner1 ) <= FLT_EPSILON
                                                             && dist( ( *c )->m_TessVec.back()->m_Pnt, corner0 ) > FLT_EPSILON ) )
                                                     {
@@ -2283,10 +2586,10 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
                                                         ( *c )->m_BorderFlag = false;
                                                         break;
                                                     }
-                                                    else if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                    else if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
                                                                 && dist( ( *c )->m_TessVec.back()->m_Pnt, corner0 ) <= FLT_EPSILON
                                                                 && dist( ( *c )->m_TessVec[0]->m_Pnt, corner1 ) > FLT_EPSILON )
-                                                            || ( dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                            || ( dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
                                                                 && dist( ( *c )->m_TessVec[0]->m_Pnt, corner0 ) <= FLT_EPSILON
                                                                 && dist( ( *c )->m_TessVec.back()->m_Pnt, corner1 ) > FLT_EPSILON ) )
                                                     {
@@ -2323,20 +2626,20 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
 
                                                     if ( split_on_ss_edge && n != k )
                                                     {
-                                                        if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
-                                                                && dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON )
-                                                                || ( dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
-                                                                && dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[n] ) <= 2 * FLT_EPSILON ) )
+                                                        if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                                && dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON )
+                                                                || ( dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON
+                                                                && dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[n] ) <= 2 * FLT_EPSILON ) )
                                                         {
                                                             // The border curve is also a SubSurface intersection curve and has been split
                                                             ( *c )->m_SSIntersectIndex = ss;
                                                             ( *c )->m_BorderFlag = false;
                                                             break;
                                                         }
-                                                        else if ( ( dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON
-                                                                    && dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON )
-                                                                || ( dist( ( *c )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON
-                                                                    && dist( ( *c )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON ) )
+                                                        else if ( ( dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON
+                                                                    && dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON )
+                                                                || ( dist( ( *c )->m_ISegVec.back()->m_IPnt[1]->m_Pnt, split_pnt_vec[n] ) <= FLT_EPSILON
+                                                                    && dist( ( *c )->m_ISegVec[0]->m_IPnt[0]->m_Pnt, split_pnt_vec[k] ) <= FLT_EPSILON ) )
                                                         {
                                                             // The border curve is also a SubSurface intersection curve and has been split
                                                             ( *c )->m_SSIntersectIndex = ss;
@@ -2355,6 +2658,7 @@ void FeaMeshMgrSingleton::CheckSubSurfBorderIntersect()
                             }
                             j++; // increase segvec index
                         }
+                      }
                     }
                     ss++; // increase subsurface index
                 }
@@ -2388,20 +2692,37 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
             {
                 vector < SimpleSubSurface > ss_vec = GetSimpSubSurfs( surfB->GetGeomID(), surfB->GetMainSurfID(), surfB->GetCompID() );
 
+                // The skin patch may be built from more than one piece of the Geom's
+                // surface, and the subsurface is drawn in the Geom's parameters, so each
+                // piece is clipped and converted on its own.
+                vector < UWRegion > regvec = surfB->GetUWRegionsOrWhole();
+
+                // The part surface lies inside its bounding box, so a skin point farther than
+                // this from the box cannot pass the distance test below.
+                BndBox part_box = surfA->GetBBox();
+                part_box.Expand( 2.0 * sqrt( FLT_EPSILON ) );
+
                 // Split SubSurfs
                 for ( int ss = 0; ss < (int)ss_vec.size(); ss++ )
                 {
-                    ss_vec[ss].SplitSegsU( surfB->GetSurfCore()->GetMinU() );
-                    ss_vec[ss].SplitSegsU( surfB->GetSurfCore()->GetMaxU() );
-                    ss_vec[ss].SplitSegsW( surfB->GetSurfCore()->GetMinW() );
-                    ss_vec[ss].SplitSegsW( surfB->GetSurfCore()->GetMaxW() );
+                  for ( int ir = 0; ir < (int)regvec.size(); ir++ )
+                  {
+                    const UWRegion &reg = regvec[ir];
 
-                    vector < vector< SSLineSeg > >& segsvec = ss_vec[ss].GetSplitSegs();
+                    // Splitting modifies the subsurface, so each region starts from a copy.
+                    SimpleSubSurface ssurf = ss_vec[ss];
+
+                    ssurf.SplitSegsU( reg.m_UMin );
+                    ssurf.SplitSegsU( reg.m_UMax );
+                    ssurf.SplitSegsW( reg.m_WMin );
+                    ssurf.SplitSegsW( reg.m_WMax );
+
+                    vector < vector< SSLineSeg > >& segsvec = ssurf.GetSplitSegs();
 
                     for ( int k = 0; k < segsvec.size(); k++ )
                     {
                         vector< SSLineSeg >& segs = segsvec[k];
-                        bool is_poly = ss_vec[ss].GetPolyFlag();
+                        bool is_poly = ssurf.GetPolyFlag();
 
                         // Build Intersection Chains
                         for ( int ls = 0; ls < (int)segs.size(); ls++ )
@@ -2416,10 +2737,10 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
                             double max_u, max_w, tol;
                             double min_u, min_w;
                             tol = 1e-6;
-                            min_u = surfB->GetSurfCore()->GetMinU();
-                            min_w = surfB->GetSurfCore()->GetMinW();
-                            max_u = surfB->GetSurfCore()->GetMaxU();
-                            max_w = surfB->GetSurfCore()->GetMaxW();
+                            min_u = reg.m_UMin;
+                            min_w = reg.m_WMin;
+                            max_u = reg.m_UMax;
+                            max_w = reg.m_WMax;
 
                             if ( uw_pnt0[0] < min_u - FLT_EPSILON || uw_pnt0[1] < min_w - FLT_EPSILON || uw_pnt1[0] < min_u - FLT_EPSILON || uw_pnt1[1] < min_w - FLT_EPSILON )
                             {
@@ -2438,9 +2759,19 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
                                 continue; // Skip if both end points are on the same edge of the surface
                             }
 
+                            // Everything above was in the Geom's parameters.  From here on
+                            // the skin patch is asked about its own.
+                            uw_pnt0 = vec2d( reg.ToPatchU( uw_pnt0[0] ), reg.ToPatchW( uw_pnt0[1] ) );
+                            uw_pnt1 = vec2d( reg.ToPatchU( uw_pnt1[0] ), reg.ToPatchW( uw_pnt1[1] ) );
+
                             // Project SubSurface edge point on FeaPart surface
                             vec3d skin_pnt0 = surfB->CompPnt( uw_pnt0[0], uw_pnt0[1] );
                             vec3d skin_pnt1 = surfB->CompPnt( uw_pnt1[0], uw_pnt1[1] );
+
+                            if ( !part_box.CheckPnt( skin_pnt0 ) || !part_box.CheckPnt( skin_pnt1 ) )
+                            {
+                                continue;
+                            }
 
                             double part_U0, part_W0, part_U1, part_W1;
                             surfA->GetSurfCore()->FindNearest( part_U0, part_W0, skin_pnt0 );
@@ -2456,14 +2787,14 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
                                 {
                                     if ( ( *c1 )->m_SurfA == ( *c1 )->m_SurfB ) // Indicates SubSurface ISegChain
                                     {
-                                        if ( ( dist_squared( part_pnt0, ( *c1 )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt ) <= FLT_EPSILON && dist_squared( part_pnt1, ( *c1 )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt ) <= FLT_EPSILON ) ||
-                                            ( dist_squared( part_pnt0, ( *c1 )->m_ISegDeque.back()->m_IPnt[1]->m_Pnt ) <= FLT_EPSILON && dist_squared( part_pnt1, ( *c1 )->m_ISegDeque[0]->m_IPnt[0]->m_Pnt ) <= FLT_EPSILON ) )
+                                        if ( ( dist_squared( part_pnt0, ( *c1 )->m_ISegVec[0]->m_IPnt[0]->m_Pnt ) <= FLT_EPSILON && dist_squared( part_pnt1, ( *c1 )->m_ISegVec.back()->m_IPnt[1]->m_Pnt ) <= FLT_EPSILON ) ||
+                                            ( dist_squared( part_pnt0, ( *c1 )->m_ISegVec.back()->m_IPnt[1]->m_Pnt ) <= FLT_EPSILON && dist_squared( part_pnt1, ( *c1 )->m_ISegVec[0]->m_IPnt[0]->m_Pnt ) <= FLT_EPSILON ) )
                                         {
                                             // Check if this ISegChain has already been added to remove_chain_list
                                             if ( std::find( remove_chain_list.begin(), remove_chain_list.end(), ( *c1 ) ) == remove_chain_list.end() )
                                             {
                                                 string part = GetMeshPtr()->m_FeaPartNameVec[surfA->GetFeaPartIndex()];
-                                                string message = "Merged Intersection Curve: " + part + " and " + ss_vec[ss].GetName() + "\n";
+                                                string message = "Merged Intersection Curve: " + part + " and " + ssurf.GetName() + "\n";
                                                 addOutputText( message );
 
                                                 remove_chain_list.push_back( *c1 );
@@ -2503,29 +2834,11 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
                                                             success1 = ( *c2 )->AddBorderSplit( skin_p1 );
                                                         }
 
-                                                        // Free memory
-                                                        if ( !success0 )
-                                                        {
-                                                            if ( part_p0 )
-                                                            {
-                                                                delete part_p0;
-                                                            }
-                                                            if ( skin_p0 )
-                                                            {
-                                                                delete skin_p0;
-                                                            }
-                                                        }
-                                                        if ( !success1 )
-                                                        {
-                                                            if ( part_p1 )
-                                                            {
-                                                                delete part_p1;
-                                                            }
-                                                            if ( skin_p1 )
-                                                            {
-                                                                delete skin_p1;
-                                                            }
-                                                        }
+                                                        // AddBorderSplit copies the u,w, so the Puws are freed either way.
+                                                        delete part_p0;
+                                                        delete skin_p0;
+                                                        delete part_p1;
+                                                        delete skin_p1;
                                                     }
                                                 }
                                             }
@@ -2535,6 +2848,7 @@ void FeaMeshMgrSingleton::MergeFeaPartSSEdgeOverlap()
                             }
                         }
                     }
+                  }
                 }
             }
         }
@@ -2588,6 +2902,7 @@ void FeaMeshMgrSingleton::RemoveSubSurfFeaTris()
 
         if ( delj )
         {
+            GetMeshPtr()->m_FeaElementVec[ j ]->DeleteAllNodes();
             delete GetMeshPtr()->m_FeaElementVec[ j ];
         }
         else
@@ -2597,6 +2912,39 @@ void FeaMeshMgrSingleton::RemoveSubSurfFeaTris()
     }
 
     GetMeshPtr()->m_FeaElementVec = newFeaElementVec;
+}
+
+// The point cloud base index of each of element j's nodes, appended to node_base.  An element
+// loaded into the cloud has its nodes at elem_node_start[j] on, so each node's own base is the
+// one a lookup of its point finds: the nearest point is the node itself or one at the same
+// place, which is always in the same group.  An element added after the cloud was built, and
+// a node at a point that is not finite, is looked up.
+void FeaMeshMgrSingleton::ElementNodeBases( int j, int nelem_loaded, const vector < int > &elem_node_start, PntNodeCloud &pnCloud, vector < int > &node_base )
+{
+    if ( j < nelem_loaded )
+    {
+        for ( int n = elem_node_start[j]; n < elem_node_start[j + 1]; n++ )
+        {
+            const vec3d &p = GetMeshPtr()->m_FeaNodeVec[n]->m_Pnt;
+            if ( !std::isfinite( p.x() ) || !std::isfinite( p.y() ) || !std::isfinite( p.z() ) )
+            {
+                node_base.push_back( pnCloud.LookupPntBase( p ) );
+            }
+            else
+            {
+                node_base.push_back( pnCloud.GetNodeBaseIndex( n ) );
+            }
+        }
+    }
+    else
+    {
+        vector< FeaNode* > temp_nVec;
+        GetMeshPtr()->m_FeaElementVec[j]->LoadNodes( temp_nVec );
+        for ( size_t n = 0; n < temp_nVec.size(); n++ )
+        {
+            node_base.push_back( pnCloud.LookupPntBase( temp_nVec[n]->m_Pnt ) );
+        }
+    }
 }
 
 void FeaMeshMgrSingleton::TagFeaNodes()
@@ -2618,10 +2966,15 @@ void FeaMeshMgrSingleton::TagFeaNodes()
         GetMeshPtr()->m_FeaNodeVec.push_back( GetMeshPtr()->m_FeaOffBodyFixPointNodeVec[j] );
     }
 
-    for ( int i = 0; i < (int)GetMeshPtr()->m_FeaElementVec.size(); i++ )
+    // Where each element's nodes start in m_FeaNodeVec, which is also their place in the point cloud.
+    int nelem_loaded = (int)GetMeshPtr()->m_FeaElementVec.size();
+    vector < int > elem_node_start( nelem_loaded + 1 );
+    for ( int i = 0; i < nelem_loaded; i++ )
     {
+        elem_node_start[i] = (int)GetMeshPtr()->m_FeaNodeVec.size();
         GetMeshPtr()->m_FeaElementVec[i]->LoadNodes( GetMeshPtr()->m_FeaNodeVec );
     }
+    elem_node_start[ nelem_loaded ] = (int)GetMeshPtr()->m_FeaNodeVec.size();
 
     vector< vec3d > allPntVec;
     allPntVec.reserve( GetMeshPtr()->m_FeaNodeVec.size() );
@@ -2636,7 +2989,7 @@ void FeaMeshMgrSingleton::TagFeaNodes()
 
     double tol = PT_MERGE_TOL;
     //==== Use NanoFlann to Find Close Points and Group ====//
-    IndexPntNodes( pnCloud, tol );
+    IndexPntNodes( pnCloud, tol, true );
 
     GetMeshPtr()->m_FeaNodeVecUsed.resize( GetMeshPtr()->m_FeaNodeVec.size() );
     for ( int i = 0; i < (int)GetMeshPtr()->m_FeaNodeVec.size(); i++ )
@@ -2698,8 +3051,15 @@ void FeaMeshMgrSingleton::TagFeaNodes()
             // Create mass element if mass flag is true
             if ( fxpt.m_PtMassFlag )
             {
+                // The mass sits on the fixed point's gridpoint, which is written at m_Pnt.
+                vec3d mass_pnt = fxpt.m_Pnt[ k ];
+                if ( ind >= 0 )
+                {
+                    mass_pnt = GetMeshPtr()->m_FeaNodeVec[ ind ]->m_Pnt;
+                }
+
                 FeaPointMass *mass = new FeaPointMass;
-                mass->Create( GetMeshPtr()->m_FeaNodeVec[ ind ]->m_Pnt, fxpt.m_PtMass );
+                mass->Create( mass_pnt, fxpt.m_PtMass );
                 mass->SetFeaPartIndex( fxpt.m_FeaPartIndex );
 
                 mass->m_Corners[ 0 ]->m_Index = ifixpt + 1;
@@ -2712,22 +3072,26 @@ void FeaMeshMgrSingleton::TagFeaNodes()
         }
     }
 
+    vector < vector < int > > part_elems, ss_elems;
+    GetMeshPtr()->IndexElements( part_elems, ss_elems );
+
     // Tag FeaPart Nodes with FeaPart Index
     for ( unsigned int i = 0; i < GetMeshPtr()->m_NumFeaParts; i++ )
     {
-        vector< FeaNode* > temp_nVec;
+        vector < int > node_base;
 
-        for ( int j = 0; j < GetMeshPtr()->m_FeaElementVec.size(); j++ )
+        for ( size_t k = 0; k < part_elems[i].size(); k++ )
         {
+            int j = part_elems[i][k];
             if ( GetMeshPtr()->m_FeaElementVec[j]->GetFeaPartIndex() == i && GetMeshPtr()->m_FeaElementVec[j]->GetFeaSSIndex() < 0 )
             {
-                GetMeshPtr()->m_FeaElementVec[j]->LoadNodes( temp_nVec );
+                ElementNodeBases( j, nelem_loaded, elem_node_start, pnCloud, node_base );
             }
         }
 
-        for ( int j = 0; j < (int)temp_nVec.size(); j++ )
+        for ( int j = 0; j < (int)node_base.size(); j++ )
         {
-            int ind = pnCloud.LookupPntBase( temp_nVec[j]->m_Pnt );
+            int ind = node_base[j];
 
             if ( ind >= 0 )
             {
@@ -2743,19 +3107,20 @@ void FeaMeshMgrSingleton::TagFeaNodes()
     // Tag FeaSubSurface Nodes with FeaSubSurface Index, beginning at the last FeaPart index (GetMeshPtr()->m_NumFeaParts)
     for ( unsigned int i = 0; i < GetMeshPtr()->m_NumFeaSubSurfs; i++ )
     {
-        vector< FeaNode* > temp_nVec;
+        vector < int > node_base;
 
-        for ( int j = 0; j < GetMeshPtr()->m_FeaElementVec.size(); j++ )
+        for ( size_t k = 0; k < ss_elems[i].size(); k++ )
         {
+            int j = ss_elems[i][k];
             if ( GetMeshPtr()->m_FeaElementVec[j]->GetFeaSSIndex() == i )
             {
-                GetMeshPtr()->m_FeaElementVec[j]->LoadNodes( temp_nVec );
+                ElementNodeBases( j, nelem_loaded, elem_node_start, pnCloud, node_base );
             }
         }
 
-        for ( int j = 0; j < (int)temp_nVec.size(); j++ )
+        for ( int j = 0; j < (int)node_base.size(); j++ )
         {
-            int ind = pnCloud.LookupPntBase( temp_nVec[j]->m_Pnt );
+            int ind = node_base[j];
 
             if ( ind >= 0 )
             {
@@ -2804,8 +3169,11 @@ void FeaMeshMgrSingleton::TagFeaNodes()
                 }
                 results_vec = keep_vec;
 
-                // Trim to six nearest points
-                results_vec.resize( 6 );
+                // Trim to the nspider nearest points
+                if ( (int)results_vec.size() > nspider )
+                {
+                    results_vec.resize( nspider );
+                }
 
                 // Store spider points.
                 GetMeshPtr()->m_FixPntVec[ j ].m_SpiderIndex[ k ] = results_vec;
@@ -2967,6 +3335,13 @@ void FeaMeshMgrSingleton::UpdateAssemblyDisplaySettings( const string &assembly_
     }
 }
 
+static void RegisterFeaMeshAnalysis()
+{
+    FeaMeshMgr.RegisterAnalysis();
+}
+
+static AnalysisRegistrar g_FeaMeshRegistrar( RegisterFeaMeshAnalysis );
+
 void FeaMeshMgrSingleton::RegisterAnalysis()
 {
     if (!AnalysisMgr.FindAnalysis( "FeaMeshAnalysis" ))
@@ -2976,6 +3351,16 @@ void FeaMeshMgrSingleton::RegisterAnalysis()
         if ( sia && !AnalysisMgr.RegisterAnalysis( sia ) )
         {
             delete sia;
+        }
+    }
+
+    if ( !AnalysisMgr.FindAnalysis( "FeaMeshExport" ) )
+    {
+        FeaMeshExportAnalysis* fea_export = new FeaMeshExportAnalysis();
+
+        if ( fea_export && !AnalysisMgr.RegisterAnalysis( fea_export ) )
+        {
+            delete fea_export;
         }
     }
 }
@@ -3042,6 +3427,15 @@ void FeaMeshMgrSingleton::ExportAssemblyMesh( const string &assembly_id )
     // Transfer common property and material data to FeaMeshMgr.
     TransferPropMatData();
 
+    for ( int i = 0; i < idvec.size(); i++ )
+    {
+        FeaMesh* mesh = GetMeshPtr( idvec[i] );
+        if ( mesh && !IndexAndCheckPropMat( mesh ) )
+        {
+            return;
+        }
+    }
+
     // Compute and store offsets.
     int noffset = 0;
     int eoffset = 0;
@@ -3094,24 +3488,27 @@ void FeaMeshMgrSingleton::ExportAssemblyMesh( const string &assembly_id )
     }
     connoffset = noffset;
 
+    // Each file's bar counts about the structures' nodes and elements, or their elements for STL.
+    int nitem = ( int )( feacount.m_NumNodes + feacount.m_NumEls );
+
     if ( m_AssemblySettings.GetExportFileFlag( vsp::FEA_CALCULIX_FILE_NAME ) )
     {
-        WriteAssemblyCalculix( assembly_id, feacount );
+        WriteFileStage( "Write Calculix", nitem, [&]() { WriteAssemblyCalculix( assembly_id, feacount ); } );
     }
 
     if ( m_AssemblySettings.GetExportFileFlag( vsp::FEA_NASTRAN_FILE_NAME ) )
     {
-        WriteAssemblyNASTRAN( assembly_id, feacount, connoffset );
+        WriteFileStage( "Write NASTRAN", nitem, [&]() { WriteAssemblyNASTRAN( assembly_id, feacount, connoffset ); } );
     }
 
     if ( m_AssemblySettings.GetExportFileFlag( vsp::FEA_STL_FILE_NAME ) )
     {
-        WriteAssemblySTL( assembly_id );
+        WriteFileStage( "Write STL", ( int )feacount.m_NumEls, [&]() { WriteAssemblySTL( assembly_id ); } );
     }
 
     if ( m_AssemblySettings.GetExportFileFlag( vsp::FEA_GMSH_FILE_NAME ) )
     {
-        WriteAssemblyGmsh( assembly_id );
+        WriteFileStage( "Write GMSH", nitem, [&]() { WriteAssemblyGmsh( assembly_id ); } );
     }
 
     if ( m_AssemblySettings.GetExportFileFlag( vsp::FEA_MASS_FILE_NAME ) )
@@ -3152,13 +3549,13 @@ void FeaMeshMgrSingleton::WriteAssemblyCalculix( FILE* fp, const string &assembl
     {
         fprintf( fp, "** Calculix assembly data file generated from %s\n", VSPVERSION4 );
         fprintf( fp, "\n" );
-        fprintf( fp, "** Num_Structures:  %lu\n", idvec.size() );
+        fprintf( fp, "** Num_Structures:  %d\n", (int)idvec.size() );
         fprintf( fp, "** Num_Nodes:       %llu\n", feacount.m_NumNodes );
         fprintf( fp, "** Num_Els:         %llu\n", feacount.m_NumEls );
         fprintf( fp, "** Num_Tris:        %llu\n", feacount.m_NumTris );
         fprintf( fp, "** Num_Quads:       %llu\n", feacount.m_NumQuads );
         fprintf( fp, "** Num_Beams:       %llu\n", feacount.m_NumBeams );
-        fprintf( fp, "** Num_Connections: %lu\n", fea_assembly->m_ConnectionVec.size() );
+        fprintf( fp, "** Num_Connections: %d\n", (int)fea_assembly->m_ConnectionVec.size() );
         fprintf( fp, "\n" );
 
         for ( int i = 0; i < idvec.size(); i++ )
@@ -3547,13 +3944,13 @@ void FeaMeshMgrSingleton::WriteAssemblyNASTRAN( FILE *dat_fp, FILE *bdf_header_f
     {
         fprintf( dat_fp, "$ NASTRAN assembly data file generated from %s\n", VSPVERSION4 );
         fprintf( dat_fp, "\n" );
-        fprintf( dat_fp, "$ Num_Structures:     %lu\n", idvec.size() );
+        fprintf( dat_fp, "$ Num_Structures:     %d\n", (int)idvec.size() );
         fprintf( dat_fp, "$ Num_Nodes:          %llu\n", feacount.m_NumNodes );
         fprintf( dat_fp, "$ Num_Els:            %llu\n", feacount.m_NumEls );
         fprintf( dat_fp, "$ Num_Tris:           %llu\n", feacount.m_NumTris );
         fprintf( dat_fp, "$ Num_Quads:          %llu\n", feacount.m_NumQuads );
         fprintf( dat_fp, "$ Num_Beams:          %llu\n", feacount.m_NumBeams );
-        fprintf( dat_fp, "$ Num_Connections:    %lu\n", fea_assembly->m_ConnectionVec.size() );
+        fprintf( dat_fp, "$ Num_Connections:    %d\n", (int)fea_assembly->m_ConnectionVec.size() );
         fprintf( dat_fp, "$ Connection_Offset:  %llu\n", connoffset );
         fprintf( dat_fp, "\n" );
 

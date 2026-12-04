@@ -73,11 +73,19 @@
 
 ##### Bundled with OpenVSP, but system libraries may substitute.
 
-   - [AngelScript](http://www.angelcode.com/angelscript) - Embedded scripting
-   language for C++.  Used for user-defined components.
+   Each link below names the library's upstream project, its authoritative
+   source.  Where OpenVSP needs changes the upstream project does not have,
+   it uses a version with those changes on top, kept at
+   [Rob McDonald's GitHub](https://github.com/ramcdona); those locations are
+   given with each library.
 
-   - [Clipper2](http://www.angusj.com/clipper2/Docs/Overview.htm) - An open
-   source library for clipping and offsetting 2D lines and polygons.
+   - [AngelScript](http://www.angelcode.com/angelscript) - Embedded scripting
+   language for C++.  Used for user-defined components.  OpenVSP uses a version
+   with build changes kept at https://github.com/ramcdona/angelscript.
+
+   - [Clipper2](https://github.com/PolyClipping/Clipper2) - An open
+   source library for clipping and offsetting 2D lines and polygons.  OpenVSP
+   uses a version with changes kept at https://github.com/ramcdona/Clipper2.
 
    - [CMinpack](http://devernay.free.fr/hacks/cminpack/) - C/C++ port of
    standard Fortran Levenberg-Marquardt implementation.
@@ -85,24 +93,32 @@
    - [Code-Eli](http://github.com/ddmarshall/Code-Eli) - Curve & surface library.
    Code-Eli was developed by David Marshall to meet OpenVSP's needs.
    It is a header-only library that must be available to build.  It is
-   not likely to be packaged on any system.
+   not likely to be packaged on any system.  OpenVSP uses a version with
+   changes kept at https://github.com/ramcdona/Code-Eli.
 
    - [CppTest](http://cpptest.sourceforge.net) - C++ Unit testing framework.
 
    - [delabella](https://github.com/msokalski/delabella) - A c++ Delaunay
-   triangulation library.
+   triangulation library.  OpenVSP uses a version with CMake changes kept at
+   https://github.com/ramcdona/delabella.
 
    - [Eigen3](http://eigen.tuxfamily.org) - Template library for linear algebra.
    This header-only library is required by Code-Eli.  Eigen3 is likely
    to be available as a standard package on Linux.
 
    - [exprparse](http://github.com/amgary/exprparse) - A simple c++ library to
-   compute values from simple math expressions stored as strings.
+   compute values from simple math expressions stored as strings.  OpenVSP
+   uses a version with changes kept at https://github.com/ramcdona/exprparse.
 
    - [FLTK](http://www.fltk.org) - Cross-platform windowing library.  FLTK should
    be available as a standard package on most Linux systems and can
    be installed from source on Windows and Mac OS X according to the
    FLTK instructions.  GRAPHICS_ONLY
+
+   - [gl2ps](https://www.geuz.org/gl2ps) - OpenGL to PostScript printing library,
+   used to write the 3D window as a vector drawing (SVG, EPS, PS or PDF).  OpenVSP
+   uses a version with additions by [Rob McDonald](https://github.com/ramcdona/gl2ps).
+   GRAPHICS_ONLY
 
    - [GLEW](http://glew.sourceforge.net) - OpenGL Extension Wrangler Library.  This
    library is used to access any modern OpenGL features.  GRAPHICS_ONLY
@@ -121,10 +137,8 @@
    build this library following the Libxml2 instructions.
 
    - [OpenABF](https://gitlab.com/educelab/OpenABF) - A c++ Angle based
-   flattening mesh parameterization library.
-
-   - [Pinocchio](https://github.com/elrond79/Pinocchio) - The pinocchio
-   auto-rigging / weighting tool.
+   flattening mesh parameterization library.  OpenVSP uses a version with
+   fixes kept at https://github.com/ramcdona/OpenABF.
 
    - [STEPcode](http://stepcode.github.io/) - Library for working with STEP 
    standard files.  Based on an old library developed by NIST.  This is a
@@ -140,12 +154,23 @@
    - [cartesian](https://sourceforge.net/p/rfltk/code/HEAD/tree/cartesian/) -
    Simple 2D plotting library for FLTK.  GRAPHICS_ONLY
 
-   - [glFont2 by Brad Fish (was: students.cs.byu.edu/~bfish/glfont2.php)](http://web.archive.org/web/*/https://students.cs.byu.edu/~bfish/glfont2.php) -
-   2D OpenGL font tool.  glFont2 has been included in this source
-   distribution.  GRAPHICS_ONLY
+   - [DejaVu fonts](https://dejavu-fonts.github.io) - DejaVu Sans, its oblique, bold
+   and bold oblique, version 2.37, embedded in the source to draw text and math.
+   GRAPHICS_ONLY
 
    - [nanoflann](http://code.google.com/p/nanoflann) - Fast nearest neighbors
    library.
+
+   - [OpenAxis SDK](https://openaxis.rotatrix.com) - Client library for the
+   Rotatrix trackball's host, used to move the 3D view with the trackball.
+   Optional; VSP_ENABLE_OPENAXIS=OFF leaves it and the libraries below out.
+   GRAPHICS_ONLY
+     - [IXWebSocket](https://github.com/machinezone/IXWebSocket) - WebSocket
+     library, included in the SDK's source.
+     - [nlohmann_json](https://github.com/nlohmann/json) - JSON library, used
+     in the SDK's interface.
+     - [LibreSSL](https://www.libressl.org) - Its libcrypto checks the host's
+     signature on macOS and Linux.  Windows uses the system's bcrypt instead.
 
    - [pcg-cpp](https://github.com/imneme/pcg-cpp) - Random number generator
 
@@ -154,7 +179,7 @@
    Converted to C using F2C.
 
    - [stb](https://github.com/nothings/stb) - Single-file libraries for
-   C/C++ for reading and writing image files.  GRAPHICS_ONLY
+   C/C++ for reading and writing image files, and reading TrueType fonts.  GRAPHICS_ONLY
    
    - [Robust Geometric Predicates by Jonathan Shewchuk](https://github.com/libigl/libigl-predicates)
    Routines that provide orient2d, orient3d, incircle, and insphere tests.
@@ -287,12 +312,12 @@
       - `EIGEN_INSTALL_DIR`
       - `EXPRPARSE_INSTALL_DIR`
       - `FLTK_INSTALL_DIR`
+      - `GL2PS_INSTALL_DIR`
       - `GLEW_INSTALL_DIR`
       - `GLM_INSTALL_DIR`
       - `LIBIGES_INSTALL_DIR`
       - `LIBXML2_INSTALL_DIR`
       - `OPENABF_INSTALL_DIR`
-      - `PINOCCHIO_INSTALL_DIR`
       - `STEPCODE_INSTALL_DIR`
       - `TRIANGLE_INSTALL_DIR`
 
@@ -313,12 +338,12 @@
       - `VSP_USE_SYSTEM_EIGEN`
       - `VSP_USE_SYSTEM_EXPRPARSE`
       - `VSP_USE_SYSTEM_FLTK`
+      - `VSP_USE_SYSTEM_GL2PS`
       - `VSP_USE_SYSTEM_GLEW`
       - `VSP_USE_SYSTEM_GLM`
       - `VSP_USE_SYSTEM_LIBIGES`
       - `VSP_USE_SYSTEM_LIBXML2`
       - `VSP_USE_SYSTEM_OPENABF`
-      - `VSP_USE_SYSTEM_PINOCCHIO`
       - `VSP_USE_SYSTEM_STEPCODE`
       - `VSP_USE_SYSTEM_TRIANGLE`
 

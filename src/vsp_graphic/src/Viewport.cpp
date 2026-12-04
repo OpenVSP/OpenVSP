@@ -1,4 +1,8 @@
 #include "OpenGLHeaders.h"
+#include "gl2ps.h"
+
+#include <algorithm>
+#include <cmath>
 
 #define GLM_FORCE_RADIANS
 #include "glm/ext.hpp"
@@ -21,6 +25,22 @@
 
 namespace VSPGraphic
 {
+// The outline of a selection or zoom box, dashed in dark grey.
+static void DrawBox( float x0, float y0, float x1, float y1, float width )
+{
+    glLineWidth( width );
+    glEnable( GL_LINE_STIPPLE );
+    glLineStipple( 2, 0x5555 );
+    glColor4f( 0.2f, 0.2f, 0.2f, 1.0f );
+    glBegin( GL_LINE_LOOP );
+    glVertex2f( x0, y0 );
+    glVertex2f( x1, y0 );
+    glVertex2f( x1, y1 );
+    glVertex2f( x0, y1 );
+    glEnd();
+    glDisable( GL_LINE_STIPPLE );
+}
+
 Viewport::Viewport( int x, int y, int width, int height )
 {
     _x = x;
@@ -40,9 +60,21 @@ Viewport::Viewport( int x, int y, int width, int height )
     _watermark = nullptr;
 
     _showBorders = _showArrows = true;
+    _showColorScale = false;
     _showGrid = false;
 
     _showWatermark = false;
+
+    _showOverlayBox = false;
+    for ( int i = 0; i < 4; i++ )
+    {
+        _overlayBox[i] = 0;
+    }
+    _overlayCircleX = 0.0f;
+    _overlayCircleY = 0.0f;
+    _showOverlayMarker = false;
+    _overlayMarkerX = 0.0f;
+    _overlayMarkerY = 0.0f;
 }
 Viewport::~Viewport()
 {
@@ -145,6 +177,120 @@ void Viewport::drawBorder( bool selected )
     glMatrixMode( GL_MODELVIEW );
 }
 
+void Viewport::setColorScale( bool showFlag, const std::string &title,
+                              const std::string &lolabel, const std::string &midlabel, const std::string &hilabel,
+                              const std::vector < glm::vec3 > &stops )
+{
+    _showColorScale = showFlag;
+    _colorScaleTitle = title;
+    _colorScaleLoLabel = lolabel;
+    _colorScaleMidLabel = midlabel;
+    _colorScaleHiLabel = hilabel;
+    _colorScaleStops = stops;
+}
+
+void Viewport::drawColorScale()
+{
+    if( !_showColorScale || _colorScaleStops.size() < 2 )
+    {
+        return;
+    }
+
+    // Identity projection and modelview put the drawing in normalized device coordinates, so
+    // it sits at a fixed place on the screen instead of somewhere in the model.  The window
+    // is not square, so the bar's width is scaled by the aspect ratio to keep it a bar.
+    float aspect = 1.0f;
+
+    if( _vHeight > 0 )
+    {
+        aspect = ( float )_vWidth / ( float )_vHeight;
+    }
+
+    float barw = 0.035f;
+
+    if( aspect > 0.0f )
+    {
+        barw = 0.035f / aspect;
+    }
+
+    float x0 = 0.86f;
+    float x1 = x0 + barw;
+    float y0 = -0.55f;
+    float y1 = 0.55f;
+
+    glMatrixMode( GL_PROJECTION );
+    glPushMatrix();
+    glLoadIdentity();
+
+    glMatrixMode( GL_MODELVIEW );
+    glPushMatrix();
+    glLoadIdentity();
+
+    glDisable( GL_LIGHTING );
+    glDisable( GL_DEPTH_TEST );
+
+    // The ramp, as a strip of quads between neighbouring stops.
+    int nstop = ( int )_colorScaleStops.size();
+
+    glBegin( GL_QUAD_STRIP );
+    for( int i = 0; i < nstop; i++ )
+    {
+        float f = ( float )i / ( float )( nstop - 1 );
+        float y = y0 + f * ( y1 - y0 );
+
+        glColor3f( _colorScaleStops[i].r, _colorScaleStops[i].g, _colorScaleStops[i].b );
+        glVertex2f( x0, y );
+        glVertex2f( x1, y );
+    }
+    glEnd();
+
+    // Outline, so the ends of the ramp are visible against any background.
+    glColor3f( 0.0f, 0.0f, 0.0f );
+    glLineWidth( 1.0f );
+    gl2psLineWidth( 1.0f );
+    glBegin( GL_LINE_LOOP );
+    glVertex2f( x0, y0 );
+    glVertex2f( x1, y0 );
+    glVertex2f( x1, y1 );
+    glVertex2f( x0, y1 );
+    glEnd();
+
+    // Labels.  drawText draws at the origin of the current modelview, so each one is placed
+    // by translating to where it belongs.
+    glActiveTexture( GL_TEXTURE0 );
+    glColor3ub( 0, 0, 0 );
+
+    float tx = x1 + 0.012f;
+
+    glPushMatrix();
+    glTranslatef( tx, y1 - 0.02f, 0.0f );
+    _textMgr->drawText( 2.0f, _colorScaleHiLabel, 0.f, 0.f, 0.f, 0.f );
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef( tx, 0.5f * ( y0 + y1 ) - 0.02f, 0.0f );
+    _textMgr->drawText( 2.0f, _colorScaleMidLabel, 0.f, 0.f, 0.f, 0.f );
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef( tx, y0 - 0.02f, 0.0f );
+    _textMgr->drawText( 2.0f, _colorScaleLoLabel, 0.f, 0.f, 0.f, 0.f );
+    glPopMatrix();
+
+    glPushMatrix();
+    glTranslatef( x0, y1 + 0.045f, 0.0f );
+    _textMgr->drawText( 2.0f, _colorScaleTitle, 0.f, 0.f, 0.f, 0.f );
+    glPopMatrix();
+
+    glEnable( GL_DEPTH_TEST );
+
+    glMatrixMode( GL_PROJECTION );
+    glPopMatrix();
+
+    glMatrixMode( GL_MODELVIEW );
+    glPopMatrix();
+}
+
 void Viewport::drawXYZArrows()
 {
     if( !_showArrows )
@@ -183,6 +329,7 @@ void Viewport::drawXYZArrows()
 
     // Draw Axis.
     glLineWidth( 1.5f * _screenSizeDiffRatio );
+    gl2psLineWidth( 1.5f * _screenSizeDiffRatio );
     glClear( GL_DEPTH_BUFFER_BIT );
 
     glBegin( GL_LINES );
@@ -200,6 +347,7 @@ void Viewport::drawXYZArrows()
     glEnd();
 
     glPointSize( 6.0 );
+    gl2psPointSize( 6.0 );
     glBegin( GL_POINTS );
     glColor3ub( 0, 0, 0 );
     glVertex3d( 0.0, 0.0, 0.0 );
@@ -225,22 +373,19 @@ void Viewport::drawXYZArrows()
     // X
     glPushMatrix();
     glMultMatrixf( &xt[0][0] );
-    _textMgr->drawText( _textMgr->loadFont(),
-                        2.0f, "X", 0.f, 0.f, 0.f, 0.f );
+    _textMgr->drawText( 2.0f, "X", 0.f, 0.f, 0.f, 0.f );
     glPopMatrix();
 
     // Y
     glPushMatrix();
     glMultMatrixf( &yt[0][0] );
-    _textMgr->drawText( _textMgr->loadFont(),
-                        2.0f, "Y", 0.f, 0.f, 0.f, 0.f );
+    _textMgr->drawText( 2.0f, "Y", 0.f, 0.f, 0.f, 0.f );
     glPopMatrix();
 
     // Z
     glPushMatrix();
     glMultMatrixf( &zt[0][0] );
-    _textMgr->drawText( _textMgr->loadFont(),
-                        2.0f, "Z", 0.f, 0.f, 0.f, 0.f );
+    _textMgr->drawText( 2.0f, "Z", 0.f, 0.f, 0.f, 0.f );
     glPopMatrix();
 }
 
@@ -261,6 +406,7 @@ void Viewport::drawGridOverlay()
 
     glColor4f( 0.8f, 0.8f, 0.8f, 1.0f );
     glLineWidth( 0.3f * _screenSizeDiffRatio);
+    gl2psLineWidth( 0.3f * _screenSizeDiffRatio);
 
     if( _xGridVec.size() > 0 && _yGridVec.size() > 0 )
     {
@@ -451,25 +597,136 @@ void Viewport::drawRectangle( int startx, int starty, int x, int y )
     glMatrixMode( GL_MODELVIEW );
     glLoadIdentity();
 
-    glColor4f( 1.0f, 0.0f, 0.0f, 1.0f );
-    glLineWidth( 1.0f * _screenSizeDiffRatio );
-
     float sstartx = 2.0f*(float)startx/(float)_vWidth - 1.0f;
     float sstarty = 2.0f*(float)starty/(float)_vHeight - 1.0f;
     float sx = 2.0f*(float)x/(float)_vWidth - 1.0f;
     float sy = 2.0f*(float)y/(float)_vHeight - 1.0f;
 
-    glLineWidth( BORDER_LINEWIDTH * _screenSizeDiffRatio );
-    glBegin( GL_LINE_LOOP );
-    glVertex2f( sstartx , sstarty );
-    glVertex2f( sx , sstarty );
-    glVertex2f( sx , sy );
-    glVertex2f( sstartx , sy );
-    glEnd();
+    DrawBox( sstartx, sstarty, sx, sy, BORDER_LINEWIDTH * _screenSizeDiffRatio );
 
     glMatrixMode( GL_PROJECTION );
     glPopMatrix();
 
     glMatrixMode( GL_MODELVIEW );
+}
+
+void Viewport::setOverlayBox( bool show, int x0, int y0, int x1, int y1 )
+{
+    _showOverlayBox = show;
+    _overlayBox[0] = x0;
+    _overlayBox[1] = y0;
+    _overlayBox[2] = x1;
+    _overlayBox[3] = y1;
+}
+
+void Viewport::setOverlayCircles( float cx, float cy, const std::vector < float > & radii )
+{
+    _overlayCircleX = cx;
+    _overlayCircleY = cy;
+    _overlayRadii = radii;
+}
+
+void Viewport::setOverlayMarker( bool show, float x, float y )
+{
+    _showOverlayMarker = show;
+    _overlayMarkerX = x;
+    _overlayMarkerY = y;
+}
+
+void Viewport::drawOverlay()
+{
+    if ( !_showOverlayBox && _overlayRadii.empty() && !_showOverlayMarker )
+    {
+        return;
+    }
+
+    GLboolean depthTest = glIsEnabled( GL_DEPTH_TEST );
+
+    // Window pixels relative to this viewport.
+    glm::mat4 pixels = glm::ortho( 0.0f, ( float )_vWidth, 0.0f, ( float )_vHeight, -1.0f, 1.0f );
+
+    glMatrixMode( GL_PROJECTION );
+    glPushMatrix();
+    glLoadMatrixf( &pixels[0][0] );
+
+    glMatrixMode( GL_MODELVIEW );
+    glPushMatrix();
+    glLoadIdentity();
+
+    glDisable( GL_DEPTH_TEST );
+    glLineWidth( 1.0f * _screenSizeDiffRatio );
+
+    if ( _showOverlayBox )
+    {
+        float x0 = _overlayBox[0] - _x + 0.5f;
+        float y0 = _overlayBox[1] - _y + 0.5f;
+        float x1 = _overlayBox[2] - _x + 0.5f;
+        float y1 = _overlayBox[3] - _y + 0.5f;
+
+        DrawBox( x0, y0, x1, y1, BORDER_LINEWIDTH * _screenSizeDiffRatio );
+    }
+
+    float cx = _overlayCircleX - _x;
+    float cy = _overlayCircleY - _y;
+    glColor4f( 0.5f, 0.5f, 0.5f, 0.6f );
+    for ( int i = 0; i < ( int )_overlayRadii.size(); i++ )
+    {
+        float r = _overlayRadii[i];
+        int n = std::max( 32, std::min( 360, ( int )( r / 2.0f ) ) );
+
+        glBegin( GL_LINE_LOOP );
+        for ( int j = 0; j < n; j++ )
+        {
+            float a = 2.0f * ( float )M_PI * j / n;
+            glVertex2f( cx + r * std::cos( a ), cy + r * std::sin( a ) );
+        }
+        glEnd();
+    }
+
+    if ( _showOverlayMarker )
+    {
+        // A ring with a dot, dark over light so it shows on any background.
+        float mx = _overlayMarkerX - _x;
+        float my = _overlayMarkerY - _y;
+        float r = 6.0f * _screenSizeDiffRatio;
+        for ( int pass = 0; pass < 2; pass++ )
+        {
+            if ( pass == 0 )
+            {
+                glLineWidth( 3.0f * _screenSizeDiffRatio );
+                glColor4f( 1.0f, 1.0f, 1.0f, 0.8f );
+            }
+            else
+            {
+                glLineWidth( 1.5f * _screenSizeDiffRatio );
+                glColor4f( 0.8f, 0.1f, 0.1f, 1.0f );
+            }
+
+            glBegin( GL_LINE_LOOP );
+            for ( int j = 0; j < 24; j++ )
+            {
+                float a = 2.0f * ( float )M_PI * j / 24;
+                glVertex2f( mx + r * std::cos( a ), my + r * std::sin( a ) );
+            }
+            glEnd();
+
+            glPointSize( 3.0f * _screenSizeDiffRatio );
+            glBegin( GL_POINTS );
+            glVertex2f( mx, my );
+            glEnd();
+        }
+        glLineWidth( 1.0f * _screenSizeDiffRatio );
+    }
+
+    if ( depthTest )
+    {
+        glEnable( GL_DEPTH_TEST );
+    }
+
+    glMatrixMode( GL_PROJECTION );
+    glPopMatrix();
+
+    glMatrixMode( GL_MODELVIEW );
+    glPopMatrix();
 }
 }

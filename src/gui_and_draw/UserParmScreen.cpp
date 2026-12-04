@@ -17,7 +17,6 @@ UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "Us
 
     //==== Variables =====//
     m_NumParmsLast = 0;
-    m_UserBrowserSelection = 0;
     m_NameText = "Default_Name";
     m_GroupText = "Default_Group";
     m_DescText = "Default_Desc";
@@ -47,7 +46,7 @@ UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "Us
 
     m_PredefGroup.AddSubGroupLayout( m_PredefResizeGroup,
         m_PredefGroup.GetW(),
-        m_PredefResizeGroup.GetRemainY() );
+        m_PredefGroup.GetRemainY() );
 
     //===== Create ====//
     m_CreateGroup.SetGroupAndScreen( create_group, this );
@@ -68,7 +67,7 @@ UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "Us
 
     m_CreateGroup.SetButtonWidth( 170 );
     m_CreateGroup.AddX( 95 );
-    m_CreateGroup.AddButton( m_DeleteParm, "Delete" );
+    m_CreateGroup.AddButton( m_DeleteParm, "DeleteSelected" );
     m_CreateGroup.AddX( 40 );
     m_CreateGroup.AddButton( m_DeleteAllParm, "DeleteAll" );
 
@@ -88,6 +87,7 @@ UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "Us
     m_CreateGroup.AddInput( m_EditParmMaxInput, "Max:" );
 
     m_UserDefinedBrowser->Init( this, m_CreateGroup.GetGroup() );
+    m_UserDefinedBrowser->type( FL_MULTI_BROWSER );
 
     //==== Adjust ====//
     m_AdjustScroll = AddSubScroll( adj_tab, 5 );
@@ -129,22 +129,60 @@ bool UserParmScreen::Update()
             m_UserParmBrowserVec.push_back( pid );
     }
 
+    // Re-point selection at the tracked parm, since renames can re-sort the list
+    vector < string >::iterator track_it = find( m_UserParmBrowserVec.begin(), m_UserParmBrowserVec.end(), m_TrackParmID );
+    if ( !m_TrackParmID.empty() && track_it != m_UserParmBrowserVec.end() )
+    {
+        m_UserBrowserVec = { (int)( track_it - m_UserParmBrowserVec.begin() ) };
+    }
+
     //==== Load User Parms Into Browser ====//
-    m_UserDefinedBrowser->clear();
-    for ( int i = 0 ; i < (int)m_UserParmBrowserVec.size() ; i++ )
+    // Only rebuild when contents change; clear() resets the scroll position
+    bool rebuild = m_UserDefinedBrowser->size() != (int)m_UserParmBrowserVec.size();
+    for ( int i = 0 ; !rebuild && i < (int)m_UserParmBrowserVec.size() ; i++ )
     {
         Parm* p = ParmMgr.FindParm( m_UserParmBrowserVec[i] );
-        if ( p )
+        rebuild = !p || p->GetName() != m_UserDefinedBrowser->text( i + 1 );
+    }
+    int v_pos = m_UserDefinedBrowser->vposition();
+    if ( rebuild )
+    {
+        m_UserDefinedBrowser->clear();
+        for ( int i = 0 ; i < (int)m_UserParmBrowserVec.size() ; i++ )
         {
-            string pname = p->GetName();
-            m_UserDefinedBrowser->add( pname.c_str() );
+            Parm* p = ParmMgr.FindParm( m_UserParmBrowserVec[i] );
+            if ( p )
+            {
+                string pname = p->GetName();
+                m_UserDefinedBrowser->add( pname.c_str() );
+            }
         }
     }
-    m_UserDefinedBrowser->select( m_UserBrowserSelection );
+    for ( int i = 0; i < m_UserBrowserVec.size(); i++ )
+    {
+        // offset by +1 to convert to browser indexing
+        m_UserDefinedBrowser->select( m_UserBrowserVec[i] + 1 );
+    }
+    if ( rebuild && !m_TrackParmID.empty() && !m_UserBrowserVec.empty() )
+    {
+        // keep the prior view, then scroll only as far as needed to show the tracked item
+        m_UserDefinedBrowser->vposition( v_pos );
+        m_UserDefinedBrowser->ScrollToLine( m_UserBrowserVec[0] + 1 );
+    }
+    m_TrackParmID.clear();
 
     //==== Set Inputs ====//
     Parm* user_parm_ptr = nullptr;
-    int index = m_UserBrowserSelection - 1;
+    int index = -1;
+    if ( m_UserBrowserVec.size() == 1 )
+    {
+        index = m_UserBrowserVec[0];
+        m_EditParmNameInput.Activate();
+    }
+    else
+    {
+        m_EditParmNameInput.Deactivate();
+    }
     if ( index >= 0 && index < (int)m_UserParmBrowserVec.size() )
     {
         user_parm_ptr = ParmMgr.FindParm(  m_UserParmBrowserVec[index] );
@@ -180,6 +218,34 @@ bool UserParmScreen::Update()
         m_EditParmDescInput.Update( "" );
         m_EditParmMinInput.Update( "" );
         m_EditParmMaxInput.Update( "" );
+    }
+
+    // Activate/Disable Delete Buttons depending on selection and parm vector lengths.
+    // Group, description and limits apply to every selected parm; a name only to one.
+    if ( !m_UserBrowserVec.empty() )
+    {
+        m_DeleteParm.Activate();
+        m_EditParmGroupInput.Activate();
+        m_EditParmDescInput.Activate();
+        m_EditParmMinInput.Activate();
+        m_EditParmMaxInput.Activate();
+    }
+    else
+    {
+        m_DeleteParm.Deactivate();
+        m_EditParmNameInput.Deactivate();
+        m_EditParmGroupInput.Deactivate();
+        m_EditParmDescInput.Deactivate();
+        m_EditParmMinInput.Deactivate();
+        m_EditParmMaxInput.Deactivate();
+    }
+    if ( !m_UserParmBrowserVec.empty() )
+    {
+        m_DeleteAllParm.Activate();
+    }
+    else
+    {
+        m_DeleteAllParm.Deactivate();
     }
 
     // Parameter GUI got out of sync.  Probably from File->New or similar.
@@ -265,7 +331,7 @@ void UserParmScreen::Show()
 //==== Hide Screen ====//
 void UserParmScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -277,23 +343,29 @@ void UserParmScreen::CallBack( Fl_Widget *w )
     if ( w == m_UserDefinedBrowser )
     {
         //==== Apply popup rename to prev selection ====//
-        if ( m_UserDefinedBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_ENTER )
+        if ( m_UserDefinedBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_ENTER && m_UserBrowserVec.size() == 1 )
         {
-            Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[ m_UserBrowserSelection - 1 ] );
+            Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[ m_UserBrowserVec[0] ] );
             if ( p )
             {
                 string pname = m_UserDefinedBrowser->GetPopupValue();
                 p->SetName( pname.c_str() );
+                m_TrackParmID = p->GetID();
+                UserParmContainer* upc = LinkMgr.GetUserParmContainer();
+                if ( upc && !upc->SortVars() )
+                {
+                    RebuildAdjustGroup();
+                }
             }
         }
 
         //==== Load User Parm Edit Names/Desc ====//
-        m_UserBrowserSelection = m_UserDefinedBrowser->value();
+        m_UserDefinedBrowser->GetSelected( m_UserBrowserVec );
 
         //==== Open up popup over new selection ====//
-        if ( m_UserDefinedBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_OPEN )
+        if ( m_UserDefinedBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_OPEN && m_UserBrowserVec.size() == 1 )
         {
-            Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[ m_UserBrowserSelection - 1 ] );
+            Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[ m_UserBrowserVec[0] ] );
             // double click open the popup input
             if ( p )
             {
@@ -320,38 +392,53 @@ void UserParmScreen::GuiDeviceCallBack( GuiDevice* gui_device )
             ptype = "INT_";
         }
 
-        string pname = "USERPARM_" + ptype + to_string( LinkMgr.GetNumUserParms() - LinkMgr.GetNumPredefinedUserParms() );
-        string pid = LinkMgr.AddUserParm( type, pname, m_GroupText );
-        if ( pid.size() )
+        string pname;
+        string pid;
+        int index = 0;
+        while ( !pid.size() )
         {
-            Parm* pptr = ParmMgr.FindParm( pid );
-            if ( pptr )
-            {
-                pptr->SetDescript( m_DescText );
-                pptr->SetLowerUpperLimits( veh->m_UserParmMin(), veh->m_UserParmMax() );
-                pptr->Set( veh->m_UserParmVal() );
-            }
-            RebuildAdjustGroup();
+            pname = "USERPARM_" + ptype + to_string( index );
+            pid = LinkMgr.AddUserParm( type, pname, m_GroupText );
+            index++;
         }
-        else
+
+        Parm* pptr = ParmMgr.FindParm( pid );
+        if ( pptr )
         {
-            m_ScreenMgr->Alert( "Duplicate Name and Group" );
+            pptr->SetDescript( m_DescText );
+            pptr->SetLowerUpperLimits( veh->m_UserParmMin(), veh->m_UserParmMax() );
+            pptr->Set( veh->m_UserParmVal() );
         }
-        m_UserBrowserSelection = -1;
+        RebuildAdjustGroup();
+        m_UserBrowserVec.clear();
+        m_TrackParmID = pid; // select and scroll to the new parm
      }
     else if ( gui_device == &m_DeleteParm )
     {
-        int index = m_UserDefinedBrowser->value() - 1;
         int num_predef = LinkMgr.GetNumPredefinedUserParms();
-        LinkMgr.DeleteUserParm( index +  num_predef );
+        vector < int > delete_vec;
+        for ( int i = 0; i < m_UserBrowserVec.size(); i++ )
+        {
+            delete_vec.push_back( m_UserBrowserVec[i] + num_predef );
+        }
+        LinkMgr.DeleteUserParm( delete_vec );
         RebuildAdjustGroup();
-        m_UserBrowserSelection = -1;
+
+        int old_index = *min_element( m_UserBrowserVec.begin(), m_UserBrowserVec.end() );
+        int max_index = LinkMgr.GetNumUserParms() - num_predef - 1;
+
+        m_UserBrowserVec.clear();
+        if ( max_index >= 0 )
+        {
+            m_UserBrowserVec.push_back( min( old_index , max_index ) );
+            m_TrackParmID = LinkMgr.GetUserParmId( m_UserBrowserVec[0] + num_predef );
+        }
     }
     else if ( gui_device == &m_DeleteAllParm )
     {
         LinkMgr.DeleteAllUserParm( );
         RebuildAdjustGroup();
-        m_UserBrowserSelection = -1;
+        m_UserBrowserVec.clear();
     }
     else if ( gui_device == &m_EditParmNameInput ||
               gui_device == &m_EditParmGroupInput ||
@@ -359,35 +446,36 @@ void UserParmScreen::GuiDeviceCallBack( GuiDevice* gui_device )
               gui_device == &m_EditParmMinInput ||
               gui_device == &m_EditParmMaxInput )
     {
-        int index = m_UserDefinedBrowser->value() - 1;
-        if ( index >= 0 && index < (int)m_UserParmBrowserVec.size() )
+        for ( int i = 0; i < m_UserBrowserVec.size(); i++ )
         {
-            Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[index] );
-            if ( p )
+            int index = m_UserBrowserVec[i];
+            if ( index >= 0 && index < (int)m_UserParmBrowserVec.size() )
             {
-                if ( gui_device == &m_EditParmNameInput )
-                    p->SetName( m_EditParmNameInput.GetString() );
-                else if ( gui_device == &m_EditParmGroupInput )
-                    p->SetGroupName( m_EditParmGroupInput.GetString() );
-                else if ( gui_device == &m_EditParmDescInput )
-                    p->SetDescript( m_EditParmDescInput.GetString() );
-                else if ( gui_device == &m_EditParmMinInput )
-                    p->SetLowerLimit( atof( m_EditParmMinInput.GetString().c_str() ) );
-                else if ( gui_device == &m_EditParmMaxInput )
-                    p->SetUpperLimit( atof( m_EditParmMaxInput.GetString().c_str() ) );
-
-                //==== Load User Parms Into Browser ====//
-                m_UserDefinedBrowser->clear();
-                for ( int i = 0 ; i < (int)m_UserParmBrowserVec.size() ; i++ )
+                Parm* p = ParmMgr.FindParm(  m_UserParmBrowserVec[index] );
+                if ( p )
                 {
-                    Parm* p2 = ParmMgr.FindParm( m_UserParmBrowserVec[i] );
-                    if ( p2 )
+                    if ( gui_device == &m_EditParmNameInput && m_UserBrowserVec.size() == 1 )
                     {
-                        string pname = p2->GetName();
-                        m_UserDefinedBrowser->add( pname.c_str() );
+                        p->SetName( m_EditParmNameInput.GetString() );
+                        m_TrackParmID = p->GetID();
                     }
+                    else if ( gui_device == &m_EditParmGroupInput )
+                        p->SetGroupName( m_EditParmGroupInput.GetString() );
+                    else if ( gui_device == &m_EditParmDescInput )
+                        p->SetDescript( m_EditParmDescInput.GetString() );
+                    else if ( gui_device == &m_EditParmMinInput )
+                        p->SetLowerLimit( atof( m_EditParmMinInput.GetString().c_str() ) );
+                    else if ( gui_device == &m_EditParmMaxInput )
+                        p->SetUpperLimit( atof( m_EditParmMaxInput.GetString().c_str() ) );
                 }
+                RebuildAdjustGroup();
             }
+        }
+        // sort now so the browser rebuilds once in final order
+        UserParmContainer* upc = LinkMgr.GetUserParmContainer();
+        if ( upc && !upc->SortVars() )
+        {
+            RebuildAdjustGroup();
         }
     }
     else

@@ -70,6 +70,57 @@ xmlNodePtr XmlUtil::GetNodeDbg( xmlNodePtr node, const char * name, int id, cons
     return nullptr;
 }
 
+//==== Get All Nodes w/ Name ====//
+vector< xmlNodePtr > XmlUtil::GetNodes( xmlNodePtr node, const char * name )
+{
+    vector< xmlNodePtr > nodes;
+
+    if ( node == nullptr )
+    {
+        return nodes;
+    }
+
+    for ( xmlNodePtr iter_node = node->xmlChildrenNode; iter_node != nullptr; iter_node = iter_node->next )
+    {
+        if ( !xmlStrcmp( iter_node->name, ( const xmlChar * )name ) )
+        {
+            nodes.push_back( iter_node );
+        }
+    }
+
+    return nodes;
+}
+
+//==== Get First Node of Each Name ====//
+std::unordered_map< string, xmlNodePtr > XmlUtil::GetNodeMap( xmlNodePtr node )
+{
+    std::unordered_map< string, xmlNodePtr > nodes;
+
+    if ( node == nullptr )
+    {
+        return nodes;
+    }
+
+    for ( xmlNodePtr iter_node = node->xmlChildrenNode; iter_node != nullptr; iter_node = iter_node->next )
+    {
+        // emplace keeps the first node of a name, as GetNode( node, name, 0 ) finds.
+        nodes.emplace( string( ( const char * )iter_node->name ), iter_node );
+    }
+
+    return nodes;
+}
+
+//==== Find Node of a Name in a Map ====//
+xmlNodePtr XmlUtil::FindNode( const std::unordered_map< string, xmlNodePtr > & nodes, const string & name )
+{
+    std::unordered_map< string, xmlNodePtr >::const_iterator iter = nodes.find( name );
+    if ( iter == nodes.end() )
+    {
+        return nullptr;
+    }
+    return iter->second;
+}
+
 //==== Extract Double From Node  ====//
 double XmlUtil::ExtractDouble( xmlNodePtr node )
 {
@@ -492,12 +543,12 @@ xmlNodePtr XmlUtil::AddVec3dNode( xmlNodePtr root, const char * name, const vec3
 //==== Create Node and Add Vector Of Vec3d ====//
 xmlNodePtr XmlUtil::AddVectorVec3dNode( xmlNodePtr root, const char * name, const vector< vec3d > & vec )
 {
-    vector< double > xyz_vec;
+    vector< double > xyz_vec( 3 * vec.size() );
     for ( int i = 0 ; i < ( int )vec.size() ; i++ )
     {
-        xyz_vec.push_back( vec[i].x() );
-        xyz_vec.push_back( vec[i].y() );
-        xyz_vec.push_back( vec[i].z() );
+        xyz_vec[ i * 3 + 0 ] = vec[i][0];
+        xyz_vec[ i * 3 + 1 ] = vec[i][1];
+        xyz_vec[ i * 3 + 2 ] = vec[i][2];
     }
 
     return AddVectorDoubleNode( root, name, xyz_vec );
@@ -599,10 +650,12 @@ vector< vec3d > XmlUtil::ExtractVectorVec3dNode( xmlNodePtr root, const char * n
     vector< vec3d > ret_vec;
 
     vector< double > xyz_vec = ExtractVectorDoubleNode( root, name );
+    int npt = xyz_vec.size() / 3;
+    ret_vec.resize( npt );
 
-    for ( int i = 0 ; i < ( int )xyz_vec.size() ; i += 3 )
+    for ( int i = 0 ; i < npt ; i ++ )
     {
-        ret_vec.push_back( vec3d( xyz_vec[i], xyz_vec[i + 1], xyz_vec[i + 2] ) );
+        ret_vec[i] = vec3d( xyz_vec[ i * 3 ], xyz_vec[ i * 3 + 1 ], xyz_vec[ i * 3 + 2 ] );
     }
 
     return ret_vec;
@@ -659,10 +712,12 @@ vector< vec3d > XmlUtil::GetVectorVec3dNode( xmlNodePtr node )
     vector< vec3d > ret_vec;
 
     vector< double > xyz_vec = GetVectorDoubleNode( node );
+    int npt = xyz_vec.size() / 3;
+    ret_vec.resize( npt );
 
-    for ( int i = 0 ; i < ( int )xyz_vec.size() ; i += 3 )
+    for ( int i = 0 ; i < npt ; i ++ )
     {
-        ret_vec.push_back( vec3d( xyz_vec[i], xyz_vec[i + 1], xyz_vec[i + 2] ) );
+        ret_vec[i] = vec3d( xyz_vec[ i * 3 ], xyz_vec[ i * 3 + 1 ], xyz_vec[ i * 3 + 2 ] );
     }
 
     return ret_vec;

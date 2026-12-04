@@ -43,6 +43,7 @@ ManageBackground3DScreen::ManageBackground3DScreen( ScreenMgr * mgr ) : BasicScr
     static int width_array[] = {200, 100, 50, 0 };
     m_Background3DBrowser = m_BorderLayout.AddColResizeBrowser( width_array, 3, 75 );
     m_Background3DBrowser->Init( this, m_BorderLayout.GetGroup() );
+    m_Background3DBrowser->type( FL_MULTI_BROWSER );
 
 
     m_BorderLayout.SetButtonWidth( m_BorderLayout.GetW() / 2.0 );
@@ -221,15 +222,18 @@ ManageBackground3DScreen::ManageBackground3DScreen( ScreenMgr * mgr ) : BasicScr
     m_BorderLayout.AddDividerBox( "Scale" );
 
     m_BorderLayout.AddChoice( m_ImageScaleChoice, "Driver" );
-    m_ImageScaleChoice.AddItem( "Width", vsp::SCALE_WIDTH );
-    m_ImageScaleChoice.AddItem( "Height", vsp::SCALE_HEIGHT );
+    m_ImageScaleChoice.AddItem( "Width (1:1)", vsp::SCALE_WIDTH );
+    m_ImageScaleChoice.AddItem( "Height (1:1)", vsp::SCALE_HEIGHT );
     m_ImageScaleChoice.AddItem( "Width && Height", vsp::SCALE_WIDTH_HEIGHT );
+    m_ImageScaleChoice.AddItem( "Width && AR", vsp::SCALE_WIDTH_AR );
+    m_ImageScaleChoice.AddItem( "Height && AR", vsp::SCALE_HEIGHT_AR );
     m_ImageScaleChoice.AddItem( "Resolution", vsp::SCALE_RESOLUTION );
     m_ImageScaleChoice.UpdateItems();
 
     m_BorderLayout.AddSlider( m_WSlider, "Width", 1.0, "%5.4f" );
     m_BorderLayout.AddSlider( m_HSlider, "Height", 1.0, "%5.4f" );
-    m_BorderLayout.AddSlider( m_ResolutionSlider, "Res.", 1.0, "%5.4f" );
+    m_BorderLayout.AddSlider( m_ARSlider, "AR", 1.0, "%5.4f" );
+    m_BorderLayout.AddSlider( m_ResolutionSlider, "Res.", 1000.0, "%5.4f" );
 
     m_BorderLayout.AddYGap();
 
@@ -258,7 +262,7 @@ void ManageBackground3DScreen::Show()
 
 void ManageBackground3DScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -293,13 +297,37 @@ bool ManageBackground3DScreen::Update()
             m_Background3DBrowser->add( str );
         }
 
+        //==== Sync selection with current background, which may be changed outside this browser ====//
         int index = Background3DMgr.GetCurrBackground3DIndex();
         if ( index >= 0 && index < ( int )bg3Ds.size() )
         {
-            m_Background3DBrowser->select( index + 2 );
+            if ( m_Background3DSelVec.size() != 1 || m_Background3DSelVec[0] != index )
+            {
+                m_Background3DSelVec.clear();
+                m_Background3DSelVec.push_back( index );
+            }
+        }
+        else if ( m_Background3DSelVec.size() == 1 )
+        {
+            m_Background3DSelVec.clear();
+        }
+
+        //==== Repopulate browser with existing selection ====//
+        for ( int i = 0; i < ( int )m_Background3DSelVec.size(); i++ )
+        {
+            if ( m_Background3DSelVec[i] >= 0 && m_Background3DSelVec[i] < ( int )bg3Ds.size() )
+            {
+                // offset by +2 to convert to browser indexing past header row
+                m_Background3DBrowser->select( m_Background3DSelVec[i] + 2 );
+            }
         }
         m_Background3DBrowser->hposition( h_pos );
         m_Background3DBrowser->vposition( v_pos );
+        //==== Scroll to selected item if only one is selected ====//
+        if ( m_Background3DSelVec.size() == 1 )
+        {
+            m_Background3DBrowser->ScrollToLine( m_Background3DSelVec[0] + 2 );
+        }
     }
 
 
@@ -346,6 +374,7 @@ bool ManageBackground3DScreen::Update()
         m_ImageScaleChoice.Update( bg3D->m_ScaleType.GetID() );
         m_WSlider.Update( bg3D->m_BackgroundWidth.GetID() );
         m_HSlider.Update( bg3D->m_BackgroundHeight.GetID() );
+        m_ARSlider.Update( bg3D->m_BackgroundAR.GetID() );
         m_ResolutionSlider.Update( bg3D->m_Resolution.GetID() );
 
         m_DepthChoice.Update( bg3D->m_DepthPos.GetID() );
@@ -395,25 +424,40 @@ bool ManageBackground3DScreen::Update()
 
         m_WSlider.Activate();
         m_HSlider.Activate();
+        m_ARSlider.Activate();
         m_ResolutionSlider.Activate();
         if ( bg3D->m_ScaleType() == vsp::SCALE_WIDTH )
         {
             m_HSlider.Deactivate();
+            m_ARSlider.Deactivate();
             m_ResolutionSlider.Deactivate();
         }
         else if ( bg3D->m_ScaleType() == vsp::SCALE_HEIGHT )
         {
             m_WSlider.Deactivate();
+            m_ARSlider.Deactivate();
             m_ResolutionSlider.Deactivate();
         }
         else if ( bg3D->m_ScaleType() == vsp::SCALE_WIDTH_HEIGHT )
         {
+            m_ARSlider.Deactivate();
             m_ResolutionSlider.Deactivate();
         }
-        else // vsp::SCALE_RESOLUTION
+        else if ( bg3D->m_ScaleType() == vsp::SCALE_RESOLUTION )
         {
             m_WSlider.Deactivate();
             m_HSlider.Deactivate();
+            m_ARSlider.Deactivate();
+        }
+        else if ( bg3D->m_ScaleType() == vsp::SCALE_WIDTH_AR )
+        {
+            m_HSlider.Deactivate();
+            m_ResolutionSlider.Deactivate();
+        }
+        else // vsp::SCALE_HEIGHT_AR
+        {
+            m_WSlider.Deactivate();
+            m_ResolutionSlider.Deactivate();
         }
 
         if ( bg3D->m_VisAlign() )
@@ -510,15 +554,28 @@ void ManageBackground3DScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_RemoveBackground3DButton )
     {
-        Background3DMgr.DelBackground3D( Background3DMgr.GetCurrBackground3DIndex() );
-        if ( Background3DMgr.GetCurrBackground3DIndex() > Background3DMgr.GetNumBackground3Ds() - 1 )
+        if ( !m_Background3DSelVec.empty() )
         {
-            Background3DMgr.SetCurrBackground3DIndex( Background3DMgr.GetNumBackground3Ds() - 1 );
+            // delete in descending index order so remaining selected indices stay valid
+            for ( int i = ( int )m_Background3DSelVec.size() - 1; i >= 0; i-- )
+            {
+                Background3DMgr.DelBackground3D( m_Background3DSelVec[i] );
+            }
+
+            // select the background that shifts into the first deleted slot, or the new last background
+            int index = min( m_Background3DSelVec[0], Background3DMgr.GetNumBackground3Ds() - 1 );
+            Background3DMgr.SetCurrBackground3DIndex( index );
+            m_Background3DSelVec.clear();
+            if ( index > -1 )
+            {
+                m_Background3DSelVec.push_back( index );
+            }
         }
     }
     else if ( device == &m_RemoveAllBackground3DsButton )
     {
         Background3DMgr.DelAllBackground3Ds();
+        m_Background3DSelVec.clear();
     }
     else if ( device == &m_ShowAllBackground3DsButton )
     {
@@ -577,9 +634,30 @@ void ManageBackground3DScreen::CallBack( Fl_Widget * w )
             }
         }
 
-        // Select new background item
-        int sel = m_Background3DBrowser->value();
-        Background3DMgr.SetCurrBackground3DIndex( sel - 2 );
+        // Select new background item(s)
+        m_Background3DBrowser->GetSelected( m_Background3DSelVec );
+        for ( int i = ( int )m_Background3DSelVec.size() - 1; i >= 0; i-- )
+        {
+            if ( m_Background3DSelVec[i] > 0 )
+            {
+                // offset by -1 to skip header row
+                m_Background3DSelVec[i]--;
+            }
+            else
+            {
+                // erase index if <= 0 as this is at or below header row
+                m_Background3DSelVec.erase( m_Background3DSelVec.begin() + i );
+            }
+        }
+
+        if ( m_Background3DSelVec.size() == 1 )
+        {
+            Background3DMgr.SetCurrBackground3DIndex( m_Background3DSelVec[0] );
+        }
+        else
+        {
+            Background3DMgr.SetCurrBackground3DIndex( -1 );
+        }
 
 
         // Open up popup input if double clicked

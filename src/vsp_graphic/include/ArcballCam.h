@@ -1,7 +1,6 @@
 #ifndef _VSP_GRAPHIC_ARCBALL_WITH_QUATERNION_H
 #define _VSP_GRAPHIC_ARCBALL_WITH_QUATERNION_H
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include <vector>
@@ -53,8 +52,9 @@ public:
     *
     * px, py - previous xy mouse location.
     * cx, cy - current xy mouse location.
+    * speed - multiplier on the angle turned.
     */
-    void rotate( int px, int py, int cx, int cy );
+    void rotate( int px, int py, int cx, int cy, float speed = 1.0f );
 
     /*!
     * Rotate the scene about camera's look axis.
@@ -84,6 +84,16 @@ public:
      * Returns euler angles, yitch as x, yaw as y, roll as z.
      */
     glm::vec3 getRotationEulerAngles();
+
+    /*!
+    * Rotation from world to eye coordinates, as a unit quaternion.
+    */
+    glm::quat getViewRotation();
+
+    /*!
+    * Set the rotation from world to eye coordinates.
+    */
+    void setViewRotation( const glm::quat & rot );
 
     /*!
     * Panning the scene.
@@ -164,6 +174,9 @@ public:
     */
     virtual void load( int index );
 
+    virtual void holdView();
+    virtual void restoreView();
+
 private:
     static glm::vec4 _normalizeQuat( glm::vec4 quat );
     glm::vec4 _multiplyQuats( glm::vec4 quat1, glm::vec4 quat2 );
@@ -178,7 +191,7 @@ private:
     glm::vec2 _toNDC2f( float x, float y );
 
 private:
-    glm::vec4 _mapOutsideSphereToQuat( int px, int py, int cx, int cy );
+    glm::vec4 _mapOutsideSphereToQuat( int px, int py, int cx, int cy, float speed );
 
 private:
     float _radius;
@@ -200,6 +213,14 @@ private:
         float perspZoomValue;
     };
     std::vector<camInfo> _saves;
+
+    // The view kept by holdView().
+    glm::vec4 _heldQuat;
+    glm::mat4 _heldRMat;
+    glm::vec2 _heldPan;
+    glm::mat4 _heldCMat;
+    float _heldOZoom;
+    float _heldPZoom;
 };
 }
 #endif

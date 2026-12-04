@@ -140,6 +140,9 @@ private:
     //===== PolySpar =====//
     ColResizeBrowser* m_PolySparPointBrowser;
     int m_PolySparPointBrowserSelect;
+    vector < int > m_PolySparPointSelVec;
+    // The PolySpar the point selection was made on
+    string m_PolySparPointSelID;
 
     TriggerButton m_AddPolySparPoint;
     TriggerButton m_InsertPolySparPoint;
@@ -368,6 +371,9 @@ private:
     Choice m_FeaSSXSecTypeChoice;
     TriggerButton m_FeaSSXSCShowXSecButton;
 
+    TriggerButton m_FeaSSXSecCopyButton;
+    TriggerButton m_FeaSSXSecPasteButton;
+
     TriggerButton m_FeaSSXSCConvertCEDITButton;
     GroupLayout m_FeaSSXSCConvertCEDITGroup;
 
@@ -454,11 +460,17 @@ private:
     GroupLayout m_FeaSSXSCBiconvexGroup;
     SliderAdjRangeInput m_FeaSSXSCBiconvexChordSlider;
     SliderAdjRangeInput m_FeaSSXSCBiconvexThickChordSlider;
+    SliderAdjRangeInput m_FeaSSXSCBiconvexThickFracUpSlider;
+    SliderAdjRangeInput m_FeaSSXSCBiconvexThickLocSlider;
+    SliderAdjRangeInput m_FeaSSXSCBiconvexThickLocLowSlider;
+    ToggleButton m_FeaSSXSCBiconvexCircleArcToggle;
+    LERadiusGUI m_FeaSSXSCBiconvexLERadius;
 
     GroupLayout m_FeaSSXSCWedgeGroup;
     SliderAdjRangeInput m_FeaSSXSCWedgeChordSlider;
     SliderAdjRangeInput m_FeaSSXSCWedgeThickChordSlider;
     SliderAdjRangeInput m_FeaSSXSCWedgeZCamberSlider;
+    LERadiusGUI m_FeaSSXSCWedgeLERadius;
     ToggleButton m_FeaSSXSCWedgeSymmThickButton;
     SliderAdjRangeInput m_FeaSSXSCWedgeThickLocSlider;
     SliderAdjRangeInput m_FeaSSXSCWedgeThickLocLowSlider;
@@ -569,9 +581,6 @@ private:
     SliderAdjRangeInput m_FeaSSXSCOneSixSeriesChordSlider;
     SliderAdjRangeInput m_FeaSSXSCOneSixSeriesThickChordSlider;
     SliderAdjRangeInput m_FeaSSXSCOneSixSeriesCLiSlider;
-    SliderAdjRangeInput m_FeaSSXSCOneSixSeriesCamberLocSlider;
-    SliderAdjRangeInput m_FeaSSXSCOneSixSeriesThicknessLocSlider;
-    SliderAdjRangeInput m_FeaSSXSCOneSixSeriesLERadIndexSlider;
     CheckButton m_FeaSSXSCOneSixSeriesSharpTEButton;
     TriggerButton m_FeaSSXSCOneSixSeriesFitCSTButton;
     Counter m_FeaSSXSCOneSixSeriesDegreeCounter;

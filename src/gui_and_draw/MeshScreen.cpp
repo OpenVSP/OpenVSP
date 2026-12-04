@@ -11,7 +11,7 @@
 
 
 //==== Constructor ====//
-MeshScreen::MeshScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Mesh", string(""), false )
+MeshScreen::MeshScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Mesh", "Mesh.html", false )
 {
     Fl_Group* other_tab = AddTab( "Other" );
     Fl_Group* other_group = AddSubGroup( other_tab, 5 );
@@ -37,7 +37,7 @@ MeshScreen::MeshScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Mesh", st
 
     m_OtherLayout.AddYGap();
     m_OtherLayout.SetButtonWidth( 2 * m_OtherLayout.GetRemainX() / 5 );
-    m_OtherLayout.AddSlider( m_StartColorDegree, "Start Color Degree", 100, " %5.0f" );
+    m_OtherLayout.AddSlider( m_StartColorDegree, "Start Color", 100, " %5.0f" );
 
 }
 

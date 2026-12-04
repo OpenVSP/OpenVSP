@@ -71,6 +71,14 @@ SetEditorScreen::SetEditorScreen(ScreenMgr* mgr ) : BasicScreen( mgr, 300, 560, 
 
     //We add the m_SetSelectBrowser to the m_RightLayout
     m_SetSelectBrowser = m_RightLayout.AddCheckBrowser( browserHeight );
+
+    // A taller window lengthens both lists
+    SetGrowWidget( m_SetBrowser, m_LeftLayout.GetGroup() );
+    SetGrowWidget( m_SetSelectBrowser, m_RightLayout.GetGroup() );
+    Fl_Group* border = m_BorderLayout.GetGroup();
+    AddGrowBox( border, border->x(), m_SetBrowser->y(), border->w(), browserHeight );
+    SetGrowWidget( border );
+
     //This sets the m_BorderLayout y position to line up with bottom of m_SetSelectBrowser
     m_BorderLayout.AddY( browserHeight );
     //Adds small gap at bottom of the browser areas
@@ -222,7 +230,7 @@ void SetEditorScreen::Show()
 void SetEditorScreen::Hide()
 {
     m_SetBrowser->HidePopupInput();
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -258,6 +266,9 @@ void SetEditorScreen::CallBack( Fl_Widget *w )
             {
                 //If index points to geoms that can be selected (based on enums), we then set the flag passed in
                 gptr->SetSetFlag( m_SelectedSetIndex, flag );
+
+                // Set membership is not a Parm, so update here; its Clones copy it as they update.
+                gptr->Update();
             }
         }
     }
@@ -324,6 +335,9 @@ void SetEditorScreen::GuiDeviceCallBack( GuiDevice* device )
     {
         m_PasteIndex = m_SelectedSetIndex;
         vehiclePtr->CopyPasteSet(m_CopyIndex, m_PasteIndex);
+
+        // Set membership is not a Parm, so update here; Clones copy it as they update.
+        vehiclePtr->Update();
     }
     //This is for selecting all Geoms in a certain set
     else if ( device == &m_SelectAll )
@@ -338,6 +352,9 @@ void SetEditorScreen::GuiDeviceCallBack( GuiDevice* device )
                     gptr->SetSetFlag( m_SelectedSetIndex, true );
                 }
             }
+
+            // Set membership is not a Parm, so update here; Clones copy it as they update.
+            vehiclePtr->Update();
         } 
     }
     //This is for unselecting all Geoms in a certain set
@@ -353,6 +370,9 @@ void SetEditorScreen::GuiDeviceCallBack( GuiDevice* device )
                     gptr->SetSetFlag( m_SelectedSetIndex, false );
                 }
             }
+
+            // Set membership is not a Parm, so update here; Clones copy it as they update.
+            vehiclePtr->Update();
         }
     }
     //This is for Highliting Geoms selected in a set

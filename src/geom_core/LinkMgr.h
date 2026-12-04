@@ -13,11 +13,9 @@
 
 #include "Link.h"
 #include "UserParmContainer.h"
-#include <deque>
 #include <set>
 using std::string;
 using std::vector;
-using std::deque;
 using std::set;
 
 //==== Parm Link Manager ====//
@@ -67,7 +65,6 @@ public:
     virtual void RegisterContainer( const string & id );        // Register Base Containers
     virtual void UnRegisterContainer( const string & id );
     virtual bool CheckContainerRegistered( const string & id );
-    virtual void BuildLinkableParmData();                       // Build A List of Linkable Containers And Parms
 
     ParmContainer* FindParmContainer( int index );              // Given Index Return Linkable Parm Container
 
@@ -79,6 +76,7 @@ public:
     int GetUserParmIndex( const string & id )               { return m_UserParms.GetUserParmIndex( id ); }
     string AddUserParm(int type, const string & name, const string & group );
     void DeleteUserParm( int index );
+    void DeleteUserParm( vector< int > &indices );
     void DeleteAllUserParm( );
     UserParmContainer * GetUserParmContainer()              { return &m_UserParms; }
 
@@ -87,10 +85,8 @@ public:
     int GetCurrGroupNameVec( const string& parm_id, vector< string > & nameVec );
     int GetCurrParmIDVec( const string& parm_id, vector< string > & idVec );
 
-    void GetAllContainerVec( vector< string > & idVec )
-    {
-        idVec = m_LinkableContainers;
-    }
+    // The containers listed at the top, from those registered and the containers each keeps beside it.
+    void GetAllContainerVec( vector< string > & idVec );
 
     xmlNodePtr EncodeXml( xmlNodePtr & node );
     xmlNodePtr DecodeXml( xmlNodePtr & node );
@@ -128,7 +124,6 @@ private:
     vector< string > m_UpdatedParmVec;      // Keep Track Of Linked Parm To Prevent Circular Links
 
     vector< string > m_BaseLinkableContainers;              // Base Registered Parm Containers
-    vector< string > m_LinkableContainers;                  // All valid Linkable Container
 
     int m_NumPredefinedUserParms;
     UserParmContainer m_UserParms;                              // User Defined Parms

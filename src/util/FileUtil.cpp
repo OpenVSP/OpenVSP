@@ -60,8 +60,9 @@ vector< string > ScanFolder( const char* dir_path )
         }
         tinydir_next( &dir );
     }
-    return file_vec;
+    tinydir_close( &dir );
 
+    return file_vec;
 }
 
 int ScanFolder()
@@ -184,14 +185,18 @@ string PathToExe()
                 path = cpath;
             }
 
-            char *ppath = (char*) malloc( 2 * bufsize * sizeof(char) );
+            // dirname may answer in storage of its own, so its answer is copied out
+            char *ppath = (char*) malloc( ( strlen( path ) + 1 ) * sizeof(char) );
             strcpy( ppath, path );
-            ppath = dirname( ppath );
-            if ( ppath )
+            char *dpath = dirname( ppath );
+            if ( dpath )
             {
+                char *npath = (char*) malloc( ( strlen( dpath ) + 1 ) * sizeof(char) );
+                strcpy( npath, dpath );
                 free( path );
-                path = ppath;
+                path = npath;
             }
+            free( ppath );
         }
 #endif
 
@@ -260,9 +265,15 @@ string PathToCWD()
 {
     char buff[FILENAME_MAX];
 #ifdef WIN32
-    _getcwd( buff, FILENAME_MAX );
+    if ( !_getcwd( buff, FILENAME_MAX ) )
+    {
+        return string();
+    }
 #else
-    getcwd( buff, FILENAME_MAX );
+    if ( !getcwd( buff, FILENAME_MAX ) )
+    {
+        return string();
+    }
 #endif
     return string( buff );
 }
@@ -276,6 +287,21 @@ bool CheckForFile( const string &path, const string &file )
 bool FileExist( const string & file )
 {
     return std::filesystem::exists( file );
+}
+
+// mkdir is not portable: MSVC spells it _mkdir, takes no mode, and declares it in
+// <direct.h> rather than <sys/stat.h>, so every raw use of it in this tree has needed its
+// own #ifdef, and one written without one does not compile at all.  std::filesystem says
+// the same thing once, everywhere.
+bool MakeDirectory( const string & path )
+{
+    std::error_code ec;
+
+    std::filesystem::create_directories( path, ec );
+
+    // create_directories reports false when the directory was already there, which is not a
+    // failure for any caller here.  Ask the question the callers actually mean.
+    return std::filesystem::is_directory( path, ec );
 }
 
 // function is used to wait for the result to show up on the file system

@@ -11,7 +11,6 @@
 #if !defined(FACE_FACE__INCLUDED_)
 #define FACE_FACE__INCLUDED_
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "Vec2d.h"
@@ -37,22 +36,24 @@ public:
     Node()
     {
         fixed = m_DeleteMeFlag = false;
+        edgeVec.reserve( 6 );
     }
     Node( const vec3d& p, const vec2d& uw_in )
     {
         pnt = p;
         uw = uw_in;
         fixed = m_DeleteMeFlag = false;
+        edgeVec.reserve( 6 );
     }
-    virtual ~Node();
+    ~Node();
 
     list< Node* >::iterator list_ptr;
 
     bool m_DeleteMeFlag;
+    bool fixed;             // Dont move or delete
 
     vec3d pnt;              // Position
     vec2d uw;               // Parametric
-    bool fixed;             // Dont move or delete
 
     vector< Edge* >  edgeVec;       // All Edges Which Use This Node
 
@@ -63,6 +64,9 @@ public:
 
     void AddConnectEdge( Edge* e );
     void RemoveConnectEdge( Edge* e );
+
+    // This node has moved, so every edge leaving it is a different length now.
+    void MarkEdgesDirty();
     void LaplacianSmooth();
     void LaplacianSmoothUW();
 //  void AngleSmooth();
@@ -71,7 +75,8 @@ public:
     bool AllInteriorConnectedFaces();
 
     void LaplacianSmooth( Surf* surfPtr );
-    void AreaWeightedLaplacianSmooth( Surf* surfPtr );
+    // The three vectors are scratch, passed in so a pass over the mesh reuses their storage.
+    void AreaWeightedLaplacianSmooth( Surf* surfPtr, vector< Face* > &connectFaces, vector< double > &areas, vector< char > &wasgood );
 
 };
 
@@ -99,11 +104,9 @@ public:
         target_len = 0;
         m_Length = 0;
     }
-    virtual ~Edge()                         {}
+    ~Edge()                         {}
 
     list< Edge* >::iterator list_ptr;
-
-    bool m_DeleteMeFlag;
 
     Node* n0;
     Node* n1;
@@ -115,13 +118,27 @@ public:
     Face* f0;
     Face* f1;
 
+    bool m_DeleteMeFlag;
+
     bool ridge;             // Dont Remove but Can Split
     bool border;            // Dont remove or split
 
     bool debugFlag;         // Flag for testing
 
+    bool m_LengthDirty = true;  // m_Length needs working out again
+
     double target_len;
     double m_Length;
+
+    // Which pass last offered this edge to the collapse.  Collapse gathers its candidates
+    // from two places -- edges that are too short, then faces that are the wrong shape --
+    // and an edge must not be offered twice, or it takes two places in a budget that is a
+    // fraction of the list.  A stamp rather than a flag so nothing has to be cleared.
+    int m_CandStamp = 0;
+
+    // Which round last put this edge on the list of edges worth looking at.  See
+    // Mesh::MakeActive.
+    int m_ActiveStamp = -1;
 
     Face* OtherFace( Face* f );
     Node* OtherNode( Node* n );
@@ -140,11 +157,29 @@ public:
     double ComputeLength()
     {
         m_Length = length();
+        m_LengthDirty = false;
         return m_Length;
     }
+
+    // The stored length, worked out again first if anything has moved an end of this edge.
+    //
+    // Several things move a node without saying so: LaplacianSmooth moves every node in the mesh
+    // and recomputes nothing, and CollapseEdge reconnects an edge to a merged node in a new place,
+    // also recomputing nothing.  Split and Collapse compare a length against a target, so the
+    // length has to be current.
     double GetLength()
     {
+        if ( m_LengthDirty )
+        {
+            m_Length = length();
+            m_LengthDirty = false;
+        }
         return m_Length;
+    }
+
+    void SetLengthDirty()
+    {
+        m_LengthDirty = true;
     }
 
     bool BothAdjoiningFacesInterior();
@@ -161,9 +196,10 @@ public:
     Face();
     Face( Node* nn0, Node* nn1, Node* nn2, Edge* ee0, Edge* ee1, Edge* ee2 );
     Face( Node* nn0, Node* nn1, Node* nn2, Node* nn3, Edge* ee0, Edge* ee1, Edge* ee2, Edge* ee3 );
-    virtual ~Face();
+    ~Face();
 
     static void ComputeCosAngles( Node* nn0, Node* nn1, Node* nn2, double* ang0, double* ang1, double* ang2 );
+    static void ComputeCosAngles( const vec3d &p0, const vec3d &p1, const vec3d &p2, double* ang0, double* ang1, double* ang2 );
     static void ComputeCosAngles( Node* nn0, Node* nn1, Node* nn2, Node* nn3, double* ang0, double* ang1, double* ang2, double* ang3 );
 
     void SetNodesEdges( Node* nn0, Node* nn1, Node* nn2, Edge* ee0, Edge* ee1, Edge* ee2 );
@@ -176,10 +212,15 @@ public:
     void ReplaceNode( Node* curr_node, Node* replace_node );
     void ReplaceEdge( Edge* curr_edge, Edge* replace_edge );
 
+    // Has this face been squeezed until it has no inside left?  Smoothing will not make one,
+    // and the mesher collapses any that it finds.
+    bool Degenerate();
+
     double ComputeTriQual();
     static double ComputeTriQual( Node* n0, Node* n1, Node* n2 );
 
     double ComputeCosSmallAng();
+    static double ComputeCosSmallAng( Node* n0, Node* n1, Node* n2 );
 
     Node* OtherNodeTri( Node* a, Node* b );
 
@@ -212,6 +253,9 @@ public:
     list< Face* >::iterator list_ptr;
     bool m_DeleteMeFlag;
 
+    // Its place in its mesh's face list, where a pass has numbered them
+    int m_Index = -1;
+
     Node* n0;
     Node* n1;
     Node* n2;
@@ -224,10 +268,9 @@ public:
 
     bool debugFlag;
 
-    // true if inside surface with a cid corresponding to an index.
-    vector< bool > insideSurf;
-
-    vector< int > insideCount;
+    // Which round last measured this face's shape, so a face reached from two of its edges is
+    // only measured once.  See Mesh::Collapse.
+    int m_ShapeStamp = -1;
 
     // Set to true if face should be removed
     bool deleteFlag;
@@ -247,14 +290,32 @@ public:
         m_isQuad = false;
         ind0 = ind1 = ind2 = ind3 = -1;
         m_reason = -1;
+        m_WorstLenRatio = -1.0;
+        m_OffBorder = false;
     }
+    bool CheckDegen();
+
+
     int ind0;
     int ind1;
     int ind2;
     int ind3;
     bool m_isQuad;
     vector<int> m_Tags;
+    int m_iSurf;
     int m_reason;
+
+    // Worst of this face's own edges, each measured against the target length that edge was
+    // built to, expressed so that 1.0 is on target and larger is worse whichever way the edge
+    // missed.  Filled in by Mesh::LoadSimpFaces, which is the last moment the edges exist --
+    // afterwards only the target at the face's centre is available, and that is a different
+    // number wherever the target length varies quickly.
+    double m_WorstLenRatio;
+
+    // This face has at least one border edge, so it is the first row of triangles off an
+    // intersection or patch boundary.  Worth counting on its own: the boundary itself is
+    // tessellated to the target, and any miss shows up first in the row next to it.
+    bool m_OffBorder;
 };
 
 #endif

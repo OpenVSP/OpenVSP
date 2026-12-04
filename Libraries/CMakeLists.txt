@@ -10,6 +10,11 @@ SET( CMAKE_CXX_STANDARD 17 )
 
 INCLUDE( ExternalProject )
 
+# Eigen is out of order because some later libraries depend on it.
+IF( NOT VSP_USE_SYSTEM_EIGEN )
+	INCLUDE( External_Eigen )
+ENDIF()
+
 IF( NOT VSP_USE_SYSTEM_ANGELSCRIPT )
 	INCLUDE( External_AngelScript )
 ENDIF()
@@ -34,10 +39,6 @@ IF( NOT VSP_USE_SYSTEM_DELABELLA )
 	INCLUDE( External_delabella )
 ENDIF()
 
-IF( NOT VSP_USE_SYSTEM_EIGEN )
-	INCLUDE( External_Eigen )
-ENDIF()
-
 IF( NOT VSP_USE_SYSTEM_LIBIGES )
 	INCLUDE( External_libIGES )
 ENDIF()
@@ -48,10 +49,6 @@ ENDIF()
 
 IF( NOT VSP_USE_SYSTEM_OPENABF )
 	INCLUDE( External_OpenABF )
-ENDIF()
-
-IF( NOT VSP_USE_SYSTEM_PINOCCHIO )
-	INCLUDE( External_pinocchio )
 ENDIF()
 
 IF( NOT VSP_USE_SYSTEM_STEPCODE )
@@ -73,12 +70,24 @@ IF( NOT VSP_NO_GRAPHICS )
 		INCLUDE( External_FLTK )
 	ENDIF()
 
+	IF( NOT VSP_USE_SYSTEM_GL2PS )
+		INCLUDE( External_GL2PS )
+	ENDIF()
+
 	IF( NOT VSP_USE_SYSTEM_GLEW )
 		INCLUDE( External_GLEW )
 	ENDIF()
 
 	IF( NOT VSP_USE_SYSTEM_GLM )
 		INCLUDE( External_GLM )
+	ENDIF()
+
+	# The Rotatrix trackball.  Everything it needs is bundled.
+	IF( NOT DEFINED VSP_ENABLE_OPENAXIS OR "${VSP_ENABLE_OPENAXIS}" STREQUAL "" )
+		SET( VSP_ENABLE_OPENAXIS ON )
+	ENDIF()
+	IF( VSP_ENABLE_OPENAXIS )
+		INCLUDE( External_OpenAxis )
 	ENDIF()
 ENDIF()
 

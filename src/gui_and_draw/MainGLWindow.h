@@ -1,6 +1,7 @@
 #ifndef VSP_GUI_GL_WINDOW_H
 #define VSP_GUI_GL_WINDOW_H
 
+#include <functional>
 #include <FL/Fl.H>
 #include <FL/Fl_Gl_Window.H>
 #include <vector>
@@ -14,6 +15,8 @@
 #include "Common.h"
 
 #include "DrawObj.h"
+#include "NavController.h"
+#include "DepthProbe.h"
 
 namespace VSPGraphic
 {
@@ -23,11 +26,15 @@ class Selectable;
 }
 
 class ScreenMgr;
+class CurveEditScreen;
+class EditCurveXSec;
 
 namespace VSPGUI
 {
 class VspGlWindow : public Fl_Gl_Window
 {
+    friend class NavController;
+
 public:
     /*
     * Constructor.
@@ -66,6 +73,14 @@ public:
     VSPGraphic::GraphicEngine * getGraphicEngine()
     {
         return m_GEngine;
+    }
+
+    /*!
+    * Mouse and key handling for the view.
+    */
+    NavController & GetNav()
+    {
+        return m_Nav;
     }
 
 public:
@@ -147,6 +162,55 @@ public:
     void UpdateRotationParms();
     void UpdateAllViewParms();
 
+    // Write the scene to a vector file of a GraphicEngine::vectorfiletype
+    bool WriteVector( const std::string & fname, int filetype, bool autocrop, double scale );
+
+    /*!
+    * The zoom values the view can hold.  For the main window these are the Zoom Parm's
+    * limits, since the camera's zoom is written to it.
+    */
+    void GetZoomLimits( double & lo, double & hi );
+
+    /*!
+    * The world point of the nearest surface within a few pixels of an FLTK mouse location
+    * (screen points, origin at the upper left), in the viewport there.  False if none.  When
+    * geomId is given, it is set to the ID of the Geom hit, or emptied if the surface hit is
+    * not a Geom's.  When onlyGeoms is given, only those Geoms can be hit, and the rest of the
+    * scene does not hide them.
+    */
+    bool ProbeSurface( int ex, int ey, glm::vec3 & hit, std::string * geomId = nullptr,
+                       const std::vector < std::string > * onlyGeoms = nullptr );
+
+    /*!
+    * Select a Geom from a click: the only one, added (add), or toggled (toggle).  An empty ID
+    * clears the selection unless adding or toggling.
+    */
+    void ClickSelect( const std::string & geomId, bool add, bool toggle );
+
+    /*!
+    * Whether a left press with these modifiers starts a Fit Model box selection: Fit Model is
+    * shown, and Shift is down or its box selection mode is on.
+    */
+    bool StartsBoxSelect( int modifiers );
+
+    /*!
+    * Where the mouse last was over this window, as for ProbeSurface.  False if it has left.
+    */
+    bool GetPointer( int & ex, int & ey );
+
+    /*!
+    * Called after the mouse may have moved the view.
+    */
+    std::function < void() > m_ViewChangedCB;
+    void ViewChanged();
+
+    /*!
+    * The Fit Model box selection: start a rectangle at a mouse location, and end it, selecting
+    * the points inside when apply is set.
+    */
+    void BeginBoxSelect( int x, int y );
+    void EndBoxSelect( bool apply );
+
 // Private helper functions.
 private:
     void _initGLEW();
@@ -173,6 +237,7 @@ private:
     void _sendFeedback( const std::vector<VSPGraphic::Selectable *> &listOfSelected );
 
     void OnPush( int x, int y );
+    bool PickAtPress();
     void OnDrag( int x, int y );
     void OnRelease( int x, int y );
     int OnKeyup( int x, int y );
@@ -217,26 +282,26 @@ private:
 
     int m_prevViewport;
 
-    glm::vec2 m_prevLB;
-    glm::vec2 m_prevMB;
-    glm::vec2 m_prevRB;
-    glm::vec2 m_prevAltLB;
-    glm::vec2 m_prevCtrlLB;
-    glm::vec2 m_prevZLB;
-    glm::vec2 m_prevMetaLB;
-    glm::vec2 m_startShiftLB;
-    glm::vec2 m_prevLBRB;
-
-    unsigned m_prevKey;
+    // True from an Esc that cancelled a gesture until that key's release.
+    bool m_EscCancelled;
 
 protected:
 
     void _update( const std::vector<DrawObj*> & objects );
+    void _updateColorScale( const std::vector<DrawObj*> & objects );
 
     ScreenMgr* m_ScreenMgr;
     int m_mouse_x;
     int m_mouse_y;
-    bool m_noRotate; // Flag to enable/disable rotations
+    bool m_PointerInside;
+
+    // z went down with no modifier and no button has been pressed since.
+    bool m_ZTap;
+    bool m_ZDown;
+
+    NavController m_Nav;
+
+    VSPGraphic::DepthProbe m_Probe;
 
 };
 
@@ -252,7 +317,18 @@ public:
 
     void InitZoom(); // centers pan values and resets scale for zoom
 
+    // Centres the view and zooms it to show the curve.
+    void ResetView();
+
 private:
+
+    void PushPoint( CurveEditScreen* curve_editor, EditCurveXSec* edit_curve_xs, int x, int y );
+    void DragPoint( CurveEditScreen* curve_editor, EditCurveXSec* edit_curve_xs, int x, int y );
+    int ViewZeroIndex( EditCurveXSec* edit_curve_xs );
+    void ZoomToBox( int x0, int y0, int x1, int y1 );
+    void EndDrag( CurveEditScreen* curve_editor );
+    void ZoomAt( int px, int py, double factor );
+    void AnchorPoint( int anchor, int x, int y, int & ax, int & ay );
 
     // Search for a point index within radius 'r_test' to the input pick location
     int ihit( const vec3d & mpt, double r_test, const vec3d &scale );
@@ -263,6 +339,16 @@ private:
     vector < vec3d > proj_pt_vec( const vector < vec3d > & pt_in );
 
     int m_LastHit; // Index of the previously selected point
+
+    bool m_BoxZoom;         // A left drag draws a box to zoom to
+    bool m_Panning;
+    bool m_PointUsed;       // The press deleted a point or split the curve
+    int m_PushButton;       // Button that started the drag
+    int m_BoxX, m_BoxY;     // Pixel the box started at
+    int m_PanX, m_PanY;     // Pixel the pan last moved to
+    bool m_DragZooming;
+    int m_ZoomY;            // Pixel row a drag zoom last zoomed from
+    int m_ZoomAnchorX, m_ZoomAnchorY;   // Pixel a drag zoom keeps fixed
 
 };
 }

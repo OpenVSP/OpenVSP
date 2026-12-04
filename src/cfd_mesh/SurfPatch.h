@@ -11,7 +11,6 @@
 #if !defined(SURF_SURFPATCH__INCLUDED_)
 #define SURF_SURFPATCH__INCLUDED_
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "Vec2d.h"
@@ -106,6 +105,7 @@ public:
     void split_patch( SurfPatch& bp00, SurfPatch& bp10, SurfPatch& bp01, SurfPatch& bp11 ) const;
     bool test_planar( double tol ) const;
     bool test_planar_rel( double reltol ) const;
+    bool test_separated( const SurfPatch& other ) const;
 
     const BndBox* get_bbox() const
     {
@@ -129,6 +129,18 @@ public:
         return sub_depth;
     }
 
+    // Prepare a pooled/reused patch to serve as a fresh target of split_patch at recursion depth d.
+    // resize() sizes the control-point grid to degree (n,m) -- std::vector::resize is a no-op, so
+    // no reallocation, when the degree is unchanged -- and also invalidates the Bezier derivative
+    // cache, which matters because the planar test can leave a cached derivative behind that would
+    // otherwise be stale for the new geometry.  Reset the depth.
+    void PrepareForReuse( int n, int m, int d )
+    {
+        m_Patch.resize( n, m );
+        sub_depth = d;
+        ClearCache();
+    }
+
     friend void intersect_quads( const SurfPatch&  bp1, const SurfPatch& bp2, SurfaceIntersectionSingleton *MeshMgr );
 
     vector < vec3d > GetPatchDrawLines() const;
@@ -146,8 +158,24 @@ protected:
 
     int sub_depth;
 
-    mutable bool m_wasplanar;
-    mutable bool m_checkedplanar; // Flag to indicate if test_planar or test_planar_rel has been called for the patch
+    // What the planar and separation tests find of this patch alone, kept for a patch made by
+    // subdivision.  Such a patch belongs to one thread; a top-level patch is shared, so it keeps
+    // nothing.
+    void ClearCache()
+    {
+        m_PlanarTol = -1.0;
+        m_Planar = false;
+        m_ExtentKnown = false;
+    }
+    bool OwnExtent( vec3d &norm, double &hmin, double &hmax ) const;
+
+    mutable double m_PlanarTol;
+    mutable bool m_Planar;
+    mutable bool m_ExtentKnown;
+    mutable bool m_ExtentNormOK;
+    mutable vec3d m_ExtentNorm;
+    mutable double m_ExtentMin;
+    mutable double m_ExtentMax;
 
 };
 

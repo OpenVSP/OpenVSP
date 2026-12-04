@@ -34,6 +34,8 @@ ArcballCam::ArcballCam() : Camera()
     {
         _saves.push_back( initSave );
     }
+
+    holdView();
 }
 ArcballCam::~ArcballCam()
 {
@@ -83,6 +85,32 @@ void ArcballCam::load( int index )
     _tMat = glm::translate( glm::mat4( static_cast<float>(1) ), glm::vec3(_pan.x, _pan.y, 0.0f) );
     _cMat = _saves[index].cor;
     _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
+}
+
+void ArcballCam::holdView()
+{
+    _heldQuat = _globalQuat;
+    _heldRMat = _rMat;
+    _heldPan = _pan;
+    _heldCMat = _cMat;
+    _heldOZoom = _oZoom;
+    _heldPZoom = _pZoom;
+}
+
+void ArcballCam::restoreView()
+{
+    _globalQuat = _heldQuat;
+    _rMat = _heldRMat;
+    _pan = _heldPan;
+    _cMat = _heldCMat;
+    _oZoom = _heldOZoom;
+    _pZoom = _heldPZoom;
+
+    _calculateProjection();
+    _tMat = glm::translate( glm::mat4( static_cast<float>(1) ), glm::vec3(_pan.x, _pan.y, 0.0f) );
+    _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
 }
 
 void ArcballCam::center()
@@ -104,7 +132,7 @@ void ArcballCam::resize( int x, int y, int width, int height )
     _radius = _vHeight < _vWidth ? _vHeight / 2.0f : _vWidth / 2.0f;
 }
 
-void ArcballCam::rotate( int px, int py, int cx, int cy )
+void ArcballCam::rotate( int px, int py, int cx, int cy, float speed )
 {
     if( px == cx && py == cy )
     {
@@ -118,7 +146,7 @@ void ArcballCam::rotate( int px, int py, int cx, int cy )
     // This occur when mouse is dragged outside of the sphere.
     if( pvec.z == 0.f || cvec.z == 0.f )
     {
-        _globalQuat = _multiplyQuats( _mapOutsideSphereToQuat( px, py, cx, cy ), _globalQuat );
+        _globalQuat = _multiplyQuats( _mapOutsideSphereToQuat( px, py, cx, cy, speed ), _globalQuat );
     }
     else
     {
@@ -126,7 +154,7 @@ void ArcballCam::rotate( int px, int py, int cx, int cy )
         glm::vec3 rotAxis = - glm::vec3( glm::inverse( _modelviewMatrix ) * glm::vec4( glm::cross( pvec, cvec ), 0.0 ) );
 
         float dot = glm::dot( pvec, cvec );
-        float angle = R_SENSITIVITY * glm::acos( dot > 1.0f ? 1.0f : dot < -1.0f ? -1.0f : dot );
+        float angle = speed * R_SENSITIVITY * glm::acos( dot > 1.0f ? 1.0f : dot < -1.0f ? -1.0f : dot );
 
         // Quaternion
         _globalQuat = _multiplyQuats( _toQuat( rotAxis, angle ), _globalQuat );
@@ -135,6 +163,7 @@ void ArcballCam::rotate( int px, int py, int cx, int cy )
     //===== Set modelview matrix =====//
     _rMat = _toMatrix( _globalQuat );
     _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
 }
 
 void ArcballCam::rotateZ( int px, int py, int cx, int cy )
@@ -167,6 +196,7 @@ void ArcballCam::rotateZ( int px, int py, int cx, int cy )
 
     _rMat = _toMatrix( _globalQuat );
     _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
 }
 
 void ArcballCam::rotateSphere( float angleX, float angleY, float angleZ )
@@ -181,6 +211,7 @@ void ArcballCam::rotateSphere( float angleX, float angleY, float angleZ )
     _globalQuat = _matrixToQuat( _rMat );
 
     _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
 }
 
 glm::vec3 ArcballCam::getRotationEulerAngles()
@@ -210,20 +241,33 @@ glm::vec3 ArcballCam::getRotationEulerAngles()
     return glm::vec3( y, x, z );
 }
 
+// From _rMat, the rotation the view is drawn with.
+glm::quat ArcballCam::getViewRotation()
+{
+    return glm::normalize( glm::quat_cast( glm::mat3( _rMat ) ) );
+}
+
+void ArcballCam::setViewRotation( const glm::quat & rot )
+{
+    glm::quat n = glm::normalize( rot );
+
+    _globalQuat = glm::vec4( -n.x, -n.y, -n.z, n.w );
+
+    _rMat = _toMatrix( _globalQuat );
+    _modelviewMatrix = _tMat * _rMat * _cMat;
+    _rotationVersion++;
+}
+
 glm::vec4 ArcballCam::_matrixToQuat ( glm::mat4 mat )
 {
-    glm::vec4 q;
-
-    q.w = sqrt( std::max( 0.0, 1.0 + mat[0][0] + mat[1][1] + mat[2][2] ) ) / 2.0;
-    q.x = sqrt( std::max( 0.0, 1.0 + mat[0][0] - mat[1][1] - mat[2][2] ) ) / 2.0;
-    q.y = sqrt( std::max( 0.0, 1.0 - mat[0][0] + mat[1][1] - mat[2][2] ) ) / 2.0;
-    q.z = sqrt( std::max( 0.0, 1.0 - mat[0][0] - mat[1][1] + mat[2][2] ) ) / 2.0;
-
-    q.x *= sgn( q.x * ( mat[2][1] - mat[1][2] ) );
-    q.y *= sgn( q.y * ( mat[0][2] - mat[2][0] ) );
-    q.z *= sgn( q.z * ( mat[1][0] - mat[0][1] ) );
-
-    return q;
+    // _toMatrix builds the transpose of glm's matrix, so the quaternion is conjugated.  w is kept
+    // non-negative.
+    glm::quat q = glm::quat_cast( glm::mat3( mat ) );
+    if ( q.w < 0.0f )
+    {
+        q = -q;
+    }
+    return glm::vec4( -q.x, -q.y, -q.z, q.w );
 }
 
 void ArcballCam::pan( int px, int py, int cx, int cy )
@@ -463,7 +507,7 @@ glm::vec2 ArcballCam::_toNDC2f( float x, float y )
     return result;
 }
 
-glm::vec4 ArcballCam::_mapOutsideSphereToQuat( int px, int py, int cx, int cy )
+glm::vec4 ArcballCam::_mapOutsideSphereToQuat( int px, int py, int cx, int cy, float speed )
 {
     glm::vec4 result = glm::vec4( 0.0f, 0.0f, 0.0f, 1.0f );
 
@@ -515,7 +559,7 @@ glm::vec4 ArcballCam::_mapOutsideSphereToQuat( int px, int py, int cx, int cy )
         glm::vec3 rotAxis = - glm::vec3( glm::inverse( _modelviewMatrix ) * glm::vec4( glm::cross( pvec, cvec ), 0.0f ) );
 
         float dot = glm::dot( pvec, cvec );
-        float angle = R_SENSITIVITY * glm::acos( dot > 1.0f ? 1.0f : dot < -1.0f ? -1.0f : dot );
+        float angle = speed * R_SENSITIVITY * glm::acos( dot > 1.0f ? 1.0f : dot < -1.0f ? -1.0f : dot );
 
         result = _toQuat( rotAxis, angle );
     }

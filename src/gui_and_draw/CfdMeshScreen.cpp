@@ -15,6 +15,7 @@
 #include "CfdMeshScreen.h"
 #include "CfdMeshMgr.h"
 #include "ModeMgr.h"
+#include "StlHelper.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -22,7 +23,7 @@
 
 #define CFD_CONSOLE_HEIGHT 200
 
-CfdMeshScreen::CfdMeshScreen( ScreenMgr* mgr ) : TabScreen( mgr, 550, 472 + CFD_CONSOLE_HEIGHT, "CFD Mesh", "", CFD_CONSOLE_HEIGHT )
+CfdMeshScreen::CfdMeshScreen( ScreenMgr* mgr ) : TabScreen( mgr, 550, 572 + CFD_CONSOLE_HEIGHT, "CFD Mesh", "CFDMesh.html", CFD_CONSOLE_HEIGHT )
 {
     m_Vehicle = m_ScreenMgr->GetVehiclePtr();
 
@@ -81,6 +82,7 @@ void CfdMeshScreen::CreateGlobalTab()
 
     int actionToggleButtonWidth = 45;
     int normalButtonWidth = 175;
+    int toggleButtonWidth = 17;
 
     m_GlobalTabLayout.SetFitWidthFlag( false );
     m_GlobalTabLayout.SetSameLineFlag( true );
@@ -143,12 +145,26 @@ void CfdMeshScreen::CreateGlobalTab()
     m_GlobalTabLayout.SetButtonWidth( normalButtonWidth );
 
     m_GlobalTabLayout.AddSlider(m_NumCircleSegments, "Num Circle Segments", 100.0, "%7.5f");
+
+    m_GlobalTabLayout.SetFitWidthFlag( false );
+    m_GlobalTabLayout.SetSameLineFlag( true );
+
+    m_GlobalTabLayout.SetButtonWidth( toggleButtonWidth );
+    m_GlobalTabLayout.AddButton(m_WidthLimit, "" );
+
+    m_GlobalTabLayout.SetFitWidthFlag( true );
+    m_GlobalTabLayout.SetButtonWidth( normalButtonWidth - toggleButtonWidth );
+    m_GlobalTabLayout.AddSlider(m_NumWidthSegments, "Num Width Segments", 10.0, "%7.5f" );
+
+    m_GlobalTabLayout.ForceNewLine();
+    m_GlobalTabLayout.SetSameLineFlag( false );
+
+    m_GlobalTabLayout.SetButtonWidth( normalButtonWidth );
+
     m_GlobalTabLayout.AddSlider(m_GrowthRatio, "Growth Ratio", 2.0, "%7.5f");
 
     m_GlobalTabLayout.AddYGap();
     m_GlobalTabLayout.AddButton(m_Rig3dGrowthLimit, "Rigorous 3D Growth Limiting");
-    m_GlobalTabLayout.AddYGap();
-    m_GlobalTabLayout.AddSlider( m_RelCurveTolSlider, "Curve Adaptation Tolerance", 0.01, "%7.5f" );
     m_GlobalTabLayout.AddYGap();
     m_GlobalTabLayout.AddDividerBox("Global Source Control");
     m_GlobalTabLayout.AddYGap();
@@ -212,11 +228,28 @@ void CfdMeshScreen::CreateGlobalTab()
     m_GlobalTabLayout.AddYGap();
     m_GlobalTabLayout.SetButtonWidth( 175.0 );
 
+    m_GlobalTabLayout.SetButtonWidth( m_GlobalTabLayout.GetW() / 3 );
+    m_GlobalTabLayout.SetSameLineFlag( true );
+    m_GlobalTabLayout.SetFitWidthFlag( false );
     m_GlobalTabLayout.AddButton( m_ToCubicToggle, "Demote Surfs to Cubic" );
-    m_GlobalTabLayout.AddSlider( m_ToCubicTolSlider, "Cubic Tolerance", 10, "%5.4g", 0, true );
+    m_GlobalTabLayout.SetFitWidthFlag( true );
+    m_GlobalTabLayout.AddSlider( m_ToCubicTolSlider, "Tolerance", 10, "%5.4g", 0, true );
+    m_GlobalTabLayout.ForceNewLine();
+
+    m_GlobalTabLayout.SetSameLineFlag( false );
+    m_GlobalTabLayout.SetFitWidthFlag( true );
+
+    m_GlobalTabLayout.AddYGap();
+    m_GlobalTabLayout.AddButton( m_SplitJoinSurfs, "Split and Join Surfaces" );
+    m_GlobalTabLayout.AddButton( m_TopoInterior, "Find Interior by Topology" );
 
     m_GlobalTabLayout.AddYGap();
     m_GlobalTabLayout.AddButton( m_ConvertToQuadsToggle, "Convert to Quads" );
+
+    m_GlobalTabLayout.AddYGap();
+    m_GlobalTabLayout.AddDividerBox("Process Control");
+    m_GlobalTabLayout.AddYGap();
+    m_GlobalTabLayout.AddButton( m_ParallelMesh, "Run Multi-threaded" );
 
     globalTab->show();
 }
@@ -238,14 +271,21 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.SetFitWidthFlag( false );
     m_DisplayTabLayout.SetSameLineFlag( true );
 
-    m_DisplayTabLayout.AddButton( m_ColorFaces, "Color Mesh");
-    m_DisplayTabLayout.AddButton( m_ColorByTag, "By Tag" );
-    m_DisplayTabLayout.AddButton( m_ColorByReason, "By Reason" );
+    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 5.0 );
+    m_DisplayTabLayout.AddButton( m_ColorFaces, "Color By:");
+    m_DisplayTabLayout.AddButton( m_ColorByTag, "Tag" );
+    m_DisplayTabLayout.AddButton( m_ColorByReason, "Reason" );
+    m_DisplayTabLayout.AddButton( m_ColorByQualityAngle, "Angle" );
+    m_DisplayTabLayout.AddButton( m_ColorByQualityLength, "Length" );
     m_DisplayTabLayout.ForceNewLine();
 
+    // The order the buttons are added is the value each one sets, so it has to match
+    // vsp::CFD_VIS_TYPE.
     m_ColorByToggleGroup.Init( this );
     m_ColorByToggleGroup.AddButton( m_ColorByTag.GetFlButton() );
     m_ColorByToggleGroup.AddButton( m_ColorByReason.GetFlButton() );
+    m_ColorByToggleGroup.AddButton( m_ColorByQualityAngle.GetFlButton() );
+    m_ColorByToggleGroup.AddButton( m_ColorByQualityLength.GetFlButton() );
 
     m_DisplayTabLayout.SetFitWidthFlag( true );
     m_DisplayTabLayout.SetSameLineFlag( false );
@@ -258,7 +298,7 @@ void CfdMeshScreen::CreateDisplayTab()
 
     m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 2.0 );
 
-    m_DisplayTabLayout.AddButton(m_ShowSourcesAndWakePreview, "Show Sources & Wake Preview");
+    m_DisplayTabLayout.AddButton(m_ShowSourcesAndWakePreview, "Show Sources && Wake Preview");
     m_DisplayTabLayout.AddButton(m_ShowWake, "Show Wake");
     m_DisplayTabLayout.ForceNewLine();
 
@@ -279,14 +319,15 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.SetFitWidthFlag( false );
     m_DisplayTabLayout.SetSameLineFlag( true );
 
+    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 3.0 );
     m_DisplayTabLayout.AddButton( m_DrawIsect, "Show Intersection Curves");
     m_DisplayTabLayout.AddButton( m_DrawBorder, "Show Border Curves");
+    m_DisplayTabLayout.AddButton( m_DrawJoin, "Show Patch Join Curves");
     m_DisplayTabLayout.ForceNewLine();
+
+    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 2.0 );
     m_DisplayTabLayout.AddButton( m_ShowCurve, "Show Curves");
     m_DisplayTabLayout.AddButton( m_ShowPts, "Show Points");
-    m_DisplayTabLayout.ForceNewLine();
-    m_DisplayTabLayout.AddButton( m_ShowRaw, "Show Raw Curve");
-    m_DisplayTabLayout.AddButton( m_ShowBinAdapt, "Show Binary Adapted");
     m_DisplayTabLayout.ForceNewLine();
 
     m_DisplayTabLayout.SetFitWidthFlag( true );
@@ -309,7 +350,7 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.SetFitWidthFlag( false );
     m_DisplayTabLayout.SetSameLineFlag( true );
 
-    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 3.0 );
+    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 4.0 );
 
     m_DisplayTabLayout.AddButton( m_GrowLimitCurvGapLabel, "Growth Ratio" );
     c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::GROW_LIMIT_CURV_GAP ) );
@@ -318,6 +359,10 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.AddButton( m_GrowLimitNCircSegLabel, "Growth Ratio" );
     c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::GROW_LIMIT_CURV_NCIRCSEG ) );
     m_GrowLimitNCircSegLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
+
+    m_DisplayTabLayout.AddButton( m_GrowLimitSurfWidthLabel, "Growth Ratio" );
+    c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::GROW_LIMIT_SURF_WIDTH ) );
+    m_GrowLimitSurfWidthLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
 
     m_DisplayTabLayout.AddButton( m_GrowLimitSourcesLabel, "Growth Ratio" );
     c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::GROW_LIMIT_SOURCES ) );
@@ -332,6 +377,10 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.AddButton( m_NCircSegLabel, "Num Circle Segments" );
     c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::CURV_NCIRCSEG ) );
     m_NCircSegLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
+
+    m_DisplayTabLayout.AddButton( m_SurfWidthLabel, "Surface Width" );
+    c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::SURF_WIDTH ) );
+    m_SurfWidthLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
 
     m_DisplayTabLayout.AddButton( m_SourcesLabel, "Sources" );
     c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::SOURCES ) );
@@ -349,6 +398,12 @@ void CfdMeshScreen::CreateDisplayTab()
     m_MinLenCurvNCircSegLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
     m_MinLenCurvNCircSegLabel.SetLabelColor( FL_WHITE );
 
+    m_DisplayTabLayout.AddButton( m_MinLenSurfWidthLabel, "Min Edge Len" );
+    c = 255 * DrawObj::Color( DrawObj::reasonColorMap( vsp::MIN_LEN_CONSTRAINT_SURF_WIDTH ) );
+    m_MinLenSurfWidthLabel.SetColor( fl_rgb_color( c.x(), c.y(), c.z() ) );
+    m_MinLenSurfWidthLabel.SetLabelColor( FL_WHITE );
+
+    m_DisplayTabLayout.ForceNewLine();
 
     displayTab->show();
 }
@@ -367,6 +422,7 @@ void CfdMeshScreen::CreateOutputTab()
     m_OutputTabLayout.SetSameLineFlag( true );
 
 
+    int sm_but_w = 40;
     int typebuttonw = 80;
     m_OutputTabLayout.SetButtonWidth(typebuttonw);
     m_OutputTabLayout.SetInputWidth( m_OutputTabLayout.GetW() - typebuttonw - 30 );
@@ -378,7 +434,7 @@ void CfdMeshScreen::CreateOutputTab()
     m_OutputTabLayout.ForceNewLine();
 
     m_OutputTabLayout.SetFitWidthFlag( true );
-    m_OutputTabLayout.AddButton(m_TaggedMultiSolid, "Tagged Multi Sold STL (Non-Standard)");
+    m_OutputTabLayout.AddButton(m_TaggedMultiSolid, "Tagged Multi Solid STL (Non-Standard)");
     m_OutputTabLayout.SetFitWidthFlag( false );
     m_OutputTabLayout.ForceNewLine();
     m_OutputTabLayout.AddYGap();
@@ -419,8 +475,30 @@ void CfdMeshScreen::CreateOutputTab()
     m_OutputTabLayout.SetButtonWidth( m_OutputTabLayout.GetRemainX() );
     m_OutputTabLayout.AddButton(m_SelectVspgeomFile, "...");
     m_OutputTabLayout.ForceNewLine();
-    m_OutputTabLayout.AddYGap();
+    m_OutputTabLayout.SetButtonWidth( typebuttonw );
+    m_OutputTabLayout.AddButton(m_PogsFile, "POGS");
 
+    m_OutputTabLayout.SetSliderWidth( 50 );
+    m_OutputTabLayout.AddCounter( m_PogsNRefCounter, "Num Ref." );
+
+    m_OutputTabLayout.SetInputWidth( m_OutputTabLayout.GetW() - 2 * typebuttonw - 30 - 50 );
+    m_OutputTabLayout.AddOutput(m_PogsOutput);
+    m_OutputTabLayout.SetButtonWidth( m_OutputTabLayout.GetRemainX() );
+    m_OutputTabLayout.AddButton(m_SelectPogsFile, "...");
+    m_OutputTabLayout.ForceNewLine();
+
+    // Only the POGS curves are adapted
+    m_OutputTabLayout.SetFitWidthFlag( true );
+    m_OutputTabLayout.SetSameLineFlag( false );
+    m_OutputTabLayout.SetButtonWidth( 2 * typebuttonw );
+    m_OutputTabLayout.AddSlider( m_RelCurveTolSlider, "Curve Relative Tol.", 0.01, "%7.5f" );
+    m_OutputTabLayout.SetFitWidthFlag( false );
+    m_OutputTabLayout.SetSameLineFlag( true );
+
+
+    m_OutputTabLayout.SetInputWidth( m_OutputTabLayout.GetW() - typebuttonw - 30 );
+
+    m_OutputTabLayout.AddYGap();
     m_OutputTabLayout.SetFitWidthFlag( true );
     m_OutputTabLayout.AddDividerBox("NASCART");
     m_OutputTabLayout.ForceNewLine();
@@ -505,6 +583,7 @@ void CfdMeshScreen::CreateSourcesTab()
 
     m_SourceBrowser = m_SourcesRight.AddVspBrowser(75);
     m_SourceBrowser->Init( this, m_SourcesRight.GetGroup() );
+    m_SourceBrowser->type( FL_MULTI_BROWSER );
 
     m_SourcesTabLayout.ForceNewLine();
     m_SourcesTabLayout.ForceNewLine();
@@ -869,11 +948,49 @@ bool CfdMeshScreen::Update()
     m_Comp.SetVal( wingCompIDMap[ wakeGeomID ] );
 
     //===== Update Sources =====//
-    BaseSource* source = CfdMeshMgr.GetCurrSource();
+    BaseSource* source = nullptr;
+
+    //==== Sync selection with current source, which may be changed outside this browser ====//
+    if ( currGeom )
+    {
+        vector< BaseSource* > sVec = currGeom->GetCfdMeshMainSourceVec();
+        int nsource = ( int )sVec.size();
+        int index = vector_find_val( sVec, CfdMeshMgr.GetCurrSource() );
+        if ( index >= 0 )
+        {
+            if ( m_SelVec.size() != 1 || m_SelVec[0] != index )
+            {
+                m_SelVec.clear();
+                m_SelVec.push_back( index );
+            }
+        }
+        else if ( m_SelVec.size() == 1 )
+        {
+            m_SelVec.clear();
+        }
+
+        for ( int i = ( int )m_SelVec.size() - 1; i >= 0; i-- )
+        {
+            if ( m_SelVec[i] < 0 || m_SelVec[i] >= nsource )
+            {
+                m_SelVec.erase( m_SelVec.begin() + i );
+            }
+        }
+    }
+    else
+    {
+        m_SelVec.clear();
+    }
+
+    if ( m_SelVec.size() == 1 )
+    {
+        source = CfdMeshMgr.GetCurrSource();
+    }
 
     //==== Load Up Source Browser ====//
     int currSourceID = -1;
 
+    int v_pos = m_SourceBrowser->vposition();
     m_SourceBrowser->clear();
     m_SourcesSelectSurface.ClearItems();
 
@@ -888,9 +1005,16 @@ bool CfdMeshScreen::Update()
             }
             m_SourceBrowser->add( sVec[i]->GetName().c_str() );
         }
-        if ( currSourceID >= 0 && currSourceID < ( int )sVec.size() )
+        for ( int i = 0 ; i < ( int )m_SelVec.size() ; ++i )
         {
-            m_SourceBrowser->select( currSourceID + 1 );
+            m_SourceBrowser->select( m_SelVec[i] + 1 );
+        }
+
+        // keep the prior view, then scroll only as far as needed to show the selected source
+        m_SourceBrowser->vposition( v_pos );
+        if ( m_SelVec.size() == 1 )
+        {
+            m_SourceBrowser->ScrollToLine( m_SelVec[0] + 1 );
         }
 
         int nmain = currGeom->GetNumMainSurfs();
@@ -932,6 +1056,10 @@ bool CfdMeshScreen::Update()
 
 void CfdMeshScreen::UpdateGlobalTab()
 {
+    m_ParallelMesh.Update( m_Vehicle->GetCfdSettingsPtr()->m_ParallelMeshFlag.GetID() );
+    m_SplitJoinSurfs.Update( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.GetID() );
+    m_TopoInterior.Update( m_Vehicle->GetCfdSettingsPtr()->m_TopoInteriorFlag.GetID() );
+
     //===== Global Mesh Control =====//
     m_MaxEdgeLenToggleGroup.Update( m_Vehicle->GetCfdGridDensityPtr()->m_BaseAbsRel.GetID() );
     if ( m_Vehicle->GetCfdGridDensityPtr()->m_BaseAbsRel() == vsp::ABS )
@@ -966,8 +1094,8 @@ void CfdMeshScreen::UpdateGlobalTab()
     m_NumCircleSegments.Update( m_Vehicle->GetCfdGridDensityPtr()->m_NCircSeg.GetID() );
     m_GrowthRatio.Update( m_Vehicle->GetCfdGridDensityPtr()->m_GrowRatio.GetID() );
     m_Rig3dGrowthLimit.Update( m_Vehicle->GetCfdGridDensityPtr()->m_RigorLimit.GetID() );
-
-    m_RelCurveTolSlider.Update( m_Vehicle->GetCfdSettingsPtr()->m_RelCurveTol.GetID() );
+    m_WidthLimit.Update( m_Vehicle->GetCfdGridDensityPtr()->m_WidthLimit.GetID() );
+    m_NumWidthSegments.Update( m_Vehicle->GetCfdGridDensityPtr()->m_NWidthSeg.GetID() );
 
     //===== Geometry Control =====//
     m_IntersectSubsurfaces.Update( m_Vehicle->GetCfdSettingsPtr()->m_IntersectSubSurfs.GetID() );
@@ -1008,9 +1136,7 @@ void CfdMeshScreen::UpdateDisplayTab()
 
     m_DrawIsect.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawIsectFlag.GetID() );
     m_DrawBorder.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawBorderFlag.GetID() );
-
-    m_ShowRaw.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawRawFlag.GetID() );
-    m_ShowBinAdapt.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawBinAdaptFlag.GetID() );
+    m_DrawJoin.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawJoinFlag.GetID() );
 
     m_ShowCurve.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawCurveFlag.GetID() );
     m_ShowPts.Update( m_Vehicle->GetCfdSettingsPtr()->m_DrawPntsFlag.GetID() );
@@ -1044,6 +1170,8 @@ void CfdMeshScreen::UpdateOutputTab()
     m_TkeyOutput.Update( StringUtil::truncateFileName( tkeyname, 40).c_str() );
     string vspgeomname = m_Vehicle->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_VSPGEOM_FILE_NAME );
     m_VspgeomOutput.Update( StringUtil::truncateFileName( vspgeomname, 40 ).c_str() );
+    string pogsname = m_Vehicle->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_POGS_FILE_NAME );
+    m_PogsOutput.Update( StringUtil::truncateFileName( pogsname, 40 ).c_str() );
 
     //==== Update File Output Flags ====//
     m_StlFile.Update( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_STL_FILE_NAME )->GetID() );
@@ -1057,6 +1185,20 @@ void CfdMeshScreen::UpdateOutputTab()
     m_KeyFile.Update( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_KEY_FILE_NAME )->GetID() );
     m_TkeyFile.Update( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_TKEY_FILE_NAME)->GetID() );
     m_VspgeomFile.Update( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_VSPGEOM_FILE_NAME )->GetID() );
+    m_PogsFile.Update( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_POGS_FILE_NAME )->GetID() );
+    m_PogsNRefCounter.Update( m_Vehicle->GetCfdSettingsPtr()->m_POGSNRef.GetID() );
+    m_RelCurveTolSlider.Update( m_Vehicle->GetCfdSettingsPtr()->m_RelCurveTol.GetID() );
+
+    if ( m_Vehicle->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_POGS_FILE_NAME )->Get() )
+    {
+        m_PogsNRefCounter.Activate();
+        m_RelCurveTolSlider.Activate();
+    }
+    else
+    {
+        m_PogsNRefCounter.Deactivate();
+        m_RelCurveTolSlider.Deactivate();
+    }
 
 }
 
@@ -1159,6 +1301,8 @@ void CfdMeshScreen::UpdateSourcesTab( BaseSource* source )
     }
     else
     {
+        m_SourceName.Update( string() );
+
         m_SourceLen1.Deactivate();
         m_SourceRad1.Deactivate();
         m_SourceLen2.Deactivate();
@@ -1203,10 +1347,15 @@ void CfdMeshScreen::UpdateDomainTab()
     //===== Symmetry Plane Toggle Update =====//
     m_SymPlaneSplit.Update( m_Vehicle->GetCfdSettingsPtr()->m_SymSplittingOnFlag.GetID() );
 
-    //Last parameter set to null because Abs functionality currently not available
-    m_DomainLength.Update( 1, m_Vehicle->GetCfdSettingsPtr()->m_FarXScale.GetID(), "" );
-    m_DomainWidth.Update( 1, m_Vehicle->GetCfdSettingsPtr()->m_FarYScale.GetID(), "" );
-    m_DomainHeight.Update( 1, m_Vehicle->GetCfdSettingsPtr()->m_FarZScale.GetID(), "" );
+    // The slider moves the lengths under Abs and the scales under Rel; the boxes show both.
+    int far_slider = 2;
+    if ( m_Vehicle->GetCfdSettingsPtr()->m_FarAbsSizeFlag() )
+    {
+        far_slider = 1;
+    }
+    m_DomainLength.Update( far_slider, m_Vehicle->GetCfdSettingsPtr()->m_FarLength.GetID(), m_Vehicle->GetCfdSettingsPtr()->m_FarXScale.GetID() );
+    m_DomainWidth.Update( far_slider, m_Vehicle->GetCfdSettingsPtr()->m_FarWidth.GetID(), m_Vehicle->GetCfdSettingsPtr()->m_FarYScale.GetID() );
+    m_DomainHeight.Update( far_slider, m_Vehicle->GetCfdSettingsPtr()->m_FarHeight.GetID(), m_Vehicle->GetCfdSettingsPtr()->m_FarZScale.GetID() );
 
     m_DomainXLoc.Update( m_Vehicle->GetCfdSettingsPtr()->m_FarXLocation.GetID() );
     m_DomainYLoc.Update( m_Vehicle->GetCfdSettingsPtr()->m_FarYLocation.GetID() );
@@ -1316,7 +1465,7 @@ void CfdMeshScreen::Show()
 
 void CfdMeshScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -1340,7 +1489,15 @@ void CfdMeshScreen::CallBack( Fl_Widget* w )
         }
 
         // Set new source index from SourceBrowser
-        CfdMeshMgr.GUI_Val( "SourceID", m_SourceBrowser->value() - 1 );
+        m_SourceBrowser->GetSelected( m_SelVec );
+        if ( m_SelVec.size() == 1 )
+        {
+            CfdMeshMgr.GUI_Val( "SourceID", m_SelVec[0] );
+        }
+        else
+        {
+            CfdMeshMgr.GUI_Val( "SourceID", -1 );
+        }
 
         // // Open up popup input if double clicked
         if ( m_SourceBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_OPEN )
@@ -1534,6 +1691,14 @@ void CfdMeshScreen::GuiDeviceOutputTabCallback( GuiDevice* device )
             m_Vehicle->GetCfdSettingsPtr()->SetExportFileName( newfile, vsp::CFD_VSPGEOM_FILE_NAME );
         }
     }
+    else if ( device == &m_SelectPogsFile )
+    {
+        string newfile = m_ScreenMgr->FileChooser( "Select POGS .i.tri file.", "*.i.tri", vsp::SAVE );
+        if ( newfile.compare( "" ) != 0 )
+        {
+            m_Vehicle->GetCfdSettingsPtr()->SetExportFileName( newfile, vsp::CFD_POGS_FILE_NAME );
+        }
+    }
 }
 
 void CfdMeshScreen::GuiDeviceSourcesTabCallback( GuiDevice* device )
@@ -1547,17 +1712,19 @@ void CfdMeshScreen::GuiDeviceSourcesTabCallback( GuiDevice* device )
         int type = m_SourcesType.GetVal();
         if ( type >= 0 && type < vsp::NUM_SOURCE_TYPES )
         {
-            CfdMeshMgr.AddSource( type );
+            if ( CfdMeshMgr.AddSource( type ) )
+            {
+                // AddSource makes the new source current; select it so the browser scrolls to it
+                Geom* g = VehicleMgr.GetVehicle()->FindGeom( CfdMeshMgr.GetCurrSourceGeomID() );
+                if ( g )
+                {
+                    m_SelVec = { g->GetCurrSourceID() };
+                }
+            }
         }
     }
     else if ( device == &m_DeleteSource )
     {
-        // get current source pointer
-        BaseSource* source = CfdMeshMgr.GetCurrSource();
-
-        // get source vec associated with parent geom to determine index in vector
-        int index = -1;
-
         string gid = CfdMeshMgr.GetCurrSourceGeomID();
         Vehicle* veh = VehicleMgr.GetVehicle();
         Geom* g = nullptr;
@@ -1565,30 +1732,25 @@ void CfdMeshScreen::GuiDeviceSourcesTabCallback( GuiDevice* device )
         {
             g = veh->FindGeom( gid );
         }
-        if ( g && source )
+        if ( g && !m_SelVec.empty() )
         {
-            vector< BaseSource* > svec = g->GetCfdMeshMainSourceVec();
-
-            // default index to 2nd to last place
-            index = svec.size() - 2;
-
-            // count up to n-1 for length of source vector
-            for ( int i = 0; i < svec.size() - 1; i++ )
+            // delete in descending index order so remaining selected indices stay valid
+            for ( int i = ( int )m_SelVec.size() - 1; i >= 0; i-- )
             {
-                if ( svec[i] == source )
-                {
-                    // set index to match, if any
-                    index = i;
-                }
+                g->SetCurrSourceID( m_SelVec[i] );
+                CfdMeshMgr.DeleteCurrSource();
             }
-            // if no match before n-1 place in source vector, default to 2nd to last; assumes final index is match and must reduce index with deletion
-        }
 
-        CfdMeshMgr.DeleteCurrSource();
+            // select the source that shifts into the first deleted slot, or the new last source
+            int nsource = g->GetCfdMeshMainSourceVec().size();
+            int index = min( m_SelVec[0], nsource - 1 );
 
-        if ( index > -1 )
-        {
-            CfdMeshMgr.GUI_Val( "SourceID", index );
+            m_SelVec.clear();
+            if ( index > -1 )
+            {
+                m_SelVec.push_back( index );
+                CfdMeshMgr.GUI_Val( "SourceID", index );
+            }
         }
     }
     else if ( device == &m_SourcesSelectComp )
@@ -1597,11 +1759,15 @@ void CfdMeshScreen::GuiDeviceSourcesTabCallback( GuiDevice* device )
         int id = m_SourcesSelectComp.GetVal();
         CfdMeshMgr.SetCurrSourceGeomID( m_GeomVec[ id ] );
         CfdMeshMgr.SetCurrMainSurfIndx( 0 );
+        // the selected rows belonged to the old component
+        m_SelVec.clear();
+        m_SourceBrowser->vposition( 0 );
     }
     else if ( device == &m_SourcesSelectSurface )
     {
         int id = m_SourcesSelectSurface.GetVal();
         CfdMeshMgr.SetCurrMainSurfIndx( id );
+        m_SourceBrowser->vposition( 0 );
     }
     else if ( device == &m_SourceName )
     {

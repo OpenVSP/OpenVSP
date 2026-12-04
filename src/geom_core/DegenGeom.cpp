@@ -1,5 +1,4 @@
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "DegenGeom.h"
@@ -123,7 +122,9 @@ void DegenGeom::calculate_section_prop( const vector < vec3d > &sect, double &le
     xcgshell = vec3d( 0, 0, 0 );
     xcgsolid = vec3d( 0, 0, 0 );
     Ishell.clear();
+    Ishell.resize( 3 );
     Isolid.clear();
+    Isolid.resize( 3 );
 
     int n = sect.size();
 
@@ -206,13 +207,13 @@ void DegenGeom::calculate_section_prop( const vector < vec3d > &sect, double &le
     I22solid = ( I22solid - ( xcgsolid.x() * xcgsolid.x() ) ) * area;
     I12solid = ( I12solid - ( xcgsolid.x() * xcgsolid.y() ) ) * area;
 
-    Ishell.push_back( I11shell );
-    Ishell.push_back( I22shell );
-    Ishell.push_back( I12shell );
+    Ishell[0] = I11shell;
+    Ishell[1] = I22shell;
+    Ishell[2] = I12shell;
 
-    Isolid.push_back( I11solid );
-    Isolid.push_back( I22solid );
-    Isolid.push_back( I12solid );
+    Isolid[0] = I11solid;
+    Isolid[1] = I22solid;
+    Isolid[2] = I12solid;
 }
 
 void DegenGeom::createDegenSurface( const vector< vector< vec3d > > &pntsarr, const vector< vector< vec3d > > &uw_pnts, bool flipnormal )
@@ -527,10 +528,12 @@ void DegenGeom::createDegenStick( DegenStick &degenStick, const vector< vector< 
 
         // Reshape matrix to vector and store in degenStick
         vector < double > tmatvec, invtmatvec;
+        tmatvec.resize( 16 );
+        invtmatvec.resize( 16 );
         for ( int j = 0; j < 16; j++ )
         {
-            tmatvec.push_back( sect_trans.data()[j] );
-            invtmatvec.push_back( sect_inv_trans.data()[j] );
+            tmatvec[j] = sect_trans.data()[j];
+            invtmatvec[j] = sect_inv_trans.data()[j];
         }
         degenStick.transmat.push_back( tmatvec );
         degenStick.invtransmat.push_back( invtmatvec );
@@ -692,6 +695,24 @@ void DegenGeom::augmentFoilSurfDegenStick( DegenStick &degenStick, const VspSurf
 
         double tloc;
         double t = c.CalculateThick( tloc );
+
+        // CalculateThick works in the curve's units; the section shrinks with the chord, e.g.
+        // toward a point tip, so divide by its own chord, leading edge to trailing edge midpoint
+        double tmin = c.GetCurve().get_parameter_min();
+        double tmax = c.GetCurve().get_parameter_max();
+        vec3d le = c.CompPnt( 0.5 * ( tmin + tmax ) );
+        vec3d te = ( c.CompPnt( tmin ) + c.CompPnt( tmax ) ) * 0.5;
+        double foil_chord = dist( le, te );
+        if ( foil_chord > 1e-12 )
+        {
+            t = t / foil_chord;
+            tloc = ( tloc - le.x() ) / foil_chord;
+        }
+        else
+        {
+            t = 0;
+            tloc = 0;
+        }
 
         double te_angle = c.Angle( TMAGIC, VspCurve::AFTER, 4.0 - TMAGIC, VspCurve::BEFORE, true ) * 180.0 / M_PI;
         double le_angle = c.Angle( 2.0 + TMAGIC, VspCurve::AFTER, 2.0-TMAGIC, VspCurve::BEFORE, true ) * 180.0 / M_PI;
@@ -1843,3 +1864,9 @@ void DegenGeom::Transform( const Matrix4d & mat )
         mat.xformnormvec( degenPlates[i].nPlate );
     }
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that vector<DegenGeom> relies on to avoid deep copies.
+static_assert( std::is_nothrow_move_constructible< DegenGeom >::value, "DegenGeom must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< DegenGeom >::value, "DegenGeom must be nothrow move assignable" );

@@ -43,9 +43,14 @@ protected:
 
     GroupLayout m_RotorTipPathLayput;
     GroupLayout m_RotorBurstLayout;
+    GroupLayout m_FragmentLayout;
+    GroupLayout m_ThrownBladeLayout;
     GroupLayout m_3ptGroundPlaneLayout;
     GroupLayout m_2ptGroundPlaneLayout;
     GroupLayout m_1ptGroundPlaneLayout;
+    GroupLayout m_SingleGearLayout;
+    GroupLayout m_TireSprayLayout;
+    GroupLayout m_WheelTireFailureLayout;
     GroupLayout m_3ptCCELayout;
     GroupLayout m_SuperConeXSecLayout;
 
@@ -55,6 +60,7 @@ protected:
 
     // Rotor Tip Path
     ToggleButton m_RTP_AutoDiamToggleButton;
+    ToggleButton m_RTP_AutoFlapRadiusToggleButton;
 
     SliderAdjRangeInput m_RTP_DiameterSlider;
     SliderAdjRangeInput m_RTP_FlapRadiusFractSlider;
@@ -66,13 +72,38 @@ protected:
     ToggleButton m_RB_AutoDiamToggleButton;
 
     SliderAdjRangeInput m_RB_DiameterSlider;
-    SliderAdjRangeInput m_RB_FlapRadiusFractSlider;
 
     SliderAdjRangeInput m_RB_ThetaThrustSlider;
     SliderAdjRangeInput m_RB_ThetaAntiThrustSlider;
 
     SliderAdjRangeInput m_RB_RootLengthSlider;
     SliderAdjRangeInput m_RB_RootOffsetSlider;
+
+    // AC 20-128A Fragment
+    Choice m_FragModeChoice;
+
+    SliderAdjRangeInput m_FragDiskRadiusSlider;
+    SliderAdjRangeInput m_FragBladeLenSlider;
+    SliderAdjRangeInput m_FragBladeR0Slider;
+
+    SliderAdjRangeInput m_FragFragmentLenSlider;
+    SliderAdjRangeInput m_FragCGradiusSlider;
+
+    SliderAdjRangeInput m_FragReleaseAngleSlider;
+
+    ToggleButton m_FragRotDirToggleButton;
+
+    SliderAdjRangeInput m_FragThetaThrustSlider;
+    SliderAdjRangeInput m_FragThetaAntiThrustSlider;
+
+    // AC 25.905-1 thrown blade
+    Choice m_ThrownBladeModeChoice;
+
+    SliderAdjRangeInput m_BladeCGSlider;
+    SliderAdjRangeInput m_BladeReleaseAngleSlider;
+
+    SliderAdjRangeInput m_BladeThetaThrustSlider;
+    SliderAdjRangeInput m_BladeThetaAntiThrustSlider;
 
     // 3pt Ground Plane
 
@@ -119,6 +150,40 @@ protected:
     SliderAdjRangeInput m_1ptWheelThetaSlider;
     SliderAdjRangeInput m_1ptRollThetaSlider;
 
+    // Single Gear
+
+    Choice m_SingleBogie1Choice;
+    Choice m_SingleBogie1SymmChoice;
+    Choice m_SingleBogie1SuspensionModeChoice;
+    Choice m_SingleBogie1ClearanceModeChoice;
+    Choice m_SingleBogie1GearModeChoice;
+    SliderAdjRangeInput m_SingleKRetractSlider;
+
+    // Tire Spray
+
+    Choice m_SprayBogie1Choice;
+    Choice m_SprayBogie1SymmChoice;
+
+
+    SliderAdjRangeInput m_SprayTireContactWidthSlider;
+    SliderAdjRangeInput m_SprayTireContactHalfLengthSlider;
+
+    SliderAdjRangeInput m_SpraySideElevationAngleSlider;
+    SliderAdjRangeInput m_SpraySidePlanAngleSlider;
+    SliderAdjRangeInput m_SpraySideIncrementalAngleSlider;
+    SliderAdjRangeInput m_SpraySideInclinationAngleSlider;
+
+    SliderAdjRangeInput m_SprayCenterElevationAngleSlider;
+    SliderAdjRangeInput m_SprayCenterWidthSlider;
+
+    // AMC 25.734 Wheel and Tire Failure
+
+    Choice m_WheelTireFailureBogie1Choice;
+    Choice m_WheelTireFailureBogie1SymmChoice;
+
+    Choice m_WheelTireFailureModeChoice;
+
+
 
     // 3pt CCE
 
@@ -152,13 +217,14 @@ protected:
     Choice m_XSecTypeChoice;
     TriggerButton m_ShowXSecButton;
 
+    TriggerButton m_CopyButton;
+    TriggerButton m_PasteButton;
+
     TriggerButton m_ConvertCEDITButton;
     GroupLayout m_ConvertCEDITGroup;
 
     GroupLayout m_EditCEDITGroup;
     TriggerButton m_EditCEDITButton;
-
-    GroupLayout m_PointGroup;
 
     GroupLayout m_CircleGroup;
     SliderAdjRangeInput m_DiameterSlider;
@@ -238,11 +304,17 @@ protected:
     GroupLayout m_BiconvexGroup;
     SliderAdjRangeInput m_BiconvexChordSlider;
     SliderAdjRangeInput m_BiconvexThickChordSlider;
+    SliderAdjRangeInput m_BiconvexThickFracUpSlider;
+    SliderAdjRangeInput m_BiconvexThickLocSlider;
+    SliderAdjRangeInput m_BiconvexThickLocLowSlider;
+    ToggleButton m_BiconvexCircleArcToggle;
+    LERadiusGUI m_BiconvexLERadius;
 
     GroupLayout m_WedgeGroup;
     SliderAdjRangeInput m_WedgeChordSlider;
     SliderAdjRangeInput m_WedgeThickChordSlider;
     SliderAdjRangeInput m_WedgeZCamberSlider;
+    LERadiusGUI m_WedgeLERadius;
     ToggleButton m_WedgeSymmThickButton;
     SliderAdjRangeInput m_WedgeThickLocSlider;
     SliderAdjRangeInput m_WedgeThickLocLowSlider;
@@ -353,9 +425,6 @@ protected:
     SliderAdjRangeInput m_OneSixSeriesChordSlider;
     SliderAdjRangeInput m_OneSixSeriesThickChordSlider;
     SliderAdjRangeInput m_OneSixSeriesCLiSlider;
-    SliderAdjRangeInput m_OneSixSeriesCamberLocSlider;
-    SliderAdjRangeInput m_OneSixSeriesThicknessLocSlider;
-    SliderAdjRangeInput m_OneSixSeriesLERadIndexSlider;
     CheckButton m_OneSixSeriesSharpTEButton;
     TriggerButton m_OneSixSeriesFitCSTButton;
     Counter m_OneSixSeriesDegreeCounter;

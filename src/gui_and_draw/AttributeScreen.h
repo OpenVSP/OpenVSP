@@ -79,7 +79,7 @@ public:
         if ( matPtr->size() )
         {
             n_row = matPtr->size();
-            n_col = matPtr[0].size();
+            n_col = matPtr->at( 0 ).size();
         }
 
         // modify existing rows
@@ -166,7 +166,6 @@ protected:
     Fl_Box* m_DataLabel;
 
     GroupLayout m_TreeGroupLayout;
-    GroupLayout m_TreeWidgetLayout;
     GroupLayout m_CommonEntryLayout;
     GroupLayout m_ResizableLayout;
 

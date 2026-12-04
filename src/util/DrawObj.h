@@ -32,10 +32,8 @@ public:
     * Constructor.
     */
     DrawObj();
-    /*
-    * Destructor.
-    */
-    virtual ~DrawObj();
+    // Destructor and copy/move operations are intentionally left implicit so vector<DrawObj>
+    // can move elements instead of deep-copying them.
 
     /*
     * Render Type Enum.
@@ -76,8 +74,40 @@ public:
     */
 
     static vec3d ColorWheel( double angle ); // Returns rgb for an angle given in degrees
+
+    // Color i of an ordered sequence for telling things apart; repeats after NUM_SEQUENCE_COLORS.
+    static vec3d SequenceColor( int i );
+    static const int NUM_SEQUENCE_COLORS = 10;
+
+    // Color i of a long sequence for telling many tagged surfaces apart; repeats after
+    // NUM_TAG_COLORS.
+    static vec3d TagColor( int i );
+    static const int NUM_TAG_COLORS = 256;
+
+    // Material showing a tag's color across its lit surface, with a faint white highlight.
+    void SetTagMaterial( const vec3d & rgb );
     static vec3d Color( int color );
     static int reasonColorMap( int reason );
+
+    // A continuous ramp for a scalar already scaled to 0 (worst) through 1 (best): red,
+    // orange, yellow, green.  For per-vertex coloring through m_FaceColorVec.
+    static vec3d qualityColorRamp( double t );
+
+    // Ask the viewport for a color scale alongside this object's per vertex colors.  A color
+    // mapped picture is unreadable without one: the colors say which places are worse than
+    // which, and nothing at all about how bad any of them is.  The labels are what the ends
+    // and middle of the ramp mean; the viewport draws the ramp itself.
+    // The per vertex colors are this object's colour, so let them through lighting.  Off by
+    // default because most objects that carry a colour array still want their material to
+    // decide -- FEA parts send reason colours while drawing in their part's tag material,
+    // and letting the array win there would make Color By Tag draw the reason colours.
+    bool m_VertexColorFlag;
+
+    bool m_ColorScaleFlag;
+    string m_ColorScaleTitle;
+    string m_ColorScaleLoLabel;
+    string m_ColorScaleMidLabel;
+    string m_ColorScaleHiLabel;
 
     // Colors match https://www.rapidtables.com/web/color/RGB_Color.html
     enum COLOR
@@ -514,6 +544,7 @@ public:
     bool m_Visible;
 
     bool m_VisibleDirFlag;
+    bool m_VisibleDirBothFlag;
     vec3d m_VisibleDir;
     double m_VisTol;
 
@@ -664,7 +695,9 @@ protected:
 
 void MakePlane( DrawObj &dobj );
 
-void MakeArrowhead( const vec3d &ptip, const vec3d &uref, double len, vector < vec3d > &pts );
+// Appends the arrowhead triangles and their outward flat-shaded face normals.  Callers
+// that clear m_PntVec between updates must clear m_NormVec alongside it.
+void MakeArrowhead( const vec3d &ptip, const vec3d &uref, double len, vector < vec3d > &pts, vector < vec3d > &norms );
 void MakeArrowhead( const vec3d &ptip, const vec3d &uref, double len, DrawObj &dobj );
 
 void MakeCircle( const vec3d &pcen, const vec3d &norm, double rad, vector < vec3d > &pts, int nseg = 48 );
@@ -674,6 +707,10 @@ void MakeCircle( const vec3d &pcen, const vec3d &norm, double rad, DrawObj &dobj
 void MakeCircleArrow( const vec3d &pcen, const vec3d &norm, double rad, double headlen, DrawObj &dobj, DrawObj &arrow );
 
 void MakeDashedLine( const vec3d &pstart, const vec3d &pend, int ndash, vector < vec3d > &dashpts );
+
+// Cap every tail/tip pair in pntvec with an arrowhead, appending to dobj.  len is the head
+// length wanted; a head is shortened when the vector it caps is too short to carry it.
+void MakeArrowheads( const vector < vec3d > &pntvec, double len, DrawObj &dobj );
 
 #endif
 

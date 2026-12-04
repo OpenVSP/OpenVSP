@@ -17,7 +17,6 @@
 #ifndef BEZIER_CURVE_H
 #define BEZIER_CURVE_H
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "Vec3d.h"
@@ -47,7 +46,8 @@ public:
 
     Bezier_curve();
     Bezier_curve( const piecewise_curve_type &crv );
-    ~Bezier_curve();
+    // Destructor and copy/move operations are intentionally left implicit so vector<Bezier_curve>
+    // can move elements instead of deep-copying them.
 
     int  GetNumSections() const
     {
@@ -75,12 +75,9 @@ public:
     void UWCurveToXYZCurve( Surf *srf );
     void XYZCurveToUWCurve( const Surf *srf );
 
-    int CountMatch( const Bezier_curve &ocrv, double tol ) const;
     bool Match( const Bezier_curve &ocrv, double tol ) const;
     bool MatchFwd( const Bezier_curve &ocrv, double tol ) const;
     bool MatchBkwd( const Bezier_curve &ocrv, double tol ) const;
-
-    bool SingleLinear();
 
     void GetBBox( BndBox &box );
 
@@ -91,6 +88,10 @@ public:
         return m_Curve;
     }
 };
+
+// Drop points that repeat the one before them, within tol, from a tessellation, keeping the
+// ends of the curve.  uvec is the parameter of each point and is kept in step with them.
+void RemoveRepeatedPnts( vector< vec3d > &pnts, vector< double > &uvec, double tol = 0.0 );
 
 #endif
 

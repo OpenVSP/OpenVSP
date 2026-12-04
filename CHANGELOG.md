@@ -1,3 +1,1897 @@
+# [OpenVSP 3.57.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.57.1)
+
+2026-11-23
+
+OpenVSP 3.57.1
+
+This is a quick follow-up to 3.57.0 with some fixes and a couple
+speedups while we're at it.
+
+The important fix that made this release happen is that the new
+Captive Window mode did not work on Windows.  Hopefully this has
+it sorted.
+
+The turkey model made to accompany the 3.57.0 release provided a
+stress test for CFDMesh and Comp Geom.  CFDMesh worked, but after
+completion, it had insufficient graphics memory to visualize all
+the intersection curves -- that caused a crash.
+
+It also revealed a couple of CFDMesh's steps that scaled poorly
+with the number of curve segments.  This changes the algorithms
+to take the time to mesh the turkey from 109s to 56s.
+
+While I was at it, I also checked how CompGeom did with the
+Turkey.  A different performance bottleneck was identified and
+the change took that from 65s to 13s.
+
+The new Surface mode of HumanGeom would apply a point mass to
+every surface, greatly over-estimating their weight.  The same
+thing would happen for every blade of a prop.
+
+There were also some build system tweaks for systems running old
+CMake.  And a dependency fix for the help.
+
+Features:
+ - Faster CompGeom for large models.
+ - Faster CFDMesh with less memory on large models
+
+Bug Fixes:
+ - Captive windows no longer hidden behind the 3D view
+ - Huge meshes no longer crash the macOS graphics
+ - OpenAxis builds on RHEL and SLES
+ - Mesher progress bars that move steadily forward
+ - Surface HumanGeom point masses multiple counted
+
+
+---
+
+
+# [OpenVSP 3.57.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.57.0)
+
+2026-11-22
+
+OpenVSP 3.57.0
+
+I've become a broken record lately.  Every version has a bunch of big
+impactful changes and a pile of bug fixes -- and everyone should
+upgrade.
+
+I believe this every time.  However, OpenVSP is a collection of a
+bunch of tools and not all of them are used by everybody.  Most
+users use a subset of OpenVSP's capability -- and each user's
+subset is unique.  Consequently, any given improvement or feature
+is likely to impact a potentially small fraction of users.
+
+This version is not like the others.  This version makes changes
+that will impact every single user.  This is not an exaggeration,
+it is an understatement.  This version makes significant changes
+to the GUI and to 3D interaction with the model.  There are lots
+of other smaller UI changes that are equally pervasive.  It also
+includes a bunch of new or upgraded features in many of the niche
+areas of OpenVSP.
+
+The feature list on this version is absolutely enormous.  The
+improvements are far too numerous to describe in any detail in
+this note, so you're just going to have to trust me, download it,
+and explore.
+
+There are of course bug fixes too, but they aren't the headline
+this time.
+
+Here is an interesting measure of how much has changed in this
+version.  Six of our library dependencies have been updated.
+Five new dependencies have been added.  Two have been dropped.
+
+OpenVSP's main UI window has been overhauled.  The Geom Browser
+now falls inside the main window.  The Geom editing windows
+now fall to the left of the Geom Browser.  The main UI is
+nearly full screen by default.
+
+There are several new modes for how moving the mouse rotates,
+zooms, and pans the 3D scene.  These include a Rounded Arcball,
+Tumbler, and Turntable rotation modes.  Go to preferences to
+play with things.
+
+Keyboard and mouse button combinations are fully configurable.
+You can make OpenVSP behave like anything you want.  I left
+the defaults like classic OpenVSP, but I regret that a bit
+because it means many users won't know to try out some of the
+great new features.  Like the ability to pick Geoms without
+messing up rotation -- and the ability to set the rotation
+center at the start of every rotation.
+
+Numeric entry boxes now have a 'virtual slider'.  This works
+for all of them, but is most relevant for those in dense areas
+of the UI where there is not room for sliders (skinning,
+curve editor, etc).  To use it, place your mouse over the
+numeric field and either:
+'press alt (option) and click and drag left mouse button' or
+'click and drag the right mouse button' over the field.  It
+will act just like a value slider.  While dragging, you can
+release the alt key.  Tap cmd/ctrl or shift to increase and
+decrease the sensitivity.  Tap alt to reset sensitivity to
+default.
+
+There is now a toolbar across the top making it easy to get
+to a lot of common operations.
+
+Several of these changes were motivated by users who run
+multiple copies of OpenVSP simultaneously.  This can be very
+confusing because OpenVSP uses many windows and you can't tell
+which windows go with which copy of the program.  There is now
+a 'captive window' mode for the UI.  Instead of floating around
+free, all the windows are 'captive' to the main OpenVSP UI.
+This means they all stay together in one layer, they minimize
+together, and they come to the top together.  So, it should
+be easy to work with multiple copies of OpenVSP at the same time.
+This mode is user-configurable and is easy to switch in and
+out of.
+
+In addition to new mouse driven 3D rotation modes, there is
+also support for Rotatrix (https://rotatrix.com/), a novel
+3D interaction device.  Its creator (David Liu) modifies an
+off-the-shelf trackball such that it can capture three axes
+of rotation.  Unlike other 3D input devices that work by
+sending rotation rates, the Rotatrix is a direct control on
+rotation angle.  You rotate the ball and your model rotates 1:1.
+It is pretty cool.
+
+OpenVSP now has direct support for Missile DATCOM's geometry
+definition.  The new MDC_BOD and MDC_FIN components can be
+converted to a Stack and Wing (respectively) so you can
+migrate from a DATCOM definition to a fully featured VSP
+one with the click of a button.  There is also a datcom2vsp.py
+script to convert your DATCOM file to a *.vsp3 file.
+
+Representing DATCOM shapes required some modifications to
+OpenVSP's existing components.  Stack and Fuselage gained
+a bunch of nose cap types -- for conical, ogive, Sears Haack,
+von Karman, etc.  Each with blunting to match the DATCOM
+model.  There is now an option to shift the origin of these
+Geoms to the tip of the nose cap.  Biconvex and wedge
+airfoils gained some new tricks including the ability
+to model rounded leading edges.
+
+There is now a general 2D plotting capability for working
+with the results of any analysis.  You can configure line
+graphs and save your plot configuration with the model.
+You can plot different results together, so you can track
+the progress of design changes.
+
+The VSPAERO and Wave Drag plotting capability have received
+a bunch of corresponding updates to match.  As have the 2D
+interaction windows for edit curve and editing propeller
+curves.
+
+Several splines in OpenVSP now support cusps - points that
+are continuous, but slope discontinuous.  This is accomplished
+by repeating a point in the spline definition.  Edit Curve
+and Propeller Curves get some nice UI support for this.
+It also works for file based airfoils and fuselage cross
+sections.
+
+The Human Geom has received a significant overhaul.  Two big
+things and a bunch of little ones.  First, while the Human
+anthropometric parameterization (height, weight, age, gender)
+is rigorously derived, its deformation of the skin in response
+to posing (moving arms, legs, etc) is not rigorous.  There, we
+use algorithms from the computer graphics and game community.
+Our old algorithm worked OK, but it severely deforms the body
+if you try to do jumping jacks.  This update replaces that
+algorithm with two more modern options (FAST and ARAP) that
+do a much better job (but are not perfect).
+
+Second, the Human has always been a discrete mesh.  That mode
+is still the default, but you can now represent the human as a
+set of Bezier bodies.  This will allow the Human Geom to work
+with CFDMesh, or to be exported to CAD via STEP or IGES files.
+The Bezier surfaces still update with both anthropometric and
+pose parameters.
+
+The pose definition gained some new degrees of freedom, in
+particular twisting of the spine and rotating the legs about
+their length.  There are also a bunch more pose presets
+pulled from the appropriate literature -- check them out.
+
+Some aspects of OpenVSP's pose definition did not match
+established medical practice (order of rotations, sign
+convention, etc).  These have been corrected to match
+common usage.  This may mean that your Human is now posed
+differently.  Hopefully it will be quick for you to
+correct.
+
+Browser windows now support multi-select and the ability
+to delete multiple entries.  The scroll behavior of browsers
+is also much improved.
+
+There is a fix for how FindParm() works.  A few versions ago,
+it triggered an expensive update to the data structure that
+enables looking up Parms by name.  There were certain operations
+that consequently became intolerably slow.  This has been fixed,
+but we also fundamentally changed how the name based lookup
+of Parms is handled.  That should prevent this from ever
+becoming a problem again and it should also do a better job
+of making sure all Parms are discoverable.
+
+There are a bunch of other bug fixes, but nothing terribly
+interesting.
+
+Features:
+ - Missile DATCOM Components
+ - datcom2vsp.py Conversion script
+ - New nose types
+ - Improved biconvex airfoil
+ - Improved wedge airfoil
+ - LE rounding for biconvex and wedge airfoils
+ - Multiple configurable 3D rotation modes
+ - Configurable mouse and keyboard mappings
+ - Support for Rotatrix 3D input device https://rotatrix.com/
+ - Improved component selection
+ - Improved center of rotation
+ - Box zoom
+ - New GUI layout
+ - Toolbar for quick access to some features
+ - Captive window GUI mode
+ - Virtual slider input boxes
+ - User interaction documentation
+ - CFDMesh Documentation
+ - POGS Users guide
+ - Most significant digit alignment of numeric fields
+ - Results Plotter
+ - Improved VSPAERO plots
+ - Improved Wave Drag plots
+ - Improved interaction with Curve Editor and PCurve Editor
+ - Copy / Paste XSecCurves everywhere
+ - HAlign for Stack XSecs (to accompany VAlign)
+ - Write legacy files from legacy Geometry Analyses
+ - Slope discontinuities for splines (PCHIP, Airfoils, File XSecs)
+ - Bezier surface for Human Geom
+ - Improved posing algorithms for Human (FAST, ARAP)
+ - More movement parameters for Human
+ - More presets for Human
+ - Improved font in 3D windows
+ - Improved math text throughout GUI
+ - Save and Load Preferences file
+ - Multi-select and delete from browsers
+ - Improved scrolling of browsers
+ - Improved natural sorting of lists
+ - Change how Parm name lookup is handled
+ - Add SetParmVals to API
+
+Library Updates:
+ - Updated Code-Eli
+ - Updated Eigen
+ - Updated AngelScript
+ - Updated libigl
+ - Updated Clipper2
+ - Updated Triangle
+ - Added OpenAxis
+ - Added nlohmann_json
+ - Added LibreSSL
+ - Added DejaVu
+ - Added stb_truetype
+ - Dropped Pinocchio
+ - Dropped glFont2
+
+Bug Fixes:
+ - Wing section cut no longer changes chords after save and read
+ - Prop sections between Wedge airfoils blend all shape Parms
+ - Cobra tessellation rows no longer jump between patches
+ - R-L symmetric curve point delete no longer retargets Links
+ - Projected Area no longer fails on thin tips seen edge on
+ - Wave Drag now honors its symmetry input
+ - Repeated Wave Drag runs on the Shown set now work
+ - Degen Set now meshes both plates of each surface
+ - Scale Wake now affects the written mesh
+ - Far field sizes and Rel edge lengths now kept in the model
+ - Source and wake previews now show the current settings
+ - Add Default Sources now sizes from current Max Edge Len
+ - Box sources now cover the whole patch they span
+ - Control groups outside the Set or half model now run (#362)
+ - Apply Loads now loads a renamed skin part (#371)
+ - No crash adding a laminate layer with no material
+ - View no longer jumps after setting 180 degree view angles
+ - Wheel zoom now zooms the viewport under the cursor
+ - Wheel zoom now stops at the Zoom limit
+ - Orient Wing and Orient Structure now keep their rotation
+ - Edit Curve zoom and pan now persist (#333, #385)
+ - GUI no longer hangs on API mesh runs with GUI up (#401)
+ - Cut/copy/paste shortcuts now consistent on macOS
+ - Large screenshots no longer leak memory or write blank PNGs
+ - Results viewer now shows new Results, in order
+ - Clicking a selected Geom now reopens its closed window 
+ - FindParm no longer rebuilds the Parm index after AddGeom
+ - Copy/PasteXSecCurve from the API now rebuild the surface
+ - Two subsurfaces on one Geom can now both be found by name
+ - SetDriverGroup now rejects invalid drivers
+ - Opening a non-model file no longer loses the model (#400)
+ - Inserting a file no longer leaves links to the originals
+ - Custom script subsurfaces no longer duplicate on save
+ - Airfoil export now at the drawn stations (#285)
+ - macOS app no longer reported as damaged (#373)
+ - Help now builds on Windows
+ - Builds with LLVM 23 libc++
+
+
+---
+
+
+# [OpenVSP 3.56.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.56.0)
+
+2026-11-03
+
+OpenVSP 3.56.0
+
+There are a few new features in this version that may appeal to very
+different users.  When considered with all the bug fixes, there is
+certainly going to be something for everyone.
+
+The prop component can now model a fully articulated rotor.  In
+addition to the pre-existing fold hinge, you can now define flap,
+lag, and feather hinges.  Each hinge's position and orientation
+are defined independently.  Transformations are applied in order
+of r/R, with a defined tie-break order (flap, lag, feather, fold).
+
+The angle of each hinge can be set uniformly (called collective),
+individually per-blade, or as a function of blade azimuth using
+terms in a harmonic series.
+
+There is now a preset capability to quickly make your prop
+identify as a rotor (and vis-versa).  It changes the orientation,
+blade shape, and blade azimuth reference direction.
+
+If you need to know the blade positions for some external tool
+and you don't want to implement OpenVSP's hinges, there is now
+an API to obtain the transformation matrices for each blade given
+the rotor angle.
+
+If you need to know the blade positions for some external tool
+and you do want to implement OpenVSP's hinges, there is now
+comprehensive documentation for the Prop component - including
+the hinges and harmonic motion.
+
+Documentation has never been my (or OpenVSP's) strong point.
+I don't expect users to need to know how the sausage is made
+(how each Geom is constructed).  I think most users adjust
+the shape to get what they want and they are satisfied with
+that.
+
+However, needing to implement complex blade motion in a downstream
+provides a clear imperative for documentation.  So I had my
+friend Claude take a stab at documenting the new rotor
+articulation and motion.  It took a lot of iteration, but
+eventually I was happy with what it came up with.
+
+From there, I had Claude document the rest of the Prop component
+(historically our most complex component).  That too took
+a lot of iteration, but eventually I was happy with it.
+After that, the only logical thing to do was let it loose
+and have it write documentation for every component.
+
+It isn't perfect and it hasn't received perfect scrutiny,
+but it is certainly better than what was there before
+(which isn't always the case with AI).  I tried to strike
+the balance that shows what the Parms do without becoming
+a wall of equations nobody will ever use or implement.
+
+This documentation push did reveal a lot of small geometry bugs.
+These have been fixed and some will cause changes in models.
+I hate this, but I tried to make the best decisions in each
+case.  There is a partial list of what to watch for at the
+end of this message.
+
+Next is a feature that has been in the works since 2014!
+OpenVSP now has the ability to generate 'screenshots' in
+vector formats (PDF and SVG).  These are faithful reproductions
+of the 3D OpenGL scene, but as a vector drawing that can be
+zoomed or printed at any scale at the destination's native
+resolution.
+
+We're using a library (gl2ps) to do the heavy lifting.  We
+first attempted integration of gl2ps in 2014 during the
+v2 to v3 rewrite.  Unfortunately, there were numerous problems.
+First, there was a white box drawn on top of the scene, so
+you had to go into an editor to delete it to get the image
+to work.  More significantly, the resulting files were
+enormous and took a rediculious amount of time to draw
+(sometimes minutes in Acrobat).  There were also major
+problems with how transparency was drawn; any scene with
+transparent elements looked like garbage.
+
+At some point, I figured out how to get rid of the white
+box and in 2023, gl2ps had an update that looked like it
+might help with the file size and render time.  The
+fundamental problem was poor Z buffering.  I.e. the file
+contained _every_ triangle.  Even those in the back that
+were obscured by more forward triangles.  Every tri had
+to be stored and drawn.  You could watch the image render from
+back to front.  The 2023 update helped, but it still sucked.
+So gl2ps returned to the back burner.
+
+I really didn't know whether the problem was with how
+OpenVSP was using OpenGL (was our scene inherently inefficient?)
+or with how gl2ps worked with complex scenes.  So, I told
+Claude to get to the bottom of it.  I gave it two ideas
+to improve performance:  1) Improve the Z-buffering,
+and 2) Try to group like-entities together (many drawing
+formats and commands are more efficient this way.)  I gave
+Claude the purvue over both OpenVSP and gl2ps.
+
+In the end, a bunch of improvements were made to gl2ps.
+This includes a Z-buffering algorithm that effectively uses
+the graphics card to compute visibility (so it is actually faster
+to save too) and a multi-pass approach to transparency similar to
+what is used by most 3D scenes.  It also found a bunch of ways to
+combine like entities together and to improve how per-triangle
+shading was stored.  Along the way, it also fixed how transparency
+is rendered.
+
+The final result is remarkably better.  It fixes every problem
+we had with gl2ps.  As a graphics quality snob, this hits all
+the right buttons.
+
+The improvements to gl2ps have been submitted upstream.  With
+luck, you'll soon get better vector graphics output from other
+3D programs in the near future.
+
+There are another significant wave of improvements to CFDMesh & Co.
+Once again, it should be much faster and also more robust.  If
+it gets any faster, the meshes will be ready before you hit 'go'.
+If it gets any more robust, it will still be easy to find geometries
+that cause it to fail.  Some things are just hard...
+
+I'm not sure that anybody is noticing these speedups, but if you
+want to check, go back to 3.51.0 or earlier and do a comparison.
+Let me know what you find and if this work has been worth doing.
+
+There are two areas of improvement for the relatively recently
+added POGS export.  Surfaces are split into fewer pieces, resulting
+in fewer patches for POGS to stitch back together.  In addition,
+the inside/outside test that set iblank for those files was buggy.
+It should be accurate now and (you guessed it) faster too.
+
+There are two new meshing options in CFDMesh.  'Num Width Segments'
+ensures a number of edges across thin patches.  I.e. blunt trailing
+edges.  Before, blunt TE's would result in sliver triangles and
+general difficulty meshing.  This option helps bring this under
+control.  'Find Interior by Topology' is an alternate algorithm
+for the inside/outside classification of tris.  It should be faster
+and more robust, but I made it an option just in case.  Both
+of these default to 'on'.
+
+As usual, there are lots of fixes all over the place too.  A bunch
+of the AI found fixes are technically correct, but are for problems
+that are more theoretical than acute.  I go along with fixing them
+because they're pedantically correct and because I hope that someday
+AI will run out of problems to invent and the signal to noise ratio
+will improve.  So far, OpenVSP has more than enough problems to fix.
+
+Some binary STL files (DATCOM) had different record sizes than
+what OpenVSP expected.  We can read those now.
+
+On some dual-monitor Windows machines, the Geom window would pop up
+on the other screen.  This is hopefully fixed now.
+
+Some of our XML file reading could be slow for large files, it should
+be better now.  There was an old bug that would create an infinite
+number of flow through subsurfaces for Wave Drag.  That was fixed
+a long time ago, but files may still carry the scars.  That mess should
+now be cleaned up.
+
+Splitting a wing section now does a better job with dihedral and
+twist.
+
+Propeller BEM export does a better job at exporting sections at
+the correct r/R.
+
+OpenVSP should now be robust to people who set their computer to a
+locale that uses comma as the decimal separator.  In the past, people
+who used different locales could wind up with corrupted files, crashes,
+and other problems.  Let me know if you have a problem.
+
+Some of the geometry changes to note:
+
+Wing blending had a sign convention difference in inboard vs outboard
+dihedral (usually zero).  If you used a non-zero blend dihedral, you
+may get different results now.  Flip the sign of the inboard dihedral
+angle to fix this.
+
+Previously, propellers with reversed rotation selected were not true
+mirrors of the non-reversed version.  Feather Offset, and the fold
+axis's Offset/R, Azimuth and Elevation parms need to be negated to
+get the prior behavior.
+
+Previously, propeller feather did not have an r/R location
+(i.e. r/R = 0).  Now they have a default location of r/R = 0.15.
+If a propeller's fold axis is at r/R < 0.15, then feather will 
+now happen 'after' folding and the blade positions will change.
+In this situation, adjust the feather r/R to be 'inside' the fold
+hinge position.
+
+Aux Rotor Tip Path's now take the flap r/R from the parent
+propeller by default (ignoring the assigned value).  If you want to
+use a value different from the propeller's flap r/R, there is a flag
+to turn off the automatic value.
+
+Chevron L/R Amplitudes acted on the wrong sides, so if you used
+chevrons with un-equal L/R amplitudes, flip them.
+
+Retractable landing gear knee axis is now defined in a different
+frame.  Adjust the knee az,el to fix. 
+
+
+Features:
+ - Fully articulated rotors
+ - Harmonic motion of rotors
+ - Geometry documentation
+ - Vector screenshots of 3D scene (PDF & SVG)
+ - Faster CFDMesh
+ - CFDMesh 'Num Width Segments'
+ - CFDMesh 'Find Interior by Topology'
+ - Better surface splitting for POGS
+
+Library Updates:
+ - gl2ps Vector output for OpenGL scenes
+ - Code-Eli Updated
+ - Triangle Updated
+ - OpenABF Updated
+ - nanoflann Updated
+
+Bug Fixes:
+ - Fixed POGS iblank classification
+ - Reading some binary STL file variants
+ - Dual monitor Windows Geom screen placement
+ - Improved Wing Split with dihedral and twist
+ - Improved Propeller BEM export
+ - Robust to user's locale
+
+
+---
+
+
+# [OpenVSP 3.55.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.55.0)
+
+2026-10-11
+
+OpenVSP 3.55.0
+
+This was going to be a .1 fix release, but along the way it gained
+a bunch of API extensions that I think warrant a .0 release.
+After that, it grew.  And grew.  And wouldn't stop growing.  No
+shiny features here, it is pretty much fixes across the board.
+However, it is a ton of stuff.
+
+Typically OpenVSP work is driven by features identified by my
+sponsors.  This works out pretty well for everyone.  However,
+every once in a while, I like to take a chunk of time and hit
+issues identified by community users.  This release is the
+result of one of those sprints.
+
+The inspiration for this sprint was the Parasite Drag tool.  As I
+experiment using AI to help with my side projects and more recently
+OpenVSP, I am always worried about introducing AI Slop.  The truth
+is, Human Slop is also a thing.  The Parasite Drag tool is one
+such example.  It was developed many years ago by someone without
+a ton of experience.  I clearly should have done a lot more
+code review of it (and ended up rewriting a lot of it), but I
+didn't.  I'm sure bitrot has made the situation worse, but there
+were a lot of problems that have clearly been there from the
+start.
+
+Recently, a friend was trying to use it and was hitting many
+frustrating obstacles.  The tool was unusable.
+
+I don't have time to go down this particular rabbit hole, so I
+threw AI at it.  I didn't quite say "Claude, here is a dumpster
+fire, fix it", but it was pretty close to that.  I gave some
+guidance along the way.  I reviewed all the changes (but
+without reviewing the original or resulting code overall).
+So, here is the result.  I'm optimistic, but not naive.  I'm sure
+it isn't perfect, but I'm also counting on the fact that it can't
+possibly be worse than what it was.  Hopefully it is now in a
+good enough place that people can use it, make bug reports, and
+we can converge to something of the standard that we expect.
+
+The API changes that drove the .0 release were driven by the
+observation that there were many methods that accessed other
+entities by index (position in an array) when they could instead
+access them by ID.  For example, setting the material properties
+for a part in a structure.
+
+So, we did a big audit to search out anything in the API that
+accessed things by index and added new ID based versions alongside.
+No existing calls were changed or removed, but there are a bunch
+new API calls alongside your old favorites.
+
+While we were there, we made another pass at API consistency, this
+time in the name of error messages.  Now the error numbers
+returned should match the failure and the messages should all
+match the offending API function.
+
+A certain pathological case for surface-surface intersection
+was incredibly slow.  One example file went from 13.5 minutes
+to 40 seconds.  Most models aren't pathologically bad, but
+still benefit nicely from the fix.
+
+While we were there, we noticed that memory usage
+was surprisingly high.  Changing two std::deque
+to std::vector in one place (none of the deque capabilities
+were being used) took peak memory usage from 52GB to 10GB.
+A bunch more work reduced it to 6GB (and it got faster too).
+
+The back calculation of a simple retraction mechanism for
+a stowed gear was broken, it should be fixed and improved.
+
+That led to some esoteric trigonometry floating point
+accuracy fixes that nobody will ever notice or need, but
+they're there now.
+
+Some Geometry Analysis GUI features were not behaving
+consistently.  Options that should be deactivated were
+active (but of course didn't work).  Things should be
+consistent now.
+
+A problem with geom placement driven by RoutingGeom
+messing with the update path has been fixed.
+
+Some problems with Projected Area not accepting projection
+direction in the expected way have been resolved.
+
+POGS gcomp files now replace spaces in component names with
+underscores.
+
+A seam in the mesh when splitting and joining tip caps was
+being dropped.  Now it isn't.
+
+The CompGeom wetted volume calculation would sometimes fail to
+allocate all the volume.  A new algorithm is faster and more
+accurate.
+
+CompGeom also now does a better job classifying inside/outside
+for coincident tris.
+
+There were a lot of other fixes in there, but this seems like
+enough.
+
+Features:
+- API: everything reachable by ID; consistent error reporting
+
+Build System:
+- Intel Mac VSPAERO no longer needs libomp installed
+- libIGES updated
+
+Bug Fixes:
+- Parasite Drag overhaul
+- Large memory reduction in CFDMesh, FEAMesh and trimmed CAD export
+- Much faster surface intersection on thin, tilted surfaces
+- Landing gear stowed position converts to an equivalent mechanism
+- More accurate angle and transformation calculations throughout
+- Geometry Analysis: API and GUI apply the same settings; up to 200 slices
+- Mode, set and Projection choices kept in the file and across screens
+- A Routing Geom could move the Geoms its points sit on
+- Projected Area direction from a Geom was stale or applied before the Mode
+- From Point Visibility crashed with a point secondary
+- A Geom can no longer be made a child of something that depends on it
+- CompGeom: no garbage volumes from propeller disks and ground planes;
+
+
+---
+
+
+# [OpenVSP 3.54.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.54.0)
+
+2026-10-05
+
+OpenVSP 3.54.0
+
+I thought this was going to be a small release with one main feature,
+but it turns out it is actually pretty huge.
+
+The big main new feature is Clone.  Clone is what you need when you
+want to duplicate components, but symmetry isn't doing it for you.
+So all of you DEP enthusiasts, this one is for you.
+
+Clone is a new Geom type that gets its shape and behavior from
+another Original Geom.  By default, the Clone also gets its basic
+Parms and other settings from the Original - Set membership, color,
+mass properties, attachment, symmetry, etc.  If you want to set
+those things separately, there is an option for that.  By default,
+a clone has its own transformation (XForm) Parms, so you can move
+it around the model.
+
+You can clone a group of components at once with the Clone button
+on the Geom Browser.  In a hierarchy, it will make the top-level
+Clone's XForm independent, but all the children will get their
+XForm from their original.  That way, if you have a group of
+components that are attached together with certain offsets, those
+offsets will be cloned while the top level entity can be used
+to reposition the whole clone hierarchy.
+
+The tricky part of Clone was not the shape, it was the behavior.
+A Clone of a wing needs to act like a wing, a propeller needs
+to act like a prop, landing gear like landing gear.  Any place
+OpenVSP 'knows' what kind of Geometry it is, a Clone must pretend
+to be that kind.  There is a lot of this.
+
+A Clone can be replaced with a copy of the original, so if you
+decide their shape needs to diverge, it is a quick operation.
+OpenVSP will do everything it can to preserve the ID's through
+this operation, so if your Clone used Parmameter linking, it
+should mostly work after being replaced.
+
+A lot was done to make Clone very efficient, so it should be
+really fast.  The Update speed is trivial compared to the user time
+it previously took to maintain two identical components (or to
+link everything in them), but now both should be great.
+
+Clones can be flipped/mirrored copies, so all Geom's gained that
+capability so a flipped clone replaced with a native Geom would
+still work out right.  If you're into making asymmetrical
+aircraft, then flipping a wing will be a nice change.
+
+OpenVSP's meshing stuff got a lot of attention.  This improves
+CFDMesh, FEAMesh, and the trimmed CAD export (though I'll speak
+about it in terms of CFDMesh).  CFDMesh is faster on a single
+thread.  CFDMesh is now also multi-threaded.  CFDMesh is more
+robust.  CFDMesh will produce higher quality output.  If you
+use any of the meshing stuff in OpenVSP, you'll like the
+changes.
+
+CFDMesh can now write out POGS (Pre-processor for Overset
+Grid Sumulations) files.  POGS is an automation
+tool for NASA's Chimera Grid Tools (CGT) being developed
+by William Chan at NASA Ames.  POGS output is accessed through
+CFDMesh.  I expect this capability to continue to evolve.
+
+POGS prefers fewer surface patches where possible (but not
+too few).  So there is now an option that will merge together
+the top/bottom patches of wing trailing edges and tip caps
+and the top/bottom patches of bodies.  This option will not
+work properly with the extended tip cap types, but should
+otherwise work pretty well.
+
+STEP and IGES export got a lot of attention.  This entails both
+fixes as well as improvements.  Intersection curves are now
+piecewise cubic and should be more accurate with fewer
+segments.  If you use an OpenVSP to CAD (or preprocessor)
+workflow, give it another try, I'm optimistic
+that things will be a lot better.
+
+There is a new STEP/IGES export mode -- split and stitch.  In
+this mode, surface patches are split apart, degenerate patches
+are discarded, and then the patches are stitched back together
+into watertight BREPs.  Those BREPs are not intersected or
+trimmed.  This should be an interesting option for tools that
+didn't like our monolithic quilts with embedded degenerate
+patches, or the hassle with dealign with a large number of
+split patches, and where our trimmed BREP didn't work for you
+(do try it again though). Every CAD export path is now tested
+by reading the file back with OpenCASCADE.
+
+Hinges can now be passed to CBAERO as all-moving control surfaces
+through CFDMesh.
+
+The Design Variable capability now lets the user specify min/max
+bounds for the DVs.  OpenVSP doesn't do anything with them, but
+external tools that use the *.des file now have an easy for
+the user to put limits on the vars.
+
+Structures and Trimmed Surfaces now write only meshes and STEP/IGES.
+The *.srf, *.curv, and *.p3d outputs and their options are gone.  From
+the API, FeaMeshAnalysis only meshes; use the new FeaMeshExport analysis
+to write the files.
+
+Features:
+- Clone Geom
+- Flip for every Geom
+- Split and stitched STEP and IGES export (File -> Export)
+- POGS output from CFDMesh
+- CFDMesh faster single threaded
+- CFDMesh multi-threaded
+- CFDMesh more robust
+- CFDMesh higher quality
+- STEP/IGES Export greatly improved
+- Hinges as all-moving control surfaces for CBAERO via CFDMesh
+- Design variables have user determined bounds
+
+Build System:
+- Move Mac Aarch64 build to MacOS-15
+- Code-Eli updates
+- Triangle updates
+- libIGES update
+
+Bug Fixes:
+- Many STEP and IGES export fixes (units, surface orientation, trim
+  curves, tolerances)
+- VSPAERO viscous forces used a point just behind the leading edge,
+  tilting them toward one surface
+- VSPAERO control groups and adjoint side force derivatives
+- VSPAERO launch race condition
+- GUI layout cleanup -- widgets that spilled outside their groups
+- Many other bugs
+
+
+---
+
+
+# [OpenVSP 3.53.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.53.1)
+
+2026-09-28
+
+OpenVSP 3.53.1
+
+Two quick fixes here, one important and one not so much.
+
+The important fix -- Conformals of Wings got broken and their spanwise extent
+was not being done right.
+
+The other one -- fix how WireGeom's feature lines were drawn.  Nobody uses
+WireGeom and if they did, they probably didn't notice that the feature lines
+were drawn wrong.  So this one is just because it is the right thing to do.
+
+Bug Fixes:
+- Conformal Geoms of Wings had wrong spanwise extent
+- WireGeom feature lines not drawing correctly
+
+
+---
+
+
+# [OpenVSP 3.53.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.53.0)
+
+2026-09-25
+
+OpenVSP 3.53.0
+
+Some cool related features, a bunch of library and build system
+updates and a handful of unimportant fixes.
+
+Over the years, OpenVSP's development has often been driven by certain
+alpha users.  They often sat next to the developer (or at least had
+their ear) and were able to steer development by saying things like:
+'make it do this...' or 'it would be cool if...'.  OpenVSP would not
+be what it is today without their input.  The OG OpenVSP alpha user is
+Andy Hahn.
+
+The OpenVSP v2 (and earlier) fuselage component had simple control
+of how the body was lofted from nose to tail (today called skinning).
+It did many things, but there were obvious gaps in its capabilities.
+
+When we were doing the v3 re-write (~2015), Andy said 'make it do
+the missing things.'  And so we did, and the v3 skinning for
+fuselage and stack were born.
+
+Ever since, Andy has complained that the v3 skinning is too
+complicated.  He isn't wrong.
+
+So recently, some users came to me and said 'Can you make skinning
+more complicated?' and I said 'Hold my drink, I got you.'
+
+So this one's for you Andy.
+
+Skinning allows you to specify how certain spines (top, bottom, left,
+right) along a body are lofted.  While you can set the values of the
+angle, slew, strength, and curvature separately for each spine, the
+choice of which parameters to set (or leave un-set) had to be the same
+at each station.
+
+This restriction has been lifted.  You can now choose to set (or leave
+un-set) the skinning parameters independently for each spine.  This is
+great for designs where you want a sharp corner in some places, but
+smooth behavior other places.
+
+In addition, you are no longer limited to just the TBLR spines.  You
+can insert additional spines at a user-defined location.  Be judicious,
+a little here goes a long way.  Only use this if you need to.
+
+The orientation of the coordinate system used for defining the tangent
+and curvature vectors in terms of angle and slew was previously based
+on a virtual circle at each section.  Values were specified at TBLR
+and then interpolated around this virtual circle.  This worked well
+enough and nobody (except me) ever really knew about the virtual circle.
+
+The added control left this solution a little lacking, so now there
+is an option to use the local curve's shape to define the local
+coordinate system.  This option 'Angle Basis From Curve' is subtle,
+but if you need it, you need it.
+
+To help with the madness, skinning control is now visualized with
+colored arrows along each spine that illustrate what you're controlling.
+There is a color key to map each one to TBLR to CMGY - with user-defined
+in blue (with the active one in red).  The 'before' side is dashed,
+the 'after' side is solid.  This probably should have been there from
+the start, but sometimes the developer doesn't see the obvious.
+
+In addition to some new math, these changes required some changes to
+the old skinning math.  Consequently, the exact surface definition
+for old files will change a tiny amount.  This will break unit tests
+(I'm looking at you John and AJ) that expect exact matches.  There
+should be no significant changes - let me know if there is.
+
+Previously, our stack and fuselage surfaces were circumferentially
+cubic.  Now, if you use different controls along different spines,
+you will get 6th order surfaces that way.  It shouldn't matter,
+but maybe some downstream tools will struggle, so I'm just letting
+you know.
+
+Since its introduction, there has been much confusion about Stack
+vs Fuselage in OpenVSP.  Many users go straight to Fuselage and
+never give Stack a second look.  However, in most situations, they
+should be using Stack for everything they're using Fuselage for.
+I've tried everything from educating to negotiating -- nothing
+seems to change this.  So, I'm going to try something else.
+Fuselages can now be converted into Stacks (via the GUI or API).
+Everything should convert -- it should produce the exact same
+surface.  Your SubSurfaces, structures parts, attributes, and
+CFDMesh sources should be transferred over.  ParmID's and
+GeomID's will be left intact -- so your Links, Design Vars, and
+Advanced Links will still be connected (you may need to change
+what your link calculates, but it should stay connected).  So,
+if you've used Fuselage in the past but want to change your ways,
+there is now a button for that.
+
+The other big thing in this release is a sweeping update to our build
+system.  Some time ago, CMake updated to v4 -- breaking lots of stuff
+that used v3.  While most of VSP and our dependencies worked fine
+with v4, there were a few libraries that could not transition
+gracefully.  I've had to force v3 until I had time to deal with the
+mess.  That time has finally come.
+
+The OpenVSP build process should now work fine with CMake v4.  This
+required updating STEPCode, libxml2, and GLEW.  Hopefully this is
+better for everyone.
+
+If you've tried to track *.vsp3 files with version control, you may
+have noticed that the order of some things change for no apparent
+reason.  This has hopefully been fixed -- once saved with this
+version, the order of things in the file should be stable on
+subsequent saves.  Hopefully this will make version controlling
+more pleasant.
+
+There are a handful of other fixes in here that probably don't
+matter.  A user would really have to be trying hard to hit these
+defects.  They're good to fix, but aren't worth sweating.
+
+Features:
+- Independent skinning controls (not just values) for spines
+- User-defined intermediate skinning spines
+- Angle Basis From Curve option for skinning
+- Visualization of skinning vectors
+- Convert Fuselage to Stack
+
+Build System:
+- STEPCode 0.8.1 (with some tweaks)
+- libxml2 2.15.4
+- GLEW 2.3.1
+- Build updated to be compatible with CMake 4
+
+Bug Fixes:
+- Entities in *.vsp3 files should now have stable ordering
+
+
+---
+
+
+# [OpenVSP 3.52.2](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.52.2)
+
+2026-09-23
+
+OpenVSP 3.52.2
+
+Good news - the stuff I was scared of in 3.52.0 seems to be working fine.
+Bad news - one of the changes I wasn't worried about bit me.  So here
+is a quick bugfix release to fix that up.
+
+Fixes:
+- Fix tessellation spacing on wing lower surface.
+
+
+---
+
+
+# [OpenVSP 3.52.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.52.1)
+
+2026-09-19
+
+OpenVSP 3.52.1
+
+Quick fix for a scaling bug in CompGeom that came in from merging too many
+different things together.
+
+Fixes:
+- Fix CompGeom scaling / un-scaling bug
+
+
+---
+
+
+# [OpenVSP 3.52.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.52.0)
+
+2026-09-19
+
+OpenVSP 3.52.0
+
+This one almost went out the door as a .4 bugfix-only release made from
+trimmings on the floor resulting from a handful of big features I am working
+on.  Those big features aren't quite ready to release yet, but by the time
+I was done sweeping up the mess, it looked more like a .0 than a .4 release.
+In addition to the bycatch, there are a group of fixes for problems
+identified by some users.
+
+The tidy up was initiated because I was getting annoyed dealing with fixes
+in four separate piles, so I decided to stack them all together and release
+them.  Now I can rebase all my work on top of this and keep going.  The
+upcoming features are really cool, but you'll just have to be patient.
+If you like fewer bugs in your tools, you should still update.
+
+If you rummage around in the commit messages here, you'll find breadcrumbs
+about the in-progress features.  I'm not saying what they are, but I'm
+also too lazy / not paranoid enough for the level of op-sec to go
+back and scrub everything.  On the other hand, I am aware of the leaks
+and I don't want you to think you got one over on me.
+
+The most 'feature' part of this release is a handful of improvements
+to FitModel.  Most importantly, FitModel has gained API support for all
+your automated fitting needs.  In the GUI, things are a little nicer,
+with a few small tweaks - most noticable, you can now 'undo' an
+optimization step.
+
+The most scary thing here is a change to how ID's are remapped when collisions
+happen.  This is a substantial change to something that is very core, so I
+don't take this lightly.  OpenVSP uses unique ID's for a lot of entities
+(namely Parms and Geoms).  Sometimes (when you insert a file into itself,
+or when you paste a duplicate geometry) collisions occur -- the new entity
+has the same ID as the preexisting entity.  This is bad.  So, previously
+when a collision is detected (during the paste operation), a new ID is
+created and any later (during the paste) reference to the colliding ID
+is replaced with the new ID on the fly.
+
+The problem arises when an ID within the pasted set of entities referrs to
+an entity outside the pasted set of entities.  In that situation, a new ID
+is created, but no new entity is created with that ID.  This results in
+an invalid link.  This was safe for about a decade because the problem
+never came up.  However, the introduction of Routing Geometry (3.43.0)
+made it possible.  If you copy/paste a Routing Geom without including
+everything the Routing geom, then the route points will point to nowhere.
+
+So now the ID remapping is a two-pass process.  On the first pass, new ID's
+are created for entities within the paste set (but not for references).  On
+the second pass, things are created with the new ID's.  Any ID that referrs
+to an entity outside the paste set will be preserved.  So, if you copy
+a Routing geom without any of the things it points at, it will still work.
+
+If your Routing geom points at GeomA and GeomB, and then you copy/paste
+the Routing geom and GeomA (but not GeomB), the new Routing Geom will now
+point at GeomACopy and GeomB (the original).  It is pretty slick.
+
+I say this is scary because it is really core code that is pretty tricky
+and hasn't been touched in ~10 years.  Any time I go near it, I get a bit
+nervous.  That said, I've beaten on this quite a bit and I feel good about
+it.
+
+A few of the bugs were user reported.  Keenan noticed that a recent fix
+for how planar slice automatic bounds were calculated had changed the
+bounds on a test case -- hopefully the new bounds will achieve the best
+of both worlds.
+
+Mass Properties calculation is now faster and more accurate.  There was
+a bug in the inertia calculation for solids that I had been compensating
+for by jacking up the tessellation of each slice.  That made it slow,
+the fix was to find the bug and then not over-resolve. Thanks
+Mike R. for the test case.
+
+The GUI controls for the N parameter used from attachment could not be
+used.  They lie within a box that was too small.
+
+Converting a zero height (or width) rounded rectangle to CEdit would crash.
+The CEdit screen would also crash if you deleted the XSec while the GUI
+was still open.  Both fixed.
+
+The *.vkey file written alongside *.vspgeom files was missing some surfaces
+if there were no triangles outside a subsurface.  I.e. if you walpaper
+your entire Geom with SubSurfaces, then the surface would vanish from
+the *.vkey file.  I don't know why Dave insisted on doing this, but now
+it works.
+
+There has been a problem using FindParm( container_id, name, group ) from
+the API -- you couldn't find all Parms.  Hopefully that has been sorted
+and Parms from SubSurfacex, XSecs, Textures, Mesh Sources, Bogies, Routing
+Points, etc. should all be findable.  Lights, control surface groups and
+FEA assembly connections were entirely unreachable.  They should be
+reachable now.
+
+VSPAERO control surfaces should now work on geom's whose name contains
+an underscore.  The Reynolds number was scaled wrong in VSPAERO, this has
+been fixed.
+
+There was another pretty heavy pass over the API - auditing coverage
+and documentation.  Hopefully things are in a better place and we won't
+have another heavy pass like this in the future.
+
+The 'Scale' feature in OpenVSP has been chronically plagued with
+errors of omission.  The whole thing has been audited and hopefully
+we're close to full coverage for now.  If you try to scale a model and
+it doesn't scale the way you'd like, let me know.
+
+The process of resetting everything when a model is renewed has been
+simplified and hopefully made more complete.  Parms now remember their
+initial value, so resetting to default is straightforward.
+
+Bryan S. had AI help him fix a bunch of issues he was encountering
+with FEA Structures.  Thanks
+
+In certain situations of degenerate surfaces, normal vector
+calculation has been improved.  This will remove some visual artifacts
+that have been bothering me for about a decade.
+
+And a bunch more small fixes all over the place.  There are so many
+fixes that even looking at the changes I don't remember them all.
+They certainly aren't all listed here.
+
+Features:
+- FitModel undo button
+- FitModel GUI improvements
+- FitModel API access
+- Read point clouds as .csv files
+- Read unformatted Plot3D and Cart3D .tri files
+- Expose Parasite Drag flow conditions in Results - thanks Ojasvi
+
+Bugs:
+- Fix ID remapping when referencing an ID outside of the DecodeXml set
+- Fix scaling of Reynolds number in VSPAERO
+- Fix Mass Properties calculation - now better and faster
+- API access to lights, control surface groups and FEA assembly connections
+- AddMaterial now writes the material to the file
+- Tag file names carry a . separator; CFDMesh writes them to a subdirectory
+- Fix Parm lookup by container, name and group after a file load
+- Fix NGonMesh contributing nothing to CompGeom and mass properties
+- Fix WireGeom not moving when the Geom moves
+- Fix WireGeom's four patch types sharing one Parm name
+- Fix VSPAERO control surface lookup for a Geom name containing an underscore
+- Fix export crash on a model with no geometry
+- Fix crashes and bad geometry from degenerate plates and zero area triangles
+- Fix a polygon mesh being used after the sweep that deletes it
+- Fix vspgeom key file dropping a part covered entirely by subsurfaces
+- Fix Cobra exiting on a zero nose or aft length
+- Fix Geom rename not reaching the rest of the model
+- Register three GUI screen enums and the Background3D error code for scripts
+- Fix the 'N' attachment buttons being outside the layout
+- Fix colour picker deactivation
+
+
+---
+
+
+# [OpenVSP 3.51.3](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.51.3)
+
+2026-08-17
+
+OpenVSP 3.51.3
+
+While this version breaks from the strict 'speed only' theme of .1 and .2, this
+release is still pretty small and doesn't warrant a new .0 release.
+
+It includes one fix for the only problem found so far in .1 or .2.  This was an
+esoteric issue with the AngelScript wrappers for some OpenVSP classes.  These
+only manifested when running scripts that used certain language features on
+these classes.  Thanks to John Dannenhoffer for finding a failure case at the
+Workshop.
+
+That lead me down an AI driven path to turn the API example code (and other
+sample scripts in the tree) into unit tests that can actually report failures.
+This sudden increase in tests consequently turned up some bugs.  This also has
+the effect of making the documentation code samples a bit ugly.  If this is a
+real problem, let me know and I'll see if there is a way to get clean examples
+while keeping the value of the tests.
+
+As it turns out, our inertia calculation for thin-shells has been wrong forever.
+Since the major contribution is the parallel axis theorem part (which was
+right), our answers were close enough to not raise suspicion.  Now they are
+correct.
+
+The search and replace variable names in Advanced Link code could screw up in
+certain situations.  It shouldn't eat your code now.
+
+CFDMesh with a symmetry plane may be vanishingly faster.  Nobody will ever
+notice.
+
+There were a few other fixes in this sweep.  Nothing major, but good things
+to fix.
+
+After the sample code and unit testing sweep, I asked AI to audit the API for
+completeness.  This was inspired by the observation that there was no
+SetContainerName() in the API.  Thanks to Cooper Cook for pointing that out.
+
+We started with a pass looking for asymmetric pairs -- Set/Get, Add/Delete, etc.
+After that, we searched for any GUI button that didn't have an API equivalent.
+For all these things, AI added the API call, registered it with AngelScript,
+wrote the help documentation including AS and Python examples - including
+test conditions making the example into a unit test.  While I'm sure it isn't
+perfect, it should be better.
+
+Another Workshop discovery, Max Lindstrom found that you couldn't work with
+matrix type spreadsheet UI's (say for Attributes or Results).  This was caused
+by a recent change I'd made to increase pointer safety in that area.  Searching
+for the same problem elsewhere turned up another latent bug in AttributeScreen.
+
+As it turns out, ancient SWIG doesn't like 'using std::' directives.  Since we
+used std:: inconsistently in the API header, seemingly random Python API calls
+failed to work on RHEL8.  That should be sorted.
+
+The Python MANIFEST.in should be platform agnostic for any users installing
+the OpenVSP package with pip.
+
+Jaime Benitez did some debugging and enhancements for VSPAERO moving body
+full unsteady analysis.  They should be useful for people who drop things.
+
+Roman Prokopyshyn had help from Claude fixing some problems with one of
+the VSPAERO example cases that hadn't been touched since before the
+thick/thin era.
+
+Features:
+- API code examples now serve as unit tests
+- AI Audit for API completeness
+- VSPAERO Outputs more stuff for dynamic analysis
+
+Build System:
+- Update AngelScript to v2.38
+- Improve Python MANIFEST.in and packaging
+
+Bugs:
+- Fix AngelScript registration of vec3d and Matrix4d
+- Fix thin shell inertia calculation
+- Fix many small bugs identified by new unit tests
+- Fix matrix spreadsheet UI referencing
+- Fix DeltaFlatPlateDragArea for unsteady cases (thanks Jaime)
+- Swept_Wing_API example VSPAERO script brought current (thanks Roman)
+
+
+---
+
+
+# [OpenVSP 3.51.2](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.51.2)
+
+2026-07-26
+
+OpenVSP 3.51.2
+
+Like the last version -- not a whole lot here, but good things nonetheless.
+
+So far, it looks like the speedups from the previous version haven't broken
+anything.  I've also had more time to go back through and re-audit everything.
+It looks good.
+
+This version continues the speedup work.  It finishes the train of thought from
+the previous changes in a few spots that weren't quite finished before (mostly
+in PropGeom).  It extends the profiling and speedup work to CFDMesh (should
+also improve surface intersection and FEAMesh).  There is always a question of
+how much complexity do you take on for speed.  In my test case, the CFDMesh run
+went from ~21 seconds down to ~14, so overall it was certainly worthwhile.
+Of course, some changes have more impact than others.  Either way, I don't
+think there is any more juice to squeeze in CFDMesh.
+
+Unlike the last version, this one also includes a few bug fixes.  Of course,
+there are probably bugs that only I would ever run into -- but I ran into them,
+so they get fixed.
+
+The locking in APIHide/ShowScreenHandler wasn't working, so show/hideing a
+screen from the Facade API would not return control to Python.  Screenshots
+taken from the API implicitly assumed the 3D screen had 1:1 aspect ratio.
+Now that the default screen does not, the screenshots (taken from the API)
+looked wonky.
+
+There are some fixes for bugs that others might hit.  Some of the interference
+geometry analyses would crash if the two objects perfectly touched, but
+did not overlap.  Those cases work now.
+
+Using the 'Negative Only' setting for flowpath geometries could sometimes
+cause a crash.  Thanks Keenan.
+
+A stale dependency in pyPMARC was removed, it was apparently causing a crash
+in Visual Studio debugger somehow.  Thanks Artur Usbek.
+
+Bogie interaction routines were added to the API.  As was 'MakeMeshGeom'
+for appropriate Geometry Analyses.
+
+Some of the CFDMesh optimizations occured in Code-Eli, so that is updated
+here as well.
+
+Features:
+- More AI assisted profile guided optimization, mostly in CFDMesh
+- Bogie interaction routines added to API
+- MakeMeshGeom added to API
+
+Build System:
+- Update Code-Eli with some speedups
+
+Fixes:
+- Fix locking for APIShow/HideScreenHandler
+- Fix AR of API driven screenshots
+- Fix interference analysis crash with just-touching geometries
+- Negative only crash
+- Stale Python dependency in pyPMARC package
+
+
+---
+
+
+# [OpenVSP 3.51.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.51.1)
+
+2026-07-18
+
+OpenVSP 3.51.1
+
+Something unusual for OpenVSP -- a new version with no new features, no bug
+fixes, and hopefully no changes in behavior.  So why bother?
+
+I was working on presentations for the OpenVSP Workshop and I felt that some
+things were slower than I'd like them to be.  So, I decided to do some
+profiling.  I found that things were generally pretty reasonable, but there
+was lots of memory churn.  This is often where I get to -- because previously
+I didn't have a good strategy for improving these kinds of cases.
+
+So, I decided to point my friend Claude at the reports (don't do this unless
+you want to burn through a ton of tokens - ask me for more efficient ways if
+you go down this road.).  Claude had some strategies to try -- while certainly
+uglier code, they look to be maintainable and reasonable enough (the added
+complexity isn't too great).
+
+After that initial success, I pointed it at a few other things and found a few
+more wins.  Among these was a change to how HumanGeom is done that at least
+means that the vsp executable got a lot smaller and should take up less memory.
+I also sent after some compiler warnings in dependencies that have really been
+annoying me.
+
+In this work, I wasn't targeting one-and-done things (eg analysis).  Instead,
+I was mostly targeting frequently recurring tasks (things that happen when you
+move a slider).  So the improvement should come for real interactive geometry
+manipulation.
+
+So, if this was successful, everything should work the same -- only faster.
+
+I could really use your help.  Please pull this version down and try it out.
+If you find anything that behaves differently (other than speed) from 3.51.0,
+please report that to me.  If you have success with this version (faster, but
+no breaks), please report that too.
+
+Features:
+- AI assisted, profile guided optimization in several areas.
+- Refactor HumanGeom math to store less data and do less math.
+
+Build System:
+- Update Code-Eli with lots of changes
+- Update Pinocchio with compiler warning cleanups
+- Suppress some compiler warnings for sixseries
+- Clean up some warnings in Cartesian
+- Remove pathlib dependency in Python dev environment
+- Point CMake on Windows with old Python at python.exe instead of python3.exe
+
+
+---
+
+
+# [OpenVSP 3.51.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.51.0)
+
+2026-06-29
+
+OpenVSP 3.51.0
+
+Mid-summer OpenVSP (at least in the Northern Hemisphere) -- a handful
+of features and some nice bug fixes.
+
+Copy/paste of XSec and XSecCurve now works across different Geom
+instances and Geom types.  So, you can copy an airfoil from one wing and
+paste it on another -- or paste it into your fuselage (or XSec type
+SubSurface).
+
+Conformal components are now detachable from their shape parent.  This
+allows them to be moved around the tree in the Geom Browser -- which
+allows them to be attached to some other component.  In a special case,
+if the detached conformal is an immediate child of a Hinge, it will be
+attached to the hinge (so it moves with the hinge), but it can get its
+baseline position from its shape parent.  This enables using conformals
+for moving control surfaces or other articulating parts of the aircraft.
+
+A new AeroCenter geometry analysis was added.  This analysis will calculate
+the location of the incompressible aerodynamic center of a single wing
+in isolation.  It will actually fire off a quick set of VSPAERO analyses
+and then calculate the AC position from those.
+
+Inspired by a conversation at Aviation, I've added an alternative distance
+metric to the interference checks.  Now, instead of using a scaled volume
+when the objects overlap, we calculate the maximum of the minimum distance
+between the faces of the overlapping region.  This maximin metric will
+be closer to smooth (not just continuous) when an object transitions from
+non-interfering to interfering.  This may work better for your optimization
+process.  However, it does not extend to the situation where the interfering
+geometry is entirely contained within the other (which the old metric
+handles).  Both calculations are available, use one - use them all!
+
+I've embellished the names of a bunch of the Geometry Analyses in the GUI.
+This feature was originally called 'Interference Checks', so names like
+'External' and 'Packaging' seemed complete.  When The overall name was
+changed to Geometry Analyses, that context was lost.  Now they are called
+things like 'External Interference' which should be more clear.
+
+There was a small improvement made to the accuracy of the mesh-mesh minimum
+distance calculation done in several Geometry Analyses.  Nobody will ever
+notice, but I feel better about it.
+
+X3D files will now be written with split surfaces.  This will improve the
+normal vectors near corners.  Which will improve the visualization of models
+on the OpenVSP Airshow.
+
+When you open a file set to auto-show the Vehicle Notes from the command line
+(or by double clicking if you're set up for that), the notes will now
+actually show.
+
+Plotting -Cp from VSPAERO is now less fugly.
+
+I updated the Clipper2 library to the latest version hoping that it would fix
+some issues.  It did not, but we're keeping the updated version anyway.
+
+There was a problem where retractable or stowed landing gear attachment
+points would not update when the Gear itself was moved.  That is fixed.
+
+The update process for hinges and conformals (and other step-children) was
+cleaned up a bit.  Some scenarios should update faster now.
+
+I had my friend Claude do some random cleanups of compiler warnings and
+other build system issues.  This included some cleanups of the API docs
+and examples.  I don't trust him much for 'real' dev work on a project
+of OpenVSP's size and complexity, but for stupid stuff like this, he is great.
+
+GitHub Actions finally has an Ubuntu 26.04 runner, so we're going to give
+that a go.  They deprecated 22.04 a while back, so that one is already gone.
+
+Features:
+- Copy/paste XSec & XSecCurve across Geoms and Geom types
+- Detachable conformal components with special treatment of hinges
+- AeroCenter geometry analysis added
+- Maximin interference metric
+- X3D files now written with split surfaces - prettier normal vectors
+
+Build System:
+- Clipper2 updated to latest version
+- Ubuntu 26.04 build added
+
+Bug Fixes:
+- Geometry Analysis names improved in GUI
+- Improved accuracy of min-distance mesh calculations
+- Auto-show vehicle notes now works from command line and double-click
+- Better plotting of -Cp for VSPAERO slices
+- Gear attach point update now works when Gear itself is moved
+- Faster update for some hinge/conformal combinations
+- Compiler warnings and build system cleanups
+
+
+---
+
+
+# [OpenVSP 3.50.5](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.5)
+
+2026-06-05
+
+OpenVSP 3.50.5
+
+Just in time for AIAA AVIATION, a mostly bugfix release with a couple of small
+enhancements too.
+
+I'm giving a talk at the conference on the (relatively) new Geometry Analysis
+capability.  Come by if you're around.  Tue, Jun 09, La Jolla B, 3:50pm.
+
+If you're the kind of person who hasn't embraced using Sets when doing analysis
+in OpenVSP, you really should reconsider.  However for those of you who run
+VSPAERO with the Shown Set, we will now not no-show the geometry when you run
+VSPAERO.  This will allow you to re-run VSPAERO without having to Show the
+geometry.  It will also prevent problems with control surfaces, actuator disks,
+and other such things when the active geometry Set gets No-Shown in the middle
+of doing things.
+
+For everyone using the projected area calculation for rotor download
+calculations, there is now an option to break down the projected area by the
+segment, annulus, or sector of the disk that it corresponds to.  This is done
+at the wireframe resolution of the disk shown on screen.  This option is
+available through the legacy Projected Area GUI, but all the cool kids are
+using Projected Area through the Geometry Analysis GUI now.  It is available
+there too.
+
+The Results Viewer GUI was enhanced with buttons to export a result to CSV, to
+delete a result, and to delete all results.
+
+A small marker was added to the Prop Geom to indicate where zero degrees of
+rotation is measured from.  This is implemented as a feature line like the
+thrust direction vector and rotation direction circle.
+
+There are a handful of bug fixes - mostly things that were identified by users.
+Thanks for the help.
+
+The Discrete Visibility Results were improved and some memory leaks were
+plugged.  It also now defaults to DBA and falls back to Triangle -- hopefully
+this will be more robust.
+
+A few asserts were fixed up in the process of debugging some crashes and ill
+behavior.
+
+The Pipe type beam section outputs to NASTRAN files were fixed.
+
+Everyone should update.  See you in San Diego!
+
+
+Features:
+- Don't no-show geometry when running VSPAERO when using Shown Set
+- Disk Segment Breakdown for Projected Area calculations
+- Export to CSV in Results Viewer
+- Delete(all) in Results Viewer
+- Zero rotation direction marker added to Prop
+
+Fixes:
+- Fix and/or clean up some asserts triggered in Debug mode
+- Default to DBA, fallback to Triangle in ProjectionMgr
+- Add missing Discrete Visualization info to Results
+- Improve combined result in Discrete Visualization
+- Fix some Field of View memory leaks in visualization analysis
+- Fix writing pipe type beam sections to NASTRAN
+
+
+---
+
+
+# [OpenVSP 3.50.4](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.4)
+
+2026-05-19
+
+OpenVSP 3.50.4
+
+Just one bug fix and a small thing to make bleeding edge compilers happy.
+
+A change I made in 3.50.2 broke tessellation on the back end of some Stacks
+and Fuselages.  Thanks Steven K. for reporting this and helping narrow it
+down.
+
+Fixes:
+- Tessellation failure for some Stack and Fuselage components
+- Build fix with new compilers / libc++
+
+
+---
+
+
+# [OpenVSP 3.50.3](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.3)
+
+2026-05-15
+
+OpenVSP 3.50.3
+
+No features here, just a few bug fixes.  One of them critical.
+
+Some *.vsp3 files written with 3.50.2 will become corrupted and will cause
+OpenVSP (of any version) to crash when loading.  This has been fixed.
+
+OpenVSP would crash when you changed the XSec type away from a CEdit when
+the CEdit screen was still open.
+
+OpenVSP would sometimes create ghost results when reading a VSPAERO solution.
+
+Fixes:
+- Fix corrupt XML file output with vectors of vec3d's
+- Fix crash when changing XSec type when CEdit screen still open
+- Fix problem reading VSPAERO results that caused ghost results
+- Write full precision in files sent to VSPAERO
+
+
+---
+
+
+# [OpenVSP 3.50.2](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.2)
+
+2026-05-09
+
+OpenVSP 3.50.2
+
+Mostly fixes, but a few creature comforts that may quality as features if
+these issues were causing you irritation.
+
+More options when placing Stack XSec's.  There is now an 'Abs' mode for
+position/orientation of cross sections.  These are in the Stack's coordinate
+system (not the global coordinate system).  This should make it easier to
+build up bodies in certain circumstances.
+
+Stack XSec's also gained an option to change their vertical alignment.  Setting
+the VAlign Parm to -1 will cause the XSec origin to be at the bottom of the
+section (+1 at the top, and 0 at the center like it is now).  So, if you are
+designing a body with a flat bottom, set VAlign for those sections to -1 and
+you should have an easier time of it.
+
+The Planar Slice tool now ignores inlet/exhaust extensions when automatically
+setting the bounds for slicing.  It will also ignore landing gear ground
+planes and Aux Geoms intended to extend beyond the model.
+
+I noticed that changing XSec type was slower than I felt like it should be.
+I profiled it and made a few nice speedups, but it was still sluggish.  I then
+realized that the slowdown was caused in 3.41.0 by some changes I made to
+preserve ID's when changing XSec type.  I was able to make an algorithmic
+change to this routine and now it is back to full speed.
+
+File/New will now pop up a dialog to give you the opportunity to save or
+discard your changes.
+
+There is now an aspect ratio control for 3D background images.  If your images
+are not 1:1, this should make life easier.
+
+There is now an option to not show the colored dashed lines indicating the
+designated propulsion station locations.
+
+When doing a discrete View From visibility analysis, the FOV of any viewpoints
+is not taken into account.
+
+Several bug fixes that have hit users.  FEA Structures are now Update()'d
+when exporting STEP/IGES files via the API.  A bug setting up the slices for
+Planar Slice (introduced in 3.50) has been fixed.
+
+There was a mistake calculating the torsional stiffness constant for rectangle
+beam sections could actually cause an infinite loop and crashes.  While fixing
+it, I also noticed that the torsional stiffness for box sections with un-equal
+wall thickness had an error.
+
+Also, a build fix for shiny new GCC - thanks fernape.
+
+So, nothing too huge, but pretty good for a .2 release.  Everyone should update.
+
+Features:
+- Planar slice auto bounds now ignores components meant to extend beyond model
+- Absolute XSec positioning for Stacks
+- Vertical alignment of XSecs for Stacks
+- File/New now has confirmation dialog
+- Aspect ratio control for 3D Background images
+- Show/Hide engine definition station highlights
+- Discrete View From visibility analysis now honors limited FOV
+
+Fixes:
+- FEA Structure Update() when exporting STEP/IGES via API
+- Planar Slice limits fixed
+- Torsional constant for rectangle beam sections - causing infinite loop
+- Torsional constant for box beam sections
+- Build fix with new compilers / libc++
+
+
+---
+
+
+# [OpenVSP 3.50.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.1)
+
+2026-05-04
+
+OpenVSP 3.50.1
+
+Quick bugifx release to address a problem with area / volume calculations
+from CompGeom.
+
+When CompGeom was refactored to be available as a Geometry Analysis, the
+mesh scaling that is done was not un-done when the areas and volumes were
+calculated.
+
+Also drop Ubuntu 22.04 from builds.  The GitHub Actions Runner for this is
+broken and we expect 26.04 to be made available very soon.
+
+Build System:
+- Drop Ubuntu 22.04
+
+Fixes:
+- Fix CompGeom area and volume calculations
+
+
+---
+
+
+# [OpenVSP 3.50.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.50.0)
+
+2026-05-01
+
+OpenVSP 3.50.0
+
+This release comes with a handful of small features and some nice bug fixes.
+It probably would have been 3.49.1, but the small features were a bunch of
+things I added to round out Geometry Analysis and Auxiliary Geom in support
+of the AIAA AVIATION paper I just finished (on Geometry Analysis).  So,
+I figured it was good to have a nice round number to point at.
+
+Geometry Analysis gained a few new tricks.  Perhaps most significantly,
+several of the legacy analysis tools are now available through the Geometry
+Analysis Manager.  This means that you can configure and interact with the
+analyses more easily - particularly for complex models.
+
+This applies to CompGeom (called Wetted Area and Volume), Planar Slice,
+Projected Area, and Mass Properties.  The old way isn't going away, but I would
+encourage you to use the new way going forward.  I think you'll like it.
+
+Geometry Analysis also gained an entirely new analysis capability -- Risk Angle
+calculates the geometric risk angle for a fragment thrown from rotating
+machinery according to FAA AC 20-128A.  This should be helpful for anyone
+doing safety analysis.
+
+Several Auxiliary Geoms were added.  The fragment types from AC 20-128A as well
+as the thrown blade description from AC 25.905-1 were added -- unsurprisingly,
+these work directly with the Risk Angle analysis.
+
+The pertinent tire and wheel failure modes from EASA AMC 25.734 were added.
+Thanks to the folks who helped me sort out the geometric definitions of some
+of those.
+
+Finally, the tire spray geometry from ESDU 83042a was added.  This ESDU uses
+empirical methods to predict the shape of the spray plume from landing gear.
+The new OpenVSP Auxiliary Geometry does not implement any of the ESDU methods.
+Instead, it simply creates a 3D representation of the spray envelope that is
+the output of the ESDU.  So if you want to check your gear / engine placement
+for water ingestion, get a copy of ESDU 83042a and go to town.
+
+Several missing holes in the API were filled.  First, the ability to create,
+list, and delete Geometry Analyses was added.  You could already execute
+them, but they had to be created in the GUI.  Second, the ability to create,
+list, delete, and generally work with points along a FEA Structure poly spar.
+Similarly, previously these operations could only be done through the API.
+
+I added routines to dump out a stack trace on demand.  This is a debugging
+feature that isn't hooked up to anything yet.  However, I wanted to go ahead
+and roll it out so I could see if it breaks anything on any platform.
+
+There are several fixes to issues that have been hitting users.
+
+As it turns out, intersection points in CFD/FEA mesh were being created
+separately on each surface (even though an average point was computed), leading
+to the need to search and merge points later.  This required a tolerance that
+has been problematic.  Too big and real features / elements get squashed.  Too
+small and CFD meshes aren't water tight and FEA elements don't connect.
+
+The average point is now correctly used everywhere, which means the point merge
+tolerance can be very much smaller and all those problems should be resolved.
+
+I figured out that Triangle will sometimes crash (and other times not) given
+identical geometric input -- but with points in a different order.  This was
+absolutely infuriating and led me to one of the ugliest hacks I've ever done.
+I am not proud, but it seems to be working better than it was before.
+
+CFDMesh won't crash if you're using symmetry plane or outer boundary.
+
+Un-used FEA Properties will no longer be deleted on startup.
+
+Fix crash when reading files written with 3.42.0 that had spaces in Set names.
+
+Some cleanups to the API documentation.
+
+Features:
+- Legacy analyses now available as Geometry Analyses
+    * CompGeom, Planar Slice, Projected Area, Mass Properties
+- Risk Angle Geometry Analysis
+- AC 20-128A Rotor fragment Aux Geom
+- AC 25.905-1 Thrown blade Aux Geom
+- ESDU 83042a Tire spray Aux Geom
+- AMC 25.734 Wheel and tire failure mode Aux Geom
+- Geometry Analysis API
+- FEA Poly Spar API
+
+Fixes:
+- Point gaps fixed along intersections in CFD / FEA Mesh
+- Tolerance that was collapsing features and elements fixed
+- Point order crash in Triangle worked around
+- CFDMesh crash with symmetry plane or outer boundary
+- Un-used FEA Properties no longer deleted
+- Don't crash when reading files from 3.42.0 with spaces in Set names
+
+
+---
+
+
+# [OpenVSP 3.49.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.49.0)
+
+2026-04-02
+
+This release is all about one new capability and a lot of bug fixes.  Even if
+you don't plan on using the new capability, you should update for the fixes.
+
+There has been a lot of new stuff over the last year.  The best way to figure
+out how all of it works is to attend the OpenVSP Workshop in Daytona Beach, FL.
+August 4-6.  https://openvsp.org/wiki/doku.php?id=workshop2026
+
+Before I talk about the new capability, you should know about one of the fixes.
+
+Previously, if you used a non-zero center of rotation and toggled a component
+between REL and ABS positioning, it would walk off to la-la-land.  This has
+been fixed.  However, it means that a component in ABS with a non-zero
+center of rotation will now end up in a different location than before.
+This might change people's models.  I'm sorry.  It should be easy to detect
+and fix.
+
+Very few people use the center of rotation -- and ABS is used much less
+frequently than REL, so I'm optimistic this won't burn too many models.
+However, the risk is there.  Be careful.
+
+
+OpenVSP 3.44.0 introduced a native landing gear component to support a bunch
+of new analysis capabilities.  Those analyses really needed a definition of
+the ground plane and how the aircraft moves/rotates in relation to it.  So
+although it looked like landing gear, it was really about the ground plane.
+
+The gear model has been extended to also describe how the gear is stowed or
+retracted.  This is not a tool for the complex design of a retraction
+mechanism.  This is not a tool for kinematic analysis.  This is a very simple
+capability to help the early stage configurator have a plausible solution
+for where the gear is going to fit.  Think of it as starting point to throw
+over the wall to the gear design team -- where they won't be too mad at you.
+
+There are two modes, you can either specify the 'Stowed Position' or the
+'Gear Mechanism'.
+
+When working with Stowed Position, you specify the location and orientation
+of the stowed tires/bogies.  There is no mechanism preventing you from
+placing the nose gear in the vertical tail, or 20ft above the aircraft.  You
+just put the stowed gear where you want it, the reasonableness of that location
+is up to you.
+
+When working with Gear Mechanism, you specify a series of joints (trunnion,
+knee, wrist) and how they move.  The retraction motion schedules all movement
+in proportion (there is no scheduling or nonlinear speed).  There is no
+representation of any other part of the mechanism (no side struts, actuators,
+torque links, locks, etc.).  The intent is to specify a plausible way for the
+gear to move from extended to retracted.  This is not actually a gear
+design/analysis tool.
+
+The gear motion provides many degrees of freedom.  Use them sparingly.  Each
+additional motion represents added complexity and cost.  They are sometimes
+necessary, but they should always buy their way onto the airplane.
+
+Once you know where the gear is stowed, you can use the existing interference
+checks to ensure it fits in the OML and has adequate clearance with other
+subsystems.  To aid this, the Tire and Rim Association's tire clearance model
+has also been implemented.
+
+Using the gear component (and now retraction) has a lot to it.  It will not be
+trivial to figure out.  Come to the Workshop and you can learn it from me.
+
+There are lots of fixes all over the place.
+
+The Python API in the Ubuntu build has been fixed for real this time.  The
+Wave Drag tool won't crash when you look at it the wrong way.  Inlet/outlet
+subsurfaces might work with Wave Drag again.
+
+Corner rounding (mostly for rounded rectangle) should be more robust.  You can
+make a circle from a square now if you really want to.
+
+A crash with ground maneuverability analysis has been fixed.  Landing gear
+now show up correctly when loaded a second time.  Tail strike / tip strike
+analyses with off-nominal gear positions could sometimes have a parameter
+mismatch.
+
+Many other small fixes.
+
+Features:
+- Stowed / Retracted landing gear
+- TRA Clearance model
+- Single gear auxiliary geometry
+- Faster interactivity with landing gear
+
+Build system:
+- Use venv when building Ubuntu to fix numpy version problems
+- Update to Eigen3 5.0.0
+- Update OpenABF to support new Eigen
+
+Fixes:
+- Center of rotation with ABS positioning fixed
+- Wave drag crash on load
+- Ambiguous subsurface with line subsurfaces in WaveDrag
+- Fix mismatch of gear plane for certain analyses
+- Improve robustness of corner rounding
+- Fix crash with ground maneuverability analysis
+- Fix scrolling stability of Check Box Browsers
+- Fix some Python unit tests
+- Only show 'Apply Rotation' when it makes sense
+- Fix landing gear scaling on second load
+- Fix crash due to non-deregistered attribute collection
+
+
+---
+
+
 # [OpenVSP 3.48.2](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.48.2)
 
 2026-03-04

@@ -12,46 +12,48 @@ jobs:
       fail-fast: false
       matrix:
         python-version: [3.11, 3.13]
-        os: [ windows-2022, ubuntu-22.04, ubuntu-24.04, macos-15-intel, macos-14 ]
-        exclude:
-          - os: ubuntu-22.04
-            python-version: 3.11
-          - os: ubuntu-24.04
-            python-version: 3.11
+        os: [ windows-2022, macos-15-intel, macos-15 ]
         include:
-          - os: ubuntu-22.04
-            gcc-version: 13
+          # Linux builds use the system Python.
           - os: ubuntu-24.04
+            python-version: system
+            gcc-version: 13
+          - os: ubuntu-26.04
+            python-version: system
             gcc-version: 13
           - os: macos-15-intel
             llvm-version: 16  # AngelScript won't build on Intel Macs with llvm@17 or newer.
-          - os: macos-14
+            # llvm@16 ships its own libomp.dylib, which FindOpenMP would link; use libomp's static library.
+            openmp-library: -DOpenMP_omp_LIBRARY=$(brew --prefix libomp)/lib/libomp.a
+          - os: macos-15
             llvm-version: 18
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up Python ${{ matrix.python-version }}
-      if: runner.os != 'Linux'
-      uses: actions/setup-python@v5
+      if: matrix.python-version != 'system'
+      uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
 
+    # The runner's own CMake is new enough, so a failed download is not fatal.
+    - name: Install cmake
+      continue-on-error: true
+      uses: jwlawson/actions-setup-cmake@v2.2.0
+
     - name:  Install Linux
-      if: matrix.os == 'ubuntu-24.04'
+      if: runner.os == 'Linux'
       shell: bash
       run:   |
         sudo apt-get update
-        sudo apt-get install python3-sphinx python3-numpy python3-dev libxml2-dev libfltk1.3-dev fluid libjpeg-dev libglm-dev libcminpack-dev libglew-dev swig doxygen graphviz texlive-latex-base zip pandoc
-
-    - name:  Install Linux
-      if: matrix.os == 'ubuntu-22.04'
-      shell: bash
-      run:   |
-        sudo add-apt-repository ppa:ubuntu-toolchain-r/test -y
-        sudo apt-get update -y
-        sudo apt-get install python3-sphinx python3-numpy python3-dev libxml2-dev libfltk1.3-dev fluid libjpeg-dev libglm-dev libcminpack-dev libglew-dev swig doxygen graphviz texlive-latex-base zip pandoc
-        sudo apt-get install gcc-13 g++-13
+        sudo apt-get install python3-dev python3-venv libxml2-dev libfltk1.3-dev fluid libjpeg-dev libglm-dev libcminpack-dev libglew-dev swig doxygen graphviz texlive-latex-base zip pandoc
+        sudo apt-get install libx11-dev libxft-dev libfontconfig1-dev libxrender-dev libxinerama-dev libxcursor-dev libxfixes-dev
+        sudo apt-get install gcc-${{ matrix.gcc-version }} g++-${{ matrix.gcc-version }}
+        /usr/bin/python3 -m venv $GITHUB_WORKSPACE/.venv
+        source $GITHUB_WORKSPACE/.venv/bin/activate
+        pip install --upgrade pip setuptools wheel
+        pip install sphinx numpy
 
     - name:  Install Windows
       if: runner.os == 'Windows'
@@ -64,12 +66,20 @@ jobs:
       if: runner.os == 'macos'
       shell: bash
       run:   |
+        # Remove untrusted pre-installed Homebrew taps to silence GitHub Actions warnings
+        # azure/bicep tap ships with bicep installed; uninstall it before untapping.
+        brew untap aws/tap || true
+        brew uninstall bicep 2>/dev/null || true
+        brew untap azure/bicep || true
+
         brew install swig libomp doxygen graphviz pandoc
 
-        # llvm@16 depends on Pythone 3.12, but installing it via brew conflicts with the Python 3.12
-        # already installed with the runner image.  This is currently only a problem for the
-        # macos-14-large runner.  This may be fixed in the future.
-        # In the meantime, --ignore-dependencies is used to install llvm@16 without forcing a Python install.
+        # llvm@16/18 depends on Python 3.12, but installing it via brew can conflict with the Python
+        # already installed by the runner image or actions/setup-python.
+        # --ignore-dependencies skips installing Homebrew's Python when llvm is installed.
+        # Note: --ignore-dependencies is a deprecated Homebrew developer option.  If it stops working,
+        # investigate pre-installing all non-Python llvm dependencies via `brew deps --tree llvm@X`
+        # and installing them explicitly before `brew install llvm@X`.
         # Note, this risks some other dependencies not being installed.
 
         # This command dumps the dependency tree for llvm
@@ -81,11 +91,6 @@ jobs:
 
         pip install sphinx numpy
 
-    - name: Install cmake
-      uses: jwlawson/actions-setup-cmake@v2
-      with:
-        cmake-version: '3.x'
-
     - name:  Build Linux
       if: runner.os == 'Linux'
       env:
@@ -93,6 +98,7 @@ jobs:
         CXX: g++-${{ matrix.gcc-version }}
       shell: bash
       run:   |
+        source $GITHUB_WORKSPACE/.venv/bin/activate
         mkdir build buildlibs artifacts
         cd $GITHUB_WORKSPACE/buildlibs
         cmake -DCMAKE_BUILD_TYPE=Release -DVSP_USE_SYSTEM_LIBXML2=true -DVSP_USE_SYSTEM_GLM=true -DVSP_USE_SYSTEM_GLEW=true -DVSP_USE_SYSTEM_CMINPACK=true ../Libraries
@@ -147,7 +153,7 @@ jobs:
         make -j2
         
         cd $GITHUB_WORKSPACE/build
-        cmake -DVSP_LIBRARY_PATH=$GITHUB_WORKSPACE/buildlibs -DOpenMP_ROOT=$(brew --prefix libomp) -DCMAKE_C_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang -DCMAKE_CXX_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="~/OpenVSP_Install" ../src
+        cmake -DVSP_LIBRARY_PATH=$GITHUB_WORKSPACE/buildlibs -DOpenMP_ROOT=$(brew --prefix libomp) ${{ matrix.openmp-library }} -DCMAKE_C_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang -DCMAKE_CXX_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="~/OpenVSP_Install" ../src
         make -j2 package
         
         ZIPFILE=${GITHUB_WORKSPACE}/build/OpenVSP-*-MacOS.zip
@@ -164,7 +170,7 @@ jobs:
       shell: bash
       run:   |
         cd $GITHUB_WORKSPACE/build
-        cmake -DVSP_CPACK_GEN=BUNDLE -DVSP_LIBRARY_PATH=$GITHUB_WORKSPACE/buildlibs -DOpenMP_ROOT=$(brew --prefix libomp) -DCMAKE_C_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang -DCMAKE_CXX_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="~/OpenVSP_Install" ../src
+        cmake -DVSP_CPACK_GEN=BUNDLE -DVSP_LIBRARY_PATH=$GITHUB_WORKSPACE/buildlibs -DOpenMP_ROOT=$(brew --prefix libomp) ${{ matrix.openmp-library }} -DCMAKE_C_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang -DCMAKE_CXX_COMPILER=$(brew --prefix llvm@${{ matrix.llvm-version }})/bin/clang++ -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="~/OpenVSP_Install" ../src
         make -j2 package
 
         DMGFILE=${GITHUB_WORKSPACE}/build/OpenVSP-*-MacOS.dmg
@@ -177,7 +183,7 @@ jobs:
         ls $DEPLOY_FILE && (echo "DMG CREATION SUCCESSFUL" && exit 0) || (echo "DMG CREATION FAILED" && exit 1)
 
     - name: Generate Documentation
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       shell: bash
       run:    |
         cd $GITHUB_WORKSPACE/build
@@ -191,7 +197,7 @@ jobs:
         ls html.zip && (echo "DOC GEN SUCCESSFUL" && exit 0) || (echo "DOC GEN FAILED" && exit 1)
 
     - name: Python Documentation
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       shell: bash
       run:    |
         cd $GITHUB_WORKSPACE/build
@@ -199,8 +205,19 @@ jobs:
         cp pydoc.zip $GITHUB_WORKSPACE/artifacts
         ls pydoc.zip && (echo "PYDOC COPY SUCCESSFUL" ) || (echo "PYDOC COPY FAILED" )
 
+    - name: Help Documentation
+      if: matrix.os == 'macos-15'
+      shell: bash
+      run:    |
+        cd $GITHUB_WORKSPACE/build
+
+        make help_zip
+
+        cp help.zip $GITHUB_WORKSPACE/artifacts
+        ls help.zip && (echo "HELP ZIP SUCCESSFUL" && exit 0) || (echo "HELP ZIP FAILED" && exit 1)
+
     - name: Upload Artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: artifact-${{ matrix.os }}-${{ matrix.python-version }}
         path: ${{ github.workspace }}/artifacts
@@ -210,7 +227,7 @@ jobs:
    needs: build
    steps:
      - name: Merge Artifacts
-       uses: actions/upload-artifact/merge@v4
+       uses: actions/upload-artifact/merge@v7
        with:
          name: combined-artifact
          pattern: artifact-*

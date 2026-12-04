@@ -36,6 +36,8 @@ public:
         TEST_ADD( APITestSuite::TestFacetExport )
         // Save and Load
         TEST_ADD( APITestSuite::TestSaveLoad )
+        TEST_ADD( APITestSuite::TestAirfoilExportStations )
+        TEST_ADD( APITestSuite::TestFailedReadKeepsModel )
         // FEA Mesh
         TEST_ADD( APITestSuite::TestFEAMesh )
         // XSec
@@ -59,6 +61,8 @@ private:
     void TestFacetExport();
     // Save and Load
     void TestSaveLoad();
+    void TestAirfoilExportStations();
+    void TestFailedReadKeepsModel();
     // FEA Mesh
     void TestFEAMesh();
     // XSec

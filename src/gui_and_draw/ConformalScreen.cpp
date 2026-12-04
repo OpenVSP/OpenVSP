@@ -11,7 +11,7 @@
 #include "APIDefines.h"
 
 //==== Constructor ====//
-ConformalScreen::ConformalScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Conformal" )
+ConformalScreen::ConformalScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Conformal", "Conformal.html" )
 {
     Fl_Group* design_tab = AddTab( "Design" );
     Fl_Group* design_group = AddSubGroup( design_tab, 5 );
@@ -19,7 +19,36 @@ ConformalScreen::ConformalScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, 
     m_DesignLayout.SetGroupAndScreen( design_group, this );
     m_DesignLayout.AddDividerBox( "Design" );
 
+    int bw = m_DesignLayout.GetButtonWidth();
+
+    m_DesignLayout.SetButtonWidth( m_DesignLayout.GetChoiceButtonWidth() );
+
     //==== Design ====//
+    m_DesignLayout.SetSameLineFlag( true );
+    m_DesignLayout.SetFitWidthFlag( false );
+    m_DesignLayout.AddButton( m_DetachButton, "Detach" );
+
+    vector < int > nst = Geom::GetNonSurfaceTypeVec();
+    for ( int i = 0; i < nst.size(); i++ )
+    {
+        m_ParentGeomPicker.AddExcludeType( nst[i] );
+    }
+    m_ParentGeomPicker.AddExcludeType( GEAR_GEOM_TYPE );
+
+    m_ParentGeomPicker.SetIncludeNone( true );
+
+    m_DesignLayout.SetFitWidthFlag( true );
+
+    m_DesignLayout.AddGeomPicker( m_ParentGeomPicker, m_DesignLayout.GetChoiceButtonWidth(), "Parent " );
+
+    m_DesignLayout.ForceNewLine();
+
+    m_DesignLayout.SetSameLineFlag( false );
+
+    m_DesignLayout.AddButton( m_HingeConformalPositionButton, "Position on Hinge relative to Conformal Parent" );
+
+    m_DesignLayout.AddYGap();
+
     m_DesignLayout.AddSlider( m_OffsetSlider, "Offset", 0.1, "%7.3f" );
     m_DesignLayout.AddButton( m_OffsetEndsToggle, "Offset Ends" );
 
@@ -41,6 +70,7 @@ ConformalScreen::ConformalScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, 
     m_TrimGroup.SetSameLineFlag( false );
     m_TrimGroup.SetFitWidthFlag( true );
     m_TrimGroup.AddButton( m_UTrimToggle, "Enable U Trimming" );
+    m_TrimGroup.AddButton( m_CapBeforeTrimToggle, "Trim the Capped Surface" );
 
     m_TrimGroup.SetSameLineFlag( true );
     m_TrimGroup.SetFitWidthFlag( false );
@@ -303,18 +333,32 @@ bool ConformalScreen::Update()
 
     GeomScreen::Update();
 
-    m_SymmLayout.GetGroup()->deactivate();
-    m_AttachLayout.GetGroup()->deactivate();
 
     //==== Update Conformal Specific Parms ====//
     ConformalGeom* conformal_ptr = dynamic_cast< ConformalGeom* >( geom_ptr );
     assert( conformal_ptr );
+
+    m_DetachButton.Update( conformal_ptr->m_DetachFlag.GetID() );
+    m_ParentGeomPicker.SetGeomChoice( conformal_ptr->GetConformalParent() );
+    m_ParentGeomPicker.Update();
+
+    if ( conformal_ptr->m_DetachFlag() )
+    {
+        m_ParentGeomPicker.Activate();
+    }
+    else
+    {
+        m_ParentGeomPicker.Deactivate();
+    }
+
+    m_HingeConformalPositionButton.Update( conformal_ptr->m_HingeConformalPositionFlag.GetID() );
 
     m_OffsetSlider.Update( conformal_ptr->m_Offset.GetID() );
 
     m_OffsetEndsToggle.Update( conformal_ptr->m_OffsetEnds.GetID() );
 
     m_UTrimToggle.Update( conformal_ptr->m_UTrimFlag.GetID() );
+    m_CapBeforeTrimToggle.Update( conformal_ptr->m_CapBeforeTrimFlag.GetID() );
     m_UTrimMinSlider.Update( conformal_ptr->m_UTrimMin.GetID() );
     m_UTrimMaxSlider.Update( conformal_ptr->m_UTrimMax.GetID() );
 
@@ -605,8 +649,23 @@ void ConformalScreen::CallBack( Fl_Widget *w )
     GeomScreen::CallBack( w );
 }
 
+void ConformalScreen::GuiDeviceCallBack( GuiDevice* device )
+{
+    Geom* geom_ptr = m_ScreenMgr->GetCurrGeom();
+
+    ConformalGeom* conformal_ptr = dynamic_cast< ConformalGeom* >( geom_ptr );
+    assert( conformal_ptr );
 
 
+    if ( device == & m_ParentGeomPicker )
+    {
+        conformal_ptr->SetConformalParent( m_ParentGeomPicker.GetGeomChoice() );
+
+        conformal_ptr->Update();
+    }
+
+    GeomScreen::GuiDeviceCallBack( device );
+}
 
 
 

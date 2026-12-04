@@ -10,18 +10,27 @@
 #include "ISegChain.h"
 #include "CfdMeshMgr.h"
 
+#include <Eigen/Dense>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+
 //////////////////////////////////////////////////////////////////////
 //==== UW Point on Surface ====//
 //////////////////////////////////////////////////////////////////////
 Puw::Puw()
 {
     m_Surf = nullptr;
+    m_KeepFlag = false;
 }
 
 Puw::Puw( Surf* s, const vec2d &uw )
 {
     m_Surf = s;
     m_UW = uw;
+    m_KeepFlag = false;
 }
 
 Puw::~Puw()
@@ -36,14 +45,17 @@ IPnt::IPnt()
 {
     m_UsedFlag = false;
     m_GroupedFlag = false;
-    m_Index = 0;
+    m_KeepFlag = false;
+    m_AllIndex = -1;
 }
 
 IPnt::IPnt( Puw* p0, Puw* p1 )
 {
     m_UsedFlag = false;
     m_GroupedFlag = false;
-    m_Index = 0;
+    m_KeepFlag = false;
+    m_AllIndex = -1;
+    m_Puws.reserve( 2 );
     m_Puws.push_back( p0 );
     m_Puws.push_back( p1 );
 }
@@ -209,7 +221,7 @@ void IPnt::AddSegRef( ISeg* seg )
 }
 void IPnt::RemoveSegRef( ISeg* seg )
 {
-    deque< ISeg* > svec;
+    vector< ISeg* > svec;
     for ( int i = 0 ; i < ( int )m_Segs.size() ; i++ )
     {
         if ( m_Segs[i] != seg )
@@ -355,8 +367,11 @@ void ISeg::JoinFront( ISeg* seg )
     }
 }
 
-ISeg* ISeg::Split( Surf* sPtr, vec2d & uw, SurfaceIntersectionSingleton *MeshMgr )
+ISeg* ISeg::Split( const ISegSplit &split, SurfaceIntersectionSingleton *MeshMgr )
 {
+    Surf* sPtr = split.m_Surf;
+    const vec2d &uw = split.m_UW;
+
     vec2d uwa, uwb;
     if ( sPtr == m_SurfA )
     {
@@ -370,6 +385,10 @@ ISeg* ISeg::Split( Surf* sPtr, vec2d & uw, SurfaceIntersectionSingleton *MeshMgr
         uwa = uw;
         uwb = m_IPnt[0]->GetPuw( m_SurfB )->m_UW +
               ( m_IPnt[1]->GetPuw( m_SurfB )->m_UW - m_IPnt[0]->GetPuw( m_SurfB )->m_UW ) * fract;
+        if ( split.m_OtherFlag )
+        {
+            uwb = split.m_UWOther;
+        }
     }
     else
     {
@@ -383,6 +402,10 @@ ISeg* ISeg::Split( Surf* sPtr, vec2d & uw, SurfaceIntersectionSingleton *MeshMgr
         uwb = uw;
         uwa = m_IPnt[0]->GetPuw( m_SurfA )->m_UW +
               ( m_IPnt[1]->GetPuw( m_SurfA )->m_UW - m_IPnt[0]->GetPuw( m_SurfA )->m_UW ) * fract;
+        if ( split.m_OtherFlag )
+        {
+            uwa = split.m_UWOther;
+        }
     }
 
     if ( m_SurfA->ValidUW( uwa ) && m_SurfB->ValidUW( uwb ) )
@@ -423,19 +446,20 @@ ISegBox::~ISegBox()
     delete m_SubBox[1];
 }
 
+// A box over eight segments or fewer is taken from their points; a larger one is split in two
+// and made of its halves' boxes, which bound the same points.
 void ISegBox::BuildSubDivide()
 {
-    vec2d uw0, uw1;
-    for ( int i = m_BeginInd ; i < m_EndInd ; i++ )
-    {
-        uw0 = m_ChainPtr->m_ISegDeque[i]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
-        uw1 = m_ChainPtr->m_ISegDeque[i]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
-        m_Box.Update( vec3d( uw0.x(), uw0.y(), 0.0 ) );
-        m_Box.Update( vec3d( uw1.x(), uw1.y(), 0.0 ) );
-    }
-
     if ( m_EndInd - m_BeginInd <= 8 )
     {
+        vec2d uw0, uw1;
+        for ( int i = m_BeginInd ; i < m_EndInd ; i++ )
+        {
+            uw0 = m_ChainPtr->m_ISegVec[i]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
+            uw1 = m_ChainPtr->m_ISegVec[i]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
+            m_Box.Update( vec3d( uw0.x(), uw0.y(), 0.0 ) );
+            m_Box.Update( vec3d( uw1.x(), uw1.y(), 0.0 ) );
+        }
         return;
     }
 
@@ -459,6 +483,191 @@ void ISegBox::BuildSubDivide()
     m_SubBox[0]->BuildSubDivide();
     m_SubBox[1]->BuildSubDivide();
 
+    m_Box.Update( m_SubBox[0]->m_Box );
+    m_Box.Update( m_SubBox[1]->m_Box );
+}
+
+// The surface of a segment that is not s
+static Surf* OtherSurf( ISeg* seg, Surf* s )
+{
+    if ( seg->m_SurfA == s )
+    {
+        return seg->m_SurfB;
+    }
+    return seg->m_SurfA;
+}
+
+// A segment's parameters on one of its surfaces, a fraction t of the way along
+static vec2d LerpUW( ISeg* seg, Surf* s, double t )
+{
+    vec2d uw0 = seg->m_IPnt[0]->GetPuw( s )->m_UW;
+    vec2d uw1 = seg->m_IPnt[1]->GetPuw( s )->m_UW;
+    return uw0 + ( uw1 - uw0 ) * t;
+}
+
+// Parameters within a surface
+static void ClampUW( Surf* s, vec2d &uw )
+{
+    const SurfCore *core = s->GetSurfCore();
+    uw[0] = std::min( std::max( uw[0], core->GetMinU() ), core->GetMaxU() );
+    uw[1] = std::min( std::max( uw[1], core->GetMinW() ), core->GetMaxW() );
+}
+
+// The point on three surfaces nearest the guesses: a Newton solve of Sa = Sb = Sc in their six
+// parameters.  Returns false, leaving the guesses, where it does not converge or lands farther
+// than reach from where it started.
+static bool IntersectThree( Surf* sa, vec2d &uwa, Surf* sb, vec2d &uwb, Surf* sc, vec2d &uwc, double reach )
+{
+    Surf* surfs[3] = { sa, sb, sc };
+    vec2d uw[3] = { uwa, uwb, uwc };
+
+    double size = std::max( sa->GetBBox().DiagDist(), std::max( sb->GetBBox().DiagDist(), sc->GetBBox().DiagDist() ) );
+    double ftol = 1.0e-12 * size;
+
+    for ( int k = 0; k < 3; k++ )
+    {
+        ClampUW( surfs[k], uw[k] );
+    }
+    vec3d start = sa->CompPnt( uw[0][0], uw[0][1] );
+
+    bool converged = false;
+    for ( int iter = 0; iter < 30 && !converged; iter++ )
+    {
+        vec3d p[3], du[3], dw[3];
+        for ( int k = 0; k < 3; k++ )
+        {
+            p[k] = surfs[k]->CompPnt( uw[k][0], uw[k][1] );
+            du[k] = surfs[k]->GetSurfCore()->CompTanU( uw[k][0], uw[k][1] );
+            dw[k] = surfs[k]->GetSurfCore()->CompTanW( uw[k][0], uw[k][1] );
+        }
+
+        Eigen::Matrix < double, 6, 1 > f;
+        Eigen::Matrix < double, 6, 6 > jac;
+        jac.setZero();
+        for ( int r = 0; r < 3; r++ )
+        {
+            f( r ) = p[0][r] - p[1][r];
+            f( r + 3 ) = p[1][r] - p[2][r];
+
+            jac( r, 0 ) = du[0][r];
+            jac( r, 1 ) = dw[0][r];
+            jac( r, 2 ) = -du[1][r];
+            jac( r, 3 ) = -dw[1][r];
+
+            jac( r + 3, 2 ) = du[1][r];
+            jac( r + 3, 3 ) = dw[1][r];
+            jac( r + 3, 4 ) = -du[2][r];
+            jac( r + 3, 5 ) = -dw[2][r];
+        }
+
+        if ( f.lpNorm < Eigen::Infinity > () <= ftol )
+        {
+            converged = true;
+            break;
+        }
+
+        Eigen::FullPivLU < Eigen::Matrix < double, 6, 6 > > lu( jac );
+        if ( !lu.isInvertible() )
+        {
+            return false;
+        }
+        Eigen::Matrix < double, 6, 1 > dx = lu.solve( -f );
+
+        for ( int k = 0; k < 3; k++ )
+        {
+            uw[k][0] += dx( 2 * k );
+            uw[k][1] += dx( 2 * k + 1 );
+            ClampUW( surfs[k], uw[k] );
+        }
+    }
+
+    if ( !converged || dist( sa->CompPnt( uw[0][0], uw[0][1] ), start ) > reach )
+    {
+        return false;
+    }
+
+    uwa = uw[0];
+    uwb = uw[1];
+    uwc = uw[2];
+    return true;
+}
+
+// The fraction of the way from a to b at which uw projects onto the segment between them, and
+// whether it falls within it
+static bool FractionOnSeg( const vec2d &uw, const vec2d &a, const vec2d &b, double &frac )
+{
+    vec2d ab = b - a;
+    double len2 = dot( ab, ab );
+    if ( len2 <= 0.0 )
+    {
+        return false;
+    }
+
+    frac = dot( uw - a, ab ) / len2;
+
+    return frac >= 0.0 && frac <= 1.0;
+}
+
+// Where two segments meet end to end, the end they share and how far along each it lies.  Two
+// curves that touch at a point of both are cut there however they meet, and the crossing test
+// misses a touch at an end by rounding, or between segments close to parallel.
+static bool SharedEnd( const vec2d &p0, const vec2d &p1, const vec2d &p2, const vec2d &p3, vec2d &pnt,
+                       double &t0, double &t1 )
+{
+    const double tol = 1.0e-12;
+    const vec2d *a[2] = { &p0, &p1 };
+    const vec2d *b[2] = { &p2, &p3 };
+
+    for ( int i = 0; i < 2; i++ )
+    {
+        for ( int j = 0; j < 2; j++ )
+        {
+            if ( dist( *a[i], *b[j] ) < tol )
+            {
+                pnt = *a[i];
+                t0 = i;
+                t1 = j;
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Whether two chains run together near segments i of a and j of b: a segment of a at or next to i
+// has both ends on those of a segment of b at or next to j.
+static bool RunTogether( ISegChain* a, int i, ISegChain* b, int j, Surf* s )
+{
+    const double tol = 1.0e-12;
+
+    for ( int ii = i - 1; ii <= i + 1; ii++ )
+    {
+        if ( ii < 0 || ii >= ( int )a->m_ISegVec.size() )
+        {
+            continue;
+        }
+        vec2d a0 = a->m_ISegVec[ii]->m_IPnt[0]->GetPuw( s )->m_UW;
+        vec2d a1 = a->m_ISegVec[ii]->m_IPnt[1]->GetPuw( s )->m_UW;
+
+        for ( int jj = j - 1; jj <= j + 1; jj++ )
+        {
+            if ( jj < 0 || jj >= ( int )b->m_ISegVec.size() )
+            {
+                continue;
+            }
+            vec2d b0 = b->m_ISegVec[jj]->m_IPnt[0]->GetPuw( s )->m_UW;
+            vec2d b1 = b->m_ISegVec[jj]->m_IPnt[1]->GetPuw( s )->m_UW;
+
+            if ( ( dist( a0, b0 ) < tol && dist( a1, b1 ) < tol ) ||
+                 ( dist( a0, b1 ) < tol && dist( a1, b0 ) < tol ) )
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 void ISegBox::Intersect( ISegBox* box )
@@ -484,19 +693,51 @@ void ISegBox::Intersect( ISegBox* box )
         //==== Check Segments for Intersections ====//
         for (  i = m_BeginInd ; i < m_EndInd ; i++ )
         {
-            vec2d p0 = m_ChainPtr->m_ISegDeque[i]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
-            vec2d p1 = m_ChainPtr->m_ISegDeque[i]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
+            vec2d p0 = m_ChainPtr->m_ISegVec[i]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
+            vec2d p1 = m_ChainPtr->m_ISegVec[i]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
             for ( j = box->m_BeginInd ; j < box->m_EndInd ; j++ )
             {
                 vec2d int_pnt;
-                vec2d p2 = box->m_ChainPtr->m_ISegDeque[j]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
-                vec2d p3 = box->m_ChainPtr->m_ISegDeque[j]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
+                vec2d p2 = box->m_ChainPtr->m_ISegVec[j]->m_IPnt[0]->GetPuw( m_Surf )->m_UW;
+                vec2d p3 = box->m_ChainPtr->m_ISegVec[j]->m_IPnt[1]->GetPuw( m_Surf )->m_UW;
 
                 double t0, t1;
-                if ( seg_seg_intersect( p0, p1, p2, p3, int_pnt, t0, t1 ) )
+                if ( seg_seg_intersect( p0, p1, p2, p3, int_pnt, t0, t1 ) ||
+                     ( SharedEnd( p0, p1, p2, p3, int_pnt, t0, t1 ) &&
+                       !RunTogether( m_ChainPtr, i, box->m_ChainPtr, j, m_Surf ) ) )
                 {
-                    m_ChainPtr->AddSplit( m_Surf, i, int_pnt, t0 );
-                    box->m_ChainPtr->AddSplit( box->m_Surf, j, int_pnt, t1 );
+                    ISeg* seg0 = m_ChainPtr->m_ISegVec[i];
+                    ISeg* seg1 = box->m_ChainPtr->m_ISegVec[j];
+
+                    // Each chain's other surface.  Two curves on one surface cross where it
+                    // meets both of the others, so where the three are different surfaces the
+                    // crossing is the point on all three, and each chain ends on it exactly.
+                    Surf* sx = OtherSurf( seg0, m_Surf );
+                    Surf* sy = OtherSurf( seg1, m_Surf );
+
+                    vec2d uws = int_pnt;
+                    vec2d uwx = LerpUW( seg0, sx, t0 );
+                    vec2d uwy = LerpUW( seg1, sy, t1 );
+
+                    double reach = dist( seg0->m_IPnt[0]->m_Pnt, seg0->m_IPnt[1]->m_Pnt ) +
+                                   dist( seg1->m_IPnt[0]->m_Pnt, seg1->m_IPnt[1]->m_Pnt );
+
+                    // The point on all three is used only where it lies on both segments, each
+                    // split at the fraction along its segment the point falls at
+                    double s0 = 0.0;
+                    double s1 = 0.0;
+                    if ( sx != m_Surf && sy != m_Surf && sx != sy &&
+                         IntersectThree( m_Surf, uws, sx, uwx, sy, uwy, reach ) &&
+                         FractionOnSeg( uws, p0, p1, s0 ) && FractionOnSeg( uws, p2, p3, s1 ) )
+                    {
+                        m_ChainPtr->AddSplit( m_Surf, i, uws, s0, uwx );
+                        box->m_ChainPtr->AddSplit( box->m_Surf, j, uws, s1, uwy );
+                    }
+                    else
+                    {
+                        m_ChainPtr->AddSplit( m_Surf, i, int_pnt, t0 );
+                        box->m_ChainPtr->AddSplit( box->m_Surf, j, int_pnt, t1 );
+                    }
                 }
             }
         }
@@ -591,14 +832,15 @@ ISegChain::ISegChain()
     m_BorderFlag = false;
     m_WakeAttachChain = nullptr;
     m_SSIntersectIndex = -1;
+    m_PatchJoinFlag = false;
 }
 
 ISegChain::~ISegChain()
 {
     int i;
-    for ( i = 0 ; i < ( int )m_ISegDeque.size() ; i++ )
+    for ( i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        delete m_ISegDeque[i];
+        delete m_ISegVec[i];
     }
 
     for ( i = 0 ; i < ( int )m_SplitVec.size() ; i++ )
@@ -615,24 +857,18 @@ ISegChain::~ISegChain()
 
 void ISegChain::FlipDir()
 {
-    deque< ISeg* > flipped;
-    for ( int i = ( int )m_ISegDeque.size() - 1 ; i >= 0 ; i-- )
-    {
-        flipped.push_back( m_ISegDeque[i] );
-    }
-    m_ISegDeque = flipped;
+    std::reverse( m_ISegVec.begin(), m_ISegVec.end() );
 
-    deque< ISeg* >::iterator s;
-    for ( s = m_ISegDeque.begin() ; s != m_ISegDeque.end(); ++s )
+    for ( int i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        ( *s )->FlipDir();
+        m_ISegVec[i]->FlipDir();
     }
 }
 
 double ISegChain::MatchDist( ISeg* seg )
 {
-    ISeg* frontSeg = m_ISegDeque.front();
-    ISeg* backSeg = m_ISegDeque.back();
+    ISeg* frontSeg = m_ISegVec.front();
+    ISeg* backSeg = m_ISegVec.back();
 
     if ( frontSeg->m_SurfA != seg->m_SurfA || frontSeg->m_SurfB != seg->m_SurfB )
     {
@@ -647,16 +883,16 @@ double ISegChain::MatchDist( ISeg* seg )
 
 double ISegChain::ChainDist( ISegChain* B )
 {
-    ISeg* frontSegA = m_ISegDeque.front();
-    ISeg* frontSegB = B->m_ISegDeque.front();
+    ISeg* frontSegA = m_ISegVec.front();
+    ISeg* frontSegB = B->m_ISegVec.front();
 
     if ( frontSegA->m_SurfA != frontSegB->m_SurfA || frontSegA->m_SurfB != frontSegB->m_SurfB )
     {
         return 1.0e12;
     }
 
-    ISeg* backSegA = m_ISegDeque.back();
-    ISeg* backSegB = B->m_ISegDeque.back();
+    ISeg* backSegA = m_ISegVec.back();
+    ISeg* backSegB = B->m_ISegVec.back();
 
     double close_dist = frontSegA->MinDist( frontSegB );
     close_dist = min( close_dist, frontSegA->MinDist( backSegB ) );
@@ -678,19 +914,19 @@ bool ISegChain::Match( ISegChain* B )
     }
 
     // Find 3d x,y,z coordinates of each chain's end points.
-    ISeg* frontSegA = m_ISegDeque.front();
+    ISeg* frontSegA = m_ISegVec.front();
     frontSegA->m_IPnt[0]->CompPnt();
     vec3d pA0 = frontSegA->m_IPnt[0]->m_Pnt;
 
-    ISeg* frontSegB = B->m_ISegDeque.front();
+    ISeg* frontSegB = B->m_ISegVec.front();
     frontSegB->m_IPnt[0]->CompPnt();
     vec3d pB0 = frontSegB->m_IPnt[0]->m_Pnt;
 
-    ISeg* backSegA = m_ISegDeque.back();
+    ISeg* backSegA = m_ISegVec.back();
     backSegA->m_IPnt[1]->CompPnt();
     vec3d pA1 = backSegA->m_IPnt[1]->m_Pnt;
 
-    ISeg* backSegB = B->m_ISegDeque.back();
+    ISeg* backSegB = B->m_ISegVec.back();
     backSegB->m_IPnt[1]->CompPnt();
     vec3d pB1 = backSegB->m_IPnt[1]->m_Pnt;
 
@@ -712,55 +948,45 @@ bool ISegChain::Match( ISegChain* B )
     return false;
 }
 
-void ISegChain::AddSeg( ISeg* seg, bool frontFlag )
-{
-    if ( frontFlag )
-    {
-        ISeg* frontSeg = m_ISegDeque.front();
-        frontSeg->JoinFront( seg );
-        m_ISegDeque.push_front( seg );
-    }
-    else
-    {
-        ISeg* backSeg  = m_ISegDeque.back();
-        backSeg->JoinBack( seg );
-        m_ISegDeque.push_back( seg );
-    }
-}
-
 bool ISegChain::Valid()
 {
-    if ( m_ISegDeque.size() < 1 )
+    if ( m_ISegVec.size() < 1 )
     {
         return false;
     }
 
     double len = 0.0;
-    for ( int i = 0 ; i < ( int )m_ISegDeque.size() ; i++ )
+    for ( int i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        len += dist( m_ISegDeque[i]->m_IPnt[0]->m_Pnt, m_ISegDeque[i]->m_IPnt[1]->m_Pnt );
+        len += dist( m_ISegVec[i]->m_IPnt[0]->m_Pnt, m_ISegVec[i]->m_IPnt[1]->m_Pnt );
     }
 
+    // At least 1e-4 long, or 2.5e-5 of the size of the surfaces it lies on where that is less
     double tol = 1.0e-4;
+    if ( m_SurfA && m_SurfB )
+    {
+        double size = std::max( m_SurfA->GetBBox().DiagDist(), m_SurfB->GetBBox().DiagDist() );
+        tol = std::min( tol, 2.5e-5 * size );
+    }
 
     return len >= tol;
 }
 
 void ISegChain::BuildBoxes()
 {
-    if ( m_ISegDeque.size() == 0 )
+    if ( m_ISegVec.size() == 0 )
     {
         return;
     }
 
-    m_SurfA = m_ISegDeque[0]->m_SurfA;
-    m_SurfB = m_ISegDeque[0]->m_SurfB;
+    m_SurfA = m_ISegVec[0]->m_SurfA;
+    m_SurfB = m_ISegVec[0]->m_SurfB;
 
     m_ISegBoxA.m_ChainPtr = this;
     m_ISegBoxA.m_Surf = m_SurfA;
 
     m_ISegBoxA.m_BeginInd = 0;
-    m_ISegBoxA.m_EndInd   = m_ISegDeque.size();
+    m_ISegBoxA.m_EndInd   = m_ISegVec.size();
 
     m_ISegBoxA.BuildSubDivide();
 
@@ -768,10 +994,23 @@ void ISegChain::BuildBoxes()
     m_ISegBoxB.m_Surf = m_SurfB;
 
     m_ISegBoxB.m_BeginInd = 0;
-    m_ISegBoxB.m_EndInd   = m_ISegDeque.size();
+    m_ISegBoxB.m_EndInd   = m_ISegVec.size();
 
     m_ISegBoxB.BuildSubDivide();
 
+}
+
+// Free the boxes BuildBoxes made below the two top ones.
+void ISegChain::ClearBoxes()
+{
+    ISegBox* boxes[2] = { &m_ISegBoxA, &m_ISegBoxB };
+    for ( int i = 0 ; i < 2 ; i++ )
+    {
+        delete boxes[i]->m_SubBox[0];
+        delete boxes[i]->m_SubBox[1];
+        boxes[i]->m_SubBox[0] = nullptr;
+        boxes[i]->m_SubBox[1] = nullptr;
+    }
 }
 
 void ISegChain::Intersect( Surf* surfPtr, ISegChain* B )
@@ -807,16 +1046,16 @@ void ISegChain::AddSplit( Surf* surfPtr, int index, const vec2d &int_pnt, double
     //double tol = 0.00001;
     //if ( surfPtr == m_SurfA )
     //{
-    //  if ( dist( int_pnt, m_ISegDeque[index]->m_IPnt[0]->GetPuw(m_SurfA)->m_UW ) < tol )
+    //  if ( dist( int_pnt, m_ISegVec[index]->m_IPnt[0]->GetPuw(m_SurfA)->m_UW ) < tol )
     //      return;
-    //  if ( dist( int_pnt, m_ISegDeque[index]->m_IPnt[1]->GetPuw(m_SurfA)->m_UW ) < tol )
+    //  if ( dist( int_pnt, m_ISegVec[index]->m_IPnt[1]->GetPuw(m_SurfA)->m_UW ) < tol )
     //      return;
     //}
     //else if ( surfPtr == m_SurfB )
     //{
-    //  if ( dist( int_pnt, m_ISegDeque[index]->m_IPnt[0]->GetPuw(m_SurfB)->m_UW ) < tol )
+    //  if ( dist( int_pnt, m_ISegVec[index]->m_IPnt[0]->GetPuw(m_SurfB)->m_UW ) < tol )
     //      return;
-    //  if ( dist( int_pnt, m_ISegDeque[index]->m_IPnt[1]->GetPuw(m_SurfB)->m_UW ) < tol )
+    //  if ( dist( int_pnt, m_ISegVec[index]->m_IPnt[1]->GetPuw(m_SurfB)->m_UW ) < tol )
     //      return;
     //}
 
@@ -829,6 +1068,13 @@ void ISegChain::AddSplit( Surf* surfPtr, int index, const vec2d &int_pnt, double
     m_SplitVec.push_back( split );
 
 }
+
+void ISegChain::AddSplit( Surf* surfPtr, int index, const vec2d &int_pnt, double t, const vec2d &uw_other )
+{
+    AddSplit( surfPtr, index, int_pnt, t );
+    m_SplitVec.back()->m_OtherFlag = true;
+    m_SplitVec.back()->m_UWOther = uw_other;
+}
 bool ISegChain::AddBorderSplit( Puw* uw )
 {
 
@@ -839,15 +1085,22 @@ bool ISegChain::AddBorderSplit( Puw* uw )
     int closest_index = -1;
     double closest_fract = 0.0;
     double closest_dist = 1.0e12;
+    vec2d closest_proj;
+    double split_tol = tol;
 
-    for ( int i = 0 ; i < ( int )m_ISegDeque.size() ; i++ )
+    if ( m_SurfA == m_SurfB )
+    {
+        split_tol = 1e-1;
+    }
+
+    for ( int i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
         //==== Find Distance From Seg ====//
-        vec2d iuw0 = m_ISegDeque[i]->m_IPnt[0]->GetPuw( surfPtr )->m_UW;
-        vec2d iuw1 = m_ISegDeque[i]->m_IPnt[1]->GetPuw( surfPtr )->m_UW;
+        vec2d iuw0 = m_ISegVec[i]->m_IPnt[0]->GetPuw( surfPtr )->m_UW;
+        vec2d iuw1 = m_ISegVec[i]->m_IPnt[1]->GetPuw( surfPtr )->m_UW;
         double u = proj_pnt_on_line_u( iuw0, iuw1, uw->m_UW );
         if ( ( u >= 0.0 && u <= 1.0 ) && 
-            ( !( u >= ( 1.0 - 1e-5 ) && i == m_ISegDeque.size() - 1 ) && !( u <= 1e-5 && i == 0 ) ) ) // Do not split endpoints of m_ISegDeque
+            ( !( u >= ( 1.0 - 1e-5 ) && i == m_ISegVec.size() - 1 ) && !( u <= 1e-5 && i == 0 ) ) ) // Do not split endpoints of m_ISegVec
         {
             vec2d proj = iuw0 + ( iuw1 - iuw0 ) * u;
 
@@ -861,6 +1114,7 @@ bool ISegChain::AddBorderSplit( Puw* uw )
             {
                 closest_dist = d;
                 closest_index = i;
+                closest_proj = proj;
                 closest_fract = 0.0;
                 vec3d p0 = surfPtr->CompPnt( iuw0[0], iuw0[1] );
                 vec3d p1 = surfPtr->CompPnt( iuw1[0], iuw1[1] );
@@ -873,13 +1127,26 @@ bool ISegChain::AddBorderSplit( Puw* uw )
         }
     }
 
-    if ( closest_dist < tol )
+    // An end of the chain is not split, compared here in 3D, relative to the length of the end
+    // segment: a cap whose grid collapses reaches one point from more than one u,w.
+    const double endtol = 1.0e-5;
+    vec3d uw3d = surfPtr->CompPnt( uw->m_UW[0], uw->m_UW[1] );
+    ISeg* front = m_ISegVec.front();
+    ISeg* back = m_ISegVec.back();
+    if ( dist( uw3d, front->m_IPnt[0]->m_Pnt ) < endtol * dist( front->m_IPnt[0]->m_Pnt, front->m_IPnt[1]->m_Pnt ) ||
+         dist( uw3d, back->m_IPnt[1]->m_Pnt ) < endtol * dist( back->m_IPnt[0]->m_Pnt, back->m_IPnt[1]->m_Pnt ) )
+    {
+        return false;
+    }
+
+    if ( closest_dist < split_tol )
     {
         ISegSplit* split = new ISegSplit;
         split->m_Surf  = surfPtr;
         split->m_Index = closest_index;
         split->m_Fract = closest_fract;
-        split->m_UW    = uw->m_UW;
+        // On the segment, where ISeg::Split measures its fraction
+        split->m_UW    = closest_proj;
         m_SplitVec.push_back( split );
         return true; // AddBorderSplit success
     }
@@ -906,10 +1173,10 @@ bool ISegChain::AddBorderSplit( Puw* uw )
 //  Surf* surfPtr = uw->m_Surf;
 //  bool add_flag = true;
 //  int  add_index = -1;
-//  for ( int i = 0 ; i < (int)m_ISegDeque.size() ; i++ )
+//  for ( int i = 0 ; i < (int)m_ISegVec.size() ; i++ )
 //  {
-//      vec2d iuw0 = m_ISegDeque[i]->m_IPnt[0]->GetPuw(surfPtr)->m_UW;
-//      vec2d iuw1 = m_ISegDeque[i]->m_IPnt[1]->GetPuw(surfPtr)->m_UW;
+//      vec2d iuw0 = m_ISegVec[i]->m_IPnt[0]->GetPuw(surfPtr)->m_UW;
+//      vec2d iuw1 = m_ISegVec[i]->m_IPnt[1]->GetPuw(surfPtr)->m_UW;
 //      double del_u = fabs( iuw0[0] - uw->m_UW[0] );
 //      double del_w = fabs( iuw0[1] - uw->m_UW[1] );
 //      if ( del_u > tol && del_w > tol )
@@ -964,33 +1231,132 @@ void ISegChain::MergeSplits()
 //  double tol = 0.01;
     double tol = 1.0e-6;
     vector < vector< ISegSplit* > > mergedVec;
+
+    // A split joins the first group made whose first split is within tol of it.  Groups are found
+    // through cells two tol across; a group or split with no cell is compared with every split or
+    // group.
+    const double cellsize = 2.0 * tol;
+    const double cellmax = 1.0e15;
+    map < array < long long, 3 >, vector < int > > cells;
+    vector < int > loose;
+
     for (  i = 0 ; i < ( int )m_SplitVec.size() ; i++ )
     {
-        bool merge_flag = false;
-        for (  j = 0 ; j < ( int )mergedVec.size() ; j++ )
+        const vec3d &p = m_SplitVec[i]->m_Pnt;
+        bool usable = true;
+        for ( int k = 0; k < 3; k++ )
         {
-            double d = dist( m_SplitVec[i]->m_Pnt, mergedVec[j][0]->m_Pnt );
-            if ( d < tol )
+            if ( !std::isfinite( p[k] ) || fabs( p[k] / cellsize ) > cellmax )
             {
-                merge_flag = true;
-                mergedVec[j].push_back( m_SplitVec[i] );
+                usable = false;
             }
         }
-        if ( !merge_flag )
+
+        array < long long, 3 > cell = { 0, 0, 0 };
+        int join = -1;
+
+        if ( !usable )
+        {
+            for ( j = 0 ; j < ( int )mergedVec.size() ; j++ )
+            {
+                if ( dist( p, mergedVec[j][0]->m_Pnt ) < tol )
+                {
+                    join = j;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            for ( j = 0 ; j < ( int )loose.size() ; j++ )
+            {
+                if ( dist( p, mergedVec[ loose[j] ][0]->m_Pnt ) < tol )
+                {
+                    join = loose[j];
+                    break;
+                }
+            }
+
+            cell[0] = ( long long ) floor( p.x() / cellsize );
+            cell[1] = ( long long ) floor( p.y() / cellsize );
+            cell[2] = ( long long ) floor( p.z() / cellsize );
+
+            for ( int dx = -1; dx <= 1; dx++ )
+            {
+                for ( int dy = -1; dy <= 1; dy++ )
+                {
+                    for ( int dz = -1; dz <= 1; dz++ )
+                    {
+                        array < long long, 3 > nbcell = { cell[0] + dx, cell[1] + dy, cell[2] + dz };
+                        map < array < long long, 3 >, vector < int > >::const_iterator it = cells.find( nbcell );
+                        if ( it == cells.end() )
+                        {
+                            continue;
+                        }
+
+                        // Groups in the order made; the first within tol is the earliest.
+                        const vector < int > &groups = it->second;
+                        for ( j = 0 ; j < ( int )groups.size() ; j++ )
+                        {
+                            if ( join >= 0 && groups[j] > join )
+                            {
+                                break;
+                            }
+                            if ( dist( p, mergedVec[ groups[j] ][0]->m_Pnt ) < tol )
+                            {
+                                join = groups[j];
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ( join >= 0 )
+        {
+            // A split joins one group only, so it is freed at most once below.
+            mergedVec[ join ].push_back( m_SplitVec[i] );
+        }
+        else
         {
             vector< ISegSplit* > v;
             v.push_back( m_SplitVec[i] );
             mergedVec.push_back( v );
+
+            if ( usable )
+            {
+                cells[ cell ].push_back( ( int )mergedVec.size() - 1 );
+            }
+            else
+            {
+                loose.push_back( ( int )mergedVec.size() - 1 );
+            }
         }
     }
 
+    // A group's split is one whose other surface's parameters are known, where there is one
     vector< ISegSplit* > newVec;
     for (  j = 0 ; j < ( int )mergedVec.size() ; j++ )
     {
-        newVec.push_back( mergedVec[j][0] );
-//9/22 jrg
-        //for ( k = 1 ; k < (int)mergedVec[j].size() ; k++ )            // Remove Unused Splits
-        //  delete mergedVec[j][k];
+        ISegSplit* keep = mergedVec[j][0];
+        for ( int k = 0 ; k < ( int )mergedVec[j].size() ; k++ )
+        {
+            if ( mergedVec[j][k]->m_OtherFlag )
+            {
+                keep = mergedVec[j][k];
+                break;
+            }
+        }
+        newVec.push_back( keep );
+
+        for ( int k = 0 ; k < ( int )mergedVec[j].size() ; k++ )
+        {
+            if ( mergedVec[j][k] != keep )
+            {
+                delete mergedVec[j][k];
+            }
+        }
     }
     m_SplitVec = newVec;
 }
@@ -1000,10 +1366,10 @@ void ISegChain::RemoveChainEndSplits()
 {
     double tol = 1.0e-7;
 
-    Puw* frontPuwA = m_ISegDeque.front()->m_IPnt[0]->GetPuw( m_SurfA );
-    Puw* frontPuwB = m_ISegDeque.front()->m_IPnt[0]->GetPuw( m_SurfB );
-    Puw* backPuwA  = m_ISegDeque.back()->m_IPnt[1]->GetPuw( m_SurfA );
-    Puw* backPuwB  = m_ISegDeque.back()->m_IPnt[1]->GetPuw( m_SurfB );
+    Puw* frontPuwA = m_ISegVec.front()->m_IPnt[0]->GetPuw( m_SurfA );
+    Puw* frontPuwB = m_ISegVec.front()->m_IPnt[0]->GetPuw( m_SurfB );
+    Puw* backPuwA  = m_ISegVec.back()->m_IPnt[1]->GetPuw( m_SurfA );
+    Puw* backPuwB  = m_ISegVec.back()->m_IPnt[1]->GetPuw( m_SurfB );
 
     //==== Check Distance ====//
     vector< ISegSplit* > newVec;
@@ -1046,6 +1412,10 @@ void ISegChain::RemoveChainEndSplits()
         {
             newVec.push_back( split );
         }
+        else
+        {
+            delete split;
+        }
 
     }
 
@@ -1081,23 +1451,27 @@ vector< ISegChain* > ISegChain::SortAndSplit( SurfaceIntersectionSingleton *Mesh
     for ( int i = 0 ; i < ( int )m_SplitVec.size() ; i++ )
     {
         ISegSplit* s = m_SplitVec[i];
-        ISeg* new_seg = m_ISegDeque[s->m_Index]->Split( s->m_Surf, s->m_UW, MeshMgr );
+        ISeg* new_seg = m_ISegVec[s->m_Index]->Split( *s, MeshMgr );
 
         if ( new_seg )
         {
             ISegChain* nc = new ISegChain();
             nc->m_SurfA = m_SurfA;
             nc->m_SurfB = m_SurfB;
-            nc->m_ISegDeque.push_back( new_seg );
-            for ( int j = s->m_Index + 1 ; j < ( int )m_ISegDeque.size() ; j++ )
+            nc->m_PatchJoinFlag = m_PatchJoinFlag;
+            nc->m_ALine = m_ALine;
+            nc->m_BLine = m_BLine;
+            nc->m_ISegVec.reserve( m_ISegVec.size() - s->m_Index );
+            nc->m_ISegVec.push_back( new_seg );
+            for ( int j = s->m_Index + 1 ; j < ( int )m_ISegVec.size() ; j++ )
             {
-                nc->m_ISegDeque.push_back( m_ISegDeque[j] );
+                nc->m_ISegVec.push_back( m_ISegVec[j] );
             }
 
-            int num_remove = ( int )m_ISegDeque.size() - s->m_Index - 1;
+            int num_remove = ( int )m_ISegVec.size() - s->m_Index - 1;
             for ( int j = 0 ; j < num_remove ; j++ )
             {
-                m_ISegDeque.pop_back();
+                m_ISegVec.pop_back();
             }
 
             new_chains.push_back( nc );
@@ -1146,10 +1520,7 @@ vector< ISegChain* > ISegChain::FindCoPlanarChains( Surf* sPtr, SurfaceIntersect
         nc->m_BorderFlag = true;
         new_chains.push_back( nc );
 
-        for ( int i = 0 ; i < ( int )ipnt_vec.size() ; i++ )
-        {
-            nc->m_TessVec.push_back( ipnt_vec[i] );
-        }
+        nc->m_TessVec = ipnt_vec;
     }
 
     return new_chains;
@@ -1158,12 +1529,12 @@ vector< ISegChain* > ISegChain::FindCoPlanarChains( Surf* sPtr, SurfaceIntersect
 
 void ISegChain::MergeInteriorIPnts()
 {
-    for ( int i = 1 ; i < ( int )m_ISegDeque.size() ; i++ )
+    for ( int i = 1 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        IPnt* ipe = m_ISegDeque[i - 1]->m_IPnt[1];
+        IPnt* ipe = m_ISegVec[i - 1]->m_IPnt[1];
 
 #ifdef DEBUG_CFD_MESH
-        IPnt* ipb = m_ISegDeque[i]->m_IPnt[0];
+        IPnt* ipb = m_ISegVec[i]->m_IPnt[0];
         static double max_dist = 0.0;
         double d = dist( ipe->m_Pnt, ipb->m_Pnt );
 
@@ -1174,8 +1545,8 @@ void ISegChain::MergeInteriorIPnts()
         }
 #endif
 
-        m_ISegDeque[i]->m_IPnt[0] = ipe;
-        ipe->AddSegRef( m_ISegDeque[i] );
+        m_ISegVec[i]->m_IPnt[0] = ipe;
+        ipe->AddSegRef( m_ISegVec[i] );
 
 //      delete ipb;
     }
@@ -1185,30 +1556,32 @@ void ISegChain::MergeInteriorIPnts()
 void ISegChain::BuildCurves( )
 {
     //==== A SCurve ====//
-    vector< vec3d > auw_pnts;
-    Puw* uw = m_ISegDeque.front()->m_IPnt[0]->GetPuw( m_SurfA );
-    auw_pnts.push_back( vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 ) );
-    for ( int i = 0 ; i < ( int )m_ISegDeque.size() ; i++ )
+    vector< vec3d > auw_pnts( m_ISegVec.size() + 1 );
+    Puw* uw = m_ISegVec.front()->m_IPnt[0]->GetPuw( m_SurfA );
+    auw_pnts[0] = vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 );
+    for ( int i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        uw = m_ISegDeque[i]->m_IPnt[1]->GetPuw( m_SurfA );
-        auw_pnts.push_back( vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 ) );
+        uw = m_ISegVec[i]->m_IPnt[1]->GetPuw( m_SurfA );
+        auw_pnts[ i + 1 ] = vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 );
     }
 
     m_ACurve.SetSurf( m_SurfA );
     m_ACurve.InterpolateLinear( auw_pnts );
+    m_ACurve.SetParmLine( m_ALine );
 
     //==== B SCurve ====//
-    vector< vec3d > buw_pnts;
-    uw = m_ISegDeque.front()->m_IPnt[0]->GetPuw( m_SurfB );
-    buw_pnts.push_back( vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 ) );
-    for ( int i = 0 ; i < ( int )m_ISegDeque.size() ; i++ )
+    vector< vec3d > buw_pnts( m_ISegVec.size() + 1 );
+    uw = m_ISegVec.front()->m_IPnt[0]->GetPuw( m_SurfB );
+    buw_pnts[0] = vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 );
+    for ( int i = 0 ; i < ( int )m_ISegVec.size() ; i++ )
     {
-        uw = m_ISegDeque[i]->m_IPnt[1]->GetPuw( m_SurfB );
-        buw_pnts.push_back( vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 ) );
+        uw = m_ISegVec[i]->m_IPnt[1]->GetPuw( m_SurfB );
+        buw_pnts[ i + 1 ] = vec3d( uw->m_UW[0], uw->m_UW[1], 0.0 );
     }
 
     m_BCurve.SetSurf( m_SurfB );
     m_BCurve.InterpolateLinear( buw_pnts );
+    m_BCurve.SetParmLine( m_BLine );
 }
 
 void ISegChain::TransferTess( )
@@ -1225,6 +1598,8 @@ void ISegChain::ApplyTess( SurfaceIntersectionSingleton *MeshMgr )
     vector< vec3d > tuwa = m_ACurve.GetUWTessPnts();
     vector< vec3d > tuwb = m_BCurve.GetUWTessPnts();
     assert( tuwa.size() == tuwb.size() );
+
+    m_TessVec.reserve( tuwa.size() );
 
     //==== Add Other IPnts ====//
     for ( int i = 0 ; i < ( int )tuwa.size() ; i++ )
@@ -1254,12 +1629,73 @@ void ISegChain::ApplyTess( SurfaceIntersectionSingleton *MeshMgr )
 //printf("Tess Chain Size = %d %f\n", m_TessVec.size(), d );
 }
 
+void ISegChain::SplitTessSeg( int j, SurfaceIntersectionSingleton *MeshMgr )
+{
+    vector< double > utess = m_ACurve.GetUTessPnts();
+
+    if ( utess.size() != m_TessVec.size() || j < 0 || 2 * j + 2 >= ( int )m_TessVec.size() )
+    {
+        return;
+    }
+
+    double uq[2];
+    uq[0] = 0.5 * ( utess[ 2 * j ] + utess[ 2 * j + 1 ] );
+    uq[1] = 0.5 * ( utess[ 2 * j + 1 ] + utess[ 2 * j + 2 ] );
+
+    IPnt* ip[2];
+    for ( int k = 0; k < 2; k++ )
+    {
+        vec3d uwa = m_ACurve.CompPntUW( uq[k] );
+        vec3d uwb = m_BCurve.CompPntUW( uq[k] );
+
+        Puw* puwa = new Puw( m_SurfA, vec2d( uwa[0], uwa[1] ) );
+        MeshMgr->AddDelPuw( puwa );
+        Puw* puwb = new Puw( m_SurfB, vec2d( uwb[0], uwb[1] ) );
+        MeshMgr->AddDelPuw( puwb );
+
+        ip[k] = new IPnt( puwa, puwb );
+        m_CreatedIPnts.push_back( ip[k] );
+        ip[k]->CompPnt();
+    }
+
+    m_TessVec.insert( m_TessVec.begin() + 2 * j + 2, ip[1] );
+    m_TessVec.insert( m_TessVec.begin() + 2 * j + 1, ip[0] );
+
+    utess.insert( utess.begin() + 2 * j + 2, uq[1] );
+    utess.insert( utess.begin() + 2 * j + 1, uq[0] );
+
+    m_ACurve.Tesselate( utess );
+    m_BCurve.Tesselate( utess );
+}
+
+// The A curve's table stations, which evaluate only the A curve and surface A.
+void ISegChain::BuildDistTableGeom()
+{
+    m_ACurve.BuildDistTableGeom();
+}
+
+// Where the B curve sits at those stations, which evaluates only the B curve and surface B.
+void ISegChain::BuildDistTableGeomB()
+{
+    m_ACurve.BuildDistTableGeomB( &m_BCurve );
+}
+
 void ISegChain::SpreadDensity( )
 {
     m_ACurve.SpreadDensity( &m_BCurve );
 }
 
-void ISegChain::CalcDensity( SimpleGridDensity* grid_den, list< MapSource* > & splitSources )
+void ISegChain::SpreadDensityA( )
+{
+    m_ACurve.SpreadDensityA();
+}
+
+void ISegChain::SpreadDensityB( )
+{
+    m_ACurve.SpreadDensityB( &m_BCurve );
+}
+
+void ISegChain::CalcDensity( SimpleGridDensity* grid_den, SplitSourceSet & splitSources )
 {
     m_ACurve.CalcDensity( grid_den, &m_BCurve, splitSources );
 }
@@ -1280,14 +1716,14 @@ void ISegChain::Draw()
 {
     //glBegin( GL_LINES );
     //deque< ISeg* >::iterator s;
-    //for ( s = m_ISegDeque.begin() ; s != m_ISegDeque.end(); s++ )
+    //for ( s = m_ISegVec.begin() ; s != m_ISegVec.end(); s++ )
     //{
     //  (*s)->Draw();
     //}
     //glEnd();
 
-    //ISeg* backSeg  = m_ISegDeque.back();
-    //ISeg* frontSeg = m_ISegDeque.front();
+    //ISeg* backSeg  = m_ISegVec.back();
+    //ISeg* frontSeg = m_ISegVec.front();
 
 
     //glBegin( GL_POINTS );
@@ -1322,8 +1758,8 @@ void ISegChain::Draw()
     }
     glEnd();
 
-    //ISeg* backSeg  = m_ISegDeque.back();
-    //ISeg* frontSeg = m_ISegDeque.front();
+    //ISeg* backSeg  = m_ISegVec.back();
+    //ISeg* frontSeg = m_ISegVec.front();
 
     //glPointSize(4.0);
     //glBegin( GL_POINTS );

@@ -5,15 +5,18 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "UtilTestSuite.h"
+#include "UnformattedFile.h"
 
 #include <float.h>
 #include "StringUtil.h"
+#include "FastFormat.h"
 #include "StlHelper.h"
 #include "VspUtil.h"
+#include "UnitConversion.h"
+#include "APIDefines.h"
 
 //==== Test vec2d ====//
 void UtilTestSuite::Vec2dUtilTest()
@@ -63,6 +66,8 @@ void UtilTestSuite::Vec2dUtilTest()
     vec2d proj = proj_pnt_on_line_seg( A, B, vec2d( 1, 0 ) );           // Project on Line Seg
     TEST_ASSERT_DELTA( dist( proj, vec2d( 0.5, 0.5 ) ), 0.0, DBL_EPSILON );
 }
+
+int MessageBaseTest::m_NumDeliveries = 0;
 
 //==== Test MessageMgr ====//
 void UtilTestSuite::MessageMgrTest()
@@ -122,6 +127,49 @@ void UtilTestSuite::MessageMgrTest()
     TEST_ASSERT( mbt1.m_Data.m_String.compare( "After_Removal" ) == 0 );
     TEST_ASSERT( mbt3A.m_Data.m_String.compare( "Sent_Message_All" ) == 0 );
     TEST_ASSERT( mbt4.m_Data.m_String.compare( "Sent_Message_All" ) == 0 );
+
+    //==== UnRegister Must Only Remove The Listener Asked For ====//
+    //==== mbt3 Shares The Name "Base3" With mbt3A And mbt3New   ====//
+    TEST_ASSERT( mbt3.m_Data.m_String.compare( "After_Removal" ) == 0 );
+
+    //==== A Listener That Goes Out Of Scope Must UnRegister Itself.  Without
+    //==== this the registry keeps a pointer into a dead stack frame and the
+    //==== next SendAll() calls a virtual function through it.  Counting
+    //==== deliveries proves the listener left the registry rather than merely
+    //==== surviving a call made through a dangling pointer.
+    MessageBaseTest::m_NumDeliveries = 0;
+    MessageMgr::getInstance().SendAll( "Before_Scope" );
+    int n_before = MessageBaseTest::m_NumDeliveries;
+
+    {
+        MessageBaseTest scoped;
+        scoped.Register( "Scoped" );
+
+        MessageBaseTest::m_NumDeliveries = 0;
+        MessageMgr::getInstance().SendAll( "During_Scope" );
+        TEST_ASSERT( scoped.m_Data.m_String.compare( "During_Scope" ) == 0 );
+        TEST_ASSERT( MessageBaseTest::m_NumDeliveries == n_before + 1 );
+    }
+
+    MessageBaseTest::m_NumDeliveries = 0;
+    MessageMgr::getInstance().SendAll( "After_Scope" );
+    TEST_ASSERT( MessageBaseTest::m_NumDeliveries == n_before );
+    TEST_ASSERT( mbt1.m_Data.m_String.compare( "After_Scope" ) == 0 );
+
+    //==== The same for a heap listener, which is the case the delete of
+    //==== mbt3New above was already relying on.
+    MessageBaseTest* heaped = new MessageBaseTest();
+    heaped->Register( "Heaped" );
+
+    MessageBaseTest::m_NumDeliveries = 0;
+    MessageMgr::getInstance().SendAll( "With_Heaped" );
+    TEST_ASSERT( MessageBaseTest::m_NumDeliveries == n_before + 1 );
+
+    delete heaped;
+
+    MessageBaseTest::m_NumDeliveries = 0;
+    MessageMgr::getInstance().SendAll( "Without_Heaped" );
+    TEST_ASSERT( MessageBaseTest::m_NumDeliveries == n_before );
 
     //==== Re-register and Send A String Message To Base4 ====//
     mbt4.Register();
@@ -192,22 +240,6 @@ void UtilTestSuite::StringUtilTest()
 //==== Test StlHelper =====//
 void UtilTestSuite::StlHelperTest()
 {
-    deque< string > str_deque;
-    str_deque.push_back( "ABCD" );
-    str_deque.push_back( "BCBC" );
-    str_deque.push_back( "ABCE" );
-    str_deque.push_back( "ABCD" );
-    str_deque.push_back( "BBBB" );
-    str_deque.push_back( "ABCE" );
-
-    TEST_ASSERT( deque_contains_val < string >( str_deque, string( "ABCE" ) ) );
-
-    deque_remove_val < string >( str_deque, string( "ABCE" ) );
-
-    TEST_ASSERT( str_deque.size() == 4 );
-    TEST_ASSERT( str_deque[0] == "ABCD" && str_deque[1] == "BCBC" );
-    TEST_ASSERT( str_deque[2] == "ABCD" && str_deque[3] == "BBBB" );
-
     vector< string > str_vector;
     str_vector.push_back( "ABCD" );
     str_vector.push_back( "BCBC" );
@@ -670,6 +702,395 @@ void UtilTestSuite::BilinearInterpTest()
 
 }
 
+// Read a record back: leading count, data, trailing count.  Returns the data bytes, and
+// checks that the two counts agree and describe what lies between them.
+static bool ReadRecord( FILE* fp, vector < char > &data )
+{
+    int lead = 0;
+    if ( fread( &lead, sizeof( lead ), 1, fp ) != 1 )
+    {
+        return false;
+    }
+
+    data.resize( lead );
+    if ( lead > 0 && fread( &data[0], 1, lead, fp ) != ( size_t )lead )
+    {
+        return false;
+    }
+
+    int trail = 0;
+    if ( fread( &trail, sizeof( trail ), 1, fp ) != 1 )
+    {
+        return false;
+    }
+
+    return lead == trail;
+}
+
+void UtilTestSuite::UnformattedFileTest()
+{
+    string fname = "UnformattedFileTest.bin";
+
+    // Three records: a lone count, a mixed record of the kind a Plot3D header needs, and
+    // an array of reals.
+    vector < int > dims;
+    dims.push_back( 3 );
+    dims.push_back( 4 );
+    dims.push_back( 1 );
+
+    vector < double > vals;
+    for ( int i = 0; i < 12; i++ )
+    {
+        vals.push_back( 0.5 * i );
+    }
+
+    {
+        UnformattedOut fp;
+        TEST_ASSERT( fp.Open( fname ) );
+
+        fp.WriteRecord( 7 );
+
+        fp.BeginRecord();
+        fp.Write( dims );
+        fp.Write( 1.25 );
+        fp.EndRecord();
+
+        fp.WriteRecord( vals );
+
+        TEST_ASSERT( fp.IsGood() );
+    }
+
+    FILE* fp = fopen( fname.c_str(), "rb" );
+    TEST_ASSERT( fp != nullptr );
+
+    if ( fp )
+    {
+        vector < char > data;
+
+        // One int.
+        TEST_ASSERT( ReadRecord( fp, data ) );
+        TEST_ASSERT( data.size() == sizeof( int ) );
+        TEST_ASSERT( *( int* ) &data[0] == 7 );
+
+        // Three ints and a double, in one record.
+        TEST_ASSERT( ReadRecord( fp, data ) );
+        TEST_ASSERT( data.size() == 3 * sizeof( int ) + sizeof( double ) );
+        for ( int i = 0; i < 3; i++ )
+        {
+            TEST_ASSERT( *( int* ) &data[ i * sizeof( int ) ] == dims[i] );
+        }
+        TEST_ASSERT( *( double* ) &data[ 3 * sizeof( int ) ] == 1.25 );
+
+        // Twelve doubles.
+        TEST_ASSERT( ReadRecord( fp, data ) );
+        TEST_ASSERT( data.size() == vals.size() * sizeof( double ) );
+        for ( int i = 0; i < ( int )vals.size(); i++ )
+        {
+            TEST_ASSERT( *( double* ) &data[ i * sizeof( double ) ] == vals[i] );
+        }
+
+        // Nothing after the last record.
+        TEST_ASSERT( !ReadRecord( fp, data ) );
+
+        fclose( fp );
+    }
+
+    // The file's precision decides how wide a real lands, whatever type it was handed.
+    // Floats written to a double file are widened, doubles to a single file narrowed.
+    vector < float > fvals;
+    for ( int i = 0; i < ( int )vals.size(); i++ )
+    {
+        fvals.push_back( ( float )vals[i] );
+    }
+
+    for ( int single = 0; single < 2; single++ )
+    {
+        size_t realsize = sizeof( double );
+        if ( single )
+        {
+            realsize = sizeof( float );
+        }
+
+        {
+            UnformattedOut u;
+            TEST_ASSERT( u.Open( fname ) );
+            u.SetSinglePrecision( single != 0 );
+
+            u.WriteRecord( vals );      // from doubles
+            u.WriteRecord( fvals );     // from floats
+
+            u.BeginRecord();                // one at a time, either type
+            u.Write( vals[1] );
+            u.Write( fvals[1] );
+            u.EndRecord();
+
+            TEST_ASSERT( u.IsGood() );
+        }
+
+        fp = fopen( fname.c_str(), "rb" );
+        TEST_ASSERT( fp != nullptr );
+
+        if ( fp )
+        {
+            vector < char > data;
+
+            // Both arrays occupy the width the file was set to, and hold the same values.
+            for ( int pass = 0; pass < 2; pass++ )
+            {
+                TEST_ASSERT( ReadRecord( fp, data ) );
+                TEST_ASSERT( data.size() == vals.size() * realsize );
+
+                for ( int i = 0; i < ( int )vals.size(); i++ )
+                {
+                    if ( single )
+                    {
+                        TEST_ASSERT( *( float* ) &data[ i * realsize ] == ( float )vals[i] );
+                    }
+                    else
+                    {
+                        TEST_ASSERT( *( double* ) &data[ i * realsize ] == vals[i] );
+                    }
+                }
+            }
+
+            // A float and a double side by side come out the same width as each other.
+            TEST_ASSERT( ReadRecord( fp, data ) );
+            TEST_ASSERT( data.size() == 2 * realsize );
+
+            fclose( fp );
+        }
+    }
+
+    // Round trip through the reader, in both byte orders and both precisions.  Reading a
+    // swapped file also exercises the detection, since Open is not told which it is.
+    for ( int swap = 0; swap < 2; swap++ )
+    {
+        for ( int single = 0; single < 2; single++ )
+        {
+            {
+                UnformattedOut u;
+                TEST_ASSERT( u.Open( fname ) );
+                u.SetByteSwap( swap != 0 );
+                u.SetSinglePrecision( single != 0 );
+
+                u.WriteRecord( 7 );
+
+                u.BeginRecord();
+                u.Write( dims );
+                u.Write( 1.25 );
+                u.EndRecord();
+
+                u.WriteRecord( vals );
+
+                TEST_ASSERT( u.IsGood() );
+            }
+
+            UnformattedIn r;
+            TEST_ASSERT( r.Open( fname ) );
+            r.SetSinglePrecision( single != 0 );
+
+            // Open works the byte order out for itself.
+            TEST_ASSERT( r.GetByteSwap() == ( swap != 0 ) );
+
+            int n = 0;
+            TEST_ASSERT( r.ReadRecord( n ) );
+            TEST_ASSERT( n == 7 );
+
+            // A record read piece by piece, the way it was written.
+            TEST_ASSERT( r.BeginRecord() );
+
+            size_t rwide = sizeof( double );
+            if ( single )
+            {
+                rwide = sizeof( float );
+            }
+            TEST_ASSERT( r.GetRecordBytes() == ( long )( 3 * sizeof( int ) + rwide ) );
+
+            vector < int > rdims( 3 );
+            r.Read( rdims );
+            double rval = 0.0;
+            r.Read( rval );
+            TEST_ASSERT( r.EndRecord() );
+
+            for ( int i = 0; i < 3; i++ )
+            {
+                TEST_ASSERT( rdims[i] == dims[i] );
+            }
+            TEST_ASSERT( rval == 1.25 );
+
+            // A whole record, sized from its byte count.  A file of doubles read into
+            // floats, or the other way about, is the caller's business either way.
+            vector < double > rvals;
+            TEST_ASSERT( r.ReadRecord( rvals ) );
+            TEST_ASSERT( rvals.size() == vals.size() );
+            for ( int i = 0; i < ( int )vals.size(); i++ )
+            {
+                TEST_ASSERT( rvals[i] == vals[i] );
+            }
+
+            // Nothing after the last record.
+            TEST_ASSERT( !r.BeginRecord() );
+        }
+    }
+
+    // The width of a record's reals follows from how many values it is meant to hold.
+    for ( int single = 0; single < 2; single++ )
+    {
+        {
+            UnformattedOut u;
+            TEST_ASSERT( u.Open( fname ) );
+            u.SetSinglePrecision( single != 0 );
+
+            u.WriteRecord( ( int )vals.size() );
+
+            u.BeginRecord();            // reals and ints together, as a Plot3D block is
+            u.Write( vals );
+            u.Write( dims );
+            u.EndRecord();
+
+            u.WriteRecord( vals );      // an odd number of reals on its own
+        }
+
+        UnformattedIn r;
+        TEST_ASSERT( r.Open( fname ) );
+        TEST_ASSERT( r.GetSinglePrecision() == false );    // not yet told
+
+        int n = 0;
+        TEST_ASSERT( r.ReadRecord( n ) );
+        TEST_ASSERT( n == ( int )vals.size() );
+
+        // Looking ahead at the mixed record settles it, and leaves the file alone.
+        TEST_ASSERT( r.DetectPrecision( n, ( long )dims.size() ) );
+        TEST_ASSERT( r.GetSinglePrecision() == ( single != 0 ) );
+
+        vector < double > rvals( n );
+        vector < int > rdims( dims.size() );
+        TEST_ASSERT( r.BeginRecord() );
+        r.Read( rvals );
+        r.Read( rdims );
+        TEST_ASSERT( r.GetRecordRemaining() == 0 );
+        TEST_ASSERT( r.EndRecord() );
+
+        for ( int i = 0; i < n; i++ )
+        {
+            TEST_ASSERT( rvals[i] == vals[i] );
+        }
+
+        // It works on an open record too.
+        TEST_ASSERT( r.BeginRecord() );
+        r.SetSinglePrecision( single == 0 );               // put it back wrong
+        TEST_ASSERT( r.DetectPrecision( n ) );
+        TEST_ASSERT( r.GetSinglePrecision() == ( single != 0 ) );
+        TEST_ASSERT( r.EndRecord() );
+    }
+
+    // The answer is only as good as the count.  Four doubles fill the same record as
+    // eight floats, so a count out by a factor of two is answered confidently and wrong,
+    // while a count that fits neither reading is refused.
+    {
+        UnformattedOut u;
+        TEST_ASSERT( u.Open( fname ) );
+        vector < double > four( 4, 1.5 );
+        u.WriteRecord( four );
+    }
+
+    {
+        UnformattedIn r;
+        TEST_ASSERT( r.Open( fname ) );
+
+        TEST_ASSERT( r.DetectPrecision( 4 ) );             // 32 bytes: four doubles
+        TEST_ASSERT( r.GetSinglePrecision() == false );
+
+        TEST_ASSERT( r.DetectPrecision( 8 ) );             // or eight floats
+        TEST_ASSERT( r.GetSinglePrecision() == true );
+
+        TEST_ASSERT( !r.DetectPrecision( 5 ) );            // and neither of five
+        TEST_ASSERT( r.GetSinglePrecision() == true );     // left as it was
+    }
+
+    // Reading past the end of a record is caught rather than run into the next one.
+    {
+        UnformattedOut u;
+        TEST_ASSERT( u.Open( fname ) );
+        u.WriteRecord( 3 );
+        u.WriteRecord( 4 );
+    }
+
+    {
+        UnformattedIn r;
+        TEST_ASSERT( r.Open( fname ) );
+        TEST_ASSERT( r.BeginRecord() );
+
+        int a = 0, b = 0;
+        r.Read( a );
+        TEST_ASSERT( a == 3 );
+        TEST_ASSERT( r.GetRecordRemaining() == 0 );
+
+        r.Read( b );                    // nothing left in this record
+        TEST_ASSERT( !r.IsGood() );
+    }
+
+    remove( fname.c_str() );
+}
+
+// Every FastFormat function must write what snprintf writes, ties and odd values included.
+void UtilTestSuite::FastFormatTest()
+{
+    vector < double > vals = { 0.0, -0.0, 0.5, 1.5, 2.5, -2.5, 1.0e-310, 5.0e-324, 1.0e300, -1.0e15, 1.0e16,
+                               0.00048828125, 1234567.8125, 12773777405.0, 1.0 / 3.0, -123.456, 100.0,
+                               HUGE_VAL, -HUGE_VAL, NAN };
+
+    // A spread of magnitudes, plus dyadic and integer values, which land on rounding ties.
+    unsigned long long seed = 12345;
+    for ( int i = 0; i < 20000; i++ )
+    {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        double u = ( double )( seed >> 11 ) / 9007199254740992.0 - 0.5;
+        vals.push_back( u * pow( 10.0, ( int )( seed % 61 ) - 30 ) );
+        vals.push_back( ldexp( ( double )( long long )( seed >> 24 ), -( int )( seed % 50 ) ) );
+        vals.push_back( ( double )( ( long long )( seed % 100000000000ULL ) * 10 + 5 ) );
+        vals.push_back( u * 200.0 );
+    }
+
+    int nbad = 0;
+    char buf[512];
+    for ( int i = 0; i < ( int )vals.size(); i++ )
+    {
+        double x = vals[i];
+        string s;
+
+        snprintf( buf, sizeof( buf ), "%.16g", x );
+        FastFormat::AppendG( s, x, 0, 16 );
+        nbad += ( s != buf );
+
+        s.clear();
+        snprintf( buf, sizeof( buf ), "%16.10g", x );
+        FastFormat::AppendG( s, x, 16, 10 );
+        nbad += ( s != buf );
+
+        s.clear();
+        snprintf( buf, sizeof( buf ), "%2.10le", x );
+        FastFormat::AppendE( s, x, 2, 10 );
+        nbad += ( s != buf );
+
+        s.clear();
+        snprintf( buf, sizeof( buf ), "%16.10f", x );
+        FastFormat::AppendF( s, x, 16, 10 );
+        nbad += ( s != buf );
+
+        long long k = ( long long )( x * 1.0e6 );
+        if ( std::isfinite( x ) && std::fabs( x ) < 1.0e12 )
+        {
+            s.clear();
+            snprintf( buf, sizeof( buf ), "%lld", k );
+            FastFormat::AppendInt( s, k );
+            nbad += ( s != buf );
+        }
+    }
+
+    TEST_ASSERT( nbad == 0 );
+}
+
 void UtilTestSuite::FormatWidthTest()
 {
     double v = 1234567890.1234567890;
@@ -750,4 +1171,16 @@ void UtilTestSuite::NumbersTest()
 
 //        printf( "%d\t%f\t%f\t%f\t%f\t%f\n", i, di, magx, magrd, magru, magp1ru );
     }
+}
+
+// Viscosity between slug/ft-s, ft^2/s (imperial) and kg/m-s, m^2/s (metric)
+void UtilTestSuite::ViscosityConversionTest()
+{
+    TEST_ASSERT_DELTA( ConvertDynaVis( 1.0, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC ), 47.8803, 1e-9 );
+    TEST_ASSERT_DELTA( ConvertDynaVis( 47.8803, vsp::PD_UNITS_METRIC, vsp::PD_UNITS_IMPERIAL ), 1.0, 1e-9 );
+    TEST_ASSERT_DELTA( ConvertDynaVis( 2.0, vsp::PD_UNITS_METRIC, vsp::PD_UNITS_METRIC ), 2.0, 1e-12 );
+
+    TEST_ASSERT_DELTA( ConvertKineVis( 10.7639, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC ), 1.0, 1e-9 );
+    TEST_ASSERT_DELTA( ConvertKineVis( 1.0, vsp::PD_UNITS_METRIC, vsp::PD_UNITS_IMPERIAL ), 10.7639, 1e-9 );
+    TEST_ASSERT_DELTA( ConvertKineVis( 2.0, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL ), 2.0, 1e-12 );
 }

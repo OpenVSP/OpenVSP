@@ -14,7 +14,7 @@
 #include "StlHelper.h"
 #include "CurveEditScreen.h"
 
-FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 475 + 80 + 60, "FEA Part Edit" )
+FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 475 + 80 + 60 + 25, "FEA Part Edit" )
 {
     m_FLTK_Window->callback( staticCloseCB, this );
 
@@ -212,7 +212,9 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_RibEditLayout.SetInputWidth( m_RibEditLayout.GetRemainX() / 12 );
 
     int labelwidth = m_RibEditLayout.GetRemainX() / 9;
-    int gap = m_RibEditLayout.GetRemainX() / 34;
+    // The gap between the two selectors takes what the labels and selectors leave, an index
+    // selector being four arrow buttons, each 5/6 of the button width, and the input
+    int gap = m_RibEditLayout.GetRemainX() - 2 * ( labelwidth + 4 * ( 5 * m_RibEditLayout.GetButtonWidth() / 6 ) + m_RibEditLayout.GetInputWidth() );
 
     m_RibEditLayout.AddLabel( "Start:", labelwidth );
     m_RibEditLayout.AddIndexSelector( m_RibStartSectIndexSelector );
@@ -287,7 +289,7 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_SparEditLayout.SetInputWidth( m_SparEditLayout.GetRemainX() / 12 );
 
     labelwidth = m_SparEditLayout.GetRemainX() / 9;
-    gap = m_SparEditLayout.GetRemainX() / 34;
+    gap = m_SparEditLayout.GetRemainX() - 2 * ( labelwidth + 4 * ( 5 * m_SparEditLayout.GetButtonWidth() / 6 ) + m_SparEditLayout.GetInputWidth() );
 
     m_SparEditLayout.AddLabel( "Start:", labelwidth );
     m_SparEditLayout.AddIndexSelector( m_SparStartSectIndexSelector );
@@ -519,7 +521,7 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_FixPointEditLayout.SetSliderWidth( massw );
     m_FixPointEditLayout.SetInputWidth( massw );
 
-    m_FixPointEditLayout.AddInput( m_FixPointMassInput, "Mass", "%5.3g" );
+    m_FixPointEditLayout.AddInput( m_FixPointMassInput, "Mass", "%5.3g", 0, 1.0 );
 
     m_FixPointEditLayout.SetChoiceButtonWidth( 0 );
     m_FixPointMassUnitChoice.AddItem( "lbm", vsp::MASS_UNIT_LBM );
@@ -673,7 +675,7 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_RibArrayEditLayout.SetInputWidth( m_RibArrayEditLayout.GetRemainX() / 12 );
 
     labelwidth = m_RibArrayEditLayout.GetRemainX() / 9;
-    gap = m_RibArrayEditLayout.GetRemainX() / 34;
+    gap = m_RibArrayEditLayout.GetRemainX() - 2 * ( labelwidth + 4 * ( 5 * m_RibArrayEditLayout.GetButtonWidth() / 6 ) + m_RibArrayEditLayout.GetInputWidth() );
 
     m_RibArrayEditLayout.AddLabel( "Start:", labelwidth );
     m_RibArrayEditLayout.AddIndexSelector( m_RibArrayStartSectIndexSelector );
@@ -1068,54 +1070,13 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
 
     m_FeaSSXSCGroup.AddYGap();
 
-    m_FeaSSXSCGroup.AddDividerBox( "Type" );
+    // The Type label is as wide as the slider labels.
+    int label_w = m_FeaSSXSCGroup.GetButtonWidth();
 
-    m_FeaSSXSecTypeChoice.AddItem( "POINT", vsp::XS_POINT );
-    m_FeaSSXSecTypeChoice.AddItem( "CIRCLE", vsp::XS_CIRCLE );
-    m_FeaSSXSecTypeChoice.AddItem( "ELLIPSE", vsp::XS_ELLIPSE );
-    m_FeaSSXSecTypeChoice.AddItem( "SUPER_ELLIPSE", vsp::XS_SUPER_ELLIPSE );
-    m_FeaSSXSecTypeChoice.AddItem( "ROUNDED_RECTANGLE", vsp::XS_ROUNDED_RECTANGLE );
-    m_FeaSSXSecTypeChoice.AddItem( "GENERAL_FUSE", vsp::XS_GENERAL_FUSE );
-    m_FeaSSXSecTypeChoice.AddItem( "FUSE_FILE", vsp::XS_FILE_FUSE );
-    m_FeaSSXSecTypeChoice.AddItem( "FOUR_SERIES", vsp::XS_FOUR_SERIES );
-    m_FeaSSXSecTypeChoice.AddItem( "SIX_SERIES", vsp::XS_SIX_SERIES );
-    m_FeaSSXSecTypeChoice.AddItem( "BICONVEX", vsp::XS_BICONVEX );
-    m_FeaSSXSecTypeChoice.AddItem( "WEDGE", vsp::XS_WEDGE );
-    m_FeaSSXSecTypeChoice.AddItem( "EDIT_CURVE", vsp::XS_EDIT_CURVE );
-    m_FeaSSXSecTypeChoice.AddItem( "AF_FILE", vsp::XS_FILE_AIRFOIL );
-    m_FeaSSXSecTypeChoice.AddItem( "CST_AIRFOIL", vsp::XS_CST_AIRFOIL );
-    m_FeaSSXSecTypeChoice.AddItem( "KARMAN_TREFFTZ", vsp::XS_VKT_AIRFOIL );
-    m_FeaSSXSecTypeChoice.AddItem( "FOUR_DIGIT_MOD", vsp::XS_FOUR_DIGIT_MOD );
-    m_FeaSSXSecTypeChoice.AddItem( "FIVE_DIGIT", vsp::XS_FIVE_DIGIT );
-    m_FeaSSXSecTypeChoice.AddItem( "FIVE_DIGIT_MOD", vsp::XS_FIVE_DIGIT_MOD );
-    m_FeaSSXSecTypeChoice.AddItem( "16_SERIES", vsp::XS_ONE_SIX_SERIES );
-    m_FeaSSXSecTypeChoice.AddItem( "AC25_773", vsp::XS_AC25_773 );
+    AddXSecCurveHeader( m_FeaSSXSCGroup, &m_FeaSSXSecCopyButton, &m_FeaSSXSecPasteButton );
 
-    m_FeaSSXSCGroup.SetFitWidthFlag( true );
-    m_FeaSSXSCGroup.SetSameLineFlag( false );
-
-    m_FeaSSXSCGroup.AddChoice( m_FeaSSXSecTypeChoice, "Choose Type:" );
-
-    m_FeaSSXSCGroup.SetFitWidthFlag( false );
-    m_FeaSSXSCGroup.SetSameLineFlag( true );
-
-    m_FeaSSXSCGroup.SetButtonWidth( m_FeaSSXSCGroup.GetW() / 2 );
-    m_FeaSSXSCGroup.AddButton( m_FeaSSXSCShowXSecButton, "Show" );
-
-    m_FeaSSXSCGroup.AddSubGroupLayout( m_FeaSSXSCConvertCEDITGroup, m_FeaSSXSCGroup.GetW(), m_FeaSSXSCGroup.GetStdHeight() );
-    m_FeaSSXSCConvertCEDITGroup.SetButtonWidth( m_FeaSSXSCGroup.GetW() / 2 );
-    m_FeaSSXSCConvertCEDITGroup.SetFitWidthFlag( false );
-    m_FeaSSXSCConvertCEDITGroup.AddButton( m_FeaSSXSCConvertCEDITButton, "Convert CEDIT" );
-
-    m_FeaSSXSCGroup.AddSubGroupLayout( m_FeaSSXSCEditCEDITGroup, m_FeaSSXSCGroup.GetW(), m_FeaSSXSCGroup.GetStdHeight() );
-    m_FeaSSXSCEditCEDITGroup.SetFitWidthFlag( false );
-    m_FeaSSXSCEditCEDITGroup.SetButtonWidth( m_FeaSSXSCGroup.GetW() / 2 );
-    m_FeaSSXSCEditCEDITGroup.AddButton( m_FeaSSXSCEditCEDITButton, "Edit Curve" );
-
-    m_FeaSSXSCGroup.ForceNewLine();
-
-    m_FeaSSXSCGroup.SetFitWidthFlag( true );
-    m_FeaSSXSCGroup.SetSameLineFlag( false );
+    AddXSecCurveTypes( m_FeaSSXSecTypeChoice );
+    AddXSecCurveTypeLine( m_FeaSSXSCGroup, label_w, m_FeaSSXSecTypeChoice, m_FeaSSXSCShowXSecButton, m_FeaSSXSCConvertCEDITGroup, m_FeaSSXSCConvertCEDITButton, m_FeaSSXSCEditCEDITGroup, m_FeaSSXSCEditCEDITButton );
 
     //==== Circle XSec ====//
     m_FeaSSXSCGroup.AddSubGroupLayout( m_FeaSSXSCCircleGroup, m_FeaSSXSCGroup.GetW(), m_FeaSSXSCGroup.GetRemainY() );
@@ -1302,20 +1263,32 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_FeaSSXSCGroup.AddSubGroupLayout( m_FeaSSXSCBiconvexGroup, m_FeaSSXSCGroup.GetW(), m_FeaSSXSCGroup.GetRemainY() );
     m_FeaSSXSCBiconvexGroup.AddSlider( m_FeaSSXSCBiconvexChordSlider, "Chord", 10, "%7.3f" );
     m_FeaSSXSCBiconvexGroup.AddSlider( m_FeaSSXSCBiconvexThickChordSlider, "T/C", 1, "%7.5f" );
+    m_FeaSSXSCBiconvexGroup.AddSlider( m_FeaSSXSCBiconvexThickFracUpSlider, "Up Frac", 1, "%7.5f" );
+    m_FeaSSXSCBiconvexGroup.AddSlider( m_FeaSSXSCBiconvexThickLocSlider, "Thick X", 1, "%7.5f" );
+    m_FeaSSXSCBiconvexGroup.AddSlider( m_FeaSSXSCBiconvexThickLocLowSlider, "Thick X Low", 1, "%7.5f" );
+    m_FeaSSXSCBiconvexLERadius.Build( m_FeaSSXSCBiconvexGroup );
+    m_FeaSSXSCBiconvexGroup.AddButton( m_FeaSSXSCBiconvexCircleArcToggle, "Circular Arcs" );
 
     //==== Wedge AF ====//
     m_FeaSSXSCGroup.AddSubGroupLayout( m_FeaSSXSCWedgeGroup, m_FeaSSXSCGroup.GetW(), m_FeaSSXSCGroup.GetRemainY() );
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeChordSlider, "Chord", 10, "%7.3f" );
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeThickChordSlider, "T/C", 1, "%7.5f" );
     m_FeaSSXSCWedgeGroup.AddYGap();
-    m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeThickLocSlider, "Thick X", 1, "%7.5f" );
+    m_FeaSSXSCWedgeGroup.SetSameLineFlag( true );
+    m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeThickLocSlider, "Thick X", 1, "%7.5f", m_FeaSSXSCWedgeGroup.GetW() * 0.5 );
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeFlatUpSlider, "Flat Up", 1, "%7.5f" );
+    m_FeaSSXSCWedgeGroup.ForceNewLine();
+    m_FeaSSXSCWedgeGroup.SetSameLineFlag( false );
     m_FeaSSXSCWedgeGroup.AddYGap();
     m_FeaSSXSCWedgeGroup.AddButton( m_FeaSSXSCWedgeSymmThickButton, "Symm Thickness" );
-    m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeThickLocLowSlider, "Thick X Low", 1, "%7.5f" );
+    m_FeaSSXSCWedgeGroup.SetSameLineFlag( true );
+    m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeThickLocLowSlider, "Thick X Low", 1, "%7.5f", m_FeaSSXSCWedgeGroup.GetW() * 0.5 );
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeFlatLowSlider, "Flat Low", 1, "%7.5f" );
+    m_FeaSSXSCWedgeGroup.ForceNewLine();
+    m_FeaSSXSCWedgeGroup.SetSameLineFlag( false );
     m_FeaSSXSCWedgeGroup.AddYGap();
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeZCamberSlider, "Camber", 1, "%7.5f" );
+    m_FeaSSXSCWedgeLERadius.Build( m_FeaSSXSCWedgeGroup );
     m_FeaSSXSCWedgeGroup.AddYGap();
     m_FeaSSXSCWedgeGroup.SetSameLineFlag( true );
     m_FeaSSXSCWedgeGroup.AddSlider( m_FeaSSXSCWedgeUForeUpSlider, "U Fwd Up", 1, "%7.5f", m_FeaSSXSCWedgeGroup.GetW() * 0.5 );
@@ -2022,8 +1995,6 @@ bool FeaPartEditScreen::Update()
                             m_PolySparPointU0NToggle.Activate();
                             m_PolySparPointEtaToggle.Activate();
 
-                            m_DelPolySparPoint.Activate();
-
                             m_PolySparPtNameInput.Activate();
 
                             if ( spt->m_SpanMode() == vsp::POLY_SPAR_POINT_U01 )
@@ -2059,7 +2030,14 @@ bool FeaPartEditScreen::Update()
                             m_PolySparPointU01Toggle.Deactivate();
                             m_PolySparPointU0NToggle.Deactivate();
                             m_PolySparPointEtaToggle.Deactivate();
+                        }
 
+                        if ( !m_PolySparPointSelVec.empty() )
+                        {
+                            m_DelPolySparPoint.Activate();
+                        }
+                        else
+                        {
                             m_DelPolySparPoint.Deactivate();
                         }
 
@@ -2553,7 +2531,7 @@ bool FeaPartEditScreen::Update()
 
                             if ( xsscreen )
                             {
-                                xsscreen->SetXSecCurve( xsc );
+                                xsscreen->SetXSecCurve( xsc->GetID() );
                             }
 
                             empty_coll_ids.push_back( xsc->GetAttrCollection()->GetID() );
@@ -2724,6 +2702,12 @@ bool FeaPartEditScreen::Update()
 
                                 m_FeaSSXSCBiconvexChordSlider.Update( bi_xs->m_Chord.GetID() );
                                 m_FeaSSXSCBiconvexThickChordSlider.Update( bi_xs->m_ThickChord.GetID() );
+                                m_FeaSSXSCBiconvexThickFracUpSlider.Update( bi_xs->m_ThickFracUp.GetID() );
+                                m_FeaSSXSCBiconvexThickLocSlider.Update( bi_xs->m_ThickLoc.GetID() );
+                                m_FeaSSXSCBiconvexThickLocLowSlider.Update( bi_xs->m_ThickLocLow.GetID() );
+                                m_FeaSSXSCBiconvexLERadius.Update( bi_xs->m_LERadius.GetID(),
+                                                                   bi_xs->m_LERadiusType.GetID() );
+                                m_FeaSSXSCBiconvexCircleArcToggle.Update( bi_xs->m_UseCircleArc.GetID() );
                             }
                             else if ( xsc->GetType() == vsp::XS_WEDGE )
                             {
@@ -2735,6 +2719,8 @@ bool FeaPartEditScreen::Update()
                                 m_FeaSSXSCWedgeThickChordSlider.Update( we_xs->m_ThickChord.GetID() );
                                 m_FeaSSXSCWedgeThickLocSlider.Update( we_xs->m_ThickLoc.GetID() );
                                 m_FeaSSXSCWedgeZCamberSlider.Update( we_xs->m_ZCamber.GetID() );
+                                m_FeaSSXSCWedgeLERadius.Update( we_xs->m_LERadius.GetID(),
+                                                                we_xs->m_LERadiusType.GetID() );
                                 m_FeaSSXSCWedgeSymmThickButton.Update( we_xs->m_SymmThick.GetID() );
                                 m_FeaSSXSCWedgeThickLocLowSlider.Update( we_xs->m_ThickLocLow.GetID() );
                                 m_FeaSSXSCWedgeFlatUpSlider.Update( we_xs->m_FlatUp.GetID() );
@@ -2915,7 +2901,7 @@ bool FeaPartEditScreen::Update()
 
                                 if ( ceditcreen )
                                 {
-                                    ceditcreen->SetXSecCurve( xsc );
+                                    ceditcreen->SetXSecCurve( xsc->GetID() );
                                 }
 
                                 m_FeaSSXSCEditCEDITGroup.Show();
@@ -3280,16 +3266,41 @@ void FeaPartEditScreen::GuiDeviceCallBack( GuiDevice* device )
 
                     if ( ceditcreen && edit_xsec )
                     {
-                        ceditcreen->SetXSecCurve( edit_xsec );
+                        ceditcreen->SetXSecCurve( edit_xsec->GetID() );
                     }
 
                     m_ScreenMgr->ShowScreen( vsp::VSP_CURVE_EDIT_SCREEN );
                 }
+                else
+                {
+                    CurveEditScreen *ceditcreen = dynamic_cast < CurveEditScreen* > ( m_ScreenMgr->GetScreen( vsp::VSP_CURVE_EDIT_SCREEN ) );
+
+                    if ( ceditcreen )
+                    {
+                        ceditcreen->SetXSecCurve( string() );
+                    }
+                }
+            }
+        }
+        else if ( device == &m_FeaSSXSecCopyButton )
+        {
+            SSXSecCurve* ssxsc = dynamic_cast< SSXSecCurve* >( subsurf );
+            if ( ssxsc )
+            {
+                ssxsc->CopyXSecCurve();
+            }
+        }
+        else if ( device == &m_FeaSSXSecPasteButton )
+        {
+            SSXSecCurve* ssxsc = dynamic_cast< SSXSecCurve* >( subsurf );
+            if ( ssxsc )
+            {
+                ssxsc->PasteXSecCurve();
             }
         }
         else if ( device == &m_FeaSSXSCShowXSecButton )
         {
-            m_ScreenMgr->ShowScreen( vsp::VSP_XSEC_SCREEN );
+            m_ScreenMgr->ShowScreenBeside( vsp::VSP_XSEC_SCREEN, this );
         }
         else if ( device == &m_FeaSSXSCConvertCEDITButton )
         {
@@ -3304,7 +3315,7 @@ void FeaPartEditScreen::GuiDeviceCallBack( GuiDevice* device )
 
                     if ( ceditcreen )
                     {
-                        ceditcreen->SetXSecCurve( edit_xsec );
+                        ceditcreen->SetXSecCurve( edit_xsec->GetID() );
                     }
 
                     m_ScreenMgr->ShowScreen( vsp::VSP_CURVE_EDIT_SCREEN );
@@ -3505,13 +3516,14 @@ void FeaPartEditScreen::GuiDeviceCallBack( GuiDevice* device )
                     assert( ssint );
 
                     ssint->Intersect();
+                    ssint->Update();
 
                     EditCurveXSec *edit_xsec = dynamic_cast < EditCurveXSec* > ( ssint->GetXSecCurve() );
                     CurveEditScreen *ceditcreen = dynamic_cast < CurveEditScreen* > ( m_ScreenMgr->GetScreen( vsp::VSP_CURVE_EDIT_SCREEN ) );
 
                     if ( ceditcreen && edit_xsec )
                     {
-                        ceditcreen->SetXSecCurve( edit_xsec );
+                        ceditcreen->SetXSecCurve( edit_xsec->GetID() );
                     }
 
                     m_ScreenMgr->ShowScreen( vsp::VSP_CURVE_EDIT_SCREEN );
@@ -3570,10 +3582,21 @@ void FeaPartEditScreen::GuiDeviceCallBack( GuiDevice* device )
             }
             else if ( device == &m_DelPolySparPoint )
             {
-                polyspar->DelPt( m_PolySparPointBrowserSelect );
-                if ( m_PolySparPointBrowserSelect > polyspar->GetNumPt() - 1 )
+                if ( !m_PolySparPointSelVec.empty() )
                 {
-                    m_PolySparPointBrowserSelect = polyspar->GetNumPt() - 1;
+                    // delete in descending index order so remaining selected indices stay valid
+                    for ( int i = ( int )m_PolySparPointSelVec.size() - 1; i >= 0; i-- )
+                    {
+                        polyspar->DelPt( m_PolySparPointSelVec[i] );
+                    }
+
+                    // select the point that shifts into the first deleted slot, or the new last point
+                    m_PolySparPointBrowserSelect = min( m_PolySparPointSelVec[0], polyspar->GetNumPt() - 1 );
+                    m_PolySparPointSelVec.clear();
+                    if ( m_PolySparPointBrowserSelect > -1 )
+                    {
+                        m_PolySparPointSelVec.push_back( m_PolySparPointBrowserSelect );
+                    }
                 }
                 polyspar->m_SurfDirty = true;
             }
@@ -3582,6 +3605,7 @@ void FeaPartEditScreen::GuiDeviceCallBack( GuiDevice* device )
                 polyspar->DelAllPt();
                 polyspar->m_SurfDirty = true;
                 m_PolySparPointBrowserSelect = -1;
+                m_PolySparPointSelVec.clear();
             }
             else if ( device == &m_PolySparPtNameInput )
             {
@@ -3702,7 +3726,25 @@ void FeaPartEditScreen::CallBack( Fl_Widget* w )
         }
 
         // Change point selection
-        m_PolySparPointBrowserSelect = m_PolySparPointBrowser->value() - 2;
+        m_PolySparPointBrowser->GetSelected( m_PolySparPointSelVec );
+        for ( int i = ( int )m_PolySparPointSelVec.size() - 1; i >= 0; i-- )
+        {
+            // offset by -1 to skip header row
+            if ( m_PolySparPointSelVec[i] > 0 )
+            {
+                m_PolySparPointSelVec[i] = m_PolySparPointSelVec[i] - 1;
+            }
+            else
+            {
+                m_PolySparPointSelVec.erase( m_PolySparPointSelVec.begin() + i );
+            }
+        }
+
+        m_PolySparPointBrowserSelect = -1;
+        if ( m_PolySparPointSelVec.size() == 1 )
+        {
+            m_PolySparPointBrowserSelect = m_PolySparPointSelVec[0];
+        }
 
         // Make new popup if double clicked
         if ( m_PolySparPointBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_OPEN )
@@ -4310,12 +4352,42 @@ void FeaPartEditScreen::UpdatePolySparPointBrowser( FeaPolySpar* polyspar )
             m_PolySparPointBrowser->add( str );
         }
 
-        if ( m_PolySparPointBrowserSelect >= 0 && m_PolySparPointBrowserSelect < (int)pt_vec.size() )
+        // A selection made on another PolySpar does not carry over
+        if ( polyspar->GetID() != m_PolySparPointSelID )
         {
-            m_PolySparPointBrowser->select( m_PolySparPointBrowserSelect + 2 );
+            m_PolySparPointSelVec.clear();
+            m_PolySparPointSelID = polyspar->GetID();
         }
 
+        //==== Sync selection with current point, which may be changed outside this browser ====//
+        if ( m_PolySparPointBrowserSelect >= 0 && m_PolySparPointBrowserSelect < (int)pt_vec.size() )
+        {
+            if ( m_PolySparPointSelVec.size() != 1 || m_PolySparPointSelVec[0] != m_PolySparPointBrowserSelect )
+            {
+                m_PolySparPointSelVec.clear();
+                m_PolySparPointSelVec.push_back( m_PolySparPointBrowserSelect );
+            }
+        }
+        else if ( m_PolySparPointSelVec.size() == 1 )
+        {
+            m_PolySparPointSelVec.clear();
+        }
+
+        //==== Repopulate browser with existing selection ====//
+        for ( int i = 0; i < ( int )m_PolySparPointSelVec.size(); i++ )
+        {
+            if ( m_PolySparPointSelVec[i] >= 0 && m_PolySparPointSelVec[i] < (int)pt_vec.size() )
+            {
+                // offset by +2 to convert to browser indexing past header row
+                m_PolySparPointBrowser->select( m_PolySparPointSelVec[i] + 2 );
+            }
+        }
         m_PolySparPointBrowser->hposition( input_h_pos );
         m_PolySparPointBrowser->vposition( input_v_pos );
+        //==== Scroll to selected item if only one is selected ====//
+        if ( m_PolySparPointSelVec.size() == 1 )
+        {
+            m_PolySparPointBrowser->ScrollToLine( m_PolySparPointSelVec[0] + 2 );
+        }
     }
 }

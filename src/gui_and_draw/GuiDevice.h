@@ -49,6 +49,8 @@ using std::map;
 class Parm;
 class VspScreen;
 class GroupLayout;
+class GuiDevice;
+class Slider;
 
 //====GuiDevice - Handles Interaction Between Parms and FLTK Widgets ====//
 
@@ -108,6 +110,61 @@ class VspButton : public Fl_Button
 public:
     VspButton(int X, int Y, int W, int H, const char *L = 0);
     int handle( int event );
+};
+
+//==== Input Box Whose GuiDevice Value Scrubs With Alt + Drag Or Right Drag ====//
+class VspDragInput : public Fl_Input
+{
+public:
+    VspDragInput( int X, int Y, int W, int H, const char *L = 0 );
+    ~VspDragInput();
+    int handle( int event );
+    void draw();
+
+    void SetDevice( GuiDevice* device )     { m_Device = device; }
+    void PairSensitivity( VspDragInput* partner );
+
+    static bool IsScrubbing()               { return m_ScrubInput != nullptr; }
+
+protected:
+
+    enum { DRAG_NONE, DRAG_PRESSED, DRAG_SCRUB, DRAG_DONE };
+
+    void StartScrub();
+    void Scrub();
+    void CancelScrub();
+    bool PressLost();
+    void EndPress( bool inside );
+    bool SensitivityTap( int key );
+    void SetSensitivity( double sensitivity );
+    bool SetScrubVal( double val );
+    void UpdateCursor( bool inside );
+    int PushToInput();
+    void ShowStart();
+    static void ModifierPollCB( void* data );
+
+    static VspDragInput* m_ScrubInput;
+
+    GuiDevice* m_Device;
+
+    int m_DragState;
+    int m_PressX;
+    int m_LastX;
+    int m_BaseX;
+    double m_PressVal;
+    double m_BaseVal;
+    double m_Step;
+    double m_Sensitivity;
+    VspDragInput* m_SensitivityPartner;
+    double m_LowerLimit;
+    double m_UpperLimit;
+    bool m_ValChanged;
+
+    int m_PressButton;
+    int m_ModState;         // The modifier keys down at the last event of the press
+    string m_ScrubParmID;
+    bool m_CursorSet;       // This box set the window's cursor
+    bool m_PushFocus;       // Fl_Input is handling a press, which places the cursor
 };
 
 class Vsp_Group : public Fl_Group
@@ -170,6 +227,17 @@ public:
         static_cast< GuiDevice* >( data )->DeviceCB( w );
     }
 
+    // Scrub start for a VspDragInput of this device: shown value, limits and step per point
+    virtual bool GetScrubStart( Fl_Widget* w, double & val, double & lower, double & upper, double & step )
+    {
+        return false;
+    }
+    // Sets the value a VspDragInput of this device scrubs to; true if the Parm changed
+    virtual bool ScrubCB( Fl_Widget* w, double val, bool drag_flag )
+    {
+        return false;
+    }
+
 protected:
 
     virtual bool CheckValUpdate( double val );
@@ -226,13 +294,23 @@ class Input : public GuiDevice
 {
 public:
     Input();
-    virtual void Init( VspScreen* screen, Fl_Input* input, const char* format, VspButton* parm_button = nullptr );
+    // range is a half width, as a slider's is: a scrub across a slider's width spans twice it.  A slider
+    // beside the box, given by SetScrubSlider, sets the scale instead.
+    virtual void Init( VspScreen* screen, Fl_Input* input, const char* format, VspButton* parm_button,
+                       double range );
 
     virtual void SetFormat( const char* format )
     {
         m_Format = format;
     }
     virtual void DeviceCB( Fl_Widget* w );
+    virtual bool GetScrubStart( Fl_Widget* w, double & val, double & lower, double & upper, double & step );
+    virtual bool ScrubCB( Fl_Widget* w, double val, bool drag_flag );
+    // The slider beside the box, whose scale a scrub of the box follows.
+    virtual void SetScrubSlider( Slider* slider )
+    {
+        m_ScrubSlider = slider;
+    }
     virtual void SetButtonNameUpdate( bool flag )
     {
         m_ParmButton.SetButtonNameUpdate( flag );
@@ -254,6 +332,11 @@ protected:
 
     Fl_Input* m_Input;
     string m_Format;
+
+    Slider* m_ScrubSlider;
+    double m_ScrubRange;
+    double m_ScrubPressVal;         // The scrub's value at the press, in its own (log) coordinate
+    double m_ScrubPressParmVal;     // The Parm's value at the press
 
     bool m_ParmButtonFlag;
     ParmButton m_ParmButton;
@@ -310,24 +393,32 @@ class Slider : public GuiDevice
 {
 public:
     Slider();
+    // range is the half width of the slider's range about the value.
     virtual void Init( VspScreen* screen, VspSlider* slider_widget, double range, bool log_slider = false );
     virtual void DeviceCB( Fl_Widget* w );
     virtual void SetRange( double range )
     {
-        m_Range = range;
+        m_HalfRange = range;
+    }
+
+    virtual double GetScrubStep();
+    // The widget's value is log10 of the Parm's.
+    virtual bool GetLogWidgetFlag()
+    {
+        return m_LogSliderFlag;
     }
 
     virtual void SetMinBound( double minb )
     {
         m_MinBound = minb;
-        m_Range = m_MaxBound - m_MinBound;
+        m_HalfRange = 0.5 * ( m_MaxBound - m_MinBound );
         m_Slider->bounds( m_MinBound, m_MaxBound );
     }
 
     virtual void SetMaxBound( double maxb )
     {
         m_MaxBound = maxb;
-        m_Range = m_MaxBound - m_MinBound;
+        m_HalfRange = 0.5 * ( m_MaxBound - m_MinBound );
         m_Slider->bounds( m_MinBound, m_MaxBound );
     }
 
@@ -337,7 +428,7 @@ protected:
 
     VspSlider* m_Slider;
 //    Fl_Slider* m_OldSlider;
-    double m_Range;
+    double m_HalfRange;     // The bounds are the value plus and minus this, within the Parm's limits.
     double m_MinBound;
     double m_MaxBound;
 
@@ -355,6 +446,12 @@ public:
                        Fl_Button* rbutton, double range, bool log_slider = false );
 
     virtual void DeviceCB( Fl_Widget* w );
+
+    // The SliderAdjRange widget is linear, whatever its log flag.
+    virtual bool GetLogWidgetFlag()
+    {
+        return false;
+    }
 
 
 protected:
@@ -704,7 +801,7 @@ protected:
 };
 
 //==== Slider 2 Input Combo ====//
-class SliderAdjRange2Input
+class SliderAdjRange2Input : public GuiDevice
 {
 public:
     SliderAdjRange2Input();
@@ -712,6 +809,8 @@ public:
                        Fl_Button* rbutton, Fl_Input* input1, Fl_Input* input2,
                        double range, const char* format, VspButton* parm_button = nullptr );
     virtual void Update( int slider_id, const string& parm_id_in1, const string& parm_id_in2 );
+    virtual void Update( const string& parm_id );
+    virtual void DeviceCB( Fl_Widget* w )           {}
     virtual void SetRange( double range )
     {
         m_Slider.SetRange( range );
@@ -740,6 +839,9 @@ public:
     virtual void ActivateInput2();
 
 protected:
+
+    virtual void SetValAndLimits( Parm* )           {}
+
     SliderAdjRange m_Slider;
     Input m_Input1;
     Input m_Input2;
@@ -819,6 +921,8 @@ public:
 //  virtual void SetResultFormat( const char* format )  { m_ResultFlInput.SetFormat( format ); }
 
     virtual void DeviceCB( Fl_Widget* w );
+    virtual bool GetScrubStart( Fl_Widget* w, double & val, double & lower, double & upper, double & step );
+    virtual bool ScrubCB( Fl_Widget* w, double val, bool drag_flag );
     virtual void SetButtonNameUpdate( bool flag )
     {
         m_ParmButton.SetButtonNameUpdate( flag );
@@ -837,6 +941,9 @@ protected:
 
     Fl_Input* m_ResultFlInput;
     string m_Format;
+
+    double m_ScrubPressResult;      // The result at the press of a scrub of the result box
+    double m_ScrubPressParmVal;     // The Parm's value at that press
 
     bool m_ParmButtonFlag;
     ParmButton m_ParmButton;
@@ -872,7 +979,7 @@ public:
     }
     virtual void DeviceCB( Fl_Widget* w );
 
-    virtual void Init( VspScreen* screen, Fl_Input* input );
+    virtual void Init( VspScreen* screen, Fl_Input* input, VspButton* parm_button = nullptr );
     virtual void Update( const string & val );
 
     virtual string GetString()
@@ -1135,6 +1242,11 @@ public:
     void Activate();
     void Deactivate();
 
+    Fl_Tree* GetTree()
+    {
+        return m_ParmTree;
+    }
+
     int GetEventType()
     {
         return m_EventType;
@@ -1334,6 +1446,16 @@ public:
         }
     };
 
+    void SetIncludeNone( bool flag )
+    {
+        m_IncludeNone = flag;
+    }
+
+    bool GetIncludeNone()
+    {
+        return m_IncludeNone;
+    }
+
 protected:
 
     virtual void SetValAndLimits( Parm* parm_ptr )      {}
@@ -1349,6 +1471,7 @@ protected:
     vector < int > m_ExcludeTypes;
     vector < int > m_IncludeTypes;
 
+    bool m_IncludeNone;
 };
 
 // Base class for curve editing canvas
@@ -1364,6 +1487,20 @@ public:
 
     // Used to set delete active or split active flags 
     virtual void DeviceCB( Fl_Widget* w );
+
+    // A press on a control point, or while a delete or split is armed, picks, drags, deletes or splits; any other
+    // press zooms or pans the plot.
+    static bool StaticPressCB( void* data, int event, int mx, int my )
+    {
+        return static_cast < PCurveEditor* > ( data )->PressCB( event, mx, my );
+    }
+    bool PressCB( int event, int mx, int my );
+
+    static void StaticLimitsCB( void* data, double xmin, double xmax, double ymin, double ymax, bool reset )
+    {
+        static_cast < PCurveEditor* > ( data )->LimitsCB( xmin, xmax, ymin, ymax, reset );
+    }
+    void LimitsCB( double xmin, double xmax, double ymin, double ymax, bool reset );
 
     // Check if two locations are within an input radius 'r'. Used to identify
     // if the selected pixel on the canvas is close enough to a control point
@@ -1386,6 +1523,11 @@ public:
 
     virtual void Update( PCurve *curve );
     virtual void Update( PCurve *curve, PCurve *curveb, const string &labelb );
+
+    Vsp_Canvas* GetCanvas()
+    {
+        return m_canvas;
+    }
 
     // GUI devices for the curve editor
     SliderAdjRangeInput m_SplitPtSlider;
@@ -1418,8 +1560,14 @@ protected:
     // Vector of sliders to match the curve parameter vectors
     vector < vector < SliderAdjRangeInput > > m_SliderVecVec;
     vector < CheckButton > m_EnforceG1Vec;
+    vector < CheckButton > m_G0Vec;
 
     bool m_FreezeAxis; // Restrict the canvas from resizing when performing a click and drag operation
+
+    // Limits the plot was zoomed or panned to, kept until a double click or another curve
+    bool m_Zoomed;
+    double m_ZoomXMin, m_ZoomXMax, m_ZoomYMin, m_ZoomYMax;
+    double m_AutoYMin, m_AutoYMax;      // The main y axis's own limits, which the second y axis's zoom follows
 
     // Flags to delete or split after the curve is clicked on
     bool m_DeleteActive;
@@ -1443,6 +1591,7 @@ enum VspBrowser_Callback_Reason {
   BROWSER_CALLBACK_SELECT,     ///< an item was selected
   BROWSER_CALLBACK_POPUP_ENTER,   ///< the popup input had a callback
   BROWSER_CALLBACK_POPUP_OPEN,   ///< the popup input is opened
+  BROWSER_CALLBACK_CHECK,   ///< a line's check box was toggled
 };
 
 class VspBrowser : public Fl_Browser
@@ -1475,6 +1624,11 @@ public:
 
     virtual void GetItemDims( int &X, int &Y, int &W, int &H, int index, int col = 0 );
 
+    void GetSelected( vector < int > &int_vec );
+    // Scroll just far enough to show line, once each time the line asked for changes, so a
+    // screen can call it on every Update without undoing the user's own scrolling.
+    void ScrollToLine( int line );
+
     int GetCBReason()
     {
         return m_CBReason;
@@ -1496,6 +1650,8 @@ protected:
     Fl_Group* m_PopupGroup;
     VspScreen* m_Screen;
 
+    bool m_CheckToggled;
+
 private:
     bool m_DoubleClickFlag;
     bool m_HotKeyFlag;
@@ -1507,6 +1663,10 @@ private:
     int m_PopupCol;
 
     int m_CBReason;
+
+    // The line ScrollToLine last showed, and its text
+    int m_ScrollLine;
+    string m_ScrollText;
 };
 
 class ColResizeBrowser : public VspBrowser
@@ -1585,6 +1745,45 @@ private:
     int       m_HPos;            // Horizontal scroll position
 
     vector < string > m_CopyText;
+};
+
+// A column browser with a check box in the first column of each line.
+class ColCheckBrowser : public ColResizeBrowser
+{
+public:
+
+    ColCheckBrowser( int X, int Y, int W, int H, const char* L = 0 );
+
+    void clear();
+
+    // The text starts in the second column.  A header line has no check box.
+    void AddLine( const string & text, bool checked );
+    void AddHeader( const string & text );
+
+    // Lines are numbered from 1.
+    bool IsChecked( int line ) const;
+    void SetChecked( int line, bool checked );
+
+    // The line whose box the last BROWSER_CALLBACK_CHECK toggled.
+    int GetToggledLine() const
+    {
+        return m_ToggledLine;
+    }
+
+protected:
+
+    int handle( int e ) override;
+
+    void item_draw( void* item, int X, int Y, int W, int H ) const override;
+
+private:
+
+    int CheckLineAtMouse();
+    void Toggle( int line );
+
+    vector < int > m_Checked;   // -1 no box, 0 clear, 1 checked
+    bool m_PushOnCheck;
+    int m_ToggledLine;
 };
 
 #endif // !defined(GUIDEVICE__INCLUDED_)

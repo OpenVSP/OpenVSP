@@ -13,15 +13,16 @@
 //
 //******************************************************************************
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "MeshGeom.h"
+#include "UnformattedFile.h"
 
 #include <utility>
 #include "PtCloudGeom.h"
 #include "NGonMeshGeom.h"
 #include "LinkMgr.h"
+#include "MessageMgr.h"
 #include "Vehicle.h"
 #include "PntNodeMerge.h"
 
@@ -44,6 +45,11 @@ MeshGeom::MeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_TessW.Deactivate();
     m_Origin.Deactivate();
 
+    // A mesh makes no symmetric copies.
+    m_SymPlanFlag.Deactivate();
+    m_SymAxFlag.Deactivate();
+    m_SymRotN.Deactivate();
+
     m_BBox.Update( vec3d( 0, 0, 0 ) );
 
     //==== Test Big/Little Endian ====//
@@ -59,18 +65,6 @@ MeshGeom::MeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
         m_BigEndianFlag = 0;
     }
 
-    m_TotalTheoArea = m_TotalWetArea = 0.0;
-    m_TotalTheoVol  = m_TotalWetVol  = 0.0;
-
-    m_CenterOfGrav = vec3d( 0, 0, 0 );
-    m_TotalMass = 0.0;
-    m_TotalIxx = 0.0;
-    m_TotalIyy = 0.0;
-    m_TotalIzz = 0.0;
-    m_TotalIxy = 0.0;
-    m_TotalIxz = 0.0;
-    m_TotalIyz = 0.0;
-
     m_ScaleMatrix.loadIdentity();
     m_ScaleFromOrig.Init( "Scale_From_Original", "XForm", this, 1, 1.0e-5, 1.0e12 );
 
@@ -78,7 +72,7 @@ MeshGeom::MeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_ViewSliceFlag.Init( "SliceFlag", "Draw", this, true, 0, 1 );
 
     m_StartColorDegree.Init( "StartColorDegree", "Draw", this, 0, 0, 359 ); 
-    m_StartColorDegree.SetDescript( "Color degree on color wheel for 1st mesh, where 0 degrees is red, 120 degrees is green, 240 degrees is blue" );
+    m_StartColorDegree.SetDescript( "Place in the tag color sequence of the first tag's color" );
 
     // Debug
     m_DrawType.Init( "Draw_Type", "Draw", this, DRAW_XYZ, DRAW_XYZ, DRAW_TAGS );
@@ -138,6 +132,8 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
         }
         m_TMeshVec.clear();
 
+        vector< xmlNodePtr > tmesh_nodes = XmlUtil::GetNodes( mesh_node, "TMesh" );
+
         xmlNodePtr numMeshes_node = XmlUtil::GetNode( mesh_node, "Num_Meshes", 0 );
         unsigned int numMeshes = 0;
         if ( numMeshes_node )
@@ -146,7 +142,7 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
         }
         else
         {
-            numMeshes = XmlUtil::GetNumNames( mesh_node, "TMesh" );
+            numMeshes = tmesh_nodes.size();
         }
 
         m_TMeshVec.resize( numMeshes );
@@ -155,7 +151,11 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
         for ( int i = 0 ; i < numMeshes ; i++ )
         {
             m_TMeshVec[i] = new TMesh();
-            xmlNodePtr tmesh_node = XmlUtil::GetNode( mesh_node, "TMesh", i );
+            xmlNodePtr tmesh_node = nullptr;
+            if ( i < tmesh_nodes.size() )
+            {
+                tmesh_node = tmesh_nodes[i];
+            }
             if ( tmesh_node )
             {
                 m_TMeshVec[i]->DecodeXml( tmesh_node );
@@ -181,17 +181,14 @@ int MeshGeom::ReadXSec( const char* file_name )
     }
 
     //==== Read first Line of file and compare against expected header ====//
-    fscanf( fp, "%255s INPUT FILE\n\n", str );
-    if ( strcmp( "HERMITE", str ) != 0 )
+    if ( fscanf( fp, "%255s INPUT FILE\n\n", str ) != 1 || strcmp( "HERMITE", str ) != 0 )
     {
         fclose( fp );
         return 0;
     }
     //==== Read in number of components ====//
-    int num_comps;
-    fscanf( fp, " NUMBER OF COMPONENTS = %d\n", &num_comps );
-
-    if ( num_comps <= 0 )
+    int num_comps = 0;
+    if ( fscanf( fp, " NUMBER OF COMPONENTS = %d\n", &num_comps ) != 1 || num_comps <= 0 )
     {
         fclose( fp );
         return 0;
@@ -206,11 +203,16 @@ int MeshGeom::ReadXSec( const char* file_name )
         unsigned int num_pnts, num_cross;
         vector < vector < vec3d > > crossVec;
 
-        fgets( name_str, 256, fp );
-        fscanf( fp, " GROUP NUMBER = %d\n", &group_num );
-        fscanf( fp, " TYPE = %d\n", &type );
-        fscanf( fp, " CROSS SECTIONS = %u\n", &( num_cross ) );
-        fscanf( fp, " PTS/CROSS SECTION = %u\n", &( num_pnts ) );
+        if ( !fgets( name_str, 256, fp ) ||
+             fscanf( fp, " GROUP NUMBER = %d\n", &group_num ) != 1 ||
+             fscanf( fp, " TYPE = %d\n", &type ) != 1 ||
+             fscanf( fp, " CROSS SECTIONS = %u\n", &( num_cross ) ) != 1 ||
+             fscanf( fp, " PTS/CROSS SECTION = %u\n", &( num_pnts ) ) != 1 )
+        {
+            delete tMesh;
+            fclose( fp );
+            return 0;
+        }
 
         //===== Size Cross Vec ====//
         crossVec.resize( num_cross );
@@ -219,7 +221,12 @@ int MeshGeom::ReadXSec( const char* file_name )
             crossVec[i].resize( num_pnts );
             for ( int j = 0 ; j < num_pnts ; j++ )
             {
-                fscanf( fp, "%f %f %f\n", &x, &y, &z );
+                if ( fscanf( fp, "%f %f %f\n", &x, &y, &z ) != 3 )
+                {
+                    delete tMesh;
+                    fclose( fp );
+                    return 0;
+                }
                 crossVec[i][j] = vec3d( x, y, z );
             }
         }
@@ -246,7 +253,7 @@ int MeshGeom::ReadXSec( const char* file_name )
 
 int MeshGeom::ReadSTL( const char* file_name )
 {
-    FILE* file_id = fopen( file_name, "r" );
+    FILE* file_id = fopen( file_name, "rb" );
 
     char str[256];
     float nx, ny, nz;
@@ -260,17 +267,20 @@ int MeshGeom::ReadSTL( const char* file_name )
 
     if ( file_id )
     {
-        //==== Cheesy ASCII/Binary Test ====//
-        while ( fgets( str, 255, file_id ) )
+        //==== Binary When Any Byte Is NUL Or Above 127 ====//
+        unsigned char buf[4096];
+        size_t numRead = fread( buf, 1, sizeof( buf ), file_id );
+        while ( numRead > 0 && !binaryFlag )
         {
-            for ( int i = 0 ; i < ( int )strlen( str ) ; i++ )
+            for ( size_t i = 0 ; i < numRead ; i++ )
             {
-                if ( ( unsigned char )str[i] > 127 )
+                if ( buf[i] == 0 || buf[i] > 127 )
                 {
                     binaryFlag = 1;
                     break;
                 }
             }
+            numRead = fread( buf, 1, sizeof( buf ), file_id );
         }
         fclose( file_id );
     }
@@ -285,8 +295,7 @@ int MeshGeom::ReadSTL( const char* file_name )
             {
                 char buf[256];
 
-                fgets( buf, 255, file_id );
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                 {
                     break;
                 }
@@ -294,8 +303,7 @@ int MeshGeom::ReadSTL( const char* file_name )
 
                 if ( strcmp( str, "endsolid" ) == 0 )
                 {
-                    fgets( buf, 255, file_id );
-                    if ( feof( file_id ) )
+                    if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                     {
                         break;
                     }
@@ -304,8 +312,7 @@ int MeshGeom::ReadSTL( const char* file_name )
 
                 if ( strcmp( str, "solid" ) == 0 )
                 {
-                    fgets( buf, 255, file_id );
-                    if ( feof( file_id ) )
+                    if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                     {
                         break;
                     }
@@ -314,41 +321,35 @@ int MeshGeom::ReadSTL( const char* file_name )
                 // facet normal
                 sscanf( buf, "%*s %*s %f %f %f\n", &nx, &ny, &nz );
 
-                fgets( buf, 255, file_id ); // outer loop
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) ) // outer loop
                 {
                     break;
                 }
 
-                fgets( buf, 255, file_id );
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                 {
                     break;
                 }
                 sscanf( buf, "%*s %f %f %f\n", &v0[0], &v0[1], &v0[2] );
 
-                fgets( buf, 255, file_id );
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                 {
                     break;
                 }
                 sscanf( buf, "%*s %f %f %f\n", &v1[0], &v1[1], &v1[2] );
 
-                fgets( buf, 255, file_id );
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) )
                 {
                     break;
                 }
                 sscanf( buf, "%*s %f %f %f\n", &v2[0], &v2[1], &v2[2] );
 
-                fgets( buf, 255, file_id ); // endloop
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) ) // endloop
                 {
                     break;
                 }
 
-                fgets( buf, 255, file_id ); // endfacet
-                if ( feof( file_id ) )
+                if ( !fgets( buf, 255, file_id ) || feof( file_id ) ) // endfacet
                 {
                     break;
                 }
@@ -375,46 +376,29 @@ int MeshGeom::ReadSTL( const char* file_name )
             fclose( file_id );
             file_id = fopen( file_name, "rb" );         // Reopen as Binary
 
-            //==== Header ====//
-            fread( str, sizeof( char ), 80, file_id );
-
-            int numFacet = ReadBinInt( file_id );
-
-            for ( int i = 0 ; i < numFacet ; i++ )
+            int attSize = BinSTLAttSize( file_id );
+            if ( attSize == 2 )
             {
-                nx = ReadBinFloat( file_id );
-                ny = ReadBinFloat( file_id );
-                nz = ReadBinFloat( file_id );
+                ReadBinSTLBlock( file_id, tMesh, attSize );
+            }
+            else if ( attSize == 4 )
+            {
+                fseek( file_id, 0, SEEK_END );
+                long long fileSize = ftell( file_id );
+                fseek( file_id, 0, SEEK_SET );
 
-                v0[0] = ReadBinFloat( file_id );
-                v0[1] = ReadBinFloat( file_id );
-                v0[2] = ReadBinFloat( file_id );
-                v1[0] = ReadBinFloat( file_id );
-                v1[1] = ReadBinFloat( file_id );
-                v1[2] = ReadBinFloat( file_id );
-                v2[0] = ReadBinFloat( file_id );
-                v2[1] = ReadBinFloat( file_id );
-                v2[2] = ReadBinFloat( file_id );
-
-                //==== Padding ====//
-                fgetc( file_id );
-                fgetc( file_id );
-
-                //==== Add Valid Facet ====//
-                tPtr = new TTri( tMesh );
-                tPtr->m_Norm = vec3d( nx, ny, nz );
-                tMesh->m_TVec.push_back( tPtr );
-
-                //==== Put Nodes Into Tri ====//
-                tPtr->m_N0 = new TNode();
-                tPtr->m_N1 = new TNode();
-                tPtr->m_N2 = new TNode();
-                tPtr->m_N0->m_Pnt = vec3d( v0[0], v0[1], v0[2] );
-                tPtr->m_N1->m_Pnt = vec3d( v1[0], v1[1], v1[2] );
-                tPtr->m_N2->m_Pnt = vec3d( v2[0], v2[1], v2[2] );
-                tMesh->m_NVec.push_back( tPtr->m_N0 );
-                tMesh->m_NVec.push_back( tPtr->m_N1 );
-                tMesh->m_NVec.push_back( tPtr->m_N2 );
+                while ( ftell( file_id ) < fileSize )
+                {
+                    ReadBinSTLBlock( file_id, tMesh, attSize );
+                }
+            }
+            else
+            {
+                MessageData errMsgData;
+                errMsgData.m_String = "Error";
+                errMsgData.m_IntVec.push_back( vsp::VSP_FILE_READ_FAILURE );
+                errMsgData.m_StringVec.push_back( "Error:  Binary STL file '" + string( file_name ) + "' does not match its facet count." );
+                MessageMgr::getInstance().SendAll( errMsgData );
             }
         }
         fclose( file_id );
@@ -434,11 +418,111 @@ int MeshGeom::ReadSTL( const char* file_name )
 
 }
 
+// Attribute size of a binary STL file, 0 when its size fits no layout below.  The file is left at its start.
+// 2: one header and count, then 50 byte facets, 84 + 50 n bytes.
+// 4: a sequence of header, count and 52 byte facet blocks that ends at the end of the file.
+int MeshGeom::BinSTLAttSize( FILE* file_id )
+{
+    fseek( file_id, 0, SEEK_END );
+    long long fileSize = ftell( file_id );
+
+    int attSize = 0;
+    if ( fileSize >= 84 )
+    {
+        fseek( file_id, 80, SEEK_SET );
+        long long numFacet = ( unsigned int ) ReadBinInt( file_id );
+
+        if ( fileSize == 84 + 50 * numFacet )
+        {
+            attSize = 2;
+        }
+        else
+        {
+            long long blockStart = 0;
+            while ( blockStart + 84 <= fileSize )
+            {
+                fseek( file_id, blockStart + 80, SEEK_SET );
+                numFacet = ( unsigned int ) ReadBinInt( file_id );
+                blockStart += 84 + 52 * numFacet;
+            }
+
+            if ( blockStart == fileSize )
+            {
+                attSize = 4;
+            }
+        }
+    }
+
+    fseek( file_id, 0, SEEK_SET );
+    return attSize;
+}
+
+//==== Read One Binary STL Header With Its Facets ====//
+void MeshGeom::ReadBinSTLBlock( FILE* file_id, TMesh* tMesh, int attSize )
+{
+    char str[256];
+    float nx, ny, nz;
+    float v0[3];
+    float v1[3];
+    float v2[3];
+    TTri*  tPtr;
+
+    //==== Header ====//
+    if ( fread( str, sizeof( char ), 80, file_id ) != 80 )
+    {
+        return;
+    }
+
+    int numFacet = ReadBinInt( file_id );
+
+    for ( int i = 0 ; i < numFacet ; i++ )
+    {
+        nx = ReadBinFloat( file_id );
+        ny = ReadBinFloat( file_id );
+        nz = ReadBinFloat( file_id );
+
+        v0[0] = ReadBinFloat( file_id );
+        v0[1] = ReadBinFloat( file_id );
+        v0[2] = ReadBinFloat( file_id );
+        v1[0] = ReadBinFloat( file_id );
+        v1[1] = ReadBinFloat( file_id );
+        v1[2] = ReadBinFloat( file_id );
+        v2[0] = ReadBinFloat( file_id );
+        v2[1] = ReadBinFloat( file_id );
+        v2[2] = ReadBinFloat( file_id );
+
+        //==== Attribute ====//
+        for ( int j = 0 ; j < attSize ; j++ )
+        {
+            fgetc( file_id );
+        }
+
+        //==== Add Valid Facet ====//
+        tPtr = new TTri( tMesh );
+        tPtr->m_Norm = vec3d( nx, ny, nz );
+        tMesh->m_TVec.push_back( tPtr );
+
+        //==== Put Nodes Into Tri ====//
+        tPtr->m_N0 = new TNode();
+        tPtr->m_N1 = new TNode();
+        tPtr->m_N2 = new TNode();
+        tPtr->m_N0->m_Pnt = vec3d( v0[0], v0[1], v0[2] );
+        tPtr->m_N1->m_Pnt = vec3d( v1[0], v1[1], v1[2] );
+        tPtr->m_N2->m_Pnt = vec3d( v2[0], v2[1], v2[2] );
+        tMesh->m_NVec.push_back( tPtr->m_N0 );
+        tMesh->m_NVec.push_back( tPtr->m_N1 );
+        tMesh->m_NVec.push_back( tPtr->m_N2 );
+    }
+}
+
 //==== Write Fuse File ====//
 float MeshGeom::ReadBinFloat( FILE* fptr )
 {
     float fval = 0x00;
-    fread( &fval, 4, 1, fptr );
+    if ( fread( &fval, 4, 1, fptr ) != 1 )
+    {
+        return 0;
+    }
 
     if ( m_BigEndianFlag )
     {
@@ -459,7 +543,10 @@ float MeshGeom::ReadBinFloat( FILE* fptr )
 int MeshGeom::ReadBinInt( FILE* fptr )
 {
     int ival = 0x00;
-    fread( &ival, 4, 1, fptr );
+    if ( fread( &ival, 4, 1, fptr ) != 1 )
+    {
+        return 0;
+    }
 
     if ( m_BigEndianFlag )
     {
@@ -478,58 +565,38 @@ int MeshGeom::ReadBinInt( FILE* fptr )
 }
 
 //==== Write STL File ====//
+void TMeshRole::WriteTMeshStl( FILE* file_id ) const
+{
+    const vector< TMesh* > &tmesh_vec = GetTMeshVecInSelf();
+    Matrix4d mat = GetTMeshTransMat();
+
+    // The matrix may carry a flip, which reverses the winding.
+    bool flipnormal = GetRoleShapeFlipNormal();
+
+    for ( int m = 0; m < ( int )tmesh_vec.size(); m++ )
+    {
+        tmesh_vec[m]->WriteSTLTris( file_id, mat, flipnormal );
+    }
+}
+
 void MeshGeom::WriteStl( FILE* file_id )
 {
     int m;
 
     if ( m_ViewMeshFlag() )
     {
-        for (m = 0; m < (int) m_TMeshVec.size(); m++)
-        {
-            m_TMeshVec[m]->WriteSTLTris(file_id, GetTotalTransMat());
-        }
+        WriteTMeshStl( file_id );
     }
 
     if ( m_ViewSliceFlag() )
     {
         for (m = 0; m < (int) m_SliceVec.size(); m++)
         {
-            m_SliceVec[m]->WriteSTLTris(file_id, GetTotalTransMat());
+            m_SliceVec[m]->WriteSTLTris( file_id, GetTotalTransMat(), GetFlipReversesNormal() );
         }
     }
 }
 
-void MeshGeom::WriteStl( FILE* file_id, int tag )
-{
-    //==== Write Out Tris ====//
-    for ( int i = 0 ; i < ( int )m_IndexedTriVec.size() ; i++ )
-    {
-        TTri* ttri = m_IndexedTriVec[i];
-
-        int t = SubSurfaceMgr.GetTag( ttri->m_Tags );
-
-        if ( t == tag )
-        {
-            vec3d p0 = ttri->m_N0->m_Pnt;
-            vec3d p1 = ttri->m_N1->m_Pnt;
-            vec3d p2 = ttri->m_N2->m_Pnt;
-            vec3d v10 = p1 - p0;
-            vec3d v20 = p2 - p1;
-            vec3d norm = cross( v10, v20 );
-            norm.normalize();
-
-            fprintf( file_id, " facet normal  %2.10le %2.10le %2.10le\n",  norm.x(), norm.y(), norm.z() );
-            fprintf( file_id, "   outer loop\n" );
-
-            fprintf( file_id, "     vertex %2.10le %2.10le %2.10le\n", p0.x(), p0.y(), p0.z() );
-            fprintf( file_id, "     vertex %2.10le %2.10le %2.10le\n", p1.x(), p1.y(), p1.z() );
-            fprintf( file_id, "     vertex %2.10le %2.10le %2.10le\n", p2.x(), p2.y(), p2.z() );
-
-            fprintf( file_id, "   endloop\n" );
-            fprintf( file_id, " endfacet\n" );
-        }
-    }
-}
 
 int MeshGeom::ReadNascart( const char* file_name )
 {
@@ -549,21 +616,35 @@ int MeshGeom::ReadNascart( const char* file_name )
     float col;
     int num_tris, num_nodes;
 
-    fscanf( file_id, "%d", &num_nodes );
-    fscanf( file_id, "%d", &num_tris  );
+    if ( fscanf( file_id, "%d", &num_nodes ) != 1 || fscanf( file_id, "%d", &num_tris  ) != 1 )
+    {
+        delete tMesh;
+        fclose( file_id );
+        return 0;
+    }
 
     vec3d p;
     vector< vec3d > pVec;
     for ( i = 0 ; i < num_nodes ; i++ )
     {
-        fscanf( file_id, "%f %f %f", &x, &y, &z );
+        if ( fscanf( file_id, "%f %f %f", &x, &y, &z ) != 3 )
+        {
+            delete tMesh;
+            fclose( file_id );
+            return 0;
+        }
         p.set_xyz( x, -z, y );
         pVec.push_back( p );
     }
 
     for ( i = 0 ; i < num_tris ; i++ )
     {
-        fscanf( file_id, "%d %d %d %f", &n0, &n2, &n1, &col );
+        if ( fscanf( file_id, "%d %d %d %f", &n0, &n2, &n1, &col ) != 4 )
+        {
+            delete tMesh;
+            fclose( file_id );
+            return 0;
+        }
 
         //==== Compute Normal ====//
         vec3d p10 = pVec[n1 - 1] - pVec[n0 - 1];
@@ -593,53 +674,227 @@ int MeshGeom::ReadNascart( const char* file_name )
 }
 
 //==== Read Tri File ====//
-int MeshGeom::ReadTriFile( const char * file_name )
+// A CART3D triangulation, unformatted.  Four records: the two counts, the coordinates
+// interleaved, the connectivity, and a component tag per triangle.  A file may stop
+// after the connectivity, in which case there are no tags.
+//
+// The coordinates are single precision by convention, but the record's own length says
+// so for certain, and a file written double is read just as well.
+static bool ReadCart3DTriUnformatted( const char* file_name, vector< vec3d > &pnt_vec,
+                                      vector< int > &conn_vec, vector< int > &tag_vec )
 {
-    int i;
+    UnformattedIn fp;
+
+    if ( !fp.Open( file_name ) )
+    {
+        return false;
+    }
+
+    if ( !fp.BeginRecord() || fp.GetRecordBytes() != 2 * ( long )sizeof( int ) )
+    {
+        return false;
+    }
+
+    int num_nodes = 0;
+    int num_tris = 0;
+
+    fp.Read( num_nodes );
+    fp.Read( num_tris );
+
+    if ( !fp.EndRecord() || num_nodes < 3 || num_tris < 1 )
+    {
+        return false;
+    }
+
+    if ( !fp.DetectPrecision( 3 * ( long )num_nodes ) )
+    {
+        return false;
+    }
+
+    if ( !fp.BeginRecord() )
+    {
+        return false;
+    }
+
+    pnt_vec.resize( num_nodes );
+    for ( int i = 0; i < num_nodes; i++ )
+    {
+        double x, y, z;
+        fp.Read( x );
+        fp.Read( y );
+        fp.Read( z );
+        pnt_vec[i].set_xyz( x, y, z );
+    }
+
+    if ( !fp.EndRecord() )
+    {
+        return false;
+    }
+
+    if ( !fp.BeginRecord() || fp.GetRecordBytes() != 3 * ( long )num_tris * ( long )sizeof( int ) )
+    {
+        return false;
+    }
+
+    conn_vec.resize( 3 * num_tris );
+    fp.Read( conn_vec );
+
+    if ( !fp.EndRecord() || !fp.IsGood() )
+    {
+        return false;
+    }
+
+    // Tags are optional.  The file may simply end after the connectivity, and running
+    // into that while looking is not a fault in the file -- the geometry is already
+    // complete, so the read has succeeded either way.
+    if ( fp.BeginRecord() )
+    {
+        if ( fp.GetRecordBytes() == ( long )num_tris * ( long )sizeof( int ) )
+        {
+            tag_vec.resize( num_tris );
+            fp.Read( tag_vec );
+
+            if ( !fp.EndRecord() )
+            {
+                tag_vec.clear();
+            }
+        }
+        else
+        {
+            fp.EndRecord();
+        }
+    }
+
+    return true;
+}
+
+// The same file as text.
+static bool ReadCart3DTriFormatted( const char* file_name, vector< vec3d > &pnt_vec,
+                                    vector< int > &conn_vec, vector< int > &tag_vec )
+{
     FILE* file_id = fopen( file_name, "r" );
 
     if ( !file_id )
     {
-        return 0;
+        return false;
     }
 
-    TMesh*  tMesh = new TMesh();
+    unsigned int num_nodes = 0;
+    unsigned int num_tris = 0;
 
-    //==== Read Number Tris and Nodes ====//
-    float x, y, z;
-    int n0, n1, n2;
-    unsigned int num_tris, num_nodes;
-
-    fscanf( file_id, "%u", &num_nodes );
-    fscanf( file_id, "%u", &num_tris  );
-
-    vec3d p;
-    vector< vec3d > pVec;
-    pVec.resize( num_nodes );
-    for ( i = 0 ; i < num_nodes ; i++ )
+    if ( fscanf( file_id, "%u", &num_nodes ) != 1 ||
+         fscanf( file_id, "%u", &num_tris ) != 1 ||
+         num_nodes < 3 || num_tris < 1 )
     {
-        fscanf( file_id, "%f %f %f", &x, &y, &z );
-        p.set_xyz( x, y, z );
-        pVec[i] = p;
+        fclose( file_id );
+        return false;
     }
 
-    for ( i = 0 ; i < num_tris ; i++ )
+    pnt_vec.resize( num_nodes );
+    for ( unsigned int i = 0; i < num_nodes; i++ )
     {
-        fscanf( file_id, "%d %d %d", &n0, &n1, &n2 );
+        float x, y, z;
+        if ( fscanf( file_id, "%f %f %f", &x, &y, &z ) != 3 )
+        {
+            fclose( file_id );
+            return false;
+        }
+        pnt_vec[i].set_xyz( x, y, z );
+    }
+
+    conn_vec.resize( 3 * num_tris );
+    for ( unsigned int i = 0; i < num_tris; i++ )
+    {
+        if ( fscanf( file_id, "%d %d %d", &conn_vec[3 * i], &conn_vec[3 * i + 1], &conn_vec[3 * i + 2] ) != 3 )
+        {
+            fclose( file_id );
+            return false;
+        }
+    }
+
+    // Tags are optional.
+    tag_vec.resize( num_tris );
+    for ( unsigned int i = 0; i < num_tris; i++ )
+    {
+        if ( fscanf( file_id, "%d", &tag_vec[i] ) != 1 )
+        {
+            tag_vec.clear();
+            break;
+        }
+    }
+
+    fclose( file_id );
+    return true;
+}
+
+int MeshGeom::ReadTriFile( const char * file_name )
+{
+    vector< vec3d > pnt_vec;
+    vector< int > conn_vec;
+    vector< int > tag_vec;
+
+    // A file says nothing about which form it is in, so try it as unformatted -- where a
+    // wrong guess shows up straight away, in record markers that do not describe the
+    // counts they bracket -- and read it as text if that does not hold up.
+    if ( !ReadCart3DTriUnformatted( file_name, pnt_vec, conn_vec, tag_vec ) )
+    {
+        pnt_vec.clear();
+        conn_vec.clear();
+        tag_vec.clear();
+
+        if ( !ReadCart3DTriFormatted( file_name, pnt_vec, conn_vec, tag_vec ) )
+        {
+            return 0;
+        }
+    }
+
+    int num_tris = conn_vec.size() / 3;
+
+    // The file's tags are its components, and they stay tags: one mesh, with every triangle
+    // carrying the tag it came in with.  That is what tells the parts apart on screen, where
+    // a mesh split up by component would only have shown one colour.
+    //
+    // The numbers are the file's own and are left as they are.  Nothing is registered with
+    // SubSurfaceMgr: its tag maps belong to whichever meshing operation ran last, and adding
+    // to them here would move the tag count out from under a CFD mesh already on screen,
+    // which sizes its draw objects to it.
+    TMesh* tMesh = new TMesh();
+    tMesh->m_NameStr = GetName();
+
+    int ntri_added = 0;
+
+    for ( int i = 0; i < num_tris; i++ )
+    {
+        int n0 = conn_vec[3 * i] - 1;
+        int n1 = conn_vec[3 * i + 1] - 1;
+        int n2 = conn_vec[3 * i + 2] - 1;
+
+        if ( n0 < 0 || n1 < 0 || n2 < 0 ||
+             n0 >= ( int )pnt_vec.size() || n1 >= ( int )pnt_vec.size() || n2 >= ( int )pnt_vec.size() )
+        {
+            continue;
+        }
 
         //==== Compute Normal ====//
-        vec3d p10 = pVec[n1 - 1] - pVec[n0 - 1];
-        vec3d p20 = pVec[n2 - 1] - pVec[n0 - 1];
+        vec3d p10 = pnt_vec[n1] - pnt_vec[n0];
+        vec3d p20 = pnt_vec[n2] - pnt_vec[n0];
         vec3d norm = cross( p10, p20 );
         norm.normalize();
 
         //==== Add Valid Facet ====//
-        tMesh->AddTri( pVec[ n0 - 1 ], pVec[ n1 - 1 ], pVec[ n2 - 1 ], norm, -1 );
+        if ( !tMesh->AddTri( pnt_vec[n0], pnt_vec[n1], pnt_vec[n2], norm, -1 ) )
+        {
+            continue;
+        }
+        ntri_added++;
+
+        if ( i < ( int )tag_vec.size() )
+        {
+            tMesh->m_TVec.back()->m_Tags.push_back( tag_vec[i] );
+        }
     }
 
-    fclose( file_id );
-
-    if ( tMesh->m_TVec.size() == 0 )
+    if ( ntri_added == 0 )
     {
         delete tMesh;
         return 0;
@@ -649,156 +904,9 @@ int MeshGeom::ReadTriFile( const char * file_name )
 
     UpdateBBox();
 
-
     return 1;
 }
 
-void MeshGeom::BuildTriVec( const TMesh* mesh, vector< TTri* > &trivec )
-{
-    for ( int t = 0 ; t < ( int )mesh->m_TVec.size() ; t++ )
-    {
-        TTri* tri = mesh->m_TVec[t];
-        if ( tri->m_SplitVec.size() )
-        {
-            for ( int s = 0 ; s < ( int )tri->m_SplitVec.size() ; s++ )
-            {
-                if ( !tri->m_SplitVec[s]->m_IgnoreTriFlag )
-                {
-                    trivec.push_back( tri->m_SplitVec[s] );
-                }
-            }
-        }
-        else if ( !tri->m_IgnoreTriFlag )
-        {
-            trivec.push_back( tri );
-        }
-    }
-}
-
-void MeshGeom::BuildTriVec( const vector < TMesh* > &meshvec, vector< TTri* > &trivec )
-{
-    //==== Find All Exterior and Split Tris =====//
-    for ( int m = 0 ; m < meshvec.size() ; m++ )
-    {
-        BuildTriVec( meshvec[m], trivec );
-    }
-}
-
-void MeshGeom::InitIndexedMesh( const vector < TMesh* > &meshvec )
-{
-    BuildTriVec( meshvec, m_IndexedTriVec );
-}
-
-void MeshGeom::IndexTriVec( vector < TTri* > &trivec, vector < TNode* > &nodvec )
-{
-    //==== Collect All Points ====//
-    vector< TNode* > allNodeVec;
-    allNodeVec.reserve( trivec.size() * 3 );
-    for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
-    {
-        trivec[t]->m_N0->m_ID = ( int )allNodeVec.size();
-        allNodeVec.push_back( trivec[t]->m_N0 );
-        trivec[t]->m_N1->m_ID = ( int )allNodeVec.size();
-        allNodeVec.push_back( trivec[t]->m_N1 );
-        trivec[t]->m_N2->m_ID = ( int )allNodeVec.size();
-        allNodeVec.push_back( trivec[t]->m_N2 );
-    }
-    BndBox bb;
-    vector< vec3d > allPntVec( allNodeVec.size() );
-    for ( int i = 0 ; i < ( int )allNodeVec.size() ; i++ )
-    {
-        allPntVec[i] = allNodeVec[i]->m_Pnt;
-        bb.Update( allPntVec[i] );
-    }
-
-    if ( allPntVec.size() == 0 )
-    {
-        return;
-    }
-
-    //==== Build Map ====//
-    PntNodeCloud pnCloud;
-    pnCloud.AddPntNodes( allPntVec );
-
-    //==== Compute Tol ====//
-    double tol = bb.GetLargestDist() * 1.0e-10;
-    if ( tol < DBL_EPSILON )
-    {
-        tol = DBL_EPSILON;
-    }
-
-    //==== Use NanoFlann to Find Close Points and Group ====//
-    IndexPntNodes( pnCloud, tol );
-
-    //==== Load Used Nodes ====//
-    nodvec.reserve( pnCloud.m_NumUsedPts );
-    for ( int i = 0 ; i < ( int )allNodeVec.size() ; i++ )
-    {
-        if ( pnCloud.UsedNode( i ) )
-        {
-            nodvec.push_back( allNodeVec[i] );
-        }
-    }
-
-    //==== Set Adjusted Node IDs ====//
-    for ( int i = 0 ; i < ( int )allNodeVec.size() ; i++ )
-    {
-        allNodeVec[i]->m_ID = pnCloud.GetNodeUsedIndex( i );
-    }
-}
-
-void MeshGeom::IgnoreDegenTris( vector < TTri* > &trivec )
-{
-    //==== Remove Any Bogus Tris ====//
-    vector< TTri* > goodTriVec;
-    goodTriVec.reserve( trivec.size() );
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
-    {
-        TTri* ttri = trivec[t];
-        if( ttri )
-        {
-            if ( ttri->m_N0->m_ID != ttri->m_N1->m_ID &&
-                    ttri->m_N0->m_ID != ttri->m_N2->m_ID &&
-                    ttri->m_N1->m_ID != ttri->m_N2->m_ID )
-            {
-                goodTriVec.push_back( ttri );
-            }
-        }
-    }
-    // Swap instead of assign to avoid copy.
-    // m_IndexedTriVec = goodTriVec;
-    swap( trivec, goodTriVec );
-}
-
-//==== Build Indexed Mesh ====//
-void MeshGeom::BuildIndexedMesh()
-{
-    // Note that these vectors still point into the base m_TMeshVec.  Those tris and nodes
-    // are not changed (beyond assignment of m_ID values).
-    // The TNode::m_ID values are set such that spatially coincident nodes have equal m_ID,
-    // but those nodes are not otherwise merged.
-    // m_IndexedNodeVec contains only the unique TNode's, but m_IndexedTriVec still contains
-    // pointers to TNode's not in m_IndexedNodeVec.
-    m_IndexedTriVec.clear();
-    m_IndexedNodeVec.clear();
-
-    if ( m_ViewMeshFlag() )
-    {
-        BuildTriVec( m_TMeshVec, m_IndexedTriVec );
-    }
-
-    if ( m_ViewSliceFlag() )
-    {
-        BuildTriVec( m_SliceVec, m_IndexedTriVec );
-    }
-
-    IndexTriVec( m_IndexedTriVec, m_IndexedNodeVec );
-
-    IgnoreDegenTris( m_IndexedTriVec );
-
-    Update();
-}
 
 void MeshGeom::WriteVSPGeom( const string file_name )
 {
@@ -815,11 +923,13 @@ void MeshGeom::WriteVSPGeom( const string file_name )
     int num_wakes = 0;
     int i;
 
-    BuildIndexedMesh();
-    IdentifyWakes();
+    vector< TTri* > trivec;
+    vector< TNode* > nodvec;
+    BuildIndexedMesh( m_TMeshVec, m_SliceVec, m_ViewMeshFlag(), m_ViewSliceFlag(), trivec, nodvec );
+    IdentifyWakes( trivec, m_Wakes, m_PolyVec );
     num_parts += GetNumIndexedParts();
-    num_pnts += GetNumIndexedPnts();
-    num_tris += GetNumIndexedTris();
+    num_pnts += (int)nodvec.size();
+    num_tris += (int)trivec.size();
     num_wakes += GetNumWakes();
 
     fprintf( file_id, "%d %d %d\n", num_pnts,
@@ -827,24 +937,24 @@ void MeshGeom::WriteVSPGeom( const string file_name )
                                     num_wakes );
 
     //==== Dump Points ====//
-    WriteVSPGeomPnts( file_id );
+    WriteVSPGeomPnts( file_id, nodvec, GetTotalTransMat() );
 
     fprintf( file_id, "%d\n", num_tris );
 
     int offset = 0;
     //==== Dump Tris ====//
-    offset = WriteVSPGeomTris( file_id, offset );
+    offset = WriteVSPGeomTris( file_id, offset, trivec, nodvec );
 
-    WriteVSPGeomParts( file_id );
+    WriteVSPGeomParts( file_id, trivec );
 
     int tcount = 1;
-    WriteVSPGeomParents( file_id, tcount );
+    WriteVSPGeomParents( file_id, tcount, trivec );
 
     fprintf( file_id, "%d\n", num_wakes );
 
     offset = 0;
     // Wake line data.
-    offset = WriteVSPGeomWakes( file_id, offset );
+    offset = WriteVSPGeomWakes( file_id, offset, m_Wakes, nodvec );
 
     m_SurfDirty = true;
     Update();
@@ -852,577 +962,11 @@ void MeshGeom::WriteVSPGeom( const string file_name )
     offset = 0;
     tcount = 1;
     //==== Dump alternate Tris ====//
-    offset = WriteVSPGeomAlternateTris( file_id, offset, tcount );
+    offset = WriteVSPGeomAlternateTris( file_id, offset, tcount, trivec, nodvec );
 
     tcount = 1;
-    WriteVSPGeomAlternateParts( file_id, tcount );
+    WriteVSPGeomAlternateParts( file_id, tcount, trivec );
     fclose( file_id );
-}
-
-void MeshGeom::WriteNascartPnts( FILE* fp )
-{
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    //==== Write Out Nodes ====//
-    for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        if( tnode )
-        {
-            v = XFormMat.xform( tnode->m_Pnt );
-            fprintf( fp, "%16.10g %16.10g %16.10g\n", v.x(), v.z(), -v.y() );
-        }
-    }
-}
-
-void MeshGeom::WriteCart3DPnts( FILE* fp )
-{
-    //==== Write Out Nodes ====//
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        if( tnode )
-        {
-            v = XFormMat.xform( tnode->m_Pnt );
-            fprintf( fp, "%16.10g %16.10g %16.10g\n", v.x(), v.y(),  v.z() );
-        }
-    }
-}
-
-void MeshGeom::WriteOBJPnts( FILE* fp )
-{
-    //==== Write Out Nodes ====//
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        if( tnode )
-        {
-            v = XFormMat.xform( tnode->m_Pnt );
-            fprintf( fp, "v %16.10g %16.10g %16.10g\n", v.x(), v.y(),  v.z() );
-        }
-    }
-}
-
-void MeshGeom::WriteVSPGeomPnts( FILE* file_id )
-{
-    //==== Write Out Nodes ====//
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        v = XFormMat.xform( tnode->m_Pnt );
-        fprintf( file_id, "%16.10g %16.10g %16.10g\n", v.x(), v.y(), v.z() ); // , tnode->m_UWPnt.x(), tnode->m_UWPnt.y() );
-    }
-}
-
-int MeshGeom::WriteGMshNodes( FILE* fp, int node_offset )
-{
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        if( tnode )
-        {
-            v = XFormMat.xform( tnode->m_Pnt );
-            fprintf( fp, "%d %16.10f %16.10f %16.10f\n", i + node_offset + 1,
-                     v.x(), v.y(), v.z() );
-        }
-    }
-    return node_offset + ( int )m_IndexedNodeVec.size();
-}
-
-void MeshGeom::WriteFacetNodes( FILE* fp )
-{
-    //==== Write Out Nodes ====//
-    vec3d v;
-    Matrix4d XFormMat = GetTotalTransMat();
-    for ( int i = 0; i < (int)m_IndexedNodeVec.size(); i++ )
-    {
-        TNode* tnode = m_IndexedNodeVec[i];
-        // Apply Transformations
-        v = XFormMat.xform( tnode->m_Pnt );
-        fprintf( fp, "%16.10g %16.10g %16.10g\n", v.x(), v.y(), v.z() );
-    }
-}
-
-int MeshGeom::WriteNascartTris( FILE* fp, int off )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if( ttri )
-        {
-            fprintf( fp, "%d %d %d %d.0\n", ttri->m_N0->m_ID + 1 + off,  ttri->m_N2->m_ID + 1 + off,
-                     ttri->m_N1->m_ID + 1 + off, SubSurfaceMgr.GetTag( ttri->m_Tags ) );
-        }
-    }
-
-    return ( off + m_IndexedNodeVec.size() );
-}
-
-int MeshGeom::WriteCart3DTris( FILE* fp, int off )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if( ttri )
-        {
-            fprintf( fp, "%d %d %d\n", ttri->m_N0->m_ID + 1 + off,  ttri->m_N1->m_ID + 1 + off, ttri->m_N2->m_ID + 1 + off );
-        }
-    }
-
-    return ( off + m_IndexedNodeVec.size() );
-}
-
-int MeshGeom::WriteOBJTris( FILE* fp, int off )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if( ttri )
-        {
-            fprintf( fp, "f %d %d %d\n", ttri->m_N0->m_ID + 1 + off,  ttri->m_N1->m_ID + 1 + off, ttri->m_N2->m_ID + 1 + off );
-        }
-    }
-
-    return ( off + m_IndexedNodeVec.size() );
-}
-
-int MeshGeom::WriteVSPGeomTris( FILE* file_id, int offset )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        fprintf(file_id, "3 %d %d %d\n", ttri->m_N0->m_ID + 1 + offset, ttri->m_N1->m_ID + 1 + offset, ttri->m_N2->m_ID + 1 + offset );
-    }
-
-    return ( offset + m_IndexedNodeVec.size() );
-}
-
-int MeshGeom::WriteVSPGeomAlternateTris( FILE* file_id, int noffset, int &tcount )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        fprintf(file_id, "%d 1 %d %d %d\n", tcount, ttri->m_N0->m_ID + 1 + noffset, ttri->m_N1->m_ID + 1 + noffset, ttri->m_N2->m_ID + 1 + noffset );
-        tcount++;
-    }
-
-    return ( noffset + m_IndexedNodeVec.size() );
-}
-
-
-int MeshGeom::WriteGMshTris( FILE* fp, int node_offset, int tri_offset )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if( ttri )
-        {
-            fprintf( fp, "%d 2 0 %d %d %d\n", t + tri_offset + 1,
-                     ttri->m_N0->m_ID + 1 + node_offset,  ttri->m_N2->m_ID + 1 + node_offset, ttri->m_N1->m_ID + 1 + node_offset );
-        }
-    }
-    return ( tri_offset + m_IndexedTriVec.size() );
-}
-
-void MeshGeom::WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count )
-{
-    vector < string > geom_ID_vec;
-    geom_ID_vec.resize( m_TMeshVec.size() );
-
-    for ( unsigned int i = 0; i < m_TMeshVec.size(); i++ )
-    {
-        geom_ID_vec[i] = m_TMeshVec[i]->m_OriginGeomID;
-    }
-
-    vector < int > tri_offset; // vector of number of tris for each tag
-
-    int materialID = 0; // Default Material ID of PEC (Referred to as "iCoat" in XPatch facet file documentation)
-
-    vector < int > all_tag_vec = SubSurfaceMgr.GetAllTags(); // vector of tags, where each tag identifies a part or group of facets
-
-    //==== Get # of facets for each part ====//
-    for ( unsigned int i = 0; i < all_tag_vec.size(); i++ )
-    {
-        int tag_count = 0;
-
-        for ( unsigned int j = 0; j < m_IndexedTriVec.size(); j++ )
-        {
-            if ( all_tag_vec[i] == SubSurfaceMgr.GetTag( m_IndexedTriVec[j]->m_Tags ) )
-            {
-                tag_count++;
-            }
-        }
-
-        tri_offset.push_back( tag_count );
-    }
-
-    // Remove indexes of tri_offset that contain no tris
-    for ( int j = tri_offset.size() - 1; j >= 0; j-- )  // Iterate in reverse as vector is changing size.
-    {
-        if ( tri_offset[j] == 0 ) // This indicates no tris for the tag index. 
-        {
-            // Erase to avoid writing and counting parts with no tris
-            tri_offset.erase( tri_offset.begin() + j );
-            all_tag_vec.erase( all_tag_vec.begin() + j );
-            j--;
-        }
-    }
-
-    fprintf( fp, "%ld \n", tri_offset.size() ); // # of "Small" parts, based on the total number of tags
-
-    //==== Write Out Tris ====//
-    for ( unsigned int i = 0; i < all_tag_vec.size(); i++ )
-    {
-        int curr_tag = all_tag_vec[i];
-        bool new_section = true; // flag to write small part section header
-
-        for ( unsigned int j = 0; j < m_IndexedTriVec.size(); j++ )
-        {
-            if ( curr_tag == SubSurfaceMgr.GetTag( m_IndexedTriVec[j]->m_Tags ) ) // only write out current tris for surrent tag
-            {
-                if ( new_section ) // write small part header and get material ID for small part
-                {
-                    string name = SubSurfaceMgr.GetTagNames( m_IndexedTriVec[j]->m_Tags );
-                    fprintf( fp, "%s\n", name.c_str() ); // Write name of small part
-                    fprintf( fp, "%d 3\n", tri_offset[i] ); // Number of facets for the part, 3 nodes per facet
-
-                    new_section = false;
-                }
-
-                TTri* ttri = m_IndexedTriVec[j];
-
-                tri_count++; // counter for number of tris/facets
-
-                // 3 nodes of facet, material ID, component ID, running facet #:
-                fprintf( fp, "%d %d %d %d %u %d\n", ttri->m_N0->m_ID + 1 + offset, ttri->m_N1->m_ID + 1 + offset, ttri->m_N2->m_ID + 1 + offset, materialID, i + 1 + part_count, tri_count );
-            }
-        }
-    }
-
-    part_count += tri_offset.size();
-    offset += m_IndexedNodeVec.size();
-}
-
-int MeshGeom::WriteNascartParts( FILE* fp, int off )
-{
-    //==== Find All Exterior and Split Tris =====//
-    for ( int m = 0 ; m < ( int )m_TMeshVec.size() ; m++ )
-    {
-        fprintf( fp, "%d.0  %s  0\n", off + m, m_TMeshVec[m]->m_NameStr.c_str() );
-    }
-    return off + m_TMeshVec.size();
-}
-
-int MeshGeom::WriteCart3DParts( FILE* fp  )
-{
-    //==== Write Component IDs for each Tri =====//
-    int tag;
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        tag = SubSurfaceMgr.GetTag( m_IndexedTriVec[t]->m_Tags );
-
-        fprintf( fp, "%d \n",  tag );
-    }
-    return 0;
-}
-
-int MeshGeom::WriteVSPGeomParts( FILE* file_id  )
-{
-    //==== Write Component IDs for each Tri =====//
-    int part, tag;
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        tag = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
-
-        fprintf( file_id, "%d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", part, tag,
-                 ttri->m_N0->m_UWPnt.x() / uscale, ttri->m_N0->m_UWPnt.y() / wscale,
-                 ttri->m_N1->m_UWPnt.x() / uscale, ttri->m_N1->m_UWPnt.y() / wscale,
-                 ttri->m_N2->m_UWPnt.x() / uscale, ttri->m_N2->m_UWPnt.y() / wscale );
-    }
-    return 0;
-}
-
-int MeshGeom::WriteVSPGeomAlternateParts( FILE* file_id, int &tcount  )
-{
-    //==== Write Component IDs for each Tri =====//
-    int part, tag;
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        tag = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
-
-        fprintf( file_id, "%d %d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", tcount, part, tag,
-                 ttri->m_N0->m_UWPnt.x() / uscale, ttri->m_N0->m_UWPnt.y() / wscale,
-                 ttri->m_N1->m_UWPnt.x() / uscale, ttri->m_N1->m_UWPnt.y() / wscale,
-                 ttri->m_N2->m_UWPnt.x() / uscale, ttri->m_N2->m_UWPnt.y() / wscale );
-        tcount++;
-    }
-    return 0;
-}
-
-int MeshGeom::WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag )
-{
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if ( SubSurfaceMgr.MatchPartAndTag( ttri->m_Tags, part, tag ) )
-        {
-            fprintf( file_id, "%d\n", t + tri_offset + 1 );
-        }
-    }
-    return tri_offset + m_IndexedTriVec.size();
-}
-
-int MeshGeom::CountVSPGeomPartTagTris( int part, int tag )
-{
-    int count = 0;
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri* ttri = m_IndexedTriVec[t];
-        if ( SubSurfaceMgr.MatchPartAndTag( ttri->m_Tags, part, tag ) )
-        {
-            count++;
-        }
-    }
-    return count;
-}
-
-void MeshGeom::WriteVSPGeomParents( FILE* file_id, int &tcount )
-{
-    // Write parents
-    for ( int i = 0; i < m_IndexedTriVec.size(); i++ )
-    {
-        fprintf( file_id, "%d %d\n", tcount, tcount );
-        tcount++;
-    }
-}
-
-// Wake edges are created such that N0.u < N1.u.
-// This comparator sorts first by sgn(N0.y), abs(N0.y), then N0.u and N1.u.
-bool OrderWakeEdges ( const TEdge &a, const TEdge &b )
-{
-    if ( sgn( a.m_N0->m_Pnt.y() ) < sgn( b.m_N0->m_Pnt.y() ) ) return true;
-    if ( sgn( b.m_N0->m_Pnt.y() ) < sgn( a.m_N0->m_Pnt.y() ) ) return false;
-
-    if ( abs( a.m_N0->m_Pnt.y() ) < abs( b.m_N0->m_Pnt.y() ) ) return true;
-    if ( abs( b.m_N0->m_Pnt.y() ) < abs( a.m_N0->m_Pnt.y() ) ) return false;
-
-    if ( a.m_N0->m_UWPnt.x() < b.m_N0->m_UWPnt.x() ) return true;
-    if ( b.m_N0->m_UWPnt.x() < a.m_N0->m_UWPnt.x() ) return false;
-
-    if ( a.m_N1->m_UWPnt.x() < b.m_N1->m_UWPnt.x() ) return true;
-    if ( b.m_N1->m_UWPnt.x() < a.m_N1->m_UWPnt.x() ) return false;
-
-    if ( a.m_N0->m_Pnt.x() < b.m_N0->m_Pnt.x() ) return true;
-    if ( b.m_N0->m_Pnt.x() < a.m_N0->m_Pnt.x() ) return false;
-
-    if ( a.m_N0->m_Pnt.z() < b.m_N0->m_Pnt.z() ) return true;
-    if ( b.m_N0->m_Pnt.z() < a.m_N0->m_Pnt.z() ) return false;
-
-    if ( sgn( a.m_N1->m_Pnt.y() ) < sgn( b.m_N1->m_Pnt.y() ) ) return true;
-    if ( sgn( b.m_N1->m_Pnt.y() ) < sgn( a.m_N1->m_Pnt.y() ) ) return false;
-
-    if ( abs( a.m_N1->m_Pnt.y() ) < abs( b.m_N1->m_Pnt.y() ) ) return true;
-    if ( abs( b.m_N1->m_Pnt.y() ) < abs( a.m_N1->m_Pnt.y() ) ) return false;
-
-    if ( a.m_N1->m_Pnt.x() < b.m_N1->m_Pnt.x() ) return true;
-    if ( b.m_N1->m_Pnt.x() < a.m_N1->m_Pnt.x() ) return false;
-
-    if ( a.m_N1->m_Pnt.z() < b.m_N1->m_Pnt.z() ) return true;
-    if ( b.m_N1->m_Pnt.z() < a.m_N1->m_Pnt.z() ) return false;
-
-    return false;
-}
-
-bool AboutEqualWakeNodes ( TNode *a, TNode *b )
-{
-    if ( aboutequal( a->m_Pnt.y(), b->m_Pnt.y() )
-      && aboutequal( a->m_Pnt.x(), b->m_Pnt.x() )
-      && aboutequal( a->m_Pnt.z(), b->m_Pnt.z() )
-      && aboutequal( a->m_UWPnt.x(), b->m_UWPnt.x() )
-      && aboutequal( a->m_UWPnt.y(), b->m_UWPnt.y() ) ) return true;
-
-    return false;
-}
-
-bool AboutEqualWakeEdges ( const TEdge &a, const TEdge &b )
-{
-    if ( AboutEqualWakeNodes( a.m_N0, b.m_N0 )
-      && AboutEqualWakeNodes( a.m_N1, b.m_N1 ) ) return true;
-
-    return false;
-}
-
-void MeshGeom::IdentifyWakes()
-{
-    vector < TEdge > wakeedges;
-
-    for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
-    {
-        TTri *ttri = m_IndexedTriVec[t];
-        int we = ttri->WakeEdge();
-
-        if ( we > 0 )
-        {
-            TEdge e;
-            if ( we == 1 )
-            {
-                e = TEdge( ttri->m_N0, ttri->m_N1, ttri );
-            }
-            else if ( we == 2 )
-            {
-                e = TEdge( ttri->m_N1, ttri->m_N2, ttri );
-            }
-            else
-            {
-                e = TEdge( ttri->m_N2, ttri->m_N0, ttri );
-            }
-            e.SortNodesByU();
-            wakeedges.push_back( e );
-        }
-    }
-
-    sort( wakeedges.begin(), wakeedges.end(), OrderWakeEdges );
-
-    vector < TEdge >::iterator it;
-    it = unique( wakeedges.begin(), wakeedges.end(), AboutEqualWakeEdges );
-
-    wakeedges.resize( distance( wakeedges.begin(), it ) );
-
-    list < TEdge > wlist( wakeedges.begin(), wakeedges.end() );
-
-
-    m_Wakes.clear();
-    int iwake = 0;
-
-    while ( !wlist.empty() )
-    {
-        list < TEdge >::iterator wit = wlist.begin();
-
-        iwake = m_Wakes.size();
-        m_Wakes.resize( iwake + 1 );
-        m_Wakes[iwake].push_back( *wit );
-        wit = wlist.erase( wit );
-
-        while ( wit != wlist.end() )
-        {
-            if ( AboutEqualWakeNodes( m_Wakes[iwake].back().m_N1, (*wit).m_N0 ) )
-            {
-                m_Wakes[iwake].push_back( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            else if ( AboutEqualWakeNodes( m_Wakes[iwake].begin()->m_N0, (*wit).m_N1 ) )
-            {
-                m_Wakes[iwake].push_front( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            else if ( AboutEqualWakeNodes( m_Wakes[iwake].back().m_N1, (*wit).m_N1 ) )
-            {
-                (*wit).SwapEdgeDirection();
-                m_Wakes[iwake].push_back( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            else if ( AboutEqualWakeNodes( m_Wakes[iwake].begin()->m_N0, (*wit).m_N0 ) )
-            {
-                (*wit).SwapEdgeDirection();
-                m_Wakes[iwake].push_front( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            wit++;
-        }
-    }
-
-    int nwake = m_Wakes.size();
-
-    m_PolyVec.resize( nwake );
-
-    for ( iwake = 0; iwake < nwake; iwake++ )
-    {
-        int iprt = 0;
-        int iwe;
-        int nwe = m_Wakes[iwake].size();
-        m_PolyVec[iwake].resize( nwe + 1 );
-
-        for ( iwe = 0; iwe < nwe; iwe++ )
-        {
-            m_PolyVec[iwake][iwe] = m_Wakes[iwake][iwe].m_N0->m_Pnt;
-        }
-        m_PolyVec[iwake][iwe] = m_Wakes[iwake][iwe - 1].m_N1->m_Pnt;
-    }
-}
-
-int MeshGeom::WriteVSPGeomWakes( FILE* file_id, int offset )
-{
-    int nwake = m_Wakes.size();
-
-    for ( int iwake = 0; iwake < nwake; iwake++ )
-    {
-        int iprt = 0;
-        int iwe;
-        int nwe = m_Wakes[iwake].size();
-
-        int part = 0;
-        if ( nwe > 1 )
-        {
-            TTri * t = m_Wakes[iwake][0].GetParTri();
-            part = SubSurfaceMgr.GetPart( t->m_Tags );
-        }
-
-        fprintf( file_id, "%d %d ", nwe + 1, part );
-
-        for ( iwe = 0; iwe < nwe; iwe++ )
-        {
-            fprintf( file_id, "%d", m_Wakes[iwake][iwe].m_N0->m_ID + 1 + offset );
-
-            if ( iprt < 9 )
-            {
-                fprintf( file_id, " " );
-                iprt++;
-            }
-            else
-            {
-                fprintf( file_id, "\n" );
-                iprt = 0;
-            }
-        }
-        fprintf( file_id, "%d\n", m_Wakes[iwake][iwe - 1].m_N1->m_ID + 1 + offset );
-    }
-
-    return ( offset + m_IndexedNodeVec.size() );
 }
 
 void MeshGeom::WritePovRay( FILE* fid, int comp_num )
@@ -1431,6 +975,7 @@ void MeshGeom::WritePovRay( FILE* fid, int comp_num )
     string name = GetName();
     StringUtil::change_space_to_underscore( name );
     Matrix4d transMat = GetTotalTransMat();
+    bool flipnormal = GetFlipReversesNormal();
 
     fprintf( fid, "#declare %s_%d = mesh { \n", name.c_str(), comp_num );
 
@@ -1445,6 +990,10 @@ void MeshGeom::WritePovRay( FILE* fid, int comp_num )
             v0 = transMat.xform( tri->m_N0->m_Pnt );
             v1 = transMat.xform( tri->m_N1->m_Pnt );
             v2 = transMat.xform( tri->m_N2->m_Pnt );
+            if ( flipnormal )
+            {
+                std::swap( v1, v2 );
+            }
             d21 = v2 - v1;
 
             if ( d21.mag() > 0.000001 )
@@ -1467,6 +1016,7 @@ void MeshGeom::WriteX3D( xmlNodePtr node )
     xmlSetProp( set_node, BAD_CAST "solid", BAD_CAST "true" );
     xmlSetProp( set_node, BAD_CAST "creaseAngle", BAD_CAST "0.5"  );
     Matrix4d transMat = GetTotalTransMat();
+    bool flipnormal = GetFlipReversesNormal();
 
     string indstr, crdstr;
     int offset = 0;
@@ -1483,6 +1033,10 @@ void MeshGeom::WriteX3D( xmlNodePtr node )
             v0 = transMat.xform( tri->m_N0->m_Pnt );
             v1 = transMat.xform( tri->m_N1->m_Pnt );
             v2 = transMat.xform( tri->m_N2->m_Pnt );
+            if ( flipnormal )
+            {
+                std::swap( v1, v2 );
+            }
             d21 = v2 - v1;
 
             if ( d21.mag() > 0.000001 )
@@ -1523,12 +1077,197 @@ void MeshGeom::UpdateBBox()
     }
 }
 
+void MeshGeom::UpdateTagMap()
+{
+    set < vector < int > > combos;
+
+    for ( int m = 0 ; m < ( int )m_TMeshVec.size() ; m++ )
+    {
+        for ( int t = 0 ; t < ( int )m_TMeshVec[m]->m_TVec.size() ; t++ )
+        {
+            combos.insert( m_TMeshVec[m]->m_TVec[t]->m_Tags );
+        }
+    }
+
+    // The value is the index of the DrawObj that draws the combination, so the tags a mesh
+    // holds are all that decides how many there are and which is which.  Untagged triangles
+    // share the empty combination and land in one of their own.
+    m_SingleTagMap.clear();
+
+    int cnt = 0;
+    set < vector < int > >::iterator it;
+    for ( it = combos.begin() ; it != combos.end() ; ++it )
+    {
+        m_SingleTagMap[ *it ] = cnt;
+        cnt++;
+    }
+}
+
+
+//==== TMeshRole: shared by MeshGeom and a Clone of one ====//
+
+vector< TMesh* > TMeshRole::BuildTMeshVec( const Geom* geom_ptr ) const
+{
+    const vector< TMesh* > &tmesh_vec = GetTMeshVecInSelf();
+
+    // Placed as it is copied, so a flip gets the winding right in one pass.
+    Matrix4d mat = GetTMeshTransMat();
+    bool flipnormal = GetRoleShapeFlipNormal();
+
+    vector< TMesh* > ret_tmesh_vec;
+    ret_tmesh_vec.resize( tmesh_vec.size() );
+    for ( int i = 0 ; i < ( int )tmesh_vec.size() ; i++ )
+    {
+        ret_tmesh_vec[i] = new TMesh();
+        ret_tmesh_vec[i]->copyPlaced( tmesh_vec[i], mat, flipnormal );
+        ret_tmesh_vec[i]->LoadGeomAttributes( geom_ptr );
+    }
+
+    return ret_tmesh_vec;
+}
+
+void TMeshRole::SetTagDrawObjColors( vector< DrawObj > &draw_obj_vec, int startcolor )
+{
+    for ( int i = 0 ; i < ( int )draw_obj_vec.size() ; i++ )
+    {
+        vec3d rgb = DrawObj::TagColor( startcolor + i );
+        draw_obj_vec[i].SetTagMaterial( rgb );
+        draw_obj_vec[i].m_LineColor = rgb;
+    }
+}
+
+void TMeshRole::SetTriDrawObjTypes( vector< DrawObj > &draw_obj_vec, int drawtype )
+{
+    for ( int i = 0 ; i < ( int )draw_obj_vec.size() ; i++ )
+    {
+        switch ( drawtype )
+        {
+        case vsp::DRAW_TYPE::GEOM_DRAW_WIRE:
+            draw_obj_vec[i].m_Type = DrawObj::VSP_WIRE_TRIS;
+            break;
+
+        case vsp::DRAW_TYPE::GEOM_DRAW_HIDDEN:
+            draw_obj_vec[i].m_Type = DrawObj::VSP_WIRE_HIDDEN_TRIS;
+            break;
+
+        case vsp::DRAW_TYPE::GEOM_DRAW_SHADE:
+            draw_obj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
+            break;
+
+        case vsp::DRAW_TYPE::GEOM_DRAW_NONE:
+            draw_obj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
+            draw_obj_vec[i].m_Visible = false;
+            break;
+
+        // Triangles carry no texture coordinates, so these are shaded instead.
+        case vsp::DRAW_TYPE::GEOM_DRAW_TEXTURE:
+            draw_obj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
+            break;
+        }
+    }
+}
+
+void TMeshRole::BuildTMeshBndBox( BndBox &bbox ) const
+{
+    bbox.Reset();
+
+    const vector< TMesh* > &tmesh_vec = GetTMeshVecInSelf();
+    Matrix4d trans = GetTMeshTransMat();
+
+    for ( int i = 0 ; i < ( int )tmesh_vec.size() ; i++ )
+    {
+        tmesh_vec[i]->UpdateBBox( bbox, trans );
+    }
+}
+
+void TMeshRole::BuildTMeshDrawObjs( const vector< TMesh* > &tmesh_vec, bool bytag,
+                                    vector< DrawObj > &draw_obj_vec ) const
+{
+    Matrix4d trans = GetTMeshTransMat();
+
+    // Normals turn but do not move, so the translation is taken back off.
+    vec3d zeroV = trans.xform( vec3d( 0.0, 0.0, 0.0 ) );
+
+    if ( !bytag )
+    {
+        draw_obj_vec.resize( tmesh_vec.size(), DrawObj() );
+
+        for ( int m = 0 ; m < ( int )tmesh_vec.size() ; m++ )
+        {
+            int num_tris = tmesh_vec[m]->m_TVec.size();
+            vector< TTri* > &tris = tmesh_vec[m]->m_TVec;
+
+            draw_obj_vec[m].m_PntVec.resize( num_tris * 3 );
+            draw_obj_vec[m].m_NormVec.resize( num_tris * 3 );
+
+            int pi = 0;
+            for ( int t = 0 ; t < num_tris ; t++ )
+            {
+                draw_obj_vec[m].m_PntVec[pi]     = trans.xform( tris[t]->m_N0->m_Pnt );
+                draw_obj_vec[m].m_PntVec[pi + 1] = trans.xform( tris[t]->m_N1->m_Pnt );
+                draw_obj_vec[m].m_PntVec[pi + 2] = trans.xform( tris[t]->m_N2->m_Pnt );
+
+                vec3d norm = trans.xform( tris[t]->m_Norm ) - zeroV;
+                norm.normalize();
+                draw_obj_vec[m].m_NormVec[pi]     = norm;
+                draw_obj_vec[m].m_NormVec[pi + 1] = norm;
+                draw_obj_vec[m].m_NormVec[pi + 2] = norm;
+
+                pi += 3;
+            }
+        }
+    }
+    else
+    {
+        // One draw object per tag combination, so each subsurface is coloured separately.  The map
+        // is the mesh owner's, not SubSurfaceMgr's global one, which the last meshing run rebuilds.
+        const map< vector< int >, int > &tagMap = GetTMeshSingleTagMap();
+        map< vector< int >, int >::const_iterator mit;
+
+        draw_obj_vec.resize( tagMap.size() );
+        for ( int i = 0; i < ( int )draw_obj_vec.size(); i++ )
+        {
+            draw_obj_vec[i].m_PntVec.clear();
+            draw_obj_vec[i].m_NormVec.clear();
+        }
+
+        for ( int m = 0 ; m < ( int )tmesh_vec.size() ; m++ )
+        {
+            int num_tris = tmesh_vec[m]->m_TVec.size();
+            vector< TTri* > &tris = tmesh_vec[m]->m_TVec;
+
+            for ( int t = 0 ; t < num_tris ; t++ )
+            {
+                mit = tagMap.find( tris[t]->m_Tags );
+                if ( mit == tagMap.end() || mit->second < 0 || mit->second >= ( int )draw_obj_vec.size() )
+                {
+                    continue;
+                }
+                DrawObj* d_obj = &draw_obj_vec[ mit->second ];
+
+                d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N0->m_Pnt ) );
+                d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N1->m_Pnt ) );
+                d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N2->m_Pnt ) );
+
+                vec3d norm = trans.xform( tris[t]->m_Norm ) - zeroV;
+                norm.normalize();
+                d_obj->m_NormVec.push_back( norm );
+                d_obj->m_NormVec.push_back( norm );
+                d_obj->m_NormVec.push_back( norm );
+            }
+        }
+    }
+
+    for ( int i = 0 ; i < ( int )draw_obj_vec.size(); i++ )
+    {
+        draw_obj_vec[i].m_GeomChanged = true;
+    }
+}
+
 void MeshGeom::UpdateDrawObj()
 {
     // Add in SubSurfaces to TMeshVec if m_DrawSubSurfs is true
     unsigned int num_meshes = m_TMeshVec.size();
-
-    unsigned int num_uniq_tags = SubSurfaceMgr.GetNumTags();
 
     // Update Draw type based on if the disp subsurface is true
     if ( m_GuiDraw.GetDispSubSurfFlag() )
@@ -1545,6 +1284,10 @@ void MeshGeom::UpdateDrawObj()
         m_TMeshVec.insert( m_TMeshVec.end(), m_SubSurfVec.begin(), m_SubSurfVec.end() );
     }
 
+    // After the sub-surface meshes are in, so their tags get DrawObjs of their own.
+    UpdateTagMap();
+    unsigned int num_uniq_tags = m_SingleTagMap.size();
+
     // Mesh Should Be Flat Before Calling this Method
     int add_ind = 0;
 
@@ -1559,11 +1302,13 @@ void MeshGeom::UpdateDrawObj()
     }
     else if ( m_DrawType() == MeshGeom::DRAW_TAGS )
     {
+        // Clear the point/normal vectors in place rather than assigning fresh DrawObjs --
+        // this keeps their heap allocations for reuse by the push_back fill below.
         m_WireShadeDrawObj_vec.resize( num_uniq_tags );
-        DrawObj new_obj;
         for ( int i = 0; i < num_uniq_tags; i++ )
         {
-            m_WireShadeDrawObj_vec[i] = new_obj;
+            m_WireShadeDrawObj_vec[i].m_PntVec.clear();
+            m_WireShadeDrawObj_vec[i].m_NormVec.clear();
         }
     }
     else
@@ -1573,8 +1318,9 @@ void MeshGeom::UpdateDrawObj()
     }
 
 
+    // Turned by the transform that places the points, then normalised.
     Matrix4d trans = GetTotalTransMat();
-    vec3d zeroV = m_ModelMatrix.xform( vec3d( 0.0, 0.0, 0.0 ) );
+    vec3d zeroV = trans.xform( vec3d( 0.0, 0.0, 0.0 ) );
 
     if ( m_ViewMeshFlag.Get() )
     {
@@ -1592,7 +1338,8 @@ void MeshGeom::UpdateDrawObj()
                     m_WireShadeDrawObj_vec[m].m_PntVec[pi] = trans.xform( tris[t]->m_N0->m_Pnt );
                     m_WireShadeDrawObj_vec[m].m_PntVec[pi + 1] = trans.xform( tris[t]->m_N1->m_Pnt );
                     m_WireShadeDrawObj_vec[m].m_PntVec[pi + 2] = trans.xform( tris[t]->m_N2->m_Pnt );
-                    vec3d norm =  m_ModelMatrix.xform( tris[t]->m_Norm ) - zeroV;
+                    vec3d norm =  trans.xform( tris[t]->m_Norm ) - zeroV;
+                    norm.normalize();
                     m_WireShadeDrawObj_vec[m].m_NormVec[pi] = norm;
                     m_WireShadeDrawObj_vec[m].m_NormVec[pi + 1] = norm;
                     m_WireShadeDrawObj_vec[m].m_NormVec[pi + 2] = norm;
@@ -1616,7 +1363,8 @@ void MeshGeom::UpdateDrawObj()
                     m_WireShadeDrawObj_vec[m + add_ind].m_PntVec[pi] = trans.xform( tris[t]->m_N0->m_Pnt );
                     m_WireShadeDrawObj_vec[m + add_ind].m_PntVec[pi + 1] = trans.xform( tris[t]->m_N1->m_Pnt );
                     m_WireShadeDrawObj_vec[m + add_ind].m_PntVec[pi + 2] = trans.xform( tris[t]->m_N2->m_Pnt );
-                    vec3d norm =  m_ModelMatrix.xform( tris[t]->m_Norm ) - zeroV;
+                    vec3d norm =  trans.xform( tris[t]->m_Norm ) - zeroV;
+                    norm.normalize();
                     m_WireShadeDrawObj_vec[m + add_ind].m_NormVec[pi] = norm;
                     m_WireShadeDrawObj_vec[m + add_ind].m_NormVec[pi + 1] = norm;
                     m_WireShadeDrawObj_vec[m + add_ind].m_NormVec[pi + 2] = norm;
@@ -1628,17 +1376,7 @@ void MeshGeom::UpdateDrawObj()
 
         if ( m_DrawType() == MeshGeom::DRAW_TAGS && ! m_DrawSubSurfs() )
         {
-            // make map from tag to wire draw obj
-
-            unordered_map<int, DrawObj*> tag_dobj_map;
             map< std::vector<int>, int >::const_iterator mit;
-            map< std::vector<int>, int > tagMap = SubSurfaceMgr.GetSingleTagMap();
-            int cnt = 0;
-            for ( mit = tagMap.begin(); mit != tagMap.end() ; ++mit )
-            {
-                tag_dobj_map[ mit->second ] = &m_WireShadeDrawObj_vec[cnt];
-                cnt++;
-            }
 
             for ( int m = 0 ; m < ( int )m_TMeshVec.size() ; m++ )
             {
@@ -1646,11 +1384,18 @@ void MeshGeom::UpdateDrawObj()
                 vector<TTri*>& tris = m_TMeshVec[m]->m_TVec;
                 for ( int t = 0 ; t < ( int ) num_tris ; t++ )
                 {
-                    DrawObj* d_obj = tag_dobj_map[ SubSurfaceMgr.GetTag( tris[t]->m_Tags ) ];
+                    mit = m_SingleTagMap.find( tris[t]->m_Tags );
+                    if ( mit == m_SingleTagMap.end() )
+                    {
+                        continue;
+                    }
+
+                    DrawObj* d_obj = &m_WireShadeDrawObj_vec[ mit->second ];
                     d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N0->m_Pnt ) );
                     d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N1->m_Pnt ) );
                     d_obj->m_PntVec.push_back( trans.xform( tris[t]->m_N2->m_Pnt ) );
-                    vec3d norm =  m_ModelMatrix.xform( tris[t]->m_Norm ) - zeroV;
+                    vec3d norm =  trans.xform( tris[t]->m_Norm ) - zeroV;
+                    norm.normalize();
                     d_obj->m_NormVec.push_back( norm );
                     d_obj->m_NormVec.push_back( norm );
                     d_obj->m_NormVec.push_back( norm );
@@ -1686,7 +1431,8 @@ void MeshGeom::UpdateDrawObj()
                 m_WireShadeDrawObj_vec[draw_ind].m_PntVec[pi] = trans.xform( tris[t]->m_N0->m_Pnt );
                 m_WireShadeDrawObj_vec[draw_ind].m_PntVec[pi + 1] = trans.xform( tris[t]->m_N1->m_Pnt );
                 m_WireShadeDrawObj_vec[draw_ind].m_PntVec[pi + 2] = trans.xform( tris[t]->m_N2->m_Pnt );
-                vec3d norm =  m_ModelMatrix.xform( tris[t]->m_Norm ) - zeroV;
+                vec3d norm =  trans.xform( tris[t]->m_Norm ) - zeroV;
+                norm.normalize();
                 m_WireShadeDrawObj_vec[draw_ind].m_NormVec[pi] = norm;
                 m_WireShadeDrawObj_vec[draw_ind].m_NormVec[pi + 1] = norm;
                 m_WireShadeDrawObj_vec[draw_ind].m_NormVec[pi + 2] = norm;
@@ -1702,27 +1448,10 @@ void MeshGeom::UpdateDrawObj()
     }
 
 
-    // Calculate constants for color sequence.
-    const int ncgrp = m_PolyVec.size(); // Number of basic colors
-    const int ncstep = 1;
-    const double nctodeg = 360.0/(ncgrp*ncstep);
-
     m_FeatureDrawObj_vec.resize( m_PolyVec.size() );
     for ( int i = 0; i < m_PolyVec.size(); i++ )
     {
-
-        // Color sequence -- go around color wheel ncstep times with slight
-        // offset from ncgrp basic colors.
-        // Note, (cnt/ncgrp) uses integer division resulting in floor.
-        double deg = m_StartColorDegree() + ( ( i % ncgrp ) * ncstep + ( i / ncgrp ) ) * nctodeg;
-
-        if ( deg > 360 )
-        {
-            deg = (int)deg % 360;
-        }
-
-        vec3d rgb = m_FeatureDrawObj_vec[i].ColorWheel( deg );
-        rgb.normalize();
+        vec3d rgb = DrawObj::TagColor( m_StartColorDegree() + i );
 
         m_FeatureDrawObj_vec[i].m_Type = DrawObj::VSP_LINE_STRIP;
         m_FeatureDrawObj_vec[i].m_LineWidth = 5;
@@ -1745,79 +1474,13 @@ void MeshGeom::UpdateDrawObj()
 
 void MeshGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
 {
-    int num_uniq_tags = SubSurfaceMgr.GetNumTags();
-
-    // Calculate constants for color sequence.
-    const int ncgrp = 6; // Number of basic colors
-    const int ncstep = (int)ceil((double)num_uniq_tags/(double)ncgrp);
-    const double nctodeg = 360.0/(ncgrp*ncstep);
-
     Geom::LoadDrawObjs( draw_obj_vec );
-    for ( int i = 0 ; i < ( int )m_WireShadeDrawObj_vec.size() ; i++ )
+    if ( m_DrawType() == MeshGeom::DRAW_TAGS && m_GuiDraw.GetDispSubSurfFlag() )
     {
-        if ( m_DrawType() == MeshGeom::DRAW_TAGS && m_GuiDraw.GetDispSubSurfFlag() )
-        {
-            // Color sequence -- go around color wheel ncstep times with slight
-            // offset from ncgrp basic colors.
-            // Note, (cnt/ncgrp) uses integer division resulting in floor.
-            double deg = m_StartColorDegree() + ( ( i % ncgrp ) * ncstep + ( i / ncgrp ) ) * nctodeg;
-
-            if ( deg > 360 )
-            {
-                deg = (int)deg % 360;
-            }
-
-            vec3d rgb = m_WireShadeDrawObj_vec[i].ColorWheel( deg );
-            rgb.normalize();
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Ambient[0] = (float)rgb.x()/5.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Ambient[1] = (float)rgb.y()/5.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Ambient[2] = (float)rgb.z()/5.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Ambient[3] = (float)1.0f;
-
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Diffuse[0] = 0.4f + (float)rgb.x()/10.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Diffuse[1] = 0.4f + (float)rgb.y()/10.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Diffuse[2] = 0.4f + (float)rgb.z()/10.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Diffuse[3] = 1.0f;
-
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Specular[0] = 0.04f + 0.7f * (float)rgb.x();
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Specular[1] = 0.04f + 0.7f * (float)rgb.y();
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Specular[2] = 0.04f + 0.7f * (float)rgb.z();
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Specular[3] = 1.0f;
-
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Emission[0] = (float)rgb.x()/20.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Emission[1] = (float)rgb.y()/20.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Emission[2] = (float)rgb.z()/20.0f;
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Emission[3] = 1.0f;
-
-            m_WireShadeDrawObj_vec[i].m_MaterialInfo.Shininess = 32.0f;
-
-            m_WireShadeDrawObj_vec[i].m_LineColor = rgb;
-        }
-        switch( m_GuiDraw.GetDrawType() )
-        {
-        case vsp::DRAW_TYPE::GEOM_DRAW_WIRE:
-            m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_WIRE_TRIS;
-            break;
-
-        case vsp::DRAW_TYPE::GEOM_DRAW_HIDDEN:
-            m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_WIRE_HIDDEN_TRIS;
-            break;
-
-        case vsp::DRAW_TYPE::GEOM_DRAW_SHADE:
-            m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-            break;
-
-        case vsp::DRAW_TYPE::GEOM_DRAW_NONE:
-            m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-            m_WireShadeDrawObj_vec[i].m_Visible = false;
-            break;
-
-        // Does not support Texture Mapping.  Render Shaded instead.
-        case vsp::DRAW_TYPE::GEOM_DRAW_TEXTURE:
-            m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-            break;
-        }
+        SetTagDrawObjColors( m_WireShadeDrawObj_vec, m_StartColorDegree() );
     }
+
+    SetTriDrawObjTypes( m_WireShadeDrawObj_vec, m_GuiDraw.GetDrawType() );
 }
 
 //==== Create And Load Tris into Results Data Structures ====//
@@ -1841,32 +1504,43 @@ void MeshGeom::CreateGeomResults( Results* res )
     //==== Add Index Tris =====//
     if ( m_TMeshVec.size() )
     {
-        BuildIndexedMesh();
+        vector< TTri* > trivec;
+        vector< TNode* > nodvec;
+        BuildIndexedMesh( m_TMeshVec, m_SliceVec, m_ViewMeshFlag(), m_ViewSliceFlag(), trivec, nodvec );
 
         vector< vec3d > pvec;
         Matrix4d XFormMat = GetTotalTransMat();
         //==== Write Out Nodes ====//
-        for ( int i = 0 ; i < ( int )m_IndexedNodeVec.size() ; i++ )
+        for ( int i = 0 ; i < ( int )nodvec.size() ; i++ )
         {
-            TNode* tnode = m_IndexedNodeVec[i];
+            TNode* tnode = nodvec[i];
             pvec.push_back( XFormMat.xform( tnode->m_Pnt ) );
         }
-        res->Add( new NameValData( "Num_Pnts", ( int )m_IndexedNodeVec.size(), "Number of indexed points." ) );
+        res->Add( new NameValData( "Num_Pnts", ( int )nodvec.size(), "Number of indexed points." ) );
         res->Add( new NameValData( "Tri_Pnts", pvec, "Coordinates of indexed points." ) );
 
         //==== Write Out Tris ====//
         vector< int > id0_vec;
         vector< int > id1_vec;
         vector< int > id2_vec;
-        for ( int t = 0 ; t < ( int )m_IndexedTriVec.size() ; t++ )
+        bool flipnormal = GetFlipReversesNormal();
+        for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
         {
-            TTri* ttri = m_IndexedTriVec[t];
+            TTri* ttri = trivec[t];
 
             id0_vec.push_back( ttri->m_N0->m_ID );
-            id1_vec.push_back( ttri->m_N1->m_ID );
-            id2_vec.push_back( ttri->m_N2->m_ID );
+            if ( flipnormal )
+            {
+                id1_vec.push_back( ttri->m_N2->m_ID );
+                id2_vec.push_back( ttri->m_N1->m_ID );
+            }
+            else
+            {
+                id1_vec.push_back( ttri->m_N1->m_ID );
+                id2_vec.push_back( ttri->m_N2->m_ID );
+            }
         }
-        res->Add( new NameValData( "Num_Tris", ( int )m_IndexedTriVec.size(), "Number of indexed tris." ) );
+        res->Add( new NameValData( "Num_Tris", ( int )trivec.size(), "Number of indexed tris." ) );
         res->Add( new NameValData( "Tri_Index0", id0_vec, "Index of triangle node zero." ) );
         res->Add( new NameValData( "Tri_Index1", id1_vec, "Index of triangle node one." ) );
         res->Add( new NameValData( "Tri_Index2", id2_vec, "Index of triangle node two." ) );
@@ -1899,8 +1573,9 @@ void MeshGeom::CreateGeomResults( Results* res )
 
 void MeshGeom::CreatePtCloudGeom()
 {
-    BuildIndexedMesh();
-    vector < TNode* > nvec = m_IndexedNodeVec;
+    vector< TTri* > trivec;
+    vector< TNode* > nvec;
+    BuildIndexedMesh( m_TMeshVec, m_SliceVec, m_ViewMeshFlag(), m_ViewSliceFlag(), trivec, nvec );
     unsigned int npts = nvec.size();
 
     if ( npts > 0 )
@@ -1935,7 +1610,8 @@ void MeshGeom::CreatePtCloudGeom()
     }
 }
 
-string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_ref, bool FindBodyWakes )
+string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_ref, bool FindBodyWakes, bool mergeDegenTriRegionsFlag, bool
+                                     cleanIntersectionsFlag, double lenRatio )
 {
     GeomType type = GeomType( NGON_GEOM_TYPE, "NGON", true );
     string id = m_Vehicle->AddGeom( type );
@@ -1957,6 +1633,13 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 
         pgm->BuildFromTMeshVec( m_TMeshVec );
 
+        // The NGon mesh sits at the model origin, so its points are placed by this mesh's XForm.
+        list< PGPoint* >::iterator pit;
+        for ( pit = new_geom->m_PGMulti.m_PointList.begin(); pit != new_geom->m_PGMulti.m_PointList.end(); ++pit )
+        {
+            ( *pit )->m_Pnt = XFormMat.xform( ( *pit )->m_Pnt );
+        }
+
         pgm->MergeCoincidentNodes();
         // pgm->MergeDuplicateEdges();
 
@@ -1967,7 +1650,25 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
         pgm->FindAllDoubleBackNodes();
         pgm->SealDoubleBackNodes();
 
-        new_geom->SplitLEGeom();
+        pgm->SplitLEGeom();
+
+        if ( cleanIntersectionsFlag )
+        {
+            pgm->CleanIntersections( lenRatio );
+        }
+
+        if ( mergeDegenTriRegionsFlag )
+        {
+            // A face a zero width tessellation row left with two nodes would split a fan.
+            pgm->RemoveDegenFaces();
+            // pgm->DumpTriDiagnostic( "pgmesh_00_pre_make_tri_regions.csv" );
+            pgm->MakeTriangleRegions();
+            // pgm->DumpTriDiagnostic( "pgmesh_00_post_make_tri_regions.csv" );
+            pgm->ClearTris();
+            pgm->MergeRegions();
+        }
+
+        // pgm->DumpDiagnostic( "pgmesh_00_after_merge_regions.csv" );
 
         if ( cullfracflag )
         {
@@ -1992,8 +1693,13 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 
             pgmi->BuildFromPGMesh( pgm_prev );
 
+            // pgmi->DumpDiagnostic( "pgmesh_" + to_string( iref + 1 ) + "_before_coarsen.csv" );
+
             pgmi->Coarsen1();
+            // pgmi->DumpDiagnostic( "pgmesh_" + to_string( iref + 1 ) + "_after_coarsen1.csv" );
+
             pgmi->Coarsen2();
+            // pgmi->DumpDiagnostic( "pgmesh_" + to_string( iref + 1 ) + "_after_coarsen2.csv" );
 
             pgmi->CleanUnused();
 
@@ -2020,14 +1726,12 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
     return id;
 }
 
-void MeshGeom::Scale()
+void MeshGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_ScaleFromOrig *= currentScale;
-    m_LastScale = m_Scale();
 }
 
-void MeshGeom::ApplyScale()
+void MeshGeom::ScaleTriangles()
 {
     if ( std::abs( m_LastScale() - m_Scale() ) < 0.0000001 )
     {
@@ -2036,562 +1740,47 @@ void MeshGeom::ApplyScale()
 
     ::ApplyScale( m_Scale() / m_LastScale(), m_TMeshVec );
 
+    // What scale the triangles are now at.  IntersectTrim scales them up to a working size and
+    // then back again by setting m_Scale to 1 and calling here a second time; that call works out
+    // its factor from m_LastScale, so without this it comes out as one, the guard above takes the
+    // early return, and the triangles are left at the working size.  It also keeps Geom::Update
+    // from seeing a scale factor it has not applied and folding the working scale into
+    // m_ScaleFromOrig on top of the triangles.
     m_LastScale = m_Scale();
-}
-
-void MeshGeom::DumpMeshes( const string & prefix )
-{
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        PGMulti pgmulti;
-        PGMesh *pgm = pgmulti.GetActiveMesh();
-        pgm->BuildFromTMesh( m_TMeshVec[ i ] );
-
-        char buf[255];
-        Matrix4d mat;
-        FILE *file_id = NULL;
-
-        snprintf( buf, sizeof( buf ), "%s_%d.vspgeom", prefix.c_str(), i );
-        file_id = fopen( buf, "w" );
-        pgm->WriteVSPGeom( file_id, mat );
-        fclose( file_id );
-    }
 }
 
 void MeshGeom::IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int intSubsFlag, bool halfFlag, const vector < string > & sub_vec )
 {
-    // Temporary variable -- likely pass up to top levels and make an option.
     bool deleteopen = false;
 
     //==== Scale To 10 Units ====//
     UpdateBBox();
     m_LastScale = 1.0;
     m_Scale = 1000.0 / m_BBox.GetLargestDist();
-    // m_Scale = 1.0;
-    ApplyScale();
+    ScaleTriangles();
 
-    TrimCoplanarPatches();
-
-    Results* res = nullptr;
+    MeshInfo info;
+    Results *res = nullptr;
     if ( !degen )
     {
-        int numTris = 0;
-        //==== Count Tris ====//
-        for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-        {
-            numTris += m_TMeshVec[i]->m_TVec.size();
-        }
-
-        //==== Count Components ====//
-        vector< string > compIdVec;
-        for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-        {
-            string id = m_TMeshVec[i]->m_OriginGeomID;
-            vector<string>::iterator iter;
-
-            iter = find( compIdVec.begin(), compIdVec.end(), id );
-
-            if ( iter == compIdVec.end() )
-            {
-                compIdVec.push_back( id );
-            }
-        }
-
         //==== Create Results ====//
         res = ResultsMgr.CreateResults( "Comp_Geom", "CompGeom CSG mesh generation results." );
-        res->Add( new NameValData( "Num_Comps", ( int )compIdVec.size(), "Number of starting components." ) );
-        res->Add( new NameValData( "Total_Num_Meshes", ( int )m_TMeshVec.size(), "Number of starting meshes." ) );
-        res->Add( new NameValData( "Total_Num_Tris", numTris, "Number of starting tris." ) );
-        res->Add( new NameValData( "Mesh_GeomID", this->GetID(), "GeomID of MeshGeom created." ) );
-    }
-    // These blocks could be merged.  However, they are kept separate to emphasize the limited scope of the variables
-    // created in the above block (numTris and compIdVec).
-    if ( !degen )
-    {
-        //==== Intersect Subsurfaces to make clean lines ====//
-        if ( intSubsFlag )
-        {
-            for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-            {
-                vector < double > uvec;
-                vector < double > vvec;
-                if ( m_TMeshVec[i]->m_UWPnts.size() > 0 && m_TMeshVec[i]->m_UWPnts[0].size() > 0 )
-                {
-                    uvec.resize( m_TMeshVec[i]->m_UWPnts.size() );
-                    for ( int j = 0 ; j < ( int )m_TMeshVec[i]->m_UWPnts.size(); j++ )
-                    {
-                        uvec[j] = m_TMeshVec[i]->m_UWPnts[j][0].x();
-                    }
-                    vvec.resize( m_TMeshVec[i]->m_UWPnts[0].size() );
-                    for ( int j = 0; j < ( int ) m_TMeshVec[ i ]->m_UWPnts[ 0 ].size(); j++ )
-                    {
-                        vvec[j] = m_TMeshVec[ i ]->m_UWPnts[ 0 ][ j ].y();
-                    }
-                }
-
-                vector< TMesh* > sub_surf_meshes;
-                vector< SubSurface* > sub_surf_vec = SubSurfaceMgr.GetSubSurfs( m_TMeshVec[i]->m_OriginGeomID, m_TMeshVec[i]->m_SurfNum );
-                int ss;
-                for ( ss = 0 ; ss < ( int )sub_surf_vec.size() ; ss++ )
-                {
-                    string subsurf_id = sub_surf_vec[ ss ]->GetID();
-
-                    if ( sub_vec.empty() || vector_contains_val( sub_vec, subsurf_id ) )
-                    {
-                        vector< TMesh* > tmp_vec = sub_surf_vec[ss]->CreateTMeshVec( uvec, vvec );
-                        sub_surf_meshes.insert( sub_surf_meshes.end(), tmp_vec.begin(), tmp_vec.end() );
-                    }
-                }
-                m_SubSurfVec.insert( m_SubSurfVec.end(), sub_surf_meshes.begin(), sub_surf_meshes.end() );
-
-                if ( !sub_surf_meshes.size() )
-                {
-                    continue;    // Skip if no sub surface meshes
-                }
-
-                // Load All surf_mesh_bboxes
-                for ( ss = 0 ; ss < ( int )sub_surf_meshes.size() ; ss++ )
-                {
-                    // Build merge maps
-                    m_TMeshVec[i]->BuildMergeMaps();
-
-                    sub_surf_meshes[ss]->LoadBndBox();
-                    // Swap the m_TMeshVec[i]'s nodes to be UW instead of xyz
-                    m_TMeshVec[i]->MakeNodePntUW();
-                    m_TMeshVec[i]->LoadBndBox();
-
-                    // Intersect TMesh with sub_surface_meshes
-                    m_TMeshVec[i]->Intersect( sub_surf_meshes[ss], true );
-
-                    // Split the triangles
-                    m_TMeshVec[i]->Split();
-
-                    // Make current TMesh XYZ again and reset its octtree
-                    m_TMeshVec[i]->MakeNodePntXYZ();
-                    m_TMeshVec[i]->m_TBox.Reset();
-
-                    // Flatten Mesh
-                    TMesh* f_tmesh = new TMesh();
-                    f_tmesh->CopyFlatten( m_TMeshVec[i] );
-                    delete m_TMeshVec[i];
-                    m_TMeshVec[i] = f_tmesh;
-                }
-
-                sub_surf_meshes.clear();
-            }
-        }
+        res->Add( new NameValData( "Mesh_GeomID", GetID(), "GeomID of MeshGeom created." ) );
     }
 
-    // This needs to be before SubTagTris.
-    MergeCoplanarSplitPatches();
-
-    if ( !degen )
-    {
-        // Tag meshes before regular intersection
-        SubTagTris(( bool ) intSubsFlag, sub_vec );
-    }
-
-    //==== Check For Open Meshes and Merge or Delete Them ====//
-    MeshInfo info;
-    MergeRemoveOpenMeshes( m_TMeshVec, &info, deleteopen );
-
-    MergeDegenCruciformTMeshes();
-
-    MergeCoplanarTrimGroups();
-
-    // Clean up Coplanar trim groups.
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        if ( !m_TMeshVec[i]->m_InGroup.empty() )
-        {
-            PGMulti pgmulti;
-            PGMesh *pgm = pgmulti.GetActiveMesh();
-
-            pgm->BuildFromTMesh( m_TMeshVec[ i ] );
-
-            TMesh *tm = new TMesh;
-            tm->CopyAttributes( m_TMeshVec[i] );
-            delete m_TMeshVec[ i ];
-
-            pgm->MergeCoincidentNodes();
-
-
-            // pgm->MergeDuplicateEdges();
-
-
-            // This step loses the original triangulation.  When re-triangulated, the
-            // opposite diagonals are frequently chosen and the patterns originally set up
-            // for symmetry are lost.
-            // This only matters for CompGeom (with thin coplanar surfaces).  For the
-            // Eventual NGon mesh case, the diagonals are lost eventually anyway.
-            // Removing this step preserves the symmetric triangulation for the CompGeom
-            // case, but it seems to introduce more frequent non-manifold edges for some reason.
-            // Unless that issue can be solved, it seems best to leave this call here.
-            pgm->PolygonizeMesh();
-
-
-            pgm->CleanColinearVerts();
-
-
-            pgm->FindAllDoubleBackNodes();
-
-
-            pgm->SealDoubleBackNodes();
-
-
-            m_TMeshVec[ i ] = tm;
-            m_TMeshVec[ i ]->MakeFromPGMesh( pgm );
-        }
-    }
-
-    ForceSymmSmallYZero();
-
-    if ( halfFlag )
-    {
-        m_TMeshVec.push_back( AddHalfBox( "NEGATIVE_HALF" ) );
-    }
-
-    //==== Create Bnd Box for  Mesh Geoms ====//
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->LoadBndBox();
-    }
-
-    //==== Update Bnd Box for  Combined ====//
-    BndBox b;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        b.Update( m_TMeshVec[i]->m_TBox.m_Box );
-    }
-    m_BBox = b;
-    //update_xformed_bbox();          // Load Xform BBox
-
-    //==== Intersect All Mesh Geoms ====//
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        for ( int j = i + 1 ; j < ( int )m_TMeshVec.size() ; j++ )
-        {
-            m_TMeshVec[i]->Intersect( m_TMeshVec[j] );
-        }
-    }
-
-    //==== Split Intersected Tri in Mesh ====//
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->Split();
-    }
-
-    //==== Determine Which Triangle Are Interior/Exterior ====//
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->DeterIntExt( m_TMeshVec );
-    }
-
-    // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
-    vector < int > bTypes( m_TMeshVec.size() );
-    vector < bool > thicksurf( m_TMeshVec.size() );
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        bTypes[i] = m_TMeshVec[i]->m_SurfCfdType;
-        thicksurf[i] = m_TMeshVec[i]->m_ThickSurf;
-    }
-
-    //==== Mark which triangles to ignore ====//
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->SetIgnoreTriFlag( bTypes, thicksurf );
-    }
+    ::IntersectTrim( m_TMeshVec, m_SubSurfVec, m_BBox, degen, intSubsFlag, halfFlag,
+                     deleteopen, sub_vec, res, info );
 
     //===== Reset Scale =====//
     m_Scale = 1;
-    ApplyScale();
+    ScaleTriangles();
     UpdateBBox();
 
-    if ( halfFlag )
-    {
-        IgnoreYLessThan( 1e-5 );
-        TMesh *tm = GetMeshByID( "NEGATIVE_HALF" );
-        if ( tm )
-        {
-            tm->IgnoreAll();
-            tm->m_DeleteMeFlag = true;
-        }
-        DeleteMarkedMeshes();
-
-        RefreshTagMaps();
-    }
-
-    PreIntersectTrim( degenGeom, intSubsFlag, info, res );
-    PostIntersectTrim( degenGeom, degen, intSubsFlag, info, res );
-}
-
-void MeshGeom::PreIntersectTrim( vector< DegenGeom > &degenGeom, int intSubsFlag, MeshInfo &info, Results *res )
-{
-    int i, j;
-
-    //==== Compute Areas ====//
-    m_TotalTheoArea = 0.0;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TotalTheoArea += m_TMeshVec[i]->ComputeTheoArea();
-    }
-
-    //==== Compute Theo Vols ====//
-    m_TotalTheoVol = 0;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TotalTheoVol += m_TMeshVec[i]->ComputeTheoVol();
-    }
-}
-
-void MeshGeom::PostIntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int intSubsFlag, MeshInfo &info, Results *res )
-{
-    int i, j;
-
-    //==== Compute Areas ====//
-    m_TotalWetArea = 0.0;
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TotalWetArea  += m_TMeshVec[i]->ComputeWetArea();
-    }
-
-    //==== Compute Total Volume ====//
-    m_TotalWetVol = 0.0;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TotalWetVol += m_TMeshVec[i]->ComputeTrimVol();
-    }
-
-    double guessTotalWetVol = 0;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->m_GuessVol = m_TMeshVec[i]->m_TheoVol * m_TMeshVec[i]->m_WetArea / m_TMeshVec[i]->m_TheoArea;      // Guess
-        m_TMeshVec[i]->m_WetVol = 0.0;
-        guessTotalWetVol += m_TMeshVec[i]->m_GuessVol;
-    }
-
-    double leftOver = m_TotalWetVol;
-    int leftOverCnt = 20;
-    while ( leftOverCnt > 0 )
-    {
-        leftOverCnt--;
-
-        double sumWetVol = 0.0;
-        for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-        {
-            double perWetVol = m_TMeshVec[i]->m_GuessVol / guessTotalWetVol;
-            m_TMeshVec[i]->m_WetVol += perWetVol * ( leftOver );
-
-            int neg_vol_mult = 1; // Negative volume multiplier
-            if ( m_TMeshVec[i]->m_SurfCfdType == vsp::CFD_NEGATIVE )
-            {
-                neg_vol_mult = -1;
-            }
-
-            if ( neg_vol_mult * m_TMeshVec[i]->m_WetVol > neg_vol_mult * m_TMeshVec[i]->m_TheoVol )
-            {
-                m_TMeshVec[i]->m_WetVol = m_TMeshVec[i]->m_TheoVol;
-            }
-            sumWetVol += m_TMeshVec[i]->m_WetVol;
-        }
-
-        if ( sumWetVol < m_TotalWetVol )
-        {
-            leftOver = m_TotalWetVol - sumWetVol;
-        }
-        else
-        {
-            leftOver = 0.0;
-        }
-
-        if ( leftOver < 0.00001 )
-        {
-            leftOverCnt = 0;
-        }
-    }
-
-    if ( degen )
-    {
-        bool matchFlag;
-        vector< bool > matchVec( m_TMeshVec.size(), false );
-        // For each degenGeom
-        for ( int i = 0; i < ( int )degenGeom.size(); i++ )
-        {
-            matchFlag = false;
-            DegenPoint degenPoint = degenGeom[i].getDegenPoint();
-
-            // Loop through tmesh vector
-            for ( int j = 0; j < m_TMeshVec.size(); j++ )
-            {
-                if ( matchVec[j] == false )
-                {
-                    // If its pointer id matches the current degenGeom
-                    if ( degenGeom[i].getParentGeom()->GetID() == m_TMeshVec[j]->m_OriginGeomID &&
-                         degenGeom[i].getSurfNum() == m_TMeshVec[j]->m_SurfNum )
-                    {
-                        degenPoint.area.push_back( m_TMeshVec[j]->m_TheoArea );
-                        degenPoint.areaWet.push_back( m_TMeshVec[j]->m_WetArea );
-                        degenPoint.vol.push_back( m_TMeshVec[j]->m_TheoVol );
-                        degenPoint.volWet.push_back( m_TMeshVec[j]->m_WetVol );
-                        matchVec[j] = true;
-                        matchFlag = true;
-                    }
-                }
-            }
-            if ( !matchFlag )
-            {
-                degenPoint.area.push_back( 0.0 );
-                degenPoint.areaWet.push_back( 0.0 );
-                degenPoint.vol.push_back( 0.0 );
-                degenPoint.volWet.push_back( 0.0 );
-            }
-
-            degenGeom[i].setDegenPoint( degenPoint );
-        }
-    }
+    // PostIntersectTrim needs to be after re-scaling.  Otherwise, areas off by m_Scale.
+    PostIntersectTrim( m_TMeshVec, degenGeom, degen, intSubsFlag, info, res );
 
     if ( !degen )
     {
-
-        int ntags = -1;
-        int nss = -1;
-
-        vector < double > tagTheoAreaVec;
-        vector < double > tagWetAreaVec;
-        vector < string > tagNameVec;
-        vector < string > tagIDVec;
-        vector < vector < string > > vecTagIDVec;
-
-        vector < double > ssTheoAreaVec;
-        vector < double > ssWetAreaVec;
-        vector < string > ssNameVec;
-        vector < string > ssIDVec;
-
-        if ( intSubsFlag )
-        {
-            // Subtract off dummy tag.
-            ntags = SubSurfaceMgr.GetNumTags() - 1;
-
-            tagTheoAreaVec.resize( ntags, 0.0 );
-            tagWetAreaVec.resize( ntags, 0.0 );
-            tagNameVec.resize( ntags );
-            tagIDVec.resize( ntags );
-            vecTagIDVec.resize( ntags );
-
-            for ( int j = 0; j < ntags; j++ )
-            {
-                tagNameVec[j] = SubSurfaceMgr.GetTagNames( j );
-                tagIDVec[j] = SubSurfaceMgr.GetTagIDs( j );
-                vecTagIDVec[j] = SubSurfaceMgr.GetVecTagIDs( j );
-            }
-
-            // populate individual subsurfs
-            for ( int j = 0; j < vecTagIDVec.size(); j++ )
-            {
-                // start at iter 1, skip the geom id since all subsurf ids are unique anyways
-                for ( int k = 1; k < vecTagIDVec[j].size(); k++ )
-                {
-                    // add to subsurf ID vec if not already in there
-                    if ( find( ssIDVec.begin(), ssIDVec.end(), vecTagIDVec[j][k] ) == ssIDVec.end() )
-                    {
-                        SubSurface* ss = SubSurfaceMgr.GetSubSurf( vecTagIDVec[j][k] );
-                        if ( ss )
-                        {
-                            ParmContainer* pc = ss->GetParentContainerPtr();
-                            if ( pc )
-                            {
-                                string full_name = pc->GetName() + "," + ss->GetName();
-                                ssIDVec.push_back( vecTagIDVec[j][k] );
-                                ssNameVec.push_back( full_name );
-                            }
-                        }
-                    }
-                }
-            }
-
-            nss = ssIDVec.size();
-
-            ssTheoAreaVec.resize( nss, 0.0 );
-            ssWetAreaVec.resize( nss, 0.0 );
-
-            double theo;
-            double wet;
-
-            for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-            {
-                for ( int j = 0; j < ntags; j++ )
-                {
-                    theo = m_TMeshVec[i]->m_TagTheoAreaVec[j];
-                    wet = m_TMeshVec[i]->m_TagWetAreaVec[j];
-
-                    tagTheoAreaVec[j] += theo;
-                    tagWetAreaVec[j] += wet;
-
-                    for ( int k = 1; k < vecTagIDVec[j].size(); k++ )
-                    {
-                        vector < string >::iterator ssid_iter = find( ssIDVec.begin(), ssIDVec.end(), vecTagIDVec[j][k] );
-                        int ss_index = -1;
-                        if ( ssid_iter != ssIDVec.end() )
-                        {
-                            ss_index = ssid_iter - ssIDVec.begin();
-                        }
-                        if ( ss_index > -1 )
-                        {
-                            ssTheoAreaVec[ss_index] += theo;
-                            ssWetAreaVec[ss_index] += wet;
-                        }
-                    }
-                }
-            }
-        }
-
-        //==== Add Results ====//
-        vector< string > name_vec;
-        vector< double > theo_area_vec;
-        vector< double > wet_area_vec;
-        vector< double > theo_vol_vec;
-        vector< double > wet_vol_vec;
-
-        res->Add( new NameValData( "Num_Meshes", ( int )m_TMeshVec.size(), "Number of components." ) );
-        for ( int i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-        {
-            TMesh* tmsh = m_TMeshVec[i];
-            name_vec.push_back( tmsh->m_NameStr );
-            theo_area_vec.push_back( tmsh->m_TheoArea );
-            wet_area_vec.push_back( tmsh->m_WetArea );
-            theo_vol_vec.push_back( tmsh->m_TheoVol );
-            wet_vol_vec.push_back( tmsh->m_WetVol );
-        }
-
-        res->Add( new NameValData( "Comp_Name", name_vec, "Component names." ) );
-        res->Add( new NameValData( "Theo_Area", theo_area_vec, "Un-trimmed surface areas." ) );
-        res->Add( new NameValData( "Wet_Area", wet_area_vec, "Trimmed contribution to combined surface area." ) );
-        res->Add( new NameValData( "Theo_Vol", theo_vol_vec, "Un-trimmed volume." ) );
-        res->Add( new NameValData( "Wet_Vol", wet_vol_vec, "Trimmed contribution to combined volume." ) );
-
-        res->Add( new NameValData( "Num_Tags", ntags, "Number of tags." ) );
-        res->Add( new NameValData( "Tag_Name", tagNameVec, "Tag names." ) );
-        res->Add( new NameValData( "Tag_ID", tagIDVec, "Tag IDs." ) );
-        res->Add( new NameValData( "Tag_Theo_Area", tagTheoAreaVec, "Un-trimmed surface area for tag." ) );
-        res->Add( new NameValData( "Tag_Wet_Area", tagWetAreaVec, "Trimmed surface area for tag." ) );
-
-        res->Add( new NameValData( "Num_SubSurfs", nss, "Number of SubSurfs." ) );
-        res->Add( new NameValData( "SubSurf_Name", ssNameVec, "SubSurf names." ) );
-        res->Add( new NameValData( "SubSurf_ID", ssIDVec, "SubSurf IDs." ) );
-        res->Add( new NameValData( "SubSurf_Theo_Area", ssTheoAreaVec, "Un-trimmed surface area for SubSurf." ) );
-        res->Add( new NameValData( "SubSurf_Wet_Area", ssWetAreaVec, "Trimmed surface area for SubSurf." ) );
-
-        res->Add( new NameValData( "Total_Theo_Area", m_TotalTheoArea, "Sum of component surface areas." ) );
-        res->Add( new NameValData( "Total_Wet_Area", m_TotalWetArea, "Trimmed combined wetted surface area." ) );
-        res->Add( new NameValData( "Total_Theo_Vol", m_TotalTheoVol, "Sum of component volumes." ) );
-        res->Add( new NameValData( "Total_Wet_Vol", m_TotalWetVol, "Trimmed combined volume." ) );
-
-        res->Add( new NameValData( "Num_Degen_Tris_Removed", info.m_NumDegenerateTriDeleted, "Number of degenerate triangles removed during process." ) );
-        res->Add( new NameValData( "Num_Open_Meshes_Removed", info.m_NumOpenMeshedDeleted, "Number of open meshes removed at start of process." ) );
-        res->Add( new NameValData( "Num_Open_Meshes_Merged", info.m_NumOpenMeshesMerged, "Number of open meshes merged at start of process." ) );
-        res->Add( new NameValData( "Meshes_Removed_Names", info.m_DeletedMeshes, "Names of removed meshes." ) );
-        res->Add( new NameValData( "Meshes_Merged_Names", info.m_MergedMeshes, "Names of merged meshes." ) );
-
         //==== Write TXT File ====//
         if ( m_Vehicle->getExportCompGeomTxtFile() )
         {
@@ -2605,198 +1794,24 @@ void MeshGeom::PostIntersectTrim( vector< DegenGeom > &degenGeom, bool degen, in
             string csvfn = m_Vehicle->getExportFileName( vsp::COMP_GEOM_CSV_TYPE );
             res->WriteCompGeomCsvFile( csvfn );
         }
-
     }
 }
 
+
 //==== Call After BndBoxes Have Been Create But Before Intersect ====//
-void MeshGeom::AreaSlice( int numSlices , vec3d norm_axis,
+void MeshGeom::AreaSlice( int numSlices, const vec3d &norm_axis,
                           bool autoBounds, double start, double end, bool measureduct )
 {
-    int i, j, s;
-
-    //==== Transform mesh geoms to align with cutting plane normal vector ====//
-    // Make sure the norm is not (0,0,0)
-    if ( norm_axis.mag() == 0 )
-    {
-        return;
-    }
-    // Make sure norm is normalized
-    norm_axis.normalize();
-
-    // Find a point on the plane containing (0,0,0) with the norm normal vector
-    vec3d pnt;
-    if ( norm_axis.x() != 0 )
-    {
-        pnt[1] = 1;
-        pnt[2] = 1;
-        pnt[0] = -1 * ( norm_axis.y() * pnt.y() + norm_axis.z() * pnt.z() ) / norm_axis.x();
-    }
-    else if ( norm_axis.y() != 0 )
-    {
-        pnt[0] = 1;
-        pnt[2] = 1;
-        pnt[1] = -1 * ( norm_axis.x() * pnt.x() + norm_axis.z() * pnt.z() ) / norm_axis.y();
-    }
-    else if ( norm_axis.z() != 0 )
-    {
-        pnt[0] = 1;
-        pnt[1] = 1;
-        pnt[2] = -1 * ( norm_axis.x() * pnt.x() + norm_axis.y() * pnt.y() ) / norm_axis.z();
-    }
-    else
-    {
-        return;
-    }
-
-    pnt.normalize();
-    vec3d tvec = cross( norm_axis, pnt );
-    tvec.normalize();
-    Matrix4d transMat;
-    double tempMat[16] = {};
-    tempMat[0] = norm_axis.x();
-    tempMat[4] = norm_axis.y();
-    tempMat[8] = norm_axis.z();
-    tempMat[12] = 0;
-    tempMat[1] = pnt.x();
-    tempMat[5] = pnt.y();
-    tempMat[9] = pnt.z();
-    tempMat[13] = 0;
-    tempMat[2] = tvec.x();
-    tempMat[6] = tvec.y();
-    tempMat[10] = tvec.z();
-    tempMat[14] = 0;
-    tempMat[3] = 0;
-    tempMat[7] = 0;
-    tempMat[11] = 0;
-    tempMat[15] = 1;
-
-    Matrix4d TransMat;
-    TransMat.initMat( tempMat );
-
-    TransformMeshVec( m_TMeshVec, TransMat );
-
-    //==== Check For Open Meshes and Merge or Delete Them ====//
-    MeshInfo info;
-    MergeRemoveOpenMeshes( m_TMeshVec, &info, false );
+    string filename = m_Vehicle->getExportFileName( vsp::SLICE_TXT_TYPE );
 
     //==== Create Results ====//
     Results* res = ResultsMgr.CreateResults( "Slice", "Planar slicing results." );
-    res->Add( new NameValData( "Num_Degen_Triangles_Removed", info.m_NumDegenerateTriDeleted, "Number of degenerate triangles removed during process." ) );
-    res->Add( new NameValData( "Num_Open_Meshes_Removed", info.m_NumOpenMeshedDeleted, "Number of open meshes removed at start of process." ) );
-    res->Add( new NameValData( "Num_Open_Meshes_Merged", info.m_NumOpenMeshesMerged, "Number of open meshes merged at start of process." ) );
-    res->Add( new NameValData( "Meshes_Removed_Names", info.m_DeletedMeshes, "Names of removed meshes." ) );
-    res->Add( new NameValData( "Meshes_Merged_Names", info.m_MergedMeshes, "Names of merged meshes." ) );
-    res->Add( new NameValData( "Mesh_GeomID", this->GetID(), "GeomID of MeshGeom created." ) );
 
+    ::AreaSlice( m_TMeshVec, m_SliceVec, m_BBox, numSlices, norm_axis, autoBounds, start, end, measureduct, res );
 
-    //==== Count Tris ====//
-    int numTris = 0;
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        numTris += m_TMeshVec[i]->m_TVec.size();
-    }
+    res->Add( new NameValData( "Mesh_GeomID", GetID(), "GeomID of MeshGeom created." ) );
 
-    //==== Count Components ====//
-    vector< string > compIdVec;
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        string id = m_TMeshVec[i]->m_OriginGeomID;
-        vector<string>::iterator iter;
-
-        iter = find( compIdVec.begin(), compIdVec.end(), id );
-
-        if ( iter == compIdVec.end() )
-        {
-            compIdVec.push_back( id );
-        }
-    }
-
-    res->Add( new NameValData( "Num_Comps", ( int )compIdVec.size(), "Number of starting components." ) );
-    res->Add( new NameValData( "Num_Meshes", ( int )m_TMeshVec.size(), "Number of starting meshes." ) );
-    res->Add( new NameValData( "Num_Tris", numTris, "Number of starting tris.") );
-    res->Add( new NameValData( "Axis_Vector", norm_axis, "Normal vector for slice generation." ) );
-
-    //==== Create Bnd Box for  Mesh Geoms ====//
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        m_TMeshVec[i]->LoadBndBox();
-    }
-
-    //==== Update Bnd Box for  Combined ====//
-    BndBox b;
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        b.Update( m_TMeshVec[i]->m_TBox.m_Box );
-    }
-    m_BBox = b;
-
-    int slctype = vsp::CFD_STRUCTURE;
-    if ( measureduct )
-    {
-        slctype = vsp::CFD_MEASURE_DUCT;
-    }
-
-    vector< double > loc_vec;
-    bool mpslice = false; // Do counting for mass properties slicing.
-    bool tesselate = false; // Sub-tessellate slice into smaller triangles.
-    MakeSlices( numSlices, vsp::X_DIR, loc_vec, mpslice, tesselate, autoBounds, start, end, slctype );
-
-    // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
-    vector < int > bTypes( m_TMeshVec.size() );
-    vector < bool > thicksurf( m_TMeshVec.size() );
-    for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-    {
-        bTypes[i] = m_TMeshVec[i]->m_SurfCfdType;
-        thicksurf[i] = m_TMeshVec[i]->m_ThickSurf;
-    }
-
-    //==== Load Bnding Box ====//
-    for ( s = 0 ; s < ( int )m_SliceVec.size() ; s++ )
-    {
-        TMesh* tm = m_SliceVec[s];
-        tm->LoadBndBox();
-
-        //==== Intersect All Mesh Geoms ====//
-        for ( i = 0 ; i < ( int )m_TMeshVec.size() ; i++ )
-        {
-            tm->Intersect( m_TMeshVec[i] );
-
-            m_TMeshVec[i]->RemoveIsectEdges();
-        }
-
-        //==== Split Intersected Tri in Mesh ====//
-        tm->Split();
-
-        //==== Determine Which Triangle Are Interior/Exterior ====//
-        tm->DeterIntExt( m_TMeshVec );
-
-        //==== Mark which triangles to ignore ====//
-        tm->SetIgnoreTriFlag( bTypes, thicksurf );
-
-    }
-
-    TransMat.affineInverse();
-
-    vector< double > area_vec;
-    vector < vec3d > AreaCenter;
-    for ( s = 0 ; s < ( int )m_SliceVec.size() ; s++ )
-    {
-        m_SliceVec[s]->ComputeWetArea();
-        area_vec.push_back( m_SliceVec[s]->m_WetArea );
-        AreaCenter.push_back( TransMat.xform( m_SliceVec[s]->m_AreaCenter ) );
-    }
-    res->Add( new NameValData( "Slice_Area_Center", AreaCenter, "Slice center of area." ) );
-    res->Add( new NameValData( "Num_Slices", ( int )m_SliceVec.size(), "Number of slices." ) );
-    res->Add( new NameValData( "Slice_Loc", loc_vec, "Position along slice axis." ) );
-    res->Add( new NameValData( "Slice_Area", area_vec, "Area of slice." ) );
-
-    string filename = m_Vehicle->getExportFileName( vsp::SLICE_TXT_TYPE );
     res->WriteSliceFile( filename );
-
-    //==== TransForm Slices and Mesh to Match Original Coord Sys ====//
-    TransformMeshVec( m_SliceVec, TransMat );
-    TransformMeshVec( m_TMeshVec, TransMat );
 }
 
 void MeshGeom::WaveStartEnd( const double &sliceAngle, const vec3d &center )
@@ -2855,7 +1870,7 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
     double size = m_BBox.GetLargestDist() * 1.02;
 
     // Set up theta angles around the cone.
-    WaveDragMgr.SetupTheta( coneSections );
+    WaveDragMgr.SetupTheta( coneSections, Symm );
 
     //==== "Smart" Start/End Slice and Tube Routine ====//
     // Uses Mach and theta angles with aircraft nodes to determine start/end locations for slicing and
@@ -3044,7 +2059,7 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
         }
     }
     // Tag meshes before regular intersection
-    SubTagTris( true );
+    SubTagTris( true, m_TMeshVec );
 
     if ( ambcount > 0 )
     {
@@ -3205,10 +2220,29 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
             vec3d gpnorm = cross( gp[3]-gp[2], gp[1]-gp[2] );
             gpnorm.normalize();
 
-            // Build triangles
-            tm->AddTri( gp[ 2 ], gp[ 3 ], gp[ 0 ], gpnorm, iQuad );
-            tm->AddTri( gp[ 2 ], gp[ 0 ], gp[ 1 ], gpnorm, iQuad );
-            iQuad++;
+            // Build triangles.  The slice plane spans several times the model, so cut it into
+            // small quads: the octree can reject most of the model for each one, where a single
+            // quad this size has to be tested against everything.  The areas do not depend on
+            // the subdivision.  Eight to a side, matching the mass and area slicers.
+            const int ntess = 8;
+            const double dtess = 1.0 / ( double )ntess;
+            const vec3d e1 = gp[3] - gp[2];
+            const vec3d e2 = gp[1] - gp[2];
+
+            for ( int a = 0; a < ntess; a++ )
+            {
+                for ( int b = 0; b < ntess; b++ )
+                {
+                    vec3d q00 = gp[2] + e1 * ( a * dtess )       + e2 * ( b * dtess );
+                    vec3d q10 = gp[2] + e1 * ( ( a + 1 ) * dtess ) + e2 * ( b * dtess );
+                    vec3d q11 = gp[2] + e1 * ( ( a + 1 ) * dtess ) + e2 * ( ( b + 1 ) * dtess );
+                    vec3d q01 = gp[2] + e1 * ( a * dtess )       + e2 * ( ( b + 1 ) * dtess );
+
+                    tm->AddTri( q00, q10, q11, gpnorm, iQuad );
+                    tm->AddTri( q00, q11, q01, gpnorm, iQuad );
+                    iQuad++;
+                }
+            }
         }
     }
 
@@ -3334,823 +2368,36 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
 }
 
 //==== Call After BndBoxes Have Been Create But Before Intersect ====//
-void MeshGeom::MassSlice( vector < DegenGeom > &degenGeom, bool degen, int numSlices, int idir, bool writefile )
+void MeshGeom::MassSlice( vector < DegenGeom > &degenGeom, bool degen, int numSlices, int idir, bool writefile,
+                          double &totalMass, vec3d &centerOfGrav, vec3d &IxxIyyIzz, vec3d &IxyIxzIyz )
 {
-    int i, j, s;
-    bool deleteopen = false;
-
-    //==== Check For Open Meshes and Merge or Delete Them ====//
-    MeshInfo info;
-    MergeRemoveOpenMeshes( m_TMeshVec, &info, deleteopen );
+    string filename;
+    if ( writefile )
+    {
+        filename = m_Vehicle->getExportFileName( vsp::MASS_PROP_TXT_TYPE );
+    }
 
     //==== Create Results ====//
     Results *res = nullptr;
-    int numTris = 0;
 
     if ( !degen )
     {
         res = ResultsMgr.CreateResults( "Mass_Properties", "Mass properties results." );
-        res->Add( new NameValData( "Num_Degen_Triangles_Removed", info.m_NumDegenerateTriDeleted, "Number of degenerate triangles removed during process." ) );
-        res->Add( new NameValData( "Num_Open_Meshes_Removed", info.m_NumOpenMeshedDeleted, "Number of open meshes removed at start of process."  ) );
-        res->Add( new NameValData( "Num_Open_Meshes_Merged", info.m_NumOpenMeshesMerged, "Number of open meshes merged at start of process." ) );
-        res->Add( new NameValData( "Meshes_Removed_Names", info.m_DeletedMeshes, "Names of removed meshes." ) );
-        res->Add( new NameValData( "Meshes_Merged_Names", info.m_MergedMeshes, "Names of merged meshes." ) );
-        res->Add( new NameValData( "Mesh_GeomID", this->GetID(), "GeomID of MeshGeom created." ) );
-        res->Add( new NameValData( "Num_Total_Meshes", ( int )m_TMeshVec.size(), "Number of starting meshes." ) );
-
-        //==== Count Tris ====//
-        for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-        {
-            numTris += m_TMeshVec[ i ]->m_TVec.size();
-        }
-        res->Add( new NameValData( "Num_Total_Tris", numTris, "Number of starting tris." ) );
-
+        res->Add( new NameValData( "Mesh_GeomID", GetID(), "GeomID of MeshGeom created." ) );
     }
 
-    //==== Augment ID with index to make symmetric copies unique. ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[ i ]->m_OriginGeomID.append( std::to_string(( long long ) i ));
-    }
-
-    //==== Create Bnd Box for  Mesh Geoms ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[ i ]->LoadBndBox();
-    }
-
-    //==== Update Bnd Box for  Combined ====//
-    BndBox b;
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        b.Update( m_TMeshVec[ i ]->m_TBox.m_Box );
-    }
-    m_BBox = b;
-
-    //==== Build Slice Mesh Object =====//
-    if ( numSlices < 3 )
-    {
-        numSlices = 3;
-    }
-
-    vector < double > slice_fill_vec;
-
-    double sliceW = MakeSlices( numSlices, idir, slice_fill_vec );
-
-    // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
-    vector < int > bTypes( m_TMeshVec.size());
-    vector < bool > thicksurf( m_TMeshVec.size());
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        bTypes[ i ] = m_TMeshVec[ i ]->m_SurfCfdType;
-        thicksurf[ i ] = m_TMeshVec[ i ]->m_ThickSurf;
-    }
-
-    //==== Load Bounding Box ====//
-    for ( s = 0; s < ( int ) m_SliceVec.size(); s++ )
-    {
-        TMesh *tm = m_SliceVec[ s ];
-        tm->LoadBndBox();
-
-        //==== Intersect All Mesh Geoms ====//
-        for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-        {
-            // Only intersect mass slice with thick surfaces.
-            if ( m_TMeshVec[ i ]->m_ThickSurf )
-            {
-                tm->Intersect( m_TMeshVec[ i ] );
-
-                m_TMeshVec[ i ]->RemoveIsectEdges();
-            }
-        }
-
-        //==== Split Intersected Tri in Mesh ====//
-        tm->Split();
-
-        //==== Determine Which Triangle Are Interior/Exterior ====//
-        tm->DeterIntExt( m_TMeshVec );
-
-        //==== Mark which triangles to ignore ====//
-        tm->SetIgnoreTriFlag( bTypes, thicksurf );
-
-    }
-
-    //==== Intersect All Mesh Geoms ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        for ( j = i + 1; j < ( int ) m_TMeshVec.size(); j++ )
-        {
-            m_TMeshVec[ i ]->Intersect( m_TMeshVec[ j ] );
-        }
-    }
-
-    //==== Split Intersected Tri in Mesh ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[ i ]->Split();
-    }
-
-    //==== Determine Which Triangle Are Interior/Exterior ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[ i ]->DeterIntExt( m_TMeshVec );
-    }
-
-    //==== Mark which triangles to ignore ====//
-    for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[ i ]->SetIgnoreTriFlag( bTypes, thicksurf );
-    }
-
-    //==== Do Shell Calcs ====//
-    vector < TriShellMassProp * > triShellVec;
-    for ( s = 0; s < ( int ) m_TMeshVec.size(); s++ )
-    {
-        TMesh *tm = m_TMeshVec[ s ];
-        if ( tm->m_ShellFlag || degen )
-        {
-            if ( degen )
-            {
-                tm->m_ShellMassArea = 1.0;
-            }
-            for ( i = 0; i < ( int ) tm->m_TVec.size(); i++ )
-            {
-                TTri *tri = tm->m_TVec[ i ];
-                if ( tri->m_SplitVec.size())
-                {
-                    for ( j = 0; j < ( int ) tri->m_SplitVec.size(); j++ )
-                    {
-                        if ( !tri->m_SplitVec[ j ]->m_IgnoreTriFlag )
-                        {
-                            TriShellMassProp *tsmp = new TriShellMassProp( tm->m_OriginGeomID, tm->m_ShellMassArea,
-                                                                           tri->m_SplitVec[ j ]->m_N0->m_Pnt,
-                                                                           tri->m_SplitVec[ j ]->m_N1->m_Pnt,
-                                                                           tri->m_SplitVec[ j ]->m_N2->m_Pnt );
-                            triShellVec.push_back( tsmp );
-                        }
-                    }
-                }
-                else if ( !tri->m_IgnoreTriFlag )
-                {
-                    TriShellMassProp *tsmp = new TriShellMassProp( tm->m_OriginGeomID, tm->m_ShellMassArea,
-                                                                   tri->m_N0->m_Pnt, tri->m_N1->m_Pnt,
-                                                                   tri->m_N2->m_Pnt );
-                    triShellVec.push_back( tsmp );
-                }
-            }
-        }
-    }
-
-    //==== Build Tetrahedrons ====//
-    double prismLength = sliceW;
-    vector < vector < TetraMassProp * > > tetraVecVec( m_SliceVec.size());
-
-    for ( s = 0; s < ( int ) m_SliceVec.size(); s++ )
-    {
-        TMesh *tm = m_SliceVec[ s ];
-        for ( i = 0; i < ( int ) tm->m_TVec.size(); i++ )
-        {
-            TTri *tri = tm->m_TVec[ i ];
-
-            if ( tri->m_SplitVec.size())
-            {
-                for ( j = 0; j < ( int ) tri->m_SplitVec.size(); j++ )
-                {
-                    if ( !tri->m_SplitVec[ j ]->m_IgnoreTriFlag )
-                    {
-                        if ( degen )
-                        {
-                            tri->m_SplitVec[ j ]->m_Density = 1.0;
-                        }
-                        CreatePrism( tetraVecVec[ s ], tri->m_SplitVec[ j ], prismLength, idir );
-                    }
-                }
-            }
-            else if ( !tri->m_IgnoreTriFlag )
-            {
-                if ( degen )
-                {
-                    tri->m_Density = 1.0;
-                }
-                CreatePrism( tetraVecVec[ s ], tri, prismLength, idir );
-            }
-        }
-    }
-
-    double totalVol = 0.0;
-
-    vector < double > mass_fill_vec;
-    vector < vec3d > cg_fill_vec;
-    vector < double > ixx_fill_vec;
-    vector < double > iyy_fill_vec;
-    vector < double > izz_fill_vec;
-    vector < double > ixy_fill_vec;
-    vector < double > ixz_fill_vec;
-    vector < double > iyz_fill_vec;
-    vector < double > vol_fill_vec;
+    ::MassSlice( m_TMeshVec, m_SliceVec, m_BBox, degenGeom, degen, numSlices, idir, totalMass,
+                 centerOfGrav, IxxIyyIzz, IxyIxzIyz, m_PointMassVec, res );
 
     if ( !degen )
     {
-
-        // Filling mass calcs
-        double fillVol = 0.0;
-        vec3d fillMoment( 0, 0, 0 );
-        vec3d fillCG( 0, 0, 0 );
-        double fillMass = 0.0;
-        double fillIxx, fillIyy, fillIzz;
-        double fillIxy, fillIxz, fillIyz;
-        fillIxx = fillIyy = fillIzz = 0.0;
-        fillIxy = fillIxz = fillIyz = 0.0;
-
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            double sliceVol = 0.0;
-            vec3d sliceMoment( 0, 0, 0 );
-            vec3d sliceCG( 0, 0, 0 );
-            double sliceMass = 0.0;
-
-            vec3d oldCG = fillCG;
-            double oldMass = fillMass;
-
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                sliceVol += tetraVecVec[ j ][ i ]->m_Vol;
-            }
-            fillVol += sliceVol;
-
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                sliceMass += tetraVecVec[ j ][ i ]->m_Mass;
-                sliceMoment = sliceMoment + tetraVecVec[ j ][ i ]->m_CG * tetraVecVec[ j ][ i ]->m_Mass;
-            }
-
-            if ( sliceMass )
-            {
-                sliceCG = sliceMoment * ( 1.0 / sliceMass );
-            }
-
-            fillMoment = fillMoment + sliceMoment;
-            fillMass += sliceMass;
-
-            if ( fillMass )
-            {
-                fillCG = fillMoment * ( 1.0 / fillMass );
-            }
-
-            double x = fillCG.x() - oldCG.x();
-            double y = fillCG.y() - oldCG.y();
-            double z = fillCG.z() - oldCG.z();
-
-            // Transform running total to new CG location
-            fillIxx = fillIxx + oldMass * ((y * y) + (z * z));
-            fillIyy = fillIyy + oldMass * ((x * x) + (z * z));
-            fillIzz = fillIzz + oldMass * ((x * x) + (y * y));
-
-            fillIxy = fillIxy + oldMass * (x * y);
-            fillIxz = fillIxz + oldMass * (x * z);
-            fillIyz = fillIyz + oldMass * (y * z);
-
-            // Add in all tets, no need to form slice subtotal.
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                TetraMassProp *tet = tetraVecVec[ j ][ i ];
-                x = fillCG.x() - tet->m_CG.x();
-                y = fillCG.y() - tet->m_CG.y();
-                z = fillCG.z() - tet->m_CG.z();
-                fillIxx += tet->m_Ixx + tet->m_Mass * ((y * y) + (z * z));
-                fillIyy += tet->m_Iyy + tet->m_Mass * ((x * x) + (z * z));
-                fillIzz += tet->m_Izz + tet->m_Mass * ((x * x) + (y * y));
-
-                fillIxy += tet->m_Ixy + tet->m_Mass * x * y;
-                fillIxz += tet->m_Ixz + tet->m_Mass * x * z;
-                fillIyz += tet->m_Iyz + tet->m_Mass * y * z;
-            }
-
-            vol_fill_vec.push_back( fillVol );
-            mass_fill_vec.push_back( fillMass );
-            cg_fill_vec.push_back( fillCG );
-            ixx_fill_vec.push_back( fillIxx );
-            iyy_fill_vec.push_back( fillIyy );
-            izz_fill_vec.push_back( fillIzz );
-            ixy_fill_vec.push_back( fillIxy );
-            ixz_fill_vec.push_back( fillIxz );
-            iyz_fill_vec.push_back( fillIyz );
-        }
-
-        // Normal mass calcs below.
-
-        int jpointmass = tetraVecVec.size();
-        tetraVecVec.resize( jpointmass + 1 );
-
-        //==== Add in Point Masses ====//
-        for ( i = 0; i < ( int ) m_PointMassVec.size(); i++ )
-        {
-            tetraVecVec[ jpointmass ].push_back( m_PointMassVec[ i ] );
-        }
-
-        int ntet = 0;
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            ntet += tetraVecVec[ j ].size();
-        }
-        int nshell = triShellVec.size();
-
-        vector < double > dv( ntet );
-        int k = 0;
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                dv[k] = tetraVecVec[ j ][ i ]->m_Vol;
-                k++;
-            }
-        }
-        totalVol = compsum( dv );
-        dv.clear();
-
-        m_TotalMass = 0.0;
-        vector < double > dm( ntet + nshell );
-        vec3d cg( 0, 0, 0 );
-        vector < vec3d > dcg( ntet + nshell );
-        k = 0;
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                dm[k] = tetraVecVec[ j ][ i ]->m_Mass;
-
-                dcg[k] = tetraVecVec[ j ][ i ]->m_CG * tetraVecVec[ j ][ i ]->m_Mass;
-                k++;
-            }
-        }
-        for ( i = 0; i < ( int ) triShellVec.size(); i++ )
-        {
-            dm[k] = triShellVec[ i ]->m_Mass;
-
-            dcg[k] = triShellVec[ i ]->m_CG * triShellVec[ i ]->m_Mass;
-            k++;
-        }
-        m_TotalMass = compsum( dm );
-        dm.clear();
-        cg = compsum( dcg );
-        dcg.clear();
-
-        if ( m_TotalMass )
-        {
-            cg = cg * ( 1.0 / m_TotalMass );
-        }
-
-        m_CenterOfGrav = cg;
-
-        m_TotalIxx = m_TotalIyy = m_TotalIzz = 0.0;
-        m_TotalIxy = m_TotalIxz = m_TotalIyz = 0.0;
-        vector < double > dIxx( ntet + nshell );
-        vector < double > dIyy( ntet + nshell );
-        vector < double > dIzz( ntet + nshell );
-        vector < double > dIxy( ntet + nshell );
-        vector < double > dIxz( ntet + nshell );
-        vector < double > dIyz( ntet + nshell );
-        k = 0;
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                TetraMassProp *tet = tetraVecVec[ j ][ i ];
-                double x = cg.x() - tet->m_CG.x();
-                double y = cg.y() - tet->m_CG.y();
-                double z = cg.z() - tet->m_CG.z();
-
-                dIxx[k] = tet->m_Ixx + tet->m_Mass * ((y * y) + (z * z));
-                dIyy[k] = tet->m_Iyy + tet->m_Mass * ((x * x) + (z * z));
-                dIzz[k] = tet->m_Izz + tet->m_Mass * ((x * x) + (y * y));
-
-                dIxy[k] = tet->m_Ixy + tet->m_Mass * x * y;
-                dIxz[k] = tet->m_Ixz + tet->m_Mass * x * z;
-                dIyz[k] = tet->m_Iyz + tet->m_Mass * y * z;
-                k++;
-            }
-        }
-        for ( i = 0; i < ( int ) triShellVec.size(); i++ )
-        {
-            TriShellMassProp *trs = triShellVec[ i ];
-            double x = cg.x() - trs->m_CG.x();
-            double y = cg.y() - trs->m_CG.y();
-            double z = cg.z() - trs->m_CG.z();
-
-            dIxx[k] = trs->m_Ixx + trs->m_Mass * ((y * y) + (z * z));
-            dIyy[k] = trs->m_Iyy + trs->m_Mass * ((x * x) + (z * z));
-            dIzz[k] = trs->m_Izz + trs->m_Mass * ((x * x) + (y * y));
-
-            dIxy[k] = trs->m_Ixy + trs->m_Mass * x * y;
-            dIxz[k] = trs->m_Ixz + trs->m_Mass * x * z;
-            dIyz[k] = trs->m_Iyz + trs->m_Mass * y * z;
-            k++;
-        }
-        m_TotalIxx = compsum( dIxx );
-        m_TotalIyy = compsum( dIyy );
-        m_TotalIzz = compsum( dIzz );
-        m_TotalIxy = compsum( dIxy );
-        m_TotalIxz = compsum( dIxz );
-        m_TotalIyz = compsum( dIyz );
-
-        dIxx.clear();
-        dIyy.clear();
-        dIzz.clear();
-        dIxy.clear();
-        dIxz.clear();
-        dIyz.clear();
-    }
-
-    vector < string > name_vec;
-    vector < string > id_vec;
-    vector < double > mass_vec;
-    vector < vec3d > cg_vec;
-    vector < double > ixx_vec;
-    vector < double > iyy_vec;
-    vector < double > izz_vec;
-    vector < double > ixy_vec;
-    vector < double > ixz_vec;
-    vector < double > iyz_vec;
-    vector < double > vol_vec;
-
-    //==== Calculate Properties on a Per Component Basis ====//
-    vector < vec3d > compSolidCg, compShellCg;
-    vector < vector < double > > compSolidI, compShellI;
-
-    for ( s = 0; s < ( int ) m_TMeshVec.size(); s++ )
-    {
-        TMesh *tm = m_TMeshVec[ s ];
-        string id = tm->m_OriginGeomID;
-        id_vec.push_back( id );
-
-        double compVol = 0.0;
-        vec3d cg = vec3d( 0, 0, 0 );
-        double compMass = 0.0;
-        vec3d cgSolid( 0, 0, 0 ), cgShell( 0, 0, 0 );
-        double compVolSolid = 0.0, compAreaShell = 0.0;
-
-        id_vec.push_back( id );
-
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                if ( !tetraVecVec[ j ][ i ]->m_CompId.compare( id ))
-                {
-                    compVol += tetraVecVec[ j ][ i ]->m_Vol;
-                    compMass += tetraVecVec[ j ][ i ]->m_Mass;
-                    cg = cg + tetraVecVec[ j ][ i ]->m_CG * tetraVecVec[ j ][ i ]->m_Mass;
-
-                    compVolSolid += tetraVecVec[ j ][ i ]->m_Vol;
-                    cgSolid = cgSolid + tetraVecVec[ j ][ i ]->m_CG * tetraVecVec[ j ][ i ]->m_Vol;
-                }
-            }
-        }
-
-        for ( i = 0; i < ( int ) triShellVec.size(); i++ )
-        {
-            if ( !triShellVec[ i ]->m_CompId.compare( id ))
-            {
-                compMass += triShellVec[ i ]->m_Mass;
-                cg = cg + triShellVec[ i ]->m_CG * triShellVec[ i ]->m_Mass;
-
-                compAreaShell += triShellVec[ i ]->m_TriArea;
-                cgShell = cgShell + triShellVec[ i ]->m_CG * triShellVec[ i ]->m_TriArea;
-            }
-        }
-
-        if ( compMass )
-        {
-            cg = cg * ( 1.0 / compMass );
-        }
-        if ( compVolSolid )
-        {
-            cgSolid = cgSolid * ( 1.0 / compVolSolid );
-        }
-        if ( compAreaShell )
-        {
-            cgShell = cgShell * ( 1.0 / compAreaShell );
-        }
-
-        compSolidCg.push_back( cgSolid );
-        compShellCg.push_back( cgShell );
-
-
-
-        double compIxx = 0.0;
-        double compIyy = 0.0;
-        double compIzz = 0.0;
-        double compIxy = 0.0;
-        double compIxz = 0.0;
-        double compIyz = 0.0;
-
-        double compSolidIxx = 0.0;
-        double compSolidIyy = 0.0;
-        double compSolidIzz = 0.0;
-        double compSolidIxy = 0.0;
-        double compSolidIxz = 0.0;
-        double compSolidIyz = 0.0;
-
-        double compShellIxx = 0.0;
-        double compShellIyy = 0.0;
-        double compShellIzz = 0.0;
-        double compShellIxy = 0.0;
-        double compShellIxz = 0.0;
-        double compShellIyz = 0.0;
-
-        for ( j = 0; j < tetraVecVec.size(); j++ )
-        {
-            for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-            {
-                TetraMassProp *tet = tetraVecVec[ j ][ i ];
-                if ( !tet->m_CompId.compare( id ))
-                {
-                    double x = cg.x() - tet->m_CG.x();
-                    double y = cg.y() - tet->m_CG.y();
-                    double z = cg.z() - tet->m_CG.z();
-                    compIxx += tet->m_Ixx + tet->m_Mass * ((y * y) + (z * z));
-                    compIyy += tet->m_Iyy + tet->m_Mass * ((x * x) + (z * z));
-                    compIzz += tet->m_Izz + tet->m_Mass * ((x * x) + (y * y));
-
-                    compIxy += tet->m_Ixy + tet->m_Mass * x * y;
-                    compIxz += tet->m_Ixz + tet->m_Mass * x * z;
-                    compIyz += tet->m_Iyz + tet->m_Mass * y * z;
-
-                    if ( tet->m_Vol > 0.0 )
-                    {
-                        compSolidIxx += tet->m_Ixx + tet->m_Vol * ((y * y) + (z * z));
-                        compSolidIyy += tet->m_Iyy + tet->m_Vol * ((x * x) + (z * z));
-                        compSolidIzz += tet->m_Izz + tet->m_Vol * ((x * x) + (y * y));
-
-                        compSolidIxy += tet->m_Ixy + tet->m_Vol * x * y;
-                        compSolidIxz += tet->m_Ixz + tet->m_Vol * x * z;
-                        compSolidIyz += tet->m_Iyz + tet->m_Vol * y * z;
-                    }
-                }
-            }
-        }
-        for ( i = 0; i < ( int ) triShellVec.size(); i++ )
-        {
-            TriShellMassProp *trs = triShellVec[ i ];
-            if ( !trs->m_CompId.compare( id ))
-            {
-                double x = cg.x() - trs->m_CG.x();
-                double y = cg.y() - trs->m_CG.y();
-                double z = cg.z() - trs->m_CG.z();
-                compIxx += trs->m_Ixx + trs->m_Mass * ((y * y) + (z * z));
-                compIyy += trs->m_Iyy + trs->m_Mass * ((x * x) + (z * z));
-                compIzz += trs->m_Izz + trs->m_Mass * ((x * x) + (y * y));
-
-                compIxy += trs->m_Ixy + trs->m_Mass * x * y;
-                compIxz += trs->m_Ixz + trs->m_Mass * x * z;
-                compIyz += trs->m_Iyz + trs->m_Mass * y * z;
-
-                compShellIxx += trs->m_Ixx + trs->m_TriArea * ((y * y) + (z * z));
-                compShellIyy += trs->m_Iyy + trs->m_TriArea * ((x * x) + (z * z));
-                compShellIzz += trs->m_Izz + trs->m_TriArea * ((x * x) + (y * y));
-
-                compShellIxy += trs->m_Ixy + trs->m_TriArea * x * y;
-                compShellIxz += trs->m_Ixz + trs->m_TriArea * x * z;
-                compShellIyz += trs->m_Iyz + trs->m_TriArea * y * z;
-            }
-        }
-
-        //==== Load Component Results ====//
-        name_vec.push_back( tm->m_NameStr );
-        mass_vec.push_back( compMass );
-        cg_vec.push_back( cg );
-        ixx_vec.push_back( compIxx );
-        iyy_vec.push_back( compIyy );
-        izz_vec.push_back( compIzz );
-        ixy_vec.push_back( compIxy );
-        ixz_vec.push_back( compIxz );
-        iyz_vec.push_back( compIyz );
-        vol_vec.push_back( compVol );
-
-        vector < double > tempSolidI;
-        tempSolidI.push_back( compSolidIxx );
-        tempSolidI.push_back( compSolidIyy );
-        tempSolidI.push_back( compSolidIzz );
-        tempSolidI.push_back( compSolidIxy );
-        tempSolidI.push_back( compSolidIxz );
-        tempSolidI.push_back( compSolidIyz );
-
-        compSolidI.push_back( tempSolidI );
-
-        vector < double > tempShellI;
-        tempShellI.push_back( compShellIxx );
-        tempShellI.push_back( compShellIyy );
-        tempShellI.push_back( compShellIzz );
-        tempShellI.push_back( compShellIxy );
-        tempShellI.push_back( compShellIxz );
-        tempShellI.push_back( compShellIyz );
-
-        compShellI.push_back( tempShellI );
-
-    }
-
-    if ( !degen )
-    {
-
-        for ( i = 0; i < m_PointMassVec.size(); i++ )
-        {
-            id_vec.push_back( m_PointMassVec[ i ]->m_CompId );
-            name_vec.push_back( m_PointMassVec[ i ]->m_Name );
-            mass_vec.push_back( m_PointMassVec[ i ]->m_Mass );
-            cg_vec.push_back( m_PointMassVec[ i ]->m_CG );
-            ixx_vec.push_back( m_PointMassVec[ i ]->m_Ixx );
-            iyy_vec.push_back( m_PointMassVec[ i ]->m_Iyy );
-            izz_vec.push_back( m_PointMassVec[ i ]->m_Izz );
-            ixy_vec.push_back( m_PointMassVec[ i ]->m_Ixy );
-            ixz_vec.push_back( m_PointMassVec[ i ]->m_Ixz );
-            iyz_vec.push_back( m_PointMassVec[ i ]->m_Iyz );
-            vol_vec.push_back( m_PointMassVec[ i ]->m_Vol );
-        }
-
-        res->Add( new NameValData( "Num_Comps", (int)name_vec.size(), "Number of components." ) );
-        res->Add( new NameValData( "Comp_Name", name_vec, "Component names." ) );
-        res->Add( new NameValData( "Comp_ID", id_vec, "Component IDs." ) );
-        res->Add( new NameValData( "Comp_Mass", mass_vec, "Component contribution to mass." ) );
-        res->Add( new NameValData( "Comp_CG", cg_vec, "CG of component contribution to mass." ) );
-        res->Add( new NameValData( "Comp_Ixx", ixx_vec, "Component contribution to Ixx." ) );
-        res->Add( new NameValData( "Comp_Iyy", iyy_vec, "Component contribution to Iyy." ) );
-        res->Add( new NameValData( "Comp_Izz", izz_vec, "Component contribution to Izz." ) );
-        res->Add( new NameValData( "Comp_Ixy", ixy_vec, "Component contribution to Ixy." ) );
-        res->Add( new NameValData( "Comp_Ixz", ixz_vec, "Component contribution to Ixx." ) );
-        res->Add( new NameValData( "Comp_Iyz", iyz_vec, "Component contribution to Iyz." ) );
-        res->Add( new NameValData( "Comp_Vol", vol_vec, "Component contribution to volume." ) );
-
-        res->Add( new NameValData( "Num_Fill_Slice", ( int )slice_fill_vec.size(), "Number of filling slices." ) );
-        res->Add( new NameValData( "Fill_Slice", slice_fill_vec, "Fill slice coordinate." ) );
-        res->Add( new NameValData( "Fill_Mass", mass_fill_vec, "Progressive filling mass." ) );
-        res->Add( new NameValData( "Fill_CG", cg_fill_vec, "Progressive filling CG." ) );
-        res->Add( new NameValData( "Fill_Ixx", ixx_fill_vec, "Progressive filling Ixx." ) );
-        res->Add( new NameValData( "Fill_Iyy", iyy_fill_vec, "Progressive filling Iyy." ) );
-        res->Add( new NameValData( "Fill_Izz", izz_fill_vec, "Progressive filling Izz." ) );
-        res->Add( new NameValData( "Fill_Ixy", ixy_fill_vec, "Progressive filling Ixy." ) );
-        res->Add( new NameValData( "Fill_Ixz", ixz_fill_vec, "Progressive filling Ixz." ) );
-        res->Add( new NameValData( "Fill_Iyz", iyz_fill_vec, "Progressive filling Iyz." ) );
-        res->Add( new NameValData( "Fill_Vol", vol_fill_vec, "Progressive filling volume." ) );
-
-        //==== Totals ====//
-        res->Add( new NameValData( "Total_Mass", m_TotalMass, "Combined mass." ) );
-        res->Add( new NameValData( "Total_CG", m_CenterOfGrav, "Combined CG." ) );
-        res->Add( new NameValData( "Total_Ixx", m_TotalIxx, "Combined Ixx." ) );
-        res->Add( new NameValData( "Total_Iyy", m_TotalIyy, "Combined Iyy." ) );
-        res->Add( new NameValData( "Total_Izz", m_TotalIzz, "Combined Izz." ) );
-        res->Add( new NameValData( "Total_Ixy", m_TotalIxy, "Combined Ixy." ) );
-        res->Add( new NameValData( "Total_Ixz", m_TotalIxz, "Combined Ixz." ) );
-        res->Add( new NameValData( "Total_Iyz", m_TotalIyz, "Combined Iyz." ) );
-        res->Add( new NameValData( "Total_Volume", totalVol, "Combined volume." ) );
-    }
-    else
-    {
-        bool matchFlag;
-        vector < bool > matchVec( m_TMeshVec.size(), false );
-        // For each degenGeom
-        for ( i = 0; i < ( int ) degenGeom.size(); i++ )
-        {
-            matchFlag = false;
-            DegenPoint degenPoint = degenGeom[ i ].getDegenPoint();
-
-            // Loop through tmesh vector
-            for ( j = 0; j < m_TMeshVec.size(); j++ )
-            {
-                if ( matchVec[ j ] == false )
-                {
-                    // If its pointer id matches the current degenGeom
-                    string geomid = degenGeom[ i ].getParentGeom()->GetID();
-                    if ( geomid.compare( 0, geomid.size(), m_TMeshVec[ j ]->m_OriginGeomID, 0, geomid.size()) == 0 &&
-                         degenGeom[ i ].getSurfNum() == m_TMeshVec[ j ]->m_SurfNum )
-                    {
-                        degenPoint.Isolid.push_back( compSolidI[ j ] );
-                        degenPoint.Ishell.push_back( compShellI[ j ] );
-                        degenPoint.xcgSolid.push_back( compSolidCg[ j ] );
-                        degenPoint.xcgShell.push_back( compShellCg[ j ] );
-                        matchVec[ j ] = true;
-
-                        matchFlag = true;
-                    }
-                }
-            }
-            if ( !matchFlag )
-            {
-                degenPoint.Isolid.push_back( vector < double >( 6, 0.0 ));
-                degenPoint.Ishell.push_back( vector < double >( 6, 0.0 ));
-                degenPoint.xcgSolid.push_back( vec3d( 0.0, 0.0, 0.0 ));
-                degenPoint.xcgShell.push_back( vec3d( 0.0, 0.0, 0.0 ));
-            }
-
-            degenGeom[ i ].setDegenPoint( degenPoint );
-        }
-    }
-
-    //==== Clean Up Mess ====//
-    for ( j = 0; j < tetraVecVec.size(); j++ )
-    {
-        for ( i = 0; i < ( int ) tetraVecVec[ j ].size(); i++ )
-        {
-            delete tetraVecVec[ j ][ i ];
-        }
-    }
-
-    for ( i = 0; i < ( int ) triShellVec.size(); i++ )
-    {
-        delete triShellVec[ i ];
-    }
-
-    if ( !degen )
-    {
-        //==== Get Rid of TMeshes  that are not shells ====//
-        vector < TMesh * > newTMeshVec;
-        for ( i = 0; i < ( int ) m_TMeshVec.size(); i++ )
-        {
-            if ( m_TMeshVec[ i ]->m_ShellFlag )
-            {
-                newTMeshVec.push_back( m_TMeshVec[ i ] );
-            }
-            else
-            {
-                delete m_TMeshVec[ i ];
-            }
-        }
-        m_TMeshVec = newTMeshVec;
-
         if ( writefile )
         {
-            string f_name = m_Vehicle->getExportFileName( vsp::MASS_PROP_TXT_TYPE );
-            res->WriteMassProp( f_name );
+            res->WriteMassProp( filename );
         }
     }
 }
 
-double MeshGeom::MakeSlices( int numSlices, int swdir, vector < double > &slicevec, bool mpslice, bool tesselate, bool autoBounds, double start, double end, int slctype )
-{
-    return ::MakeSlices( m_SliceVec, m_BBox, numSlices, swdir, slicevec, mpslice, tesselate, autoBounds, start, end, slctype );
-}
-
-//==== Create a Prism Made of Tetras - Extrude Tri +- len/2 ====//
-void MeshGeom::CreatePrism( vector< TetraMassProp* >& tetraVec, TTri* tri, double len, int idir  )
-{
-    vec3d p0 = tri->m_N0->m_Pnt;
-    vec3d p1 = tri->m_N1->m_Pnt;
-    vec3d p2 = tri->m_N2->m_Pnt;
-    p0.offset_i( len / 2.0, idir );
-    p1.offset_i( len / 2.0, idir );
-    p2.offset_i( len / 2.0, idir );
-
-    vec3d p3 = tri->m_N0->m_Pnt;
-    vec3d p4 = tri->m_N1->m_Pnt;
-    vec3d p5 = tri->m_N2->m_Pnt;
-    p3.offset_i( -len / 2.0, idir );
-    p4.offset_i( -len / 2.0, idir );
-    p5.offset_i( -len / 2.0, idir );
-
-    tetraVec.push_back( new TetraMassProp( tri->m_GeomID, tri->m_Density, p0, p2, p1, p3 ) );
-    tetraVec.push_back( new TetraMassProp( tri->m_GeomID, tri->m_Density, p2, p3, p5, p1 ) );
-    tetraVec.push_back( new TetraMassProp( tri->m_GeomID, tri->m_Density, p5, p3, p4, p1 ) );
-}
-
-// Look for TMesh's that correspond to symmetrical copies of a Geom, where the points along the
-// center plane should be at Y==0, but are slightly off.
-void MeshGeom::ForceSymmSmallYZero()
-{
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() - 1; i++ )
-    {
-        TMesh *tmi = m_TMeshVec[ i ];
-        Matrix4d mat;
-        BndBox bbi;
-        tmi->UpdateBBox( bbi, mat );
-        double ylimi = bbi.GetMax( 1 );
-        if ( bbi.GetCenter().y() > 0 )
-        {
-            ylimi = bbi.GetMin( 1 );
-        }
-
-        for ( int j = i + 1 ; j < ( int )m_TMeshVec.size(); j++ )
-        {
-            TMesh *tmj = m_TMeshVec[ j ];
-            if ( tmi->m_OriginGeomID == tmj->m_OriginGeomID &&
-                 tmi->m_PlateNum == tmj->m_PlateNum )
-            {
-                BndBox bbj;
-                tmj->UpdateBBox( bbj, mat );
-                double ylimj = bbj.GetMax( 1 );
-                if ( bbj.GetCenter().y() > 0 )
-                {
-                    ylimj = bbj.GetMin( 1 );
-                }
-
-                if ( std::abs( ylimj - ylimi ) < 1e-6 )
-                {
-                    tmi->ForceSmallYZero();
-                    tmj->ForceSmallYZero();
-                }
-            }
-        }
-
-    }
-}
 
 //==== Check Current Geom For Problems ====//
 void MeshGeom::WaterTightCheck( FILE* fid )
@@ -4200,6 +2447,7 @@ void MeshGeom::WaterTightCheck( FILE* fid )
                     {
                         TTri* tri = mesh->m_TVec[t]->m_SplitVec[i];
                         oneMesh->AddTri( tri->m_N0, tri->m_N1, tri->m_N2, mesh->m_TVec[t]->m_Norm, mesh->m_TVec[t]->m_iQuad, mesh->m_TVec[t]->m_jref, mesh->m_TVec[t]->m_kref );
+                        oneMesh->m_TVec.back()->m_FanID = mesh->m_TVec[t]->m_FanID;
                     }
                 }
             }
@@ -4207,6 +2455,7 @@ void MeshGeom::WaterTightCheck( FILE* fid )
             {
                 TTri* tri = mesh->m_TVec[t];
                 oneMesh->AddTri( tri->m_N0, tri->m_N1, tri->m_N2, tri->m_Norm, tri->m_iQuad, tri->m_jref, tri->m_kref );
+                oneMesh->m_TVec.back()->m_FanID = tri->m_FanID;
             }
         }
     }
@@ -4226,513 +2475,13 @@ void MeshGeom::WaterTightCheck( FILE* fid )
     m_TMeshVec.push_back( oneMesh );
 }
 
-double MeshGeom::CalcMeshDeviation( TMesh *tm, const vec3d &cen, const vec3d &norm )
+void TMeshRole::BuildTMeshDegenGeom( Geom* geom_ptr, vector< DegenGeom > &dgs ) const
 {
-    Matrix4d mat;
-    mat.rotatealongX( norm );
-    mat.translatev( -cen );
-
-    int n = tm->m_NVec.size();
-    double maxx = -1.0;
-    for ( int i = 0; i < n; i++ )
-    {
-        vec3d pt = mat.xform( tm->m_NVec[i]->m_Pnt );
-
-        double ax = std::abs( pt.x() );
-        if ( ax > maxx )
-        {
-            maxx = ax;
-        }
-    }
-
-    return maxx;
-}
-
-void MeshGeom::FitPlaneToMesh( TMesh *tm, vec3d &cen, vec3d &norm )
-{
-    int n = tm->m_NVec.size();
-    vector < vec3d > pts;
-    pts.reserve( n );
-    for ( int i = 0; i < n; i++ )
-    {
-        pts.push_back( tm->m_NVec[i]->m_Pnt );
-    }
-
-    FitPlane( pts, cen, norm );
-}
-
-// Prioritize TMeshes by:
-// 1 Wing surface type.  Wings dominate all other types.
-// 2 Mass priority.  User can manually change priority.
-// 3 GeomID alphabetically.  Arbitrary, but repeatable within one file.
-// 4 Surface number.  Break ties repeatably from symmetry.
-bool CutterTMeshCompare( TMesh* a, TMesh* b )
-{
-    if ( a->m_SurfType == vsp::WING_SURF && b->m_SurfType != vsp::WING_SURF )
-        return true;
-
-    if ( b->m_SurfType == vsp::WING_SURF && a->m_SurfType != vsp::WING_SURF )
-        return false;
-
-    if ( a->m_MassPrior > b->m_MassPrior )
-        return true;
-
-    if ( b->m_MassPrior > a->m_MassPrior )
-        return false;
-
-    if ( a->m_OriginGeomID < b->m_OriginGeomID )
-        return true;
-
-    if ( b->m_OriginGeomID < b->m_OriginGeomID )
-        return false;
-
-    return ( a->m_SurfNum < b->m_SurfNum );
-}
-
-TMesh * MeshGeom::MakeCutter( TMesh * tm, const vec3d &norm )
-{
-    // Convert input TMesh into PGMesh to make isolating the boundary easier.
-    PGMulti pgmulti;
-    PGMesh *pgm = pgmulti.GetActiveMesh();
-
-    vector < PGNode* > nod( tm->m_NVec.size() );
-    for ( int i = 0; i < tm->m_NVec.size(); i++ )
-    {
-        tm->m_NVec[i]->m_ID = i;
-        PGPoint *pnt = pgmulti.AddPoint( tm->m_NVec[i]->m_Pnt );
-        nod[i] = pgm->AddNode( pnt );
-    }
-
-    for ( int i = 0; i < tm->m_TVec.size(); i++ )
-    {
-        TTri *t = tm->m_TVec[i];
-        pgm->AddFace( nod[t->m_N0->m_ID], nod[t->m_N1->m_ID], nod[t->m_N2->m_ID],
-                     t->m_N0->m_UWPnt.as_vec2d_xy(), t->m_N1->m_UWPnt.as_vec2d_xy(), t->m_N2->m_UWPnt.as_vec2d_xy(),
-                     t->m_Norm, t->m_iQuad, 0, t->m_jref, t->m_kref );
-    }
-
-    // Merge Nodes and Edges to make topologically correct.
-    pgm->MergeCoincidentNodes();
-    // pgm->MergeDuplicateEdges();
-
-    // Build vector of boundary edges.
-    vector < PGEdge* > boundary_edges;
-    list< PGEdge* >::iterator e;
-    for ( e = pgm->m_EdgeList.begin(); e != pgm->m_EdgeList.end(); ++e )
-    {
-        if ( ( *e )->m_FaceVec.size() < 2 )
-        {
-            boundary_edges.push_back( (*e) );
-        }
-    }
-
-    // Construct new TMesh cutter volume from surfaces.
-    TMesh *tm_cutter = new TMesh();
-
-    int numnode = pgm->m_NodeList.size();
-    tm_cutter->m_NVec.resize( numnode * 2 );
-
-    int inode = 0; // Start numbering at 0
-    list< PGNode* >::iterator n;
-    for ( n = pgm->m_NodeList.begin() ; n != pgm->m_NodeList.end(); ++n )
-    {
-        // Assign ID number.
-        ( *n )->m_Pt->m_ID = inode;
-
-        TNode *n1 = new TNode();
-        n1->m_Pnt = ( *n )->m_Pt->m_Pnt - 10 * norm;
-        n1->m_ID = inode;
-        tm_cutter->m_NVec[ inode ] = n1;
-
-        TNode *n2 = new TNode();
-        n2->m_Pnt = ( *n )->m_Pt->m_Pnt + 10 * norm;
-        n2->m_ID = inode + numnode;
-        tm_cutter->m_NVec[ inode + numnode ] = n2;
-
-        inode++;
-    }
-
-    list< PGFace* >::iterator f;
-    for ( f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
-    {
-        vector < PGNode* > nodVec;
-        ( *f )->GetNodesAsTris( nodVec );
-
-        int npt = nodVec.size();
-        int ntri = npt / 3;
-
-        for ( int i = 0; i < ntri; i++ )
-        {
-            TTri *t = new TTri( tm_cutter );
-
-            t->m_N0 = tm_cutter->m_NVec[ nodVec[ i * 3 + 0 ]->m_Pt->m_ID ];
-            t->m_N1 = tm_cutter->m_NVec[ nodVec[ i * 3 + 1 ]->m_Pt->m_ID ];
-            t->m_N2 = tm_cutter->m_NVec[ nodVec[ i * 3 + 2 ]->m_Pt->m_ID ];
-
-            t->CompNorm();
-            tm_cutter->m_TVec.push_back( t );
-
-            t = new TTri( tm_cutter );
-
-            t->m_N0 = tm_cutter->m_NVec[ nodVec[ i * 3 + 0 ]->m_Pt->m_ID + numnode ];
-            t->m_N2 = tm_cutter->m_NVec[ nodVec[ i * 3 + 1 ]->m_Pt->m_ID + numnode ];
-            t->m_N1 = tm_cutter->m_NVec[ nodVec[ i * 3 + 2 ]->m_Pt->m_ID + numnode ];
-
-            t->CompNorm();
-            tm_cutter->m_TVec.push_back( t );
-        }
-    }
-
-    // Boundary faces are not guaranteed to be consistently oriented.  However,
-    // it doesn't matter for use as a cutting volume.
-    for ( int i = 0; i < boundary_edges.size(); i++ )
-    {
-        PGEdge* e = boundary_edges[i];
-
-        TTri *t = new TTri( tm_cutter );
-
-        t->m_N0 = tm_cutter->m_NVec[ e->m_N0->m_Pt->m_ID ];
-        t->m_N1 = tm_cutter->m_NVec[ e->m_N0->m_Pt->m_ID + numnode ];
-        t->m_N2 = tm_cutter->m_NVec[ e->m_N1->m_Pt->m_ID ];
-        t->CompNorm();
-        tm_cutter->m_TVec.push_back( t );
-
-        t = new TTri( tm_cutter );
-
-        t->m_N0 = tm_cutter->m_NVec[ e->m_N0->m_Pt->m_ID + numnode ];
-        t->m_N1 = tm_cutter->m_NVec[ e->m_N1->m_Pt->m_ID + numnode ];
-        t->m_N2 = tm_cutter->m_NVec[ e->m_N1->m_Pt->m_ID ];
-        t->CompNorm();
-        tm_cutter->m_TVec.push_back( t );
-    }
-
-    return tm_cutter;
-}
-
-void MeshGeom::CutMesh( TMesh *target_tm, TMesh *cutter_tm )
-{
-    // Make bounding boxes and other prep work.
-    target_tm->LoadBndBox();
-
-    // Intersect meshes
-    target_tm->Intersect( cutter_tm );
-    cutter_tm->RemoveIsectEdges();
-    target_tm->Split();
-
-    // Determine interior exterior
-    vector < TMesh* > cutter_tmvec;
-    cutter_tmvec.push_back( cutter_tm );
-    target_tm->DeterIntExt( cutter_tmvec );
-
-    // Delete interior tris
-    vector < int > bTypes;
-    bTypes.push_back( vsp::CFD_NORMAL );
-    vector < bool > thicksurf;
-    thicksurf.push_back( true );
-
-    target_tm->SetIgnoreTriFlag( bTypes, thicksurf );
-}
-
-void MeshGeom::TrimTMeshSequence( vector < TMesh* > tmvec )
-{
-    static int iprint = 0;
-
-    int nMesh = tmvec.size();
-
-    // Count all points in all TMeshes.
-    int npt = 0;
-    for ( int i = 0 ; i < nMesh; i++ )
-    {
-        npt += tmvec[ i ]->m_NVec.size();
-    }
-
-    // Gather all points.
-    vector < vec3d > pts;
-    pts.reserve( npt );
-    for ( int i = 0 ; i < nMesh; i++ )
-    {
-        for ( int j = 0; j < tmvec[ i ]->m_NVec.size(); j++ )
-        {
-            pts.push_back( tmvec[ i ]->m_NVec[ j ]->m_Pnt );
-        }
-    }
-
-    // Best fit plane to all points across all meshes.
-    vec3d cen, norm;
-    FitPlane( pts, cen, norm );
-
-    for ( int i = nMesh - 2 ; i >= 0; i-- ) // Iterate over cutters backwards.
-    {
-        TMesh *cutter_tm = MakeCutter( tmvec[i], norm );
-        cutter_tm->LoadBndBox();
-        for ( int j = i + 1 ; j < nMesh; j++ ) // Apply to all later meshes.
-        {
-            CutMesh( tmvec[j], cutter_tm );
-            tmvec[j]->FlattenInPlace();
-        }
-        delete cutter_tm;
-    }
-}
-
-void MeshGeom::TrimCoplanarPatches()
-{
-    double tol = 1e-6;
-
-    int nMesh = m_TMeshVec.size();
-    vector < int > root_coplanar( nMesh, -1 );
-
-    for ( int i = 0 ; i < nMesh - 1; i++ )
-    {
-        TMesh *tmi = m_TMeshVec[ i ];
-
-        if ( tmi->m_FlatPatch )
-        {
-            vec3d cen, norm;
-            FitPlaneToMesh( tmi, cen, norm );
-
-            for ( int j = i + 1; j < nMesh; j++ )
-            {
-                TMesh *tmj = m_TMeshVec[ j ];
-
-                if ( tmj->m_FlatPatch &&
-                     ( root_coplanar[j] == -1 ) &&
-                     !( tmi->m_OriginGeomID == tmj->m_OriginGeomID &&
-                        tmi->m_SurfNum == tmj->m_SurfNum &&
-                        tmi->m_PlateNum == tmj->m_PlateNum )
-                   )
-                {
-                    if ( CalcMeshDeviation( tmj, cen, norm ) < tol )
-                    {
-                        root_coplanar[i] = i;
-                        root_coplanar[j] = i;
-                    }
-                }
-            }
-        }
-    }
-
-    for ( int i = 0 ; i < nMesh - 1; i++ )
-    {
-        vector < TMesh* > tmgroup;
-        if ( root_coplanar[i] == i )
-        {
-            tmgroup.push_back( m_TMeshVec[ i ] );
-            for ( int j = i + 1; j < nMesh; j++ )
-            {
-                if ( root_coplanar[j] == i )
-                {
-                    tmgroup.push_back( m_TMeshVec[ j ] );
-                }
-            }
-        }
-
-        // Sort in order of priority.  First should cut all later etc.
-        std::sort( tmgroup.begin(), tmgroup.end(), CutterTMeshCompare );
-
-        TrimTMeshSequence( tmgroup );
-
-        for ( int j = 0; j < tmgroup.size(); j++ )
-        {
-            tmgroup[j]->m_InGroup.push_back( i );
-        }
-    }
-
-
-}
-
-// When Degen plate and camber surfaces are made into TMeshs, they can be split into patches if some areas
-// are planar.  This stitches those back together.
-void MeshGeom::MergeCoplanarSplitPatches()
-{
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() - 1; i++ )
-    {
-        TMesh *tmi = m_TMeshVec[ i ];
-        if ( tmi->m_DeleteMeFlag == false )
-        {
-            for ( int j = i + 1 ; j < ( int )m_TMeshVec.size(); j++ )
-            {
-                TMesh *tmj = m_TMeshVec[ j ];
-                if ( tmi->m_OriginGeomID == tmj->m_OriginGeomID &&
-                     tmi->m_SurfNum == tmj->m_SurfNum &&
-                     tmi->m_PlateNum == tmj->m_PlateNum &&
-                     tmj->m_DeleteMeFlag == false )
-                {
-                    tmi->MergeTMeshes( tmj );
-                    tmj->m_DeleteMeFlag = true;
-                }
-            }
-        }
-    }
-
-    DeleteMarkedMeshes();
-}
-
-// TMeshes with coplanar patches (which have been trimmed) are stitched together here without
-// running Intersect on them.  This hopefully prevents sliver hell.  However, it runs the risk
-// of missing intersections if non-coplanar patches of these surfaces also intersect in a
-// non-coplanar way.
-void MeshGeom::MergeCoplanarTrimGroups()
-{
-    vector < int > allGroups;
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size(); i++ )
-    {
-        TMesh *tmi = m_TMeshVec[ i ];
-        allGroups.insert( allGroups.end(), tmi->m_InGroup.begin(), tmi->m_InGroup.end() );
-    }
-    std::sort( allGroups.begin(), allGroups.end() );
-    allGroups.erase( std::unique( allGroups.begin(), allGroups.end() ), allGroups.end() );
-
-
-    for ( int ig = 0 ; ig < ( int )allGroups.size(); ig++ )
-    {
-        int grp = allGroups[ig];
-
-        for ( int i = 0 ; i < ( int )m_TMeshVec.size() - 1; i++ )
-        {
-            TMesh *tmi = m_TMeshVec[ i ];
-            if ( tmi->m_DeleteMeFlag == false &&
-                 vector_contains_val( tmi->m_InGroup, grp ) )
-            {
-                for ( int j = i + 1; j < ( int ) m_TMeshVec.size(); j++ )
-                {
-                    TMesh *tmj = m_TMeshVec[ j ];
-
-                    if ( tmj->m_DeleteMeFlag == false &&
-                         vector_contains_val( tmj->m_InGroup, grp ) )
-                    {
-                        tmi->MergeTMeshes( tmj );
-                        tmj->m_DeleteMeFlag = true;
-                    }
-                }
-            }
-        }
-    }
-
-    DeleteMarkedMeshes();
-}
-
-// tmi->m_PlateNum == tmj->m_PlateNum &&
-void MeshGeom::MergeDegenCruciformTMeshes()
-{
-    for ( int i = 0 ; i < ( int )m_TMeshVec.size() - 1; i++ )
-    {
-        TMesh *tmi = m_TMeshVec[ i ];
-        if ( tmi->m_DeleteMeFlag == false )
-        {
-            for ( int j = i + 1 ; j < ( int )m_TMeshVec.size(); j++ )
-            {
-                TMesh *tmj = m_TMeshVec[ j ];
-                if ( tmi->m_OriginGeomID == tmj->m_OriginGeomID &&
-                     tmi->m_ThickSurf == false && // Degen only
-                     tmj->m_ThickSurf == false &&
-                     tmi->m_SurfType == vsp::NORMAL_SURF && // bodies, not wings.
-                     tmj->m_SurfType == vsp::NORMAL_SURF &&
-                     tmi->m_CopyIndex == tmj->m_CopyIndex && // Same symmetry copy
-                     tmi->m_SurfNum == tmj->m_SurfNum && // Same surface number
-                     tmj->m_DeleteMeFlag == false )
-                {
-                    tmi->MergeTMeshes( tmj );
-                    tmj->m_DeleteMeFlag = true;
-                }
-            }
-        }
-    }
-
-    DeleteMarkedMeshes();
-}
-
-void MeshGeom::DeleteMarkedMeshes()
-{
-    ::DeleteMarkedMeshes( m_TMeshVec );
-}
-
-TMesh* MeshGeom::AddHalfBox( const string &id )
-{
-    //==== Find Bound Box ====//
-    BndBox box;
-    for ( int m = 0 ; m < ( int )m_TMeshVec.size() ; m++ )
-    {
-        for ( int t = 0 ; t < ( int )m_TMeshVec[m]->m_TVec.size() ; t++ )
-        {
-            box.Update( m_TMeshVec[m]->m_TVec[t]->m_N0->m_Pnt );
-            box.Update( m_TMeshVec[m]->m_TVec[t]->m_N1->m_Pnt );
-            box.Update( m_TMeshVec[m]->m_TVec[t]->m_N2->m_Pnt );
-        }
-    }
-
-    //==== Make The Box a Bit Bigger ===//
-    vec3d bscale = vec3d( 2, 2, 2 );
-    box.Scale( bscale );
-
-    //==== Build Box Triangles =====//
-    TMesh* tm = new TMesh();
-    tm->m_SurfCfdType = vsp::CFD_NEGATIVE;
-    tm->m_OriginGeomID = id;
-
-    double xmin = box.GetMin( 0 );
-    double xmax = box.GetMax( 0 );
-
-    double zmin = box.GetMin( 2 );
-    double zmax = box.GetMax( 2 );
-
-    double ymin = box.GetMin( 1 );
-
-    //==== Add Other Sides ====//
-    vec3d A = vec3d( xmin, 0, zmin );
-    vec3d B = vec3d( xmax, 0, zmin );
-    vec3d C = vec3d( xmin, 0, zmax );
-    vec3d D = vec3d( xmax, 0, zmax );
-    vec3d E = vec3d( xmin, ymin, zmin );
-    vec3d F = vec3d( xmax, ymin, zmin );
-    vec3d G = vec3d( xmin, ymin, zmax );
-    vec3d H = vec3d( xmax, ymin, zmax );
-
-    tm->AddTri( G, E, H, vec3d( 0, -1, 0 ), 1 );
-    tm->AddTri( H, E, F, vec3d( 0, -1, 0 ), 1 );
-
-    tm->AddTri( B, A, D, vec3d( 0, 1, 0 ), 2 );
-    tm->AddTri( D, A, C, vec3d( 0, 1, 0 ), 2 );
-
-    tm->AddTri( C, A, E, vec3d( -1, 0, 0 ), 3 );
-    tm->AddTri( G, C, E, vec3d( -1, 0, 0 ), 3 );
-
-    tm->AddTri( F, B, D, vec3d( 1, 0, 0 ), 4 );
-    tm->AddTri( F, D, H, vec3d( 1, 0, 0 ), 4 );
-
-    tm->AddTri( D, C, G, vec3d( 0, 0, 1 ), 5 );
-    tm->AddTri( H, D, G, vec3d( 0, 0, 1 ), 5 );
-
-    tm->AddTri( E, A, B, vec3d( 0, 0, -1 ), 6 );
-    tm->AddTri( E, B, F, vec3d( 0, 0, -1 ), 6 );
-
-    return tm;
-}
-
-void MeshGeom::IgnoreYLessThan( const double & ytol )
-{
-    for ( int i = 0; i < m_TMeshVec.size(); i++ )
-    {
-        m_TMeshVec[i]->IgnoreYLessThan( ytol );
-    }
-}
-
-TMesh* MeshGeom::GetMeshByID( const string & id )
-{
-    for ( int i = 0; i < m_TMeshVec.size(); i++ )
-    {
-        if ( m_TMeshVec[i]->m_OriginGeomID == id )
-        {
-            return m_TMeshVec[i];
-        }
-    }
-    return nullptr;
-}
-
-void MeshGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int & n_ref )
-{
-    unsigned int num_meshes = m_TMeshVec.size();
+    unsigned int num_meshes = GetTMeshVecInSelf().size();
 
     dgs.resize( num_meshes );
+
+    Matrix4d trans = GetTMeshTransMat();
 
     for ( int i = 0; i < num_meshes; i++ )
     {
@@ -4740,13 +2489,11 @@ void MeshGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int 
 
         degenGeom.setType( DegenGeom::MESH_TYPE );
 
-        degenGeom.setParentGeom( this );
+        degenGeom.setParentGeom( geom_ptr );
         degenGeom.setSurfNum( i );
         degenGeom.setFlipNormal( false );
         degenGeom.setMainSurfInd( 0 );
         degenGeom.setSymCopyInd( 0 );
-
-        Matrix4d trans = GetTotalTransMat();
 
         vector < double > tmatvec( 16 );
         for ( int j = 0; j < 16; j++ )
@@ -4757,11 +2504,17 @@ void MeshGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int 
 
         degenGeom.setNumXSecs( 0 );
         degenGeom.setNumPnts( 0 );
-        degenGeom.setName( GetName() );
+        degenGeom.setName( geom_ptr->GetName() );
     }
 }
 
-vector<TMesh*> MeshGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_ref ) const
+void MeshGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int & n_ref )
+{
+    BuildTMeshDegenGeom( this, dgs );
+}
+
+// The mesh as it is held, with no placement in it.
+vector<TMesh*> MeshGeom::CreateTMeshVecInSelf( bool skipnegflipnormal, const int & n_ref ) const
 {
     vector<TMesh*> retTMeshVec;
     retTMeshVec.resize( m_TMeshVec.size() );
@@ -4772,21 +2525,12 @@ vector<TMesh*> MeshGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_r
         retTMeshVec[i]->LoadGeomAttributes( this );
     }
 
-    // Apply Transformations
-    Matrix4d TransMat = GetTotalTransMat();
-    TransformMeshVec( retTMeshVec, TransMat );
-
     return retTMeshVec;
 }
 
-void MeshGeom::FlattenTMeshVec()
+vector<TMesh*> MeshGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_ref ) const
 {
-    ::FlattenTMeshVec( m_TMeshVec );
-}
-
-void MeshGeom::FlattenSliceVec()
-{
-    ::FlattenTMeshVec( m_SliceVec );
+    return BuildTMeshVec( this );
 }
 
 //==== Get Total Transformation Matrix from Original Points ====//
@@ -4794,75 +2538,10 @@ Matrix4d MeshGeom::GetTotalTransMat() const
 {
     Matrix4d retMat;
     retMat.initMat( m_ScaleMatrix );
+    retMat.postMult( GetFlipMat() );
     retMat.postMult( m_ModelMatrix );
 
     return retMat;
 }
 
-//==== Get the Names of the TMeshes ====//
-vector< string > MeshGeom::GetTMeshNames()
-{
-    return ::GetTMeshNames( m_TMeshVec );
-}
 
-vector< string > MeshGeom::GetTMeshIDs()
-{
-    return ::GetTMeshIDs( m_TMeshVec );
-}
-
-vector< int > MeshGeom::GetTMeshThicks()
-{
-    return ::GetTMeshThicks( m_TMeshVec );
-}
-
-vector< int > MeshGeom::GetTMeshTypes()
-{
-    return ::GetTMeshTypes( m_TMeshVec );
-}
-
-vector< int > MeshGeom::GetTMeshPlateNum()
-{
-    return ::GetTMeshPlateNum( m_TMeshVec );
-}
-
-vector< int > MeshGeom::GetTMeshCopyIndex()
-{
-    return ::GetTMeshCopyIndex( m_TMeshVec );
-}
-
-vector< double > MeshGeom::GetTMeshWmins()
-{
-    return ::GetTMeshWmins( m_TMeshVec );
-}
-
-vector< double > MeshGeom::GetTMeshUscale()
-{
-    return ::GetTMeshUscale( m_TMeshVec );
-}
-
-vector< double > MeshGeom::GetTMeshWscale()
-{
-    return ::GetTMeshWscale( m_TMeshVec );
-}
-
-set < string > MeshGeom::GetTMeshPtrIDs()
-{
-    set < string > ids;
-    for ( size_t i = 0; i < m_TMeshVec.size(); i++ )
-    {
-        ids.insert( m_TMeshVec[i]->m_OriginGeomID );
-    }
-
-    return ids;
-}
-
-//==== Subtag All Triangles ====//
-void MeshGeom::SubTagTris( bool tag_subs, const vector < string > & sub_vec )
-{
-    ::SubTagTris( tag_subs, m_TMeshVec, sub_vec );
-}
-
-void MeshGeom::RefreshTagMaps()
-{
-    ::RefreshTagMaps( m_TMeshVec );
-}

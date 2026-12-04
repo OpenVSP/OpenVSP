@@ -327,6 +327,26 @@ public:
     NameValData* FindPtrWDefault( const string & name, int index = 0 );
     vector< NameValData* > GetAllPtrs();
 
+    // While recording, FindPtr keeps each name it is asked for that the collection does not
+    // hold, so a caller can be told it looked for data that was never defined.
+    void StartMissedNames()
+    {
+        m_RecordMissed = true;
+        m_MissedNames.clear();
+    }
+    vector< string > StopMissedNames()
+    {
+        m_RecordMissed = false;
+        vector< string > missed;
+        missed.swap( m_MissedNames );
+        return missed;
+    }
+
+    virtual void SetIntData( const string & name, const vector< int > & d, int index = 0 );
+    virtual void SetDoubleData( const string & name, const vector< double > & d, int index = 0 );
+    virtual void SetStringData( const string & name, const vector< string > & d, int index = 0 );
+    virtual void SetVec3dData( const string & name, const vector< vec3d > & d, int index = 0 );
+
 protected:
 
     string m_Name;
@@ -335,6 +355,9 @@ protected:
 
     //==== All The Data For This Computation Result =====//
     map< string, vector< NameValData* > > m_DataMap;
+
+    bool m_RecordMissed = false;
+    vector< string > m_MissedNames;
 
 };
 
@@ -374,8 +397,18 @@ public:
 
     void ChangeID( const string & id );
 
+    // Moves every attribute in this collection into another, leaving this one empty.  The
+    // attributes themselves move, so their IDs are unchanged.
+    void HandAttrsTo( AttributeCollection* to );
+
+    // Trades collection IDs with another.
+    void SwapID( AttributeCollection* other );
+
+    // Deletes every attribute in this collection.
+    void DelAllAttrs();
+
     virtual void EncodeXml( xmlNodePtr & node ) const;
-    virtual void DecodeXml( xmlNodePtr & node, bool retainIDs = false );
+    virtual void DecodeXml( xmlNodePtr & node );
 
 protected:
 
@@ -415,13 +448,37 @@ public:
         return m_Timestamp;
     }
 
+    // Order of creation: 1 for the session's first Result, counting up.
+    int GetCreationCount()
+    {
+        return m_CreationCount;
+    }
+
+    // A note the user gives a Result to tell it from others; empty until one is given.
+    const string & GetNickname() const
+    {
+        return m_Nickname;
+    }
+    void SetNickname( const string & nickname )
+    {
+        m_Nickname = nickname;
+    }
+
 protected:
 
     time_t m_Timestamp;
+    int m_CreationCount;
+    string m_Nickname;
     int m_Sec, m_Min, m_Hour;
     int m_Day, m_Month, m_Year;
 
 };
+
+// The Result's case name, empty when it has none.
+string GetResultsCaseName( Results* res );
+
+// The name a Result goes by: its nickname, if it has one, ahead of its case name when it has one, else its type.
+string GetResultsDisplayName( Results* res );
 
 //======================================================================================//
 //======================================================================================//

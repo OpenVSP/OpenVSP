@@ -8,19 +8,21 @@
 // Alex Gary
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "SubSurface.h"
 #include "Geom.h"
 #include "WingGeom.h"
 #include "PropGeom.h"
+#include "XSecSurfGeom.h"
 #include "Vehicle.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "StructureMgr.h"
 #include "Vec2d.h"
 #include "VspUtil.h"
 #include "StlHelper.h"
+#include "StringUtil.h"
 
 #include "VSP_Geom_API.h"
 
@@ -97,6 +99,18 @@ SubSurface::~SubSurface()
 
 void SubSurface::ParmChanged( Parm* parm_ptr, int type )
 {
+    Vehicle* veh = VehicleMgr.GetVehicle();
+
+    // Before the deferred return: a deferred change is still a change.
+    if ( veh )
+    {
+        Geom* geom = veh->FindGeom( m_CompID );
+        if ( geom )
+        {
+            geom->SetDirtyFlag( GeomBase::SUBSURF );
+        }
+    }
+
     if ( type == Parm::SET )
     {
         m_LateUpdateFlag = true;
@@ -105,22 +119,61 @@ void SubSurface::ParmChanged( Parm* parm_ptr, int type )
 
     Update();
 
-    Vehicle* veh = VehicleMgr.GetVehicle();
     if ( veh )
     {
+        // Update the owning Geom too; a subsurface's Parms do not reach GeomBase::ParmChanged.
+        Geom* geom = veh->FindGeom( m_CompID );
+        if ( geom )
+        {
+            geom->Update();
+        }
+
         veh->ParmChanged( parm_ptr, type );
     }
 }
 
-void SubSurface::SetDisplaySuffix( int num )
+void SubSurface::SetName( const string& name, bool removeslashes )
 {
+    // Mark the owner dirty only on a real change, compared as stored; a Clone's copied
+    // subsurfaces are renamed every pass.
+    string new_name = name;
+    if ( removeslashes )
+    {
+        StringUtil::remove_all( new_name, '/' );
+    }
+    bool changed = ( new_name != m_Name );
+
+    ParmContainer::SetName( name, removeslashes );
+
+    if ( changed )
+    {
+        Vehicle* veh = VehicleMgr.GetVehicle();
+        if ( veh )
+        {
+            Geom* geom = veh->FindGeom( m_CompID );
+            if ( geom )
+            {
+                geom->SetDirtyFlag( GeomBase::SUBSURF );
+            }
+        }
+    }
+}
+
+void SubSurface::SetGroupDisplaySuffixes( unordered_map< string, int > & group_count )
+{
+    // This subsurface's number in each of its groups.
+    unordered_map< string, int > num;
     for ( int i = 0 ; i < ( int )m_ParmVec.size() ; i++ )
     {
         Parm* p = ParmMgr.FindParm( m_ParmVec[i] );
-
         if ( p )
         {
-            p->SetGroupDisplaySuffix( num );
+            const string & group = p->GetGroupName();
+            if ( num.find( group ) == num.end() )
+            {
+                num[ group ] = ++group_count[ group ];
+            }
+            p->SetGroupDisplaySuffix( num[ group ] );
         }
     }
 }
@@ -188,7 +241,10 @@ void SubSurface::UpdateDrawObjs()
         return;
     }
     Geom* geom = veh->FindGeom( m_CompID );
-    m_SubSurfHighlightDO.clear();
+    if ( !geom )
+    {
+        m_SubSurfHighlightDO.clear();
+    }
 
     m_SubSurfDO.m_PntVec.clear();
     m_SubSurfDO.m_GeomID = m_ID + string( "_ss_line" );
@@ -216,7 +272,13 @@ void SubSurface::UpdateDrawObjs()
 
         int ncopy = geom->GetNumSymmCopies();
 
-        m_SubSurfHighlightDO.resize( ncopy, DrawObj() );
+        // Resize only when the copy count changes -- reusing the existing DrawObjs preserves
+        // their point vector allocations from the previous update.
+        if ( ( int )m_SubSurfHighlightDO.size() != ncopy )
+        {
+            m_SubSurfHighlightDO.clear();
+            m_SubSurfHighlightDO.resize( ncopy );
+        }
         int num_pnts = CompNumDrawPnts( geom );
         int num_seg = m_LVec.size();
 
@@ -224,6 +286,7 @@ void SubSurface::UpdateDrawObjs()
 
         for ( int s = 0 ; s < ncopy ; s++ )
         {
+            m_SubSurfHighlightDO[s].m_PntVec.clear();
             m_SubSurfHighlightDO[s].m_PntVec.reserve( num_seg * 2 * std::abs( num_pnts ) );
             m_SubSurfHighlightDO[s].m_Type = DrawObj::VSP_LINES;
             m_SubSurfHighlightDO[s].m_LineWidth = 5.0;
@@ -237,8 +300,6 @@ void SubSurface::UpdateDrawObjs()
             {
                 vector < int > symms;
                 geom->GetSymmIndexs( isurf, symms );
-
-                assert( ncopy == symms.size() );
 
                 for ( int s = 0; s < symms.size(); s++ )
                 {
@@ -446,7 +507,8 @@ void SubSurface::BuildLSegChains( const vector< SSLineSeg > &svec, vector < vect
 
 void SubSurface::Update()
 {
-    if ( m_Type != vsp::SS_CONTROL )
+    if ( m_Type != vsp::SS_CONTROL &&
+         m_Type != vsp::SS_LINE )
     {
         ClampSegs();
     }
@@ -560,19 +622,19 @@ void SubSurface::UpdateOrientation()
     else if ( m_FeaOrientationType() == vsp::FEA_ORIENT_COMP_X )
     {
         orient = vec3d( 1.0, 0, 0 );
-        Matrix4d model_matrix = geom->getModelMatrix();
+        Matrix4d model_matrix = geom->GetShapeMatrix();
         orient = model_matrix.xformnorm( orient );
     }
     else if ( m_FeaOrientationType() == vsp::FEA_ORIENT_COMP_Y )
     {
         orient = vec3d( 0, 1.0, 0 );
-        Matrix4d model_matrix = geom->getModelMatrix();
+        Matrix4d model_matrix = geom->GetShapeMatrix();
         orient = model_matrix.xformnorm( orient );
     }
     else if ( m_FeaOrientationType() == vsp::FEA_ORIENT_COMP_Z )
     {
         orient = vec3d( 0, 0, 1.0 );
-        Matrix4d model_matrix = geom->getModelMatrix();
+        Matrix4d model_matrix = geom->GetShapeMatrix();
         orient = model_matrix.xformnorm( orient );
     }
     else if ( m_FeaOrientationType() == vsp::FEA_ORIENT_OML_R )
@@ -593,9 +655,12 @@ void SubSurface::UpdateOrientation()
         UpdatePolygonPnts();
 
         // Control surface subsurfaces can have more than one polygon.  Use the first one either way.
-        vec2d centroid = poly_centroid( m_PolyPntsVec[0] );
+        if ( !m_PolyPntsVec.empty() )
+        {
+            vec2d centroid = poly_centroid( m_PolyPntsVec[0] );
 
-        orient = geom->CompTanU( isurf, centroid.x(), centroid.y() );
+            orient = geom->CompTanU( isurf, centroid.x(), centroid.y() );
+        }
     }
     else if ( m_FeaOrientationType() == vsp::FEA_ORIENT_OML_V ||
               m_FeaOrientationType() == vsp::FEA_ORIENT_PART_V )
@@ -603,9 +668,12 @@ void SubSurface::UpdateOrientation()
         UpdatePolygonPnts();
 
         // Control surface subsurfaces can have more than one polygon.  Use the first one either way.
-        vec2d centroid = poly_centroid( m_PolyPntsVec[0] );
+        if ( !m_PolyPntsVec.empty() )
+        {
+            vec2d centroid = poly_centroid( m_PolyPntsVec[0] );
 
-        orient = geom->CompTanW( isurf, centroid.x(), centroid.y() );
+            orient = geom->CompTanW( isurf, centroid.x(), centroid.y() );
+        }
     }
 
     orient.normalize();
@@ -619,8 +687,17 @@ void SubSurface::UpdateOrientation()
     vector < int > symms;
     geom->GetSymmIndexs( isurf, symms );
     vector<Matrix4d> transMats = geom->GetFeaTransMatVec();
+
+    // symms should hold one index per symmetry copy and each index should reach a transform.
+    // The sibling callers assert that, which the release build drops, so check it here: a
+    // surface index the geom no longer has leaves symms empty and this walks off the end.
     for ( size_t j = 1; j < ncopy; j++ )
     {
+        if ( j >= symms.size() || symms[ j ] < 0 || symms[ j ] >= ( int )transMats.size() )
+        {
+            continue;
+        }
+
         m_FeaOrientationVec[j] = transMats[ symms[ j ] ].xformnorm( m_FeaOrientationVec[j] );
     }
 }
@@ -682,8 +759,8 @@ xmlNodePtr SubSurface::DecodeXml( xmlNodePtr & node )
 
     if ( node )
     {
-        m_FeaPropertyID = ParmMgr.RemapID( XmlUtil::FindString( node, "FeaPropertyID", m_FeaPropertyID ) );
-        m_CapFeaPropertyID = ParmMgr.RemapID( XmlUtil::FindString( node, "CapFeaPropertyID", m_CapFeaPropertyID ) );
+        m_FeaPropertyID = IDMgr.RemapRefID( XmlUtil::FindString( node, "FeaPropertyID", m_FeaPropertyID ) );
+        m_CapFeaPropertyID = IDMgr.RemapRefID( XmlUtil::FindString( node, "CapFeaPropertyID", m_CapFeaPropertyID ) );
     }
 
     return node;
@@ -781,7 +858,7 @@ void SubSurface::PrepareSplitVec()
 
 SSLineSeg::SSLineSeg()
 {
-    m_TestType = GT;
+    m_TestType = vsp::SS_LINE_TEST_GREATER;
 }
 
 SSLineSeg::~SSLineSeg()
@@ -795,16 +872,16 @@ bool SSLineSeg::Subtag( const vec3d & center ) const
     vec3d line = m_P1 - m_P0;
     vec3d c_prod = cross( line, v0c );
 
-    if ( m_TestType == NO )
+    if ( m_TestType == vsp::SS_LINE_TEST_NONE )
     {
         return false;
     }
 
-    if ( m_TestType == GT && c_prod.z() > 0 )
+    if ( m_TestType == vsp::SS_LINE_TEST_GREATER && c_prod.z() > 0 )
     {
         return true;
     }
-    if ( m_TestType == LT && c_prod.z() < 0 )
+    if ( m_TestType == vsp::SS_LINE_TEST_LESS && c_prod.z() < 0 )
     {
         return true;
     }
@@ -984,7 +1061,7 @@ SSLine::SSLine( const string& comp_id, int type ) : SubSurface( comp_id, type )
     m_ConstVal.Init( "Const_Line_Value", "SubSurface", this, 0.5, 0, 1 );
     m_ConstVal.SetDescript( "Either the U or V value of the line depending on what constant line type is chosen in [0, 1] basis." );
 
-    m_TestType.Init( "Test_Type", "SubSurface", this, SSLineSeg::GT, SSLineSeg::GT, SSLineSeg::NO );
+    m_TestType.Init( "Test_Type", "SubSurface", this, vsp::SS_LINE_TEST_GREATER, vsp::SS_LINE_TEST_GREATER, vsp::SS_LINE_TEST_NONE );
     m_TestType.SetDescript( "Tag surface as being either greater than or less than const value line" );
 
     m_Val01.Init( "Value_01", "SubSurface", this, true, false, true );
@@ -1251,7 +1328,7 @@ void SSEllipse::Update()
 //////////////////////////////////////////////////////
 
 //====== Constructor =====//
-SSXSecCurve::SSXSecCurve( const string& comp_id, int type ) : SubSurface( comp_id, type )
+SSXSecCurve::SSXSecCurve( const string& comp_id, int type, int curve_type ) : SubSurface( comp_id, type )
 {
     m_CenterU.Init( "Center_U", "SS_XsecCurve", this, 0.5, 0, 1 );
     m_CenterU.SetDescript( "Defines the U location of the curve center" );
@@ -1268,13 +1345,23 @@ SSXSecCurve::SSXSecCurve( const string& comp_id, int type ) : SubSurface( comp_i
     m_PolyFlag = false;
 
     m_XSCurve = nullptr;
-    SetXSecCurveType( vsp::XS_CIRCLE );
+    SetXSecCurveType( curve_type );
 }
 
 //===== Destructor =====//
 SSXSecCurve::~SSXSecCurve()
 {
+    delete m_XSCurve;
+}
 
+void SSXSecCurve::Scale( double currentScale )
+{
+    // The sub-surface's cross-section curve carries this sub-surface's dimensional shape
+    // (width, height, ...); scaling it scales the sub-surface region.
+    if ( m_XSCurve )
+    {
+        m_XSCurve->SetScale( currentScale );
+    }
 }
 
 // Main Update Routine
@@ -1351,6 +1438,8 @@ void SSXSecCurve::SetXSecCurveType( int type )
         if ( oldXSCurve )
         {
             m_XSCurve->CopyFrom( oldXSCurve );
+            m_XSCurve->DeleteAttributes();
+            m_XSCurve->TakeIdentityOf( oldXSCurve );
             delete oldXSCurve;
         }
 
@@ -1360,6 +1449,8 @@ void SSXSecCurve::SetXSecCurveType( int type )
     {
         m_XSCurve = oldXSCurve;
     }
+
+    NumberCurve();
 
     if ( m_XSCurve )
     {
@@ -1373,6 +1464,40 @@ void SSXSecCurve::SetXSecCurveType( int type )
         {
             height_parm->SetLowerUpperLimits( 0, 1 );
         }
+    }
+
+    Update();
+}
+
+void SSXSecCurve::CopyXSecCurve()
+{
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !veh)
+    {
+        return;
+    }
+
+    veh->SaveXSecCurve( m_XSCurve );
+}
+
+void SSXSecCurve::PasteXSecCurve()
+{
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !veh )
+    {
+        return;
+    }
+
+    XSecCurve* source = veh->GetXSecCurveToPaste();
+    if ( source )
+    {
+        if ( source->GetType() != m_XSCurve->GetType() )
+        {
+            SetXSecCurveType( source->GetType() );
+        }
+        m_XSCurve->CopyFrom( source );
     }
 
     Update();
@@ -1415,6 +1540,7 @@ xmlNodePtr SSXSecCurve::DecodeXml(  xmlNodePtr & node  )
 
                     m_XSCurve = XSecSurf::CreateXSecCurve( xsc_type );
                     m_XSCurve->SetParentContainer( m_ID );
+                    NumberCurve();
                 }
             }
         }
@@ -1427,14 +1553,24 @@ xmlNodePtr SSXSecCurve::DecodeXml(  xmlNodePtr & node  )
     return xscrv_node;
 }
 
-//==== Look Though All Parms and Load Linkable Ones ===//
-void SSXSecCurve::AddLinkableParms( vector< string > & parm_vec, const string & link_container_id )
+void SSXSecCurve::SetGroupDisplaySuffix( int num )
 {
-    SubSurface::AddLinkableParms( parm_vec );
+    SubSurface::SetGroupDisplaySuffix( num );
+    NumberCurve();
+}
 
-    if ( m_XSCurve  )
+void SSXSecCurve::SetGroupDisplaySuffixes( unordered_map< string, int > & group_count )
+{
+    SubSurface::SetGroupDisplaySuffixes( group_count );
+    NumberCurve();
+}
+
+void SSXSecCurve::NumberCurve()
+{
+    if ( m_XSCurve )
     {
-        m_XSCurve->AddLinkableParms( parm_vec, m_ID );
+        m_XSCurve->SetGroupDisplayPrefix( "SS_" );
+        m_XSCurve->SetGroupDisplaySuffix( m_CenterU.GetGroupDisplaySuffix() );
     }
 }
 
@@ -1444,17 +1580,20 @@ EditCurveXSec* SSXSecCurve::ConvertToEdit()
 
     if ( xscrv_ptr && xscrv_ptr != m_XSCurve )
     {
+        xscrv_ptr->DeleteAttributes();
+        xscrv_ptr->TakeIdentityOf( m_XSCurve );
         delete m_XSCurve;
 
         m_XSCurve = xscrv_ptr;
         m_XSCurve->SetParentContainer( m_ID );
+        NumberCurve();
     }
 
     return xscrv_ptr;
 }
 
 //==== Change IDs =====//
-void SSXSecCurve::ChangeID( string id )
+void SSXSecCurve::ChangeID( const string &id )
 {
     SubSurface::ChangeID( id );
     if ( m_XSCurve )
@@ -1468,7 +1607,8 @@ void SSXSecCurve::ChangeID( string id )
 //////////////////////////////////////////////////////
 
 //====== Constructor =====//
-SSIntersect::SSIntersect( const string& comp_id, int type ) : SSXSecCurve( comp_id, type )
+// The edit curve an intersection is drawn with, from the start, so none is replaced by it
+SSIntersect::SSIntersect( const string& comp_id, int type ) : SSXSecCurve( comp_id, type, vsp::XS_EDIT_CURVE )
 {
     m_NCurves.Init( "NCurves", "SS_Intersect", this, 0, 0, 100 );
     m_NCurves.SetDescript( "Number of intersection curves" );
@@ -1554,6 +1694,7 @@ void SSIntersect::Intersect()
     {
         m_ICurve.Set( 0 );
     }
+    m_ICurve.SetUpperLimit( std::max( m_NCurves() - 1.0, 0.0 ) );
 
     // Set subsurface from chain
     if ( uwchains.size() > m_ICurve() )
@@ -1566,26 +1707,33 @@ void SSIntersect::Intersect()
     DeleteTMeshVec( inttmv );
 }
 
-void SSIntersect::IntersectBezier()
-{
-    vector < vector < vec3d > > ptchains;
-    vector < vector < vec3d > > uwchains;
-
-    vsp::LimitedIntersectSurfaces( { m_CompID, m_IntersectID }, ptchains, uwchains );
-
-    m_NCurves.Set( uwchains.size() );
-
-    if ( m_ICurve() >= m_NCurves() )
-    {
-        m_ICurve.Set( 0 );
-    }
-
-    // Set subsurface from chain
-    if ( uwchains.size() > m_ICurve() )
-    {
-        SetFromUWChain( uwchains[ m_ICurve() ] );
-    }
-}
+// An earlier way of making an intersection subsurface, working from the Bezier surfaces rather than
+// from a discrete mesh.  It worked; the discrete path was taken instead.  Kept for reference.
+//
+// vsp::LimitedIntersectSurfaces was only ever in the API so that this could reach it, which is a
+// layering violation, and it has since been taken back out.  Reviving this wants that call put back
+// or replaced with a direct one to SurfaceIntersectionMgr.
+//
+// void SSIntersect::IntersectBezier()
+// {
+//     vector < vector < vec3d > > ptchains;
+//     vector < vector < vec3d > > uwchains;
+//
+//     vsp::LimitedIntersectSurfaces( { m_CompID, m_IntersectID }, ptchains, uwchains );
+//
+//     m_NCurves.Set( uwchains.size() );
+//
+//     if ( m_ICurve() >= m_NCurves() )
+//     {
+//         m_ICurve.Set( 0 );
+//     }
+//
+//     // Set subsurface from chain
+//     if ( uwchains.size() > m_ICurve() )
+//     {
+//         SetFromUWChain( uwchains[ m_ICurve() ] );
+//     }
+// }
 
 void SSIntersect::SetFromUWChain( vector < vec3d > uwchain )
 {
@@ -1723,7 +1871,7 @@ xmlNodePtr SSIntersect::DecodeXml(  xmlNodePtr & node  )
 {
     xmlNodePtr xscrv_node = SSXSecCurve::DecodeXml( node );
 
-    m_IntersectID = ParmMgr.RemapID( XmlUtil::FindString( node, "IntersectID", m_IntersectID ) );
+    m_IntersectID = IDMgr.RemapRefID( XmlUtil::FindString( node, "IntersectID", m_IntersectID ) );
 
     return xscrv_node;
 }
@@ -1770,7 +1918,7 @@ SSControlSurf::SSControlSurf( const string& compID, int type ) : SubSurface( com
     m_TestType.Init( "Test_Type", "SS_Control", this, vsp::INSIDE, vsp::INSIDE, vsp::NONE );
     m_TestType.SetDescript( "Determines whether or not the inside or outside of the region is tagged" );
 
-    m_SurfType.Init( "Surf_Type", "SS_Control", this, BOTH_SURF, UPPER_SURF, BOTH_SURF );
+    m_SurfType.Init( "Surf_Type", "SS_Control", this, vsp::SS_CONTROL_BOTH_SURF, vsp::SS_CONTROL_UPPER_SURF, vsp::SS_CONTROL_BOTH_SURF );
     m_SurfType.SetDescript( "Flag to determine whether the control surface is on the upper,lower, or both surface(s) of the wing" );
 
     m_ConstFlag.Init( "SE_Const_Flag", "SS_Control", this, true, 0, 1 );
@@ -1803,6 +1951,42 @@ SSControlSurf::~SSControlSurf()
 
 }
 
+void SSControlSurf::Scale( double currentScale )
+{
+    // Absolute control-surface chord distances (authoritative when m_AbsRelFlag selects absolute
+    // lengths; the fractional m_StartLenFrac / m_EndLenFrac Parms are dimensionless and untouched).
+    m_StartLength.Set( m_StartLength() * currentScale );
+    m_EndLength.Set( m_EndLength() * currentScale );
+}
+
+bool SSControlSurf::IsValidParent( Geom* geom )
+{
+    if ( !geom )
+    {
+        return false;
+    }
+
+    Geom* behavior = geom->GetBehaviorGeom();
+    if ( dynamic_cast< WingGeom* > ( behavior ) || dynamic_cast< PropGeom* > ( behavior ) )
+    {
+        return true;
+    }
+
+    // A Custom Geom or a component built in C++ with a surface skinned as a wing.
+    if ( dynamic_cast< XSecSurfGeom* > ( behavior ) )
+    {
+        for ( int i = 0; i < behavior->GetNumMainSurfs(); i++ )
+        {
+            const VspSurf* surf = behavior->GetMainSurfPtr( i );
+            if ( surf && surf->GetSurfType() == vsp::WING_SURF && surf->IsMagicVParm() )
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 //==== Update Method ===//
 void SSControlSurf::Update()
 {
@@ -1826,37 +2010,57 @@ void SSControlSurf::Update()
     Geom* geom = VehicleMgr.GetVehicle()->FindGeom( m_CompID );
     if ( !geom ) { return; }
 
-    double umax = geom->GetUMax(0);
+    if ( !IsValidParent( geom ) )
+    {
+        m_UWStart01.clear();
+        m_UWEnd01.clear();
+        m_UWStart.clear();
+        m_UWEnd.clear();
+        m_LVec.clear();
+        m_SepIndex = 0;
+        SubSurface::Update();
+        return;
+    }
 
-    if ( WingGeom * wing = dynamic_cast< WingGeom* > ( geom ) )
+    // The main surface the control surface is built on; with -1, on every one, it is built on the first.
+    int isurf = m_MainSurfIndx();
+    if ( isurf < 0 || isurf >= geom->GetNumMainSurfs() )
+    {
+        isurf = 0;
+    }
+
+    double umax = geom->GetUMax( isurf );
+
+    // Eta is converted by the wing shown; the subsurface may be on a Clone of it.
+    if ( WingGeom * behavior_wing = dynamic_cast< WingGeom* > ( geom->GetBehaviorGeom() ) )
     {
         if ( m_EtaFlag() )
         {
-            m_UStart = wing->EtatoU( m_EtaStart() ) / umax;
-            m_UEnd = wing->EtatoU( m_EtaEnd() ) / umax;
+            m_UStart = behavior_wing->EtatoU( m_EtaStart() ) / umax;
+            m_UEnd = behavior_wing->EtatoU( m_EtaEnd() ) / umax;
         }
         else
         {
-            m_EtaStart = wing->UtoEta( m_UStart() * umax );
-            m_EtaEnd = wing->UtoEta( m_UEnd() * umax );
+            m_EtaStart = behavior_wing->UtoEta( m_UStart() * umax );
+            m_EtaEnd = behavior_wing->UtoEta( m_UEnd() * umax );
         }
     }
-    else if ( PropGeom * prop = dynamic_cast< PropGeom* > ( geom ) )
+    else if ( PropGeom * behavior_prop = dynamic_cast< PropGeom* > ( geom->GetBehaviorGeom() ) )
     {
-        m_EtaStart.SetLowerLimit( prop->GetR0() );
+        m_EtaStart.SetLowerLimit( behavior_prop->GetR0() );
         if ( m_EtaFlag() )
         {
-            m_UStart = prop->EtatoU( m_EtaStart() ) / umax;
-            m_UEnd = prop->EtatoU( m_EtaEnd() ) / umax;
+            m_UStart = behavior_prop->EtatoU( m_EtaStart() ) / umax;
+            m_UEnd = behavior_prop->EtatoU( m_EtaEnd() ) / umax;
         }
         else
         {
-            m_EtaStart = prop->UtoEta( m_UStart() * umax );
-            m_EtaEnd = prop->UtoEta( m_UEnd() * umax );
+            m_EtaStart = behavior_prop->UtoEta( m_UStart() * umax );
+            m_EtaEnd = behavior_prop->UtoEta( m_UEnd() * umax );
         }
     }
 
-    const VspSurf* surf = geom->GetMainSurfPtr(0);
+    const VspSurf* surf = geom->GetMainSurfPtr( isurf );
     if ( !surf ) { return; }
 
     m_UWStart01.clear();
@@ -1925,7 +2129,7 @@ void SSControlSurf::Update()
 
     double u, v;
 
-    if ( m_SurfType() != LOWER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_LOWER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -1996,7 +2200,7 @@ void SSControlSurf::Update()
         m_UWStart01.push_back( c_uws_upper );
     }
 
-    if ( m_SurfType() != UPPER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_UPPER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2076,7 +2280,7 @@ void SSControlSurf::Update()
             vec3d vdir;
             vdir = ( te - le ) / 2.0;
             vdir.normalize();
-            m_StartAngle = acos( dot( udir, vdir ) ) * 180.0 / M_PI;
+            m_StartAngle = angle( udir, vdir ) * 180.0 / M_PI;
         }
         else
         {
@@ -2085,7 +2289,7 @@ void SSControlSurf::Update()
             vec3d vdir;
             vdir = ( le - te ) / 2.0;
             vdir.normalize();
-            m_StartAngle = acos( dot( udir, vdir ) ) * 180.0 / M_PI;
+            m_StartAngle = angle( udir, vdir ) * 180.0 / M_PI;
         }
     }
 
@@ -2117,7 +2321,7 @@ void SSControlSurf::Update()
 
     ucs = m_UEnd() * umax;
 
-    if ( m_SurfType() != LOWER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_LOWER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2188,7 +2392,7 @@ void SSControlSurf::Update()
         m_UWEnd01.push_back( c_uwe_upper );
     }
 
-    if ( m_SurfType() != UPPER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_UPPER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2268,7 +2472,7 @@ void SSControlSurf::Update()
             vec3d vdir;
             vdir = ( te - le ) / 2.0;
             vdir.normalize();
-            m_EndAngle = acos( dot( udir, vdir ) ) * 180.0 / M_PI;
+            m_EndAngle = angle( udir, vdir ) * 180.0 / M_PI;
         }
         else
         {
@@ -2277,7 +2481,7 @@ void SSControlSurf::Update()
             vec3d vdir;
             vdir = ( le - te ) / 2.0;
             vdir.normalize();
-            m_EndAngle = acos( dot( udir, vdir ) ) * 180.0 / M_PI;
+            m_EndAngle = angle( udir, vdir ) * 180.0 / M_PI;
         }
     }
 
@@ -2359,7 +2563,7 @@ void SSControlSurf::Update()
 
     ucs = umid * umax;
 
-    if ( m_SurfType() != LOWER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_LOWER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2405,7 +2609,7 @@ void SSControlSurf::Update()
         }
     }
 
-    if ( m_SurfType() != UPPER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_UPPER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2471,7 +2675,7 @@ void SSControlSurf::Update()
 
     ucs = umid * umax;
 
-    if ( m_SurfType() != LOWER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_LOWER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2517,7 +2721,7 @@ void SSControlSurf::Update()
         }
     }
 
-    if ( m_SurfType() != UPPER_SURF )
+    if ( m_SurfType() != vsp::SS_CONTROL_UPPER_SURF )
     {
         if ( !m_LEFlag() )
         {
@@ -2595,7 +2799,7 @@ void SSControlSurf::Update()
     low_pnt_vec.reserve( 13 );
     if ( !m_LEFlag() )
     {
-        if ( m_SurfType() == UPPER_SURF )
+        if ( m_SurfType() == vsp::SS_CONTROL_UPPER_SURF )
         {
             up_pnt_vec.push_back( vec3d( m_UStart(), 1, 0 ) );
             up_pnt_vec.push_back( c_uws1_upper );
@@ -2608,7 +2812,7 @@ void SSControlSurf::Update()
             up_pnt_vec.push_back( c_uwe1_upper );
             up_pnt_vec.push_back( vec3d( m_UEnd(), 1, 0 ) );
         }
-        else if ( m_SurfType() == LOWER_SURF )
+        else if ( m_SurfType() == vsp::SS_CONTROL_LOWER_SURF )
         {
             low_pnt_vec.push_back( vec3d( m_UStart(), 0, 0 ) );
             low_pnt_vec.push_back( c_uws1_lower );
@@ -2649,7 +2853,7 @@ void SSControlSurf::Update()
     }
     else
     {
-        if ( m_SurfType() == UPPER_SURF )
+        if ( m_SurfType() == vsp::SS_CONTROL_UPPER_SURF )
         {
             up_pnt_vec.push_back( vec3d( m_UEnd(), 0.5, 0 ) );
             up_pnt_vec.push_back( c_uwe1_upper );
@@ -2665,7 +2869,7 @@ void SSControlSurf::Update()
             up_pnt_vec.push_back( vec3d( m_UStart() + 2.0 * ( m_UEnd() - m_UStart() ) / 3.0, 0.5, 0 ) );
             up_pnt_vec.push_back( up_pnt_vec[0] );
         }
-        else if ( m_SurfType() == LOWER_SURF )
+        else if ( m_SurfType() == vsp::SS_CONTROL_LOWER_SURF )
         {
             low_pnt_vec.push_back( vec3d( m_UEnd(), 0.5, 0 ) );
             low_pnt_vec.push_back( c_uwe1_lower );
@@ -2769,8 +2973,6 @@ void SSControlSurf::UpdateDrawObjs()
     Geom* geom = veh->FindGeom( m_CompID );
     if ( geom )
     {
-        int ncopy = geom->GetNumSymmCopies();
-
         m_HingeDO.m_PntVec.clear();
         m_HingeDO.m_LineWidth = 2.0;
         m_HingeDO.m_Type = DrawObj::VSP_LINES;
@@ -2778,6 +2980,7 @@ void SSControlSurf::UpdateDrawObjs()
         m_HingeDO.m_GeomChanged = true;
 
         m_ArrowDO.m_PntVec.clear();
+        m_ArrowDO.m_NormVec.clear();
         m_ArrowDO.m_Type = DrawObj::VSP_SHADED_TRIS;
         m_ArrowDO.m_GeomID = m_ID + string( "_ss_arrow" );
         m_ArrowDO.m_GeomChanged = true;
@@ -2818,13 +3021,19 @@ void SSControlSurf::UpdateDrawObjs()
             vector < int > symms;
             geom->GetSymmIndexs( isurf, symms );
 
-            assert( ncopy == symms.size() );
-
             int npt = m_UWStart01.size();
+            if ( npt == 0 )
+            {
+                continue;
+            }
 
-            for ( int s = 0 ; s < ncopy ; s++ )
+            for ( int s = 0 ; s < symms.size() ; s++ )
             {
                 const VspSurf* surf = geom->GetSurfPtr( symms[ s ] );
+                if ( !surf )
+                {
+                    continue;
+                }
 
                 vec3d pst, pend;
                 for ( int i = 0; i < npt; i++ )
@@ -2846,7 +3055,6 @@ void SSControlSurf::UpdateDrawObjs()
 
                 MakeCircleArrow( pmid, dir, 0.25 * axlen, 0.25 * axlen, m_HingeDO, m_ArrowDO );
             }
-            m_ArrowDO.m_NormVec = vector <vec3d> ( m_ArrowDO.m_PntVec.size() );
         }
     }
 }
@@ -2900,7 +3108,14 @@ void SSControlSurf::UpdatePolygonPnts()
         return;
     }
 
-    if ( m_SurfType() == UPPER_SURF || m_SurfType() == LOWER_SURF )
+    if ( m_LVec.empty() )
+    {
+        m_PolyPntsVec.clear();
+        m_PolyPntsReadyFlag = true;
+        return;
+    }
+
+    if ( m_SurfType() == vsp::SS_CONTROL_UPPER_SURF || m_SurfType() == vsp::SS_CONTROL_LOWER_SURF )
     {
         SubSurface::UpdatePolygonPnts();
         vec3d pnt = m_LVec[0].GetP0();
@@ -2965,7 +3180,7 @@ void SSControlSurf::PrepareSplitVec()
 
 SSLineArray::SSLineArray( const string& comp_id, int type ) : SubSurface( comp_id, type )
 {
-    m_ConstType.Init( "ConstLineType", "SS_LineArray", this, CONST_U, CONST_U, CONST_W );
+    m_ConstType.Init( "ConstLineType", "SS_LineArray", this, vsp::CONST_U, vsp::CONST_U, vsp::CONST_W );
     m_ConstType.SetDescript( "Either Constant U or Constant W SSLines" );
 
     m_PositiveDirectionFlag.Init( "PositiveDirectionFlag", "SS_LineArray", this, true, false, true );
@@ -2981,7 +3196,7 @@ SSLineArray::SSLineArray( const string& comp_id, int type ) : SubSurface( comp_i
     m_EndLocation.SetDescript( "Location for Final SSLine in Array" );
 
     // Set to only Beam elements (cap) with no tags (tris)
-    m_TestType = SSLineSeg::NO;
+    m_TestType = vsp::SS_LINE_TEST_NONE;
     m_CreateBeamElements = true;
 
     m_NumLines = 0;
@@ -3007,12 +3222,12 @@ void SSLineArray::Update()
 
         double const_val = m_StartLocation() + dir * i * m_Spacing();
 
-        if ( m_ConstType() == CONST_U )
+        if ( m_ConstType() == vsp::CONST_U )
         {
             m_LVec[i].SetSP0( vec3d( const_val, 1, 0 ) );
             m_LVec[i].SetSP1( vec3d( const_val, 0, 0 ) );
         }
-        else if ( m_ConstType() == CONST_W )
+        else if ( m_ConstType() == vsp::CONST_W )
         {
             m_LVec[i].SetSP0( vec3d( 0, const_val, 0 ) );
             m_LVec[i].SetSP1( vec3d( 1, const_val, 0 ) );
@@ -3116,11 +3331,11 @@ SSLine* SSLineArray::AddSSLine( double location, int ind )
 
 int SSLineArray::CompNumDrawPnts( Geom* geom )
 {
-    if ( m_ConstType() == CONST_W )
+    if ( m_ConstType() == vsp::CONST_W )
     {
         return (int)( geom->GetUMax(0) * ( geom->m_TessU() - 2 ) );
     }
-    else if ( m_ConstType() == CONST_U )
+    else if ( m_ConstType() == vsp::CONST_U )
     {
         return (int)( geom->GetWMax(0) * ( geom->m_TessW() - 4 ) );
     }
@@ -3146,7 +3361,7 @@ SSFiniteLine::SSFiniteLine( const string& comp_id, int type ) : SubSurface( comp
     m_WEnd.Init( "WEnd", "SS_FiniteLine", this, 0.3, 0, 1 );
     m_WEnd.SetDescript( "The W ending location of the finite line" );
 
-    m_TestType.Init( "Test_Type", "SubSurface", this, SSLineSeg::NO, SSLineSeg::NO, SSLineSeg::NO );
+    m_TestType.Init( "Test_Type", "SubSurface", this, vsp::SS_LINE_TEST_NONE, vsp::SS_LINE_TEST_NONE, vsp::SS_LINE_TEST_NONE );
     m_TestType.SetDescript( "Tag surface as being either greater than or less than const value line" );
 
     m_CreateBeamElements = true;

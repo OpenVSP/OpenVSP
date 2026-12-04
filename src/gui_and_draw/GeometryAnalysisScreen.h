@@ -49,10 +49,14 @@ protected:
     GroupLayout* m_OptionsCurrDisplayGroup;
     void OptionsDisplayGroup( GroupLayout* group );
     void UpdateAzElScrollGroup();
+    void AddFileRow( GroupLayout &layout, ToggleButton &toggle, const char* label, StringOutput &output, TriggerButton &select );
+    void SelectFile( int file_type, const char* title, const char* filter );
 
     GroupLayout m_GenLayout;
     GroupLayout m_BorderLayout;
     GroupLayout m_GCaseLayout;
+    GroupLayout m_ActionLayout;
+
     GroupLayout m_PrimaryLayout;
     GroupLayout m_SecondaryLayout;
     GroupLayout m_OptionsLayout;
@@ -67,8 +71,21 @@ protected:
     GroupLayout m_MotionOptionsLayout;
     GroupLayout m_LookAtVisibilityOptionsLayout;
 
+    GroupLayout m_CompGeomLayout;
+
+    GroupLayout m_PlanarSliceLayout;
+
+    GroupLayout m_ProjectionOptionsLayout;
+
+    GroupLayout m_ProjectionSub1Layout;
+    GroupLayout m_ProjectionDirectionLayout;
+
+    GroupLayout m_MassPropLayout;
+
+    GroupLayout m_AeroCenterLayout;
+
     ColResizeBrowser* m_GeometryAnalysisBrowser;
-    int m_GeometryBrowserSelect;
+    vector < int > m_GeometryAnalysisSelVec;
 
 
     TriggerButton m_AddGeometryAnalysis;
@@ -94,7 +111,6 @@ protected:
 
     ToggleButton m_PrimaryGeomToggle;
     GeomPicker m_PrimaryGeomPicker;
-    vector < string > m_GeomIDs;
 
     ToggleRadioGroup m_SecondaryToggleGroup;
     ToggleButton m_SecondarySetToggle;
@@ -158,10 +174,72 @@ protected:
 
     TriggerButton m_LookAlongButton;
 
+
+    // Comp Geom
+    ToggleButton m_CompGeomHalfMesh;
+    ToggleButton m_CompGeomSubsurfs;
+
+    ToggleButton m_CompGeomTxtToggle;
+    StringOutput m_CompGeomTxtOutput;
+    TriggerButton m_CompGeomTxtSelect;
+
+    ToggleButton m_CompGeomCsvToggle;
+    StringOutput m_CompGeomCsvOutput;
+    TriggerButton m_CompGeomCsvSelect;
+
+    // Planar Slice
+    Choice m_PlanarDirChoice;
+
+    SliderAdjRangeInput m_PlanarNumSlicesSlider;
+    SliderAdjRangeInput m_PlanarStartLocSlider;
+    SliderAdjRangeInput m_PlanarEndLocSlider;
+
+    ToggleButton m_PlanarAutoButton;
+    ToggleButton m_PlanarMeasureDuctButton;
+
+    ToggleButton m_SliceTxtToggle;
+    StringOutput m_SliceTxtOutput;
+    TriggerButton m_SliceTxtSelect;
+
+    // Projection
+    ToggleButton m_TargetHullButton;
+
+    ToggleButton m_BoundaryEnableButton;
+    ToggleButton m_BoundaryHullButton;
+    ToggleButton m_DiskSegmentBreakdownButton;
+
+    ToggleRadioGroup m_DirectionTypeGroup;
+
+    ToggleButton m_DirectionTypeX;
+    ToggleButton m_DirectionTypeY;
+    ToggleButton m_DirectionTypeZ;
+    ToggleButton m_DirectionTypeGeom;
+    ToggleButton m_DirectionTypeVector;
+
+    SliderAdjRangeInput m_XSlider;
+    SliderAdjRangeInput m_YSlider;
+    SliderAdjRangeInput m_ZSlider;
+
+    GeomPicker m_DirectionGeomPicker;
+
+    ToggleButton m_ProjAreaCsvToggle;
+    StringOutput m_ProjAreaCsvOutput;
+    TriggerButton m_ProjAreaCsvSelect;
+
+    // Mass Prop
+    SliderAdjRangeInput m_MassNumSlicesSlider;
+    Choice m_MassDirChoice;
+
+    ToggleButton m_MassPropTxtToggle;
+    StringOutput m_MassPropTxtOutput;
+    TriggerButton m_MassPropTxtSelect;
+
+
     TriggerButton m_Evaluate;
     TriggerButton m_ShowResultsViewer;
 
     TriggerButton m_ApplyRotation;
+    TriggerButton m_MakeMeshGeom;
 
     Output m_ResultOutput;
 

@@ -14,12 +14,16 @@
 #define _HAS_STD_BYTE 0
 #endif
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "main.h"
 #include "MainVSPScreen.h"
+#include "NavIcons.h"
+#include "PlotNav.h"
+#include "ToolbarIcons.h"
 #include "MainGLWindow.h"
+#include "VspCaptiveWindow.h"
+#include "VspSidePanel.h"
 #include "ScreenMgr.h"
 #include "GraphicEngine.h"
 #include "Display.h"
@@ -28,10 +32,16 @@
 #include "Viewport.h"
 #include "Background.h"
 #include <FL/fl_ask.H>
+#include <FL/fl_draw.H>
+#include <FL/Fl_Menu_Item.H>
+#include <FL/Fl_Preferences.H>
+#include "CloneDeleteDialog.h"
 #include "ManageCORScreen.h"
 #include "ManageGeomScreen.h"
 #include "ManageViewScreen.h"
+#include "UnitConversion.h"
 #include "FileUtil.h"
+#include "GesturePlayer.h"
 
 #include "CfdMeshScreen.h"
 #include "GeometryAnalysisScreen.h"
@@ -44,11 +54,42 @@ using namespace vsp;
 
 using namespace vsp;
 
+#ifdef __APPLE__
+// The hidden Ctrl items of the Edit menu: in a text field Ctrl with X, C or V edits the text; elsewhere it is the menu's
+// Cut, Copy or Paste
+static void CtrlCutCB( Fl_Widget *w, void* data )
+{
+    if ( !VSP_Window::TextEditKey( 'x' ) )
+    {
+        ActionMenuItem::staticActionCB( w, data );
+    }
+}
+
+static void CtrlCopyCB( Fl_Widget *w, void* data )
+{
+    if ( !VSP_Window::TextEditKey( 'c' ) )
+    {
+        ActionMenuItem::staticActionCB( w, data );
+    }
+}
+
+static void CtrlPasteCB( Fl_Widget *w, void* data )
+{
+    if ( !VSP_Window::TextEditKey( 'v' ) )
+    {
+        ActionMenuItem::staticActionCB( w, data );
+    }
+}
+#endif
+
 //==== Constructor ====//
 MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
 {
     m_FLTK_Window = nullptr;
     m_GlWin = nullptr;
+    m_CaptiveLayer = nullptr;
+    m_SidePanel = nullptr;
+    m_DumpName = "Main";
 
     m_ShowXYZArrow = true;
     m_ShowBorder = true;
@@ -62,35 +103,24 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_FLTK_Window->resizable( m_FLTK_Window );
     VspScreen::SetFlWindow( m_FLTK_Window );
 
-    Fl::screen_xywh( x, y, w, h );
-
-    //==== Determine remaining screen width after geombrowser + geomscreen usage ====//
-    int geom_group_width = 0;
-    ManageGeomScreen* mgs = dynamic_cast< ManageGeomScreen* >( mgr->GetScreen( vsp::VSP_MANAGE_GEOM_SCREEN ) );
-    if ( mgs )
-    {
-        vector< VspScreen* > geomscreen_vec = mgs->GetGeomScreenVec();
-        for ( int i = 0; i < geomscreen_vec.size(); i++ )
-        {
-            geom_group_width = std::max( geom_group_width, geomscreen_vec[i]->GetFlWindow()->w() );
-        }
-    }
-    // Add ManageGeomScreen's width
-    geom_group_width += mgs->GetFlWindow()->w();
-
-    //==== Figure out which is smaller, remaining width or the height ====//
-    int w_allow = w - geom_group_width - 20;
-    int h_allow = 0.9 * h;
-
-    m_FLTK_Window->resize( x + 10, y + 30, w_allow, h_allow );
+    // On the screen under the mouse.  Before it is shown, a window's coordinates are taken in the scale of its
+    // assigned screen, so the main window is assigned to this one.  It fills the work area once shown, when its
+    // title bar and borders are known.
+    int mx, my;
+    Fl::get_mouse( mx, my );
+    int screen = Fl::screen_num( mx, my );
+    Fl::screen_work_area( x, y, w, h, screen );
+    m_FLTK_Window->screen_num( screen );
+    m_FLTK_Window->resize( x, y, w, h );
 
     m_FLTK_Window->callback( staticCloseCB, this );
 
-    Fl_Group * grp = new Fl_Group( 0, 0, w_allow, h_allow);
+    Fl_Group * grp = new Fl_Group( 0, 0, w, h );
     m_FLTK_Window->add( grp );
     m_GenLayout.SetGroupAndScreen( grp, this );
 
     m_MenuBar = m_GenLayout.AddFlMenuBar( 30 );
+    ScreenMgr::SetMainMenu( m_MenuBar );
 
     m_NewMenuItem.Init( this, m_MenuBar, "File/New" );
     m_OpenMenuItem.Init( this, m_MenuBar, "File/Open..." );
@@ -111,6 +141,14 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_CutMenuItem.Init( this, m_MenuBar, "Edit/Cut", FL_COMMAND + 'x' );
     m_CopyMenuItem.Init( this, m_MenuBar, "Edit/Copy", FL_COMMAND + 'c' );
     m_PasteMenuItem.Init( this, m_MenuBar, "Edit/Paste", FL_COMMAND + 'v' );
+#ifdef __APPLE__
+    // Ctrl as well as Cmd.  The system menu bar matches its shortcuts against the key itself, so
+    // these are hidden items, which FLTK takes instead.  They cover the main menu; VSP_Window::handle
+    // covers the Cmd shortcuts of a window's own widgets.
+    m_MenuBar->add( "Edit/Cut (Ctrl)", FL_CTRL + 'x', CtrlCutCB, &m_CutMenuItem, FL_MENU_INVISIBLE );
+    m_MenuBar->add( "Edit/Copy (Ctrl)", FL_CTRL + 'c', CtrlCopyCB, &m_CopyMenuItem, FL_MENU_INVISIBLE );
+    m_MenuBar->add( "Edit/Paste (Ctrl)", FL_CTRL + 'v', CtrlPasteCB, &m_PasteMenuItem, FL_MENU_INVISIBLE );
+#endif
     m_DeleteMenuItem.Init( this, m_MenuBar, "Edit/Delete" );
     m_SelAllMenuItem.Init( this, m_MenuBar, "Edit/Select All", FL_COMMAND + 'a' );
     m_PickMenuItem.Init( this, m_MenuBar, "Edit/Toggle Pick Mode", 'p' );
@@ -122,10 +160,12 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_BackgroundMenuItem.Init( mgr, m_MenuBar, "Window/Background...", vsp::VSP_BACKGROUND_SCREEN );
     m_Background3DMenuItem.Init( mgr, m_MenuBar, "Window/3D Background...", vsp::VSP_BACKGROUND3D_SCREEN );
     m_ScreenshotMenuItem.Init( mgr, m_MenuBar, "Window/Screenshot...", vsp::VSP_SCREENSHOT_SCREEN );
+    m_VectorScreenshotMenuItem.Init( mgr, m_MenuBar, "Window/Vector Screenshot...", vsp::VSP_VECTOR_SCREENSHOT_SCREEN );
     m_AxisMenuItem.Init( this, m_MenuBar, "Window/Axis Toggle" );
     m_AxisMenuItem.Update( m_ShowXYZArrow );
     m_BorderMenuItem.Init( this, m_MenuBar, "Window/Border Toggle" );
     m_BorderMenuItem.Update( m_ShowBorder );
+    m_ToolbarMenuItem.Init( this, m_MenuBar, "Window/Toolbar" );
 
     m_TopMenuItem.Init( this, m_MenuBar, "View/Top", FL_F + 5 );
     m_FrontMenuItem.Init( this, m_MenuBar, "View/Front", FL_F + 6 );
@@ -135,6 +175,15 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_RearMenuItem.Init( this, m_MenuBar, "View/Rear", FL_F + 10 );
     m_RightSideMenuItem.Init( this, m_MenuBar, "View/Right", FL_F + 11 );
     m_RightIsoMenuItem.Init( this, m_MenuBar, "View/Right Iso", FL_F + 12 );
+    m_TurntableMenuItem.Init( this, m_MenuBar, "View/Turntable Rotation", 't' );
+    m_BallMenuItem.Init( this, m_MenuBar, "View/Ball Rotation", 'b' );
+    m_ZUpMenuItem.Init( this, m_MenuBar, "View/Z Up", 'z' );
+    m_ZoomBoxMenuItem.Init( this, m_MenuBar, "View/Zoom Box", 'w' );
+    if ( VSPGUI::NavDevice::IsBuilt() )
+    {
+        m_DeviceMenuItem.Init( this, m_MenuBar, "View/Rotatrix Trackball", 'd' );
+        m_PivotLockMenuItem.Init( this, m_MenuBar, "View/Lock Rotatrix Pivot", 'l' );
+    }
     m_SetCORMenuItem.Init( this, m_MenuBar, "View/Set Rotation Center", 'r' );
     m_SetVNMenuItem.Init( this, m_MenuBar, "View/View Normal To", 'n' );
     m_AlignGeomMenuItem.Init( this, m_MenuBar, "View/View Front Of", 'x' );
@@ -163,6 +212,7 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_FitModelMenuItem.Init( mgr, m_MenuBar, "Model/Fit Model...", vsp::VSP_FIT_MODEL_SCREEN );
     m_SnapToMenuItem.Init( mgr, m_MenuBar, "Model/Snap To...", vsp::VSP_SNAP_TO_SCREEN );
 
+    m_ResultsMenuItem.Init( mgr, m_MenuBar, "Analysis/Results...", vsp::VSP_RESULTS_VIEWER_SCREEN );
     m_CompGeomMenuItem.Init( mgr, m_MenuBar, "Analysis/CompGeom...", vsp::VSP_COMP_GEOM_SCREEN );
     m_PSliceMenuItem.Init( mgr, m_MenuBar, "Analysis/Planar Slice...", vsp::VSP_PSLICE_SCREEN );
     m_MassPropMenuItem.Init( mgr, m_MenuBar, "Analysis/Mass Prop...", vsp::VSP_MASS_PROP_SCREEN );
@@ -198,6 +248,26 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     BoldEntries( "Undo" );
     BoldEntries( "Help" );
 
+    // The toolbar, under the menu bar, at the size last chosen.
+    Fl_Preferences prefs( Fl_Preferences::USER, "openvsp.org", "VSP" );
+    Fl_Preferences app( prefs, "Application" );
+    app.get( "Toolbar_Size", m_ToolbarSize, TOOLBAR_MEDIUM );
+    if ( m_ToolbarSize < TOOLBAR_HIDDEN || m_ToolbarSize > TOOLBAR_LARGE )
+    {
+        m_ToolbarSize = TOOLBAR_MEDIUM;
+    }
+    m_ShownToolbarSize = TOOLBAR_MEDIUM;
+    m_ToolW = 0;
+    m_ToolIcon = 0;
+    m_Toolbar = nullptr;
+    if ( m_ToolbarSize != TOOLBAR_HIDDEN )
+    {
+        m_ShownToolbarSize = m_ToolbarSize;
+        m_Toolbar = BuildToolbar( m_GenLayout.GetX(), m_GenLayout.GetY(), m_GenLayout.GetW(), m_ToolbarSize );
+        m_GenLayout.GetGroup()->add( m_Toolbar );
+        m_GenLayout.AddY( m_Toolbar->h() );
+    }
+
     int glh = m_GenLayout.GetRemainY() - GL_WINDOW_DY;
     int glw = m_GenLayout.GetW() - GL_WINDOW_DX;
 
@@ -207,27 +277,570 @@ MainVSPScreen::MainVSPScreen( ScreenMgr* mgr ) : ActionScreen( mgr )
     m_GenLayout.GetGroup()->resizable( m_GlWin );
     m_GenLayout.AddY( glh );
 
-    int filew = m_GenLayout.GetW() * .6;
+    VSPGUI::NavSettings nav_settings;
+    nav_settings.Load();
+    m_GlWin->GetNav().SetSettings( nav_settings );
+    VSPGUI::SetPlotNavSettings( nav_settings );
+    m_GlWin->GetNav().SetRotateMode( nav_settings.m_StartupRotateMode );
 
-    m_FileNameBox = new Fl_Box(m_GenLayout.GetX(), m_GenLayout.GetY(), filew, 20, "File Name:");
+    m_DeviceButton = nullptr;
+    m_DeviceIconOn = nullptr;
+    m_DeviceIconOff = nullptr;
+    m_NavDevice = new VSPGUI::NavDevice( m_GlWin );
+    m_NavDevice->SetStatusCallback( NavDeviceStatusCB, this );
+    VSPGUI::NavDevice * device = m_NavDevice;
+    m_GlWin->m_ViewChangedCB = [device]()
+    {
+        device->ViewChanged();
+    };
+    if ( nav_settings.m_UseDevice )
+    {
+        m_NavDevice->Start();
+    }
+
+    // The bottom strip: the device's button at the left keeps its size; the file name and title
+    // take the rest.
+    int iconw = 30;
+    int stripx = m_GenLayout.GetX();
+    int stripy = m_GenLayout.GetY();
+    int stripw = m_GenLayout.GetW();
+    Fl_Group * strip = new Fl_Group( stripx, stripy, stripw, 20 );
+    m_GenLayout.GetGroup()->add( strip );
+
+    int textx = stripx;
+    if ( VSPGUI::NavDevice::IsBuilt() )
+    {
+        // Lit while the device is connected; opens its preferences.
+        m_DeviceIconOn = MakeIcon( svg_trackball_icon );
+        m_DeviceIconOff = m_DeviceIconOn->copy();
+        m_DeviceIconOff->desaturate();
+        m_DeviceIconOff->color_average( FL_BACKGROUND_COLOR, 0.4 );
+        m_DeviceButton = new Fl_Button( textx, stripy, iconw, 20 );
+        m_DeviceButton->image( m_DeviceIconOff );
+        m_DeviceButton->callback( staticCB, this );
+        m_DeviceButton->clear_visible_focus();
+        textx += iconw;
+    }
+
+    int restw = stripx + stripw - textx;
+    int filew = restw * 0.6;
+    m_FileNameBox = new Fl_Box( textx, stripy, filew, 20, "File Name:" );
     m_FileNameBox->box(FL_EMBOSSED_FRAME);
     m_FileNameBox->labelsize(15);
     m_FileNameBox->align( Fl_Align( FL_ALIGN_CLIP | FL_ALIGN_RIGHT | FL_ALIGN_INSIDE ) );
 
-
-    m_GenLayout.AddX( filew );
-
-    m_TitleBox = new Fl_Box(m_GenLayout.GetX(), m_GenLayout.GetY(), m_GenLayout.GetRemainX(), 20, VSPVERSION3 );
+    m_TitleBox = new Fl_Box( textx + filew, stripy, restw - filew, 20, VSPVERSION3 );
     m_TitleBox->box(FL_EMBOSSED_BOX);
     m_TitleBox->labeltype(FL_EMBOSSED_LABEL);
     m_TitleBox->labelsize(15);
     m_TitleBox->labelcolor(FL_DARK_BLUE);
     m_TitleBox->align(Fl_Align(FL_ALIGN_CLIP));
+
+    // Only the file name and title stretch.
+    Fl_Box * stretch = new Fl_Box( textx, stripy, restw, 20 );
+    stretch->hide();
+    strip->resizable( stretch );
+    strip->end();
+
+    UpdateDeviceButton();
+
+    m_ToolbarMenuItem.Update( m_ToolbarSize != TOOLBAR_HIDDEN );
+    UpdateToolbar();
+
+    // Over the 3D view, after it, so the frames in it are drawn above the view
+    Fl_Group* cur = Fl_Group::current();
+    Fl_Group::current( nullptr );
+    m_CaptiveLayer = new VspCaptiveLayer( m_GlWin->x(), m_GlWin->y(), m_GlWin->w(), m_GlWin->h() );
+    m_SidePanel = new VspSidePanel( m_CaptiveLayer );
+    Fl_Group::current( cur );
+
+    // The Geom Browser's panel, where it was last put.
+    app.get( "Geom_Browser_Place", m_BrowserPlace, BROWSER_DOCKED );
+    if ( m_BrowserPlace != BROWSER_FLOATING )
+    {
+        m_BrowserPlace = BROWSER_DOCKED;
+    }
+    m_SidePanel->SetDocked( m_BrowserPlace == BROWSER_DOCKED );
+    m_GenLayout.GetGroup()->add( m_CaptiveLayer );
+    m_CaptiveLayer->SetView( m_GlWin );
+    m_GenLayout.GetGroup()->resizable( m_CaptiveLayer );
+
+    StartGesturePlayer( this );
 }
 
 MainVSPScreen::~MainVSPScreen()
 {
+    m_GlWin->m_ViewChangedCB = nullptr;
+    delete m_NavDevice;
     delete m_GlWin;
+}
+
+// The toolbar's height, its buttons' width and its icons' size, for each of its sizes.
+static const int TOOLBAR_HEIGHTS[] = { 0, 26, 32, 40 };
+static const int TOOL_WIDTHS[] = { 0, 24, 30, 38 };
+static const int TOOL_ICONS[] = { 0, 16, 22, 30 };
+
+#ifdef __APPLE__
+#define TOOL_CMD "Cmd"
+#else
+#define TOOL_CMD "Ctrl"
+#endif
+
+// What a toolbar button does.  Each stands for a menu command.
+enum MainTool
+{
+    TOOL_NEW,
+    TOOL_OPEN,
+    TOOL_SAVE,
+    TOOL_UNDO,
+    TOOL_GEOMS,
+    TOOL_PICK,
+    TOOL_FIT,
+    TOOL_FIT_ALL,
+    TOOL_ZOOM_BOX,
+    TOOL_CENTER,
+    TOOL_VIEWS,
+    TOOL_BALL,
+    TOOL_TURNTABLE,
+    TOOL_ZUP,
+    TOOL_ROTATION_CENTER,
+    TOOL_VIEW_NORMAL,
+    TOOL_LAYOUT_1,
+    TOOL_LAYOUT_2H,
+    TOOL_LAYOUT_2V,
+    TOOL_LAYOUT_4,
+    TOOL_AXES,
+    TOOL_BORDER,
+    TOOL_SCREENSHOT,
+    TOOL_VECTOR_SCREENSHOT,
+    TOOL_PREFERENCES,
+    TOOL_HELP
+};
+
+// A toolbar button with a faint raised edge, raised fully while the mouse is over it and pressed
+// in while its command is on.  The edge sits one pixel in, so neighbors stay apart.  It never takes
+// the keyboard focus, so keys keep reaching the 3D window.
+class ToolButton : public Fl_Button
+{
+public:
+    ToolButton( int x, int y, int w, int h ) : Fl_Button( x, y, w, h )
+    {
+        m_Hover = false;
+        box( FL_FLAT_BOX );
+        // A shade of the divider color, ( Fl_Color )12
+        selection_color( fl_color_average( ( Fl_Color )12, FL_BACKGROUND_COLOR, 0.35f ) );
+        clear_visible_focus();
+    }
+
+    virtual int handle( int event )
+    {
+        if ( event == FL_ENTER || event == FL_LEAVE )
+        {
+            m_Hover = ( event == FL_ENTER );
+            redraw();
+            Fl_Button::handle( event );
+            return 1;
+        }
+        return Fl_Button::handle( event );
+    }
+
+    virtual void draw()
+    {
+        draw_box( FL_FLAT_BOX, color() );
+
+        int bx = x() + 1;
+        int by = y() + 1;
+        int bw = w() - 2;
+        int bh = h() - 2;
+
+        if ( value() )
+        {
+            draw_box( FL_THIN_DOWN_BOX, bx, by, bw, bh, selection_color() );
+        }
+        else if ( m_Hover && active_r() )
+        {
+            draw_box( FL_THIN_UP_BOX, bx, by, bw, bh, color() );
+        }
+        else
+        {
+            // Light at the top and left, dark at the bottom and right, the corners left open
+            fl_color( fl_color_average( FL_WHITE, color(), 0.5f ) );
+            fl_xyline( bx + 1, by, bx + bw - 2 );
+            fl_yxline( bx, by + 1, by + bh - 2 );
+            fl_color( fl_color_average( FL_BLACK, color(), 0.25f ) );
+            fl_xyline( bx + 1, by + bh - 1, bx + bw - 2 );
+            fl_yxline( bx + bw - 1, by + 1, by + bh - 2 );
+        }
+        draw_label();
+    }
+
+private:
+    bool m_Hover;
+};
+
+Fl_Group * MainVSPScreen::BuildToolbar( int x, int y, int w, int size )
+{
+    m_ToolW = TOOL_WIDTHS[ size ];
+    m_ToolIcon = TOOL_ICONS[ size ];
+    int h = TOOLBAR_HEIGHTS[ size ];
+
+    Fl_Group * bar = new Fl_Group( x, y, w, h );
+    bar->box( FL_FLAT_BOX );
+
+    int bx = x + 4;
+    int by = y + 1;
+
+    AddToolButton( bx, by, h, TOOL_NEW, svg_tb_new, "New model" );
+    AddToolButton( bx, by, h, TOOL_OPEN, svg_tb_open, "Open a model" );
+    AddToolButton( bx, by, h, TOOL_SAVE, svg_tb_save, "Save (" TOOL_CMD "+S)" );
+    AddToolButton( bx, by, h, TOOL_UNDO, svg_tb_undo, "Undo a parameter change (" TOOL_CMD "+Z)" );
+    AddToolGap( bx, by, h );
+
+    AddToolButton( bx, by, h, TOOL_GEOMS, svg_tb_geoms, "Geometry browser" );
+    AddToolButton( bx, by, h, TOOL_PICK, svg_tb_pick, "Pick mode: click a Geom to select it (p)" );
+    AddToolGap( bx, by, h );
+
+    AddToolButton( bx, by, h, TOOL_FIT, svg_tb_fit, "Fit the selected Geoms on screen (f)" );
+    AddToolButton( bx, by, h, TOOL_FIT_ALL, svg_tb_fit_all, "Fit everything on screen (F)" );
+    AddToolButton( bx, by, h, TOOL_ZOOM_BOX, svg_tb_zoom_box, "Zoom box: drag a rectangle to fill the view (w)" );
+    AddToolButton( bx, by, h, TOOL_CENTER, svg_tb_center, "Center on the selected Geoms (c)" );
+    AddToolButton( bx, by, h, TOOL_VIEWS, svg_tb_views, "Standard views (F5 to F12)" );
+    AddToolGap( bx, by, h );
+
+    AddToolButton( bx, by, h, TOOL_BALL, svg_tb_ball, "Ball rotation: turn freely (b)" );
+    AddToolButton( bx, by, h, TOOL_TURNTABLE, svg_tb_turntable, "Turntable rotation: keep Z upright (t)" );
+    AddToolButton( bx, by, h, TOOL_ZUP, svg_tb_zup, "Turn the view until Z points up (z)" );
+    AddToolButton( bx, by, h, TOOL_ROTATION_CENTER, svg_tb_rotation_center, "Rotation center: click on the model (r)" );
+    AddToolButton( bx, by, h, TOOL_VIEW_NORMAL, svg_tb_view_normal, "View normal to the surface: click on the model (n)" );
+    AddToolGap( bx, by, h );
+
+    AddToolButton( bx, by, h, TOOL_LAYOUT_1, svg_tb_layout_1, "One view" );
+    AddToolButton( bx, by, h, TOOL_LAYOUT_2H, svg_tb_layout_2h, "Two views, side by side" );
+    AddToolButton( bx, by, h, TOOL_LAYOUT_2V, svg_tb_layout_2v, "Two views, one above the other" );
+    AddToolButton( bx, by, h, TOOL_LAYOUT_4, svg_tb_layout_4, "Four views" );
+    AddToolButton( bx, by, h, TOOL_AXES, svg_tb_axes, "Show the axes" );
+    AddToolButton( bx, by, h, TOOL_BORDER, svg_tb_border, "Show the border of the selected view" );
+    AddToolGap( bx, by, h );
+
+    AddToolButton( bx, by, h, TOOL_SCREENSHOT, svg_tb_screenshot, "Screenshot" );
+    AddToolButton( bx, by, h, TOOL_VECTOR_SCREENSHOT, svg_tb_vector_screenshot, "Vector screenshot: SVG or PDF" );
+
+    // Preferences and help keep to the right as the window widens.
+    int rx = x + w - 4 - 2 * m_ToolW;
+    Fl_Box * stretch = new Fl_Box( bx, by, rx - bx, h - 2 );
+    bar->resizable( stretch );
+    AddToolButton( rx, by, h, TOOL_PREFERENCES, svg_tb_preferences, "Preferences: mouse, keyboard, toolbar and more" );
+    AddToolButton( rx, by, h, TOOL_HELP, svg_tb_help, "Help" );
+
+    bar->end();
+    return bar;
+}
+
+void MainVSPScreen::AddToolButton( int & x, int y, int h, int action, const char * svg, const string & tip )
+{
+    ToolButton * b = new ToolButton( x, y, m_ToolW, h - 2 );
+
+    Fl_SVG_Image * icon = new Fl_SVG_Image( nullptr, svg );
+    icon->resize( m_ToolIcon, m_ToolIcon );
+    b->image( icon );
+    Fl_Image * grey = icon->copy();
+    grey->desaturate();
+    grey->color_average( FL_BACKGROUND_COLOR, 0.5 );
+    b->deimage( grey );
+
+    b->copy_tooltip( tip.c_str() );
+    b->callback( staticToolCB, this );
+
+    m_ToolButtons.push_back( b );
+    m_ToolActions.push_back( action );
+    x += m_ToolW;
+}
+
+// An etched rule between groups of buttons.
+void MainVSPScreen::AddToolGap( int & x, int y, int h )
+{
+    Fl_Box * rule = new Fl_Box( x + 5, y + 3, 2, h - 8 );
+    rule->box( FL_THIN_DOWN_BOX );
+    rule->color( fl_rgb_color( 120, 120, 120 ) );
+    x += 12;
+}
+
+void MainVSPScreen::UpdateToolbar()
+{
+    ManageGeomScreen * geomScreen = dynamic_cast < ManageGeomScreen * > ( m_ScreenMgr->GetScreen( vsp::VSP_MANAGE_GEOM_SCREEN ) );
+    bool picking = geomScreen && geomScreen->IsPicking();
+    int mode = m_GlWin->GetNav().GetRotateMode();
+    VSPGraphic::LayoutMgr * layout = m_GlWin->getGraphicEngine()->getDisplay()->getLayoutMgr();
+    int rows = layout->row();
+    int cols = layout->column();
+
+    for ( int i = 0; i < ( int )m_ToolButtons.size(); i++ )
+    {
+        int on = -1;
+        switch ( m_ToolActions[i] )
+        {
+        case TOOL_PICK:
+            on = picking;
+            break;
+        case TOOL_BALL:
+            on = ( mode == VSPGUI::NAV_ROTATE_BALL );
+            break;
+        case TOOL_TURNTABLE:
+            on = ( mode == VSPGUI::NAV_ROTATE_TURNTABLE );
+            break;
+        case TOOL_LAYOUT_1:
+            on = ( rows == 1 && cols == 1 );
+            break;
+        case TOOL_LAYOUT_2H:
+            on = ( rows == 1 && cols == 2 );
+            break;
+        case TOOL_LAYOUT_2V:
+            on = ( rows == 2 && cols == 1 );
+            break;
+        case TOOL_LAYOUT_4:
+            on = ( rows == 2 && cols == 2 );
+            break;
+        case TOOL_AXES:
+            on = m_ShowXYZArrow;
+            break;
+        case TOOL_BORDER:
+            on = m_ShowBorder;
+            break;
+        }
+
+        if ( on >= 0 && m_ToolButtons[i]->value() != on )
+        {
+            m_ToolButtons[i]->value( on );
+        }
+    }
+}
+
+void MainVSPScreen::staticToolCB( Fl_Widget * w, void * data )
+{
+    static_cast < MainVSPScreen * > ( data )->ToolCB( w );
+}
+
+void MainVSPScreen::ToolCB( Fl_Widget * w )
+{
+    std::vector < Fl_Button * >::iterator it = std::find( m_ToolButtons.begin(), m_ToolButtons.end(), w );
+    if ( it == m_ToolButtons.end() )
+    {
+        return;
+    }
+
+    switch ( m_ToolActions[ it - m_ToolButtons.begin() ] )
+    {
+    case TOOL_NEW:
+        ActionCB( &m_NewMenuItem );
+        break;
+    case TOOL_OPEN:
+        ActionCB( &m_OpenMenuItem );
+        break;
+    case TOOL_SAVE:
+        ActionCB( &m_SaveMenuItem );
+        break;
+    case TOOL_UNDO:
+        ActionCB( &m_UndoMenuItem );
+        break;
+    case TOOL_GEOMS:
+        m_GeomMenuItem.ShowScreenCallBack( nullptr );
+        break;
+    case TOOL_PICK:
+        ActionCB( &m_PickMenuItem );
+        break;
+    case TOOL_FIT:
+        ActionCB( &m_FitViewMenuItem );
+        break;
+    case TOOL_FIT_ALL:
+        ActionCB( &m_FitAllViewMenuItem );
+        break;
+    case TOOL_ZOOM_BOX:
+        ActionCB( &m_ZoomBoxMenuItem );
+        break;
+    case TOOL_CENTER:
+        ActionCB( &m_CenterMenuItem );
+        break;
+    case TOOL_VIEWS:
+    {
+        Fl_Menu_Item views[] =
+        {
+            { "Top", FL_F + 5, nullptr, &m_TopMenuItem },
+            { "Front", FL_F + 6, nullptr, &m_FrontMenuItem },
+            { "Left", FL_F + 7, nullptr, &m_LeftSideMenuItem },
+            { "Left Iso", FL_F + 8, nullptr, &m_LeftIsoMenuItem },
+            { "Bottom", FL_F + 9, nullptr, &m_BottomMenuItem },
+            { "Rear", FL_F + 10, nullptr, &m_RearMenuItem },
+            { "Right", FL_F + 11, nullptr, &m_RightSideMenuItem },
+            { "Right Iso", FL_F + 12, nullptr, &m_RightIsoMenuItem },
+            { nullptr }
+        };
+        const Fl_Menu_Item * picked = views->popup( w->x(), w->y() + w->h() );
+        if ( picked )
+        {
+            ActionCB( picked->user_data() );
+        }
+        break;
+    }
+    case TOOL_BALL:
+        ActionCB( &m_BallMenuItem );
+        break;
+    case TOOL_TURNTABLE:
+        ActionCB( &m_TurntableMenuItem );
+        break;
+    case TOOL_ZUP:
+        ActionCB( &m_ZUpMenuItem );
+        break;
+    case TOOL_ROTATION_CENTER:
+        ActionCB( &m_SetCORMenuItem );
+        break;
+    case TOOL_VIEW_NORMAL:
+        ActionCB( &m_SetVNMenuItem );
+        break;
+    case TOOL_LAYOUT_1:
+        ActionCB( &m_OneMenuItem );
+        break;
+    case TOOL_LAYOUT_2H:
+        ActionCB( &m_TwoHMenuItem );
+        break;
+    case TOOL_LAYOUT_2V:
+        ActionCB( &m_TwoVMenuItem );
+        break;
+    case TOOL_LAYOUT_4:
+        ActionCB( &m_FourMenuItem );
+        break;
+    case TOOL_AXES:
+        ActionCB( &m_AxisMenuItem );
+        break;
+    case TOOL_BORDER:
+        ActionCB( &m_BorderMenuItem );
+        break;
+    case TOOL_SCREENSHOT:
+        m_ScreenshotMenuItem.ShowScreenCallBack( nullptr );
+        break;
+    case TOOL_VECTOR_SCREENSHOT:
+        m_VectorScreenshotMenuItem.ShowScreenCallBack( nullptr );
+        break;
+    case TOOL_PREFERENCES:
+        m_PreferencesMenuItem.ShowScreenCallBack( nullptr );
+        break;
+    case TOOL_HELP:
+        ActionCB( &m_OnlineHelpMenuItem );
+        break;
+    }
+
+    UpdateToolbar();
+    m_ScreenMgr->SetUpdateFlag( true );
+}
+
+void MainVSPScreen::SetToolbarSize( int size )
+{
+    if ( size < TOOLBAR_HIDDEN || size > TOOLBAR_LARGE )
+    {
+        size = TOOLBAR_MEDIUM;
+    }
+
+    // The toolbar is built again at its new size, in the place above the 3D window.
+    int oldh = 0;
+    if ( m_Toolbar )
+    {
+        oldh = m_Toolbar->h();
+        m_GenLayout.GetGroup()->remove( m_Toolbar );
+        delete m_Toolbar;
+        m_Toolbar = nullptr;
+        m_ToolButtons.clear();
+        m_ToolActions.clear();
+    }
+
+    int top = m_CaptiveLayer->y() - oldh;
+    int newh = 0;
+    if ( size != TOOLBAR_HIDDEN )
+    {
+        m_Toolbar = BuildToolbar( m_CaptiveLayer->x(), top, m_CaptiveLayer->w(), size );
+        m_GenLayout.GetGroup()->add( m_Toolbar );
+        newh = m_Toolbar->h();
+        m_ShownToolbarSize = size;
+    }
+    m_ToolbarSize = size;
+
+    // The layer, the 3D window under its windows, takes the rest.
+    m_CaptiveLayer->resize( m_CaptiveLayer->x(), top + newh, m_CaptiveLayer->w(), m_CaptiveLayer->h() + oldh - newh );
+    m_GenLayout.GetGroup()->init_sizes();
+    m_FLTK_Window->redraw();
+
+    Fl_Preferences prefs( Fl_Preferences::USER, "openvsp.org", "VSP" );
+    Fl_Preferences app( prefs, "Application" );
+    app.set( "Toolbar_Size", size );
+
+    m_ToolbarMenuItem.Update( size != TOOLBAR_HIDDEN );
+    UpdateToolbar();
+}
+
+int MainVSPScreen::GetToolbarSize()
+{
+    return m_ToolbarSize;
+}
+
+void MainVSPScreen::SetBrowserPlace( int place )
+{
+    if ( place != BROWSER_DOCKED )
+    {
+        place = BROWSER_FLOATING;
+    }
+    m_BrowserPlace = place;
+    m_SidePanel->SetDocked( place == BROWSER_DOCKED );
+    m_FLTK_Window->redraw();
+
+    Fl_Preferences prefs( Fl_Preferences::USER, "openvsp.org", "VSP" );
+    Fl_Preferences app( prefs, "Application" );
+    app.set( "Geom_Browser_Place", place );
+}
+
+int MainVSPScreen::GetBrowserPlace()
+{
+    return m_BrowserPlace;
+}
+
+// An SVG icon sized for a bottom strip button.  It lives as long as the program.
+Fl_SVG_Image * MainVSPScreen::MakeIcon( const char * svg )
+{
+    Fl_SVG_Image * icon = new Fl_SVG_Image( nullptr, svg );
+    icon->resize( 18, 18 );
+    return icon;
+}
+
+void MainVSPScreen::UpdateDeviceButton()
+{
+    if ( !m_DeviceButton )
+    {
+        return;
+    }
+
+    m_DeviceTip = "Rotatrix 3D trackball: " + m_NavDevice->GetStatus() + ".  Click for its preferences.";
+    m_DeviceButton->tooltip( m_DeviceTip.c_str() );
+    if ( m_NavDevice->IsAvailable() )
+    {
+        m_DeviceButton->image( m_DeviceIconOn );
+    }
+    else
+    {
+        m_DeviceButton->image( m_DeviceIconOff );
+    }
+    m_DeviceButton->redraw();
+    m_DeviceMenuItem.Update( m_GlWin->GetNav().GetSettings().m_UseDevice );
+    m_PivotLockMenuItem.Update( m_NavDevice->IsPivotLocked() );
+}
+
+void MainVSPScreen::NavDeviceStatusCB( void * data )
+{
+    MainVSPScreen * screen = ( MainVSPScreen * )data;
+    screen->UpdateDeviceButton();
+
+    // Of the screens, only the preferences show it.
+    VspScreen * prefs = screen->m_ScreenMgr->GetScreen( vsp::VSP_PREFERENCES_SCREEN );
+    if ( prefs && prefs->IsShown() )
+    {
+        prefs->Update();
+    }
 }
 
 //==== Show Main VSP Screen ====//
@@ -241,7 +854,31 @@ void MainVSPScreen::Show()
     if ( m_GlWin )
     {
         m_GlWin->show();
+        // Showing the view leaves it drawn above the windows in the layer, which belong over it
+        if ( m_CaptiveLayer )
+        {
+            m_CaptiveLayer->Restack();
+        }
     }
+}
+
+// The window's title bar and borders, as the system draws them: the width of the border at each side and below, and
+// the height above
+void MainVSPScreen::GetDecoration( int &side, int &top )
+{
+    side = ( m_FLTK_Window->decorated_w() - m_FLTK_Window->w() ) / 2;
+    top = m_FLTK_Window->decorated_h() - m_FLTK_Window->h() - side;
+}
+
+// Sizes the shown window to the work area of its screen, its title bar and borders inside it, with a margin all around
+void MainVSPScreen::FillWorkArea()
+{
+    int x, y, w, h;
+    Fl::screen_work_area( x, y, w, h, m_FLTK_Window->screen_num() );
+    int side, top;
+    GetDecoration( side, top );
+    int margin = 10;
+    m_FLTK_Window->resize( x + margin + side, y + margin + top, w - 2 * margin - 2 * side, h - 2 * margin - top - side );
 }
 
 void MainVSPScreen::Hide()
@@ -305,6 +942,9 @@ bool MainVSPScreen::Update()
     m_AxisMenuItem.Update( m_ShowXYZArrow );
     m_BorderMenuItem.Update( m_ShowBorder );
 
+    SetRotateMode( m_GlWin->GetNav().GetRotateMode() );
+    UpdateToolbar();
+
     m_FLTK_Window->redraw();
     return true;
 }
@@ -335,7 +975,67 @@ void MainVSPScreen::BoldEntries( const string &mpath )
 void MainVSPScreen::CallBack( Fl_Widget* w )
 {
     assert( m_ScreenMgr );
+
+    if ( w == m_DeviceButton )
+    {
+        // The preferences, on the tab with the device.
+        m_ScreenMgr->ShowScreen( vsp::VSP_PREFERENCES_SCREEN );
+        TabScreen * prefs = dynamic_cast < TabScreen * > ( m_ScreenMgr->GetScreen( vsp::VSP_PREFERENCES_SCREEN ) );
+        if ( prefs )
+        {
+            prefs->GetTabs()->value( prefs->GetTab( 1 ) );
+            prefs->GetFlWindow()->redraw();
+        }
+    }
+
     m_ScreenMgr->SetUpdateFlag( true );
+}
+
+void MainVSPScreen::LevelZUp()
+{
+    if ( m_GlWin->GetNav().LevelZUp() )
+    {
+        m_GlWin->ViewChanged();
+    }
+}
+
+void MainVSPScreen::SetRotateMode( int mode )
+{
+    // Turntable turns about Z, so it starts with Z up.
+    bool level = ( mode == VSPGUI::NAV_ROTATE_TURNTABLE && m_GlWin->GetNav().GetRotateMode() != mode );
+
+    m_GlWin->GetNav().SetRotateMode( mode );
+    if ( level )
+    {
+        LevelZUp();
+    }
+
+    m_TurntableMenuItem.Update( mode == VSPGUI::NAV_ROTATE_TURNTABLE );
+    m_BallMenuItem.Update( mode == VSPGUI::NAV_ROTATE_BALL );
+    UpdateToolbar();
+}
+
+void MainVSPScreen::SetNavSettings( const VSPGUI::NavSettings & settings )
+{
+    int old_startup = m_GlWin->GetNav().GetSettings().m_StartupRotateMode;
+
+    m_GlWin->GetNav().SetSettings( settings );
+    VSPGUI::SetPlotNavSettings( settings );
+
+    // The rotation mode changes with the startup mode, and only then.
+    if ( settings.m_StartupRotateMode != old_startup )
+    {
+        SetRotateMode( settings.m_StartupRotateMode );
+    }
+
+    if ( settings.m_UseDevice && !m_NavDevice->IsStarted() )
+    {
+        m_NavDevice->Start();
+    }
+    else if ( !settings.m_UseDevice && m_NavDevice->IsStarted() )
+    {
+        m_NavDevice->Stop();
+    }
 }
 
 void MainVSPScreen::GuiDeviceCallBack( GuiDevice* device )
@@ -367,6 +1067,37 @@ void MainVSPScreen::SetFileLabel( const string &fname )
     // In menu bar, file name only.
     string title = string( VSPVERSION2 ) + "     " + GetFilename( fname );
     m_FLTK_Window->copy_label( title.c_str() );
+}
+
+void MainVSPScreen::NewModel()
+{
+    switch( fl_choice("New will lose any changes.  Do you want to proceed (discarding changes) or save?", "Cancel", "Discard", "Save") )
+    {
+        case(0):  // Cancel
+            return;
+
+        case(1):  // Discard
+            break;
+
+        case(2):  // Save
+            string savefile = VehicleMgr.GetVehicle()->GetVSP3FileName();
+
+            if ( savefile.compare( "Unnamed.vsp3" ) == 0 )
+            {
+                savefile = m_ScreenMgr->FileChooser( "Save VSP File", "*.vsp3", vsp::SAVE );
+            }
+
+            if ( savefile.compare( "" ) != 0 )
+            {
+                VehicleMgr.GetVehicle()->SetVSP3FileName( savefile );
+                VehicleMgr.GetVehicle()->WriteXMLFile( savefile, SET_ALL );
+            }
+    }
+
+    VehicleMgr.GetVehicle()->Renew();
+    m_NavDevice->DocumentChanged();
+
+    m_GlWin->getGraphicEngine()->getDisplay()->setCOR( 0.0, 0.0, 0.0 );
 }
 
 void MainVSPScreen::ExitVSP()
@@ -403,18 +1134,19 @@ void MainVSPScreen::ActionCB( void * data )
 
     if ( data == &m_NewMenuItem )
     {
-        VehicleMgr.GetVehicle()->Renew();
-
-        m_GlWin->getGraphicEngine()->getDisplay()->setCOR( 0.0, 0.0, 0.0 );
+        NewModel();
     }
     else if ( data == &m_OpenMenuItem )
     {
         string openfile = m_ScreenMgr->FileChooser( "Open VSP File", "*.vsp3" );
         if ( openfile.compare( "" ) != 0 )
         {
-            VehicleMgr.GetVehicle()->Renew();
-            VehicleMgr.GetVehicle()->SetVSP3FileName( openfile );
-            VehicleMgr.GetVehicle()->ReadXMLFile( openfile );
+            if ( VehicleMgr.GetVehicle()->ReadXMLFile( openfile, true ) != 0 )
+            {
+                m_ScreenMgr->Alert( "Could not open " + openfile + ".  It is not an OpenVSP model; the current model is unchanged." );
+                return;
+            }
+            m_NavDevice->DocumentChanged();
 
             if ( VehicleMgr.GetVehicle()->m_ShowNotesScreenParm.Get() )
             {
@@ -505,7 +1237,7 @@ void MainVSPScreen::ActionCB( void * data )
     }
     else if ( data == &m_CutMenuItem )
     {
-        VehicleMgr.GetVehicle()->CutActiveGeomVec();
+        DeleteOrCutActiveGeomVec( VehicleMgr.GetVehicle(), true, m_FLTK_Window );
     }
     else if ( data == &m_CopyMenuItem )
     {
@@ -517,7 +1249,7 @@ void MainVSPScreen::ActionCB( void * data )
     }
     else if ( data == &m_DeleteMenuItem )
     {
-        VehicleMgr.GetVehicle()->DeleteActiveGeomVec();
+        DeleteOrCutActiveGeomVec( VehicleMgr.GetVehicle(), false, m_FLTK_Window );
     }
     else if ( data == &m_SelAllMenuItem )
     {
@@ -597,6 +1329,44 @@ void MainVSPScreen::ActionCB( void * data )
     {
         SetView( VSPGraphic::Common::VSP_CAM_RIGHT_ISO );
     }
+    else if ( data == &m_TurntableMenuItem )
+    {
+        SetRotateMode( VSPGUI::NAV_ROTATE_TURNTABLE );
+    }
+    else if ( data == &m_BallMenuItem )
+    {
+        SetRotateMode( VSPGUI::NAV_ROTATE_BALL );
+    }
+    else if ( data == &m_ZUpMenuItem )
+    {
+        LevelZUp();
+    }
+    else if ( data == &m_ZoomBoxMenuItem )
+    {
+        m_GlWin->GetNav().ArmZoomBox();
+    }
+    else if ( data == &m_PivotLockMenuItem )
+    {
+        m_NavDevice->SetPivotLocked( !m_NavDevice->IsPivotLocked() );
+
+        // Unchanged until the host agrees.
+        m_PivotLockMenuItem.Update( m_NavDevice->IsPivotLocked() );
+    }
+    else if ( data == &m_DeviceMenuItem )
+    {
+        // Turning the device on or off is a preference, kept like the others.
+        VSPGUI::NavSettings settings = m_GlWin->GetNav().GetSettings();
+        settings.m_UseDevice = !settings.m_UseDevice;
+        settings.Save();
+        SetNavSettings( settings );
+        UpdateDeviceButton();
+
+        VspScreen * prefs = m_ScreenMgr->GetScreen( vsp::VSP_PREFERENCES_SCREEN );
+        if ( prefs && prefs->IsShown() )
+        {
+            prefs->Show();
+        }
+    }
     else if ( data == &m_CenterMenuItem )
     {
         SetView( VSPGraphic::Common::VSP_CAM_CENTER );
@@ -653,6 +1423,17 @@ void MainVSPScreen::ActionCB( void * data )
     {
         ResetViews();
     }
+    else if ( data == &m_ToolbarMenuItem )
+    {
+        if ( m_ToolbarSize == TOOLBAR_HIDDEN )
+        {
+            SetToolbarSize( m_ShownToolbarSize );
+        }
+        else
+        {
+            SetToolbarSize( TOOLBAR_HIDDEN );
+        }
+    }
     else if ( data == &m_OnlineHelpMenuItem )
     {
         if ( m_ScreenMgr )
@@ -685,6 +1466,29 @@ void MainVSPScreen::ScreenGrab( const string & fname, int w, int h, bool transpa
 {
     if ( m_GlWin )
     {
+        // The screenshot is rendered with the on-screen viewport's projection, whose
+        // aspect ratio comes from the GL window's pixel dimensions (the screenshot path,
+        // Viewport::resizeViewport, deliberately does not update the camera).  So a
+        // requested w/h that does not match the screen aspect ratio squishes the image.
+        // Adjust the requested dimensions to the screen aspect ratio, keeping whichever
+        // of w/h yields the larger image, so the capture is undistorted.
+        int sw = m_GlWin->pixel_w();
+        int sh = m_GlWin->pixel_h();
+        if ( sw > 0 && sh > 0 )
+        {
+            double screen_ar = ( double )sw / ( double )sh;
+            if ( ( double )w / ( double )h < screen_ar )
+            {
+                // Requested box is narrower than the screen -- widen to match, keep h.
+                w = ( int )( h * screen_ar + 0.5 );
+            }
+            else
+            {
+                // Requested box is wider than the screen -- grow height to match, keep w.
+                h = ( int )( w / screen_ar + 0.5 );
+            }
+        }
+
         bool framebufferSupported = true;
         if ( !glewIsSupported( "GL_ARB_framebuffer_object" ) )
         {
@@ -693,6 +1497,45 @@ void MainVSPScreen::ScreenGrab( const string & fname, int w, int h, bool transpa
 
         m_GlWin->getGraphicEngine()->dumpScreenImage( fname, w, h, transparentBG, autocrop, framebufferSupported, VSPGraphic::GraphicEngine::PNG );
     }
+}
+
+bool MainVSPScreen::VectorScreenGrab( const string & fname, int filetype, bool autocrop, bool scaletopage,
+                                      double pagewidth, double pageheight, int pageunits )
+{
+    if ( !m_GlWin )
+    {
+        return false;
+    }
+
+    int type = VSPGraphic::GraphicEngine::SVG;
+    if ( filetype == vsp::VEC_PDF )
+    {
+        type = VSPGraphic::GraphicEngine::PDF;
+    }
+
+    double scale = VectorPageScale( m_GlWin->pixel_w(), m_GlWin->pixel_h(), scaletopage, pagewidth, pageheight,
+                                    pageunits );
+
+    return m_GlWin->WriteVector( fname, type, autocrop, scale );
+}
+
+double MainVSPScreen::VectorPageScale( int w, int h, bool scaletopage, double pagewidth, double pageheight,
+                                       int pageunits )
+{
+    if ( !scaletopage || w <= 0 || h <= 0 )
+    {
+        return 1.0;
+    }
+
+    // 72 points to the inch
+    double pw = ConvertLength( pagewidth, pageunits, vsp::LEN_IN ) * 72.0;
+    double ph = ConvertLength( pageheight, pageunits, vsp::LEN_IN ) * 72.0;
+    double scale = pw / w;
+    if ( ph / h < scale )
+    {
+        scale = ph / h;
+    }
+    return scale;
 }
 
 void MainVSPScreen::SetViewAxis( bool vaxis )
@@ -972,6 +1815,8 @@ void MainVSPScreen::SetWindowLayout( int r, int c )
     m_GlWin->setWindowLayout( r, c );
     SetViewAxis( m_ShowXYZArrow );
     SetShowBorders( m_ShowBorder );
+
+    m_GlWin->UpdateAllViewParms();
 }
 
 void MainVSPScreen::ShowReturnToAPIImplementation()

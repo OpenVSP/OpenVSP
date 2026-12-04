@@ -59,14 +59,12 @@ protected:
     StringOutput m_IyzOutput;
     StringOutput m_FileSelect;
 
-    TriggerButton m_FileExportButton;
     TriggerButton m_ComputeButton;
     TriggerButton m_FileTrigger;
 
 private :
     int m_SelectedSetIndex;
     int m_DegenSelectedSetIndex;
-    int m_SelectedModeChoice;
     vector < string > m_ModeIDs;
 };
 

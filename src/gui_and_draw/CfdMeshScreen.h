@@ -80,6 +80,8 @@ protected:
     SliderAdjRangeInput m_GrowthRatio;
 
     ToggleButton m_Rig3dGrowthLimit;
+    ToggleButton m_WidthLimit;
+    SliderAdjRangeInput m_NumWidthSegments;
     ToggleButton m_IntersectSubsurfaces;
 
     TriggerButton m_GlobSrcAdjustLenLftLft;
@@ -105,6 +107,10 @@ protected:
 
     ToggleButton m_ConvertToQuadsToggle;
 
+    ToggleButton m_ParallelMesh;
+    ToggleButton m_SplitJoinSurfs;
+    ToggleButton m_TopoInterior;
+
     //===== Display Tab Items =====//
 
     ToggleButton m_ShowSourcesAndWakePreview;
@@ -118,13 +124,14 @@ protected:
 
     ToggleButton m_ColorByTag;
     ToggleButton m_ColorByReason;
+    ToggleButton m_ColorByQualityAngle;
+    ToggleButton m_ColorByQualityLength;
     ToggleRadioGroup m_ColorByToggleGroup;
 
     ToggleButton m_DrawIsect;
     ToggleButton m_DrawBorder;
+    ToggleButton m_DrawJoin;
 
-    ToggleButton m_ShowRaw;
-    ToggleButton m_ShowBinAdapt;
     SliderAdjRangeInput m_RelCurveTolSlider;
 
     ToggleButton m_ShowCurve;
@@ -144,6 +151,10 @@ protected:
     TriggerButton m_SourcesLabel;
     TriggerButton m_GrowLimitSourcesLabel;
 
+    TriggerButton m_MinLenSurfWidthLabel;
+    TriggerButton m_SurfWidthLabel;
+    TriggerButton m_GrowLimitSurfWidthLabel;
+
     //===== Output Tab Items =====//
 
     ToggleButton m_StlFile;
@@ -157,6 +168,8 @@ protected:
     ToggleButton m_KeyFile;
     ToggleButton m_TkeyFile;
     ToggleButton m_VspgeomFile;
+    ToggleButton m_PogsFile;
+    Counter m_PogsNRefCounter;
 
     TriggerButton m_SelectStlFile;
     TriggerButton m_SelectPolyFile;
@@ -168,6 +181,7 @@ protected:
     TriggerButton m_SelectKeyFile;
     TriggerButton m_SelectTkeyFile;
     TriggerButton m_SelectVspgeomFile;
+    TriggerButton m_SelectPogsFile;
 
     StringOutput m_StlOutput;
     StringOutput m_PolyOutput;
@@ -179,6 +193,7 @@ protected:
     StringOutput m_KeyOutput;
     StringOutput m_TkeyOutput;
     StringOutput m_VspgeomOutput;
+    StringOutput m_PogsOutput;
 
     //===== Sources Tab Items =====//
 
@@ -271,7 +286,6 @@ protected:
     TriggerButton m_MeshAndExport;
 
     ProcessUtil m_CFDMeshProcess;
-    ProcessUtil m_MonitorProcess;
 
 private:
 
@@ -297,6 +311,7 @@ private:
 
     Vehicle* m_Vehicle;
 
+    vector< int > m_SelVec;
     vector< string > m_GeomVec;
     vector< string > m_WingGeomVec;
 

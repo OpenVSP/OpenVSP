@@ -21,7 +21,6 @@
 class FuselageGeom : public GeomEngine
 {
 public:
-    enum {FUSE_MONOTONIC, FUSE_LOOP, FUSE_FREE, NUM_FUSE_POLICY};
 
     FuselageGeom( Vehicle* vehicle_ptr );
     virtual ~FuselageGeom();
@@ -36,17 +35,8 @@ public:
         return m_XSecSurf.NumXSec();
     }
 
-    //==== Override Geom Cut/Copy/Paste/Insert ====//
-    virtual void CutXSec( int index );
-    virtual void CopyXSec( int index );
-    virtual void PasteXSec( int index );
     virtual void InsertXSec( int index, int type );
-
-    virtual void CutActiveXSec();
-    virtual void CopyActiveXSec();
-    virtual void PasteActiveXSec();
-    virtual void InsertXSec( );
-    virtual void InsertXSec( int type );
+    virtual int LastInsertAfterXSec();
 
     virtual int GetNumXSecSurfs() const
     {
@@ -57,8 +47,7 @@ public:
         return &m_XSecSurf;
     }
 
-    virtual void AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id = string() );
-    virtual void Scale();
+    virtual void ApplyScale( double currentScale );
     virtual void AddDefaultSources( double base_len = 1.0 );
 
     virtual void ReadV2File( xmlNodePtr &root );
@@ -67,6 +56,11 @@ public:
 
     Parm m_Length;                  // Length of Fuselage
     IntParm m_OrderPolicy;
+
+    // Translate the surface so its nose tip lies on the Geom's origin in each chosen coordinate.
+    BoolParm m_NoseOriginXFlag;
+    BoolParm m_NoseOriginYFlag;
+    BoolParm m_NoseOriginZFlag;
 
     enum { V2_FXS_POINT = 0,
            V2_FXS_CIRCLE = 1,
@@ -89,9 +83,12 @@ public:
 
 
 protected:
+    virtual void InitInsertedXSec( int index );
+
     virtual void ChangeID( const string &id );
 
     virtual void UpdateSurf();
+    virtual void UpdateEndCaps();
     virtual void GetUWTess( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< double > &utess, vector< double > &vtess, const int & n_ref = 0 ) const;
     virtual void UpdateTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< vector< vec3d > > &pnts, vector< vector< vec3d > > &norms, vector< vector< vec3d > > &uw_pnts, const int & n_ref = 0 ) const;
     virtual void UpdateSplitTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, vector< vector< vector< vec3d > > > &pnts, vector< vector< vector< vec3d > > > &norms ) const;

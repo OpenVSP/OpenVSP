@@ -13,6 +13,7 @@
 
 
 #include "Geom.h"
+#include "GeomInterface.h"
 #include "StackGeom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
@@ -76,7 +77,6 @@ public:
     virtual vector< string > GetDriverParms();
     virtual void ForceChordVal( double val, bool root_chord_flag );
     virtual void ForceSpanRcTc( double span, double rc, double tc );
-    virtual void ForceAspectTaperArea( double aspect, double taper, double area );
     virtual double GetTanSweepAt( double sweep, double loc  );
 
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
@@ -91,6 +91,11 @@ public:
                             const double &le_in_str, const double &le_out_str );
 
     virtual void GetPoints( curve_point_type &te_point, curve_point_type &le_point );
+
+    // Build the LE and TE tangent vectors that control the blend on one side of this
+    // section.  'in' selects the parameters that control the blend inboard of this
+    // section, otherwise the parameters controlling the blend outboard are used.
+    virtual void GetBlendTangents( bool in, vec3d &te_tan, vec3d &le_tan );
 
     virtual void SetUnsetParms( int irib, const VspSurf &surf, const double &te_in_str, const double &te_out_str, const double &le_in_str, const double &le_out_str );
 
@@ -138,6 +143,13 @@ public:
 
     double m_ThickScale;
 
+    // Distances to the neighboring sections, cached by SetUnsetParms.  These scale the
+    // strength parameters into the tangent vectors the blend actually uses.
+    double m_TEInStr;
+    double m_TEOutStr;
+    double m_LEInStr;
+    double m_LEOutStr;
+
 protected:
 
     enum { V2_AR_TR_A = 0,
@@ -151,8 +163,24 @@ protected:
 
 };
 
+//==== A Geom that is a wing ====//
+// Implemented by WingGeom and by a Clone standing in for one.  The reference quantities, each at
+// this Geom's own symmetry.
+class WingRole : virtual public GeomInterface
+{
+public:
+    // The behavior type this role belongs to; checked by Geom::CastTo.
+    static int BehaviorType()   { return MS_WING_GEOM_TYPE; }
+
+    virtual double GetWingTotalArea() const = 0;
+    virtual double GetWingCurvedArea() const = 0;
+    virtual double GetWingTotalSpan() const = 0;
+    virtual double GetWingMAC() const = 0;
+    virtual double GetWingTotalChord() const = 0;
+};
+
 //==== Wing Geom ====//
-class WingGeom : public GeomXSec
+class WingGeom : public GeomXSec, public WingRole
 {
 public:
 
@@ -174,25 +202,23 @@ public:
 
     bool IsClosed() const;
 
-    virtual void AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id = string() );
-    virtual void Scale();
+    virtual void ApplyScale( double currentScale );
     virtual void AddDefaultSources( double base_len = 1.0 );
+    virtual double ComputeMAC()                           { return m_MAC(); }
+    virtual double GetWingTotalArea() const               { return m_TotalArea(); }
+    virtual double GetWingCurvedArea() const              { return m_CurvedArea(); }
+    virtual double GetWingTotalSpan() const               { return m_TotalSpan(); }
+    virtual double GetWingMAC() const                     { return m_MAC(); }
+    virtual double GetWingTotalChord() const              { return m_TotalChord(); }
 
-    //==== Override Geom Cut/Copy/Paste/Insert ====//
-    virtual void CutXSec( int index );
-    virtual void CopyXSec( int index );
-    virtual void PasteXSec( int index );
-    virtual void InsertXSec( int index, int type );
+    // Section 0 only holds the root airfoil, so sections are edited from 1 on.  A section can
+    // be inserted after the last.  The Wing's own Parm says which section the GUI is editing.
+    virtual int FirstEditableXSec()                       { return 1; }
+    virtual int LastInsertAfterXSec()                     { return m_XSecSurf.NumXSec() - 1; }
+    virtual IntParm & ActiveSectParm()                    { return m_ActiveWingSection; }
 
     virtual WingSect* GetWingSect( int index );
     virtual void SplitWingSect( int index );
-    virtual void CutWingSect( int index );
-    virtual void CopyWingSect( int index );
-    virtual void PasteWingSect( int index );
-    virtual void InsertWingSect( int index );
-
-    virtual void CopyAirfoil( int index );
-    virtual void PasteAirfoil( int index );
 
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
 
@@ -227,6 +253,7 @@ public:
     BoolParm m_TwistAllInXZPlaneFlag;
 
     IntParm m_ActiveWingSection;
+    BoolParm m_ShowBlendingFlag;
 
     enum { V2_NACA_4_SERIES = 1,
            V2_BICONVEX = 2,
@@ -243,10 +270,23 @@ protected:
     virtual void GetUWTess( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< double > &utess, vector< double > &vtess, const int & n_ref = 0 ) const;
     virtual void UpdateTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< vector< vec3d > > &pnts, vector< vector< vec3d > > &norms, vector< vector< vec3d > > &uw_pnts, const int & n_ref = 0  ) const;
     virtual void UpdateSplitTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, vector< vector< vector< vec3d > > > &pnts, vector< vector< vector< vec3d > > > &norms ) const;
+    virtual bool TessCapPatches() const
+    {
+        return true;
+    }
     virtual void UpdatePreTess();
-    virtual void UpdateDrawObj();
     virtual void UpdateHighlightDrawObj();
-    virtual void MatchWingSections();
+
+    // Build the bounding box spanning the section inboard of index.
+    void UpdateSectBBoxDrawObj( const Matrix4d &relTrans, int index );
+
+    // Build lines showing the blend tangents at the LE and TE of wing section index.
+    void UpdateBlendDrawObj( const Matrix4d &relTrans, int index );
+    // Set the chords next to the section at index to its own.
+    virtual void MatchWingSections( int index );
+
+    virtual void InitInsertedXSec( int index );
+    virtual void XSecChanged( int index );
 
     virtual void CalculateMeshMetrics();
 
@@ -280,6 +320,13 @@ protected:
 
     Vsp1DCurve m_TtoEta;
     Vsp1DCurve m_EtatoT;
+
+    DrawObj m_SectBBoxDrawObj;      // Bounding box over the active section.
+    // Blend tangent vectors at the active section.  The inboard ones are kept apart so they
+    // can be drawn dashed -- the stipple is a property of the draw object.
+    DrawObj m_BlendDrawObj;
+    DrawObj m_BlendInboardDrawObj;
+    DrawObj m_BlendArrowDrawObj;    // Arrowheads capping the blend tangent vectors.
 
 };
 #endif // !defined(VSPWINGGEOM__INCLUDED_)

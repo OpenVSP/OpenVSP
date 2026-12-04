@@ -8,7 +8,6 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include <cstdio>
@@ -35,12 +34,26 @@
 
 typedef piecewise_surface_type::index_type surface_index_type;
 typedef piecewise_surface_type::point_type surface_point_type;
+
+// Scalar valued surface, used to carry blend weights.
+typedef eli::geom::surface::piecewise<eli::geom::surface::bezier, double, 1> oned_piecewise_surface_type;
+typedef eli::geom::surface::bezier<double, 1> oned_surface_patch_type;
+typedef oned_piecewise_surface_type::point_type oned_surface_point_type;
 typedef piecewise_surface_type::rotation_matrix_type surface_rotation_matrix_type;
 typedef piecewise_surface_type::bounding_box_type surface_bounding_box_type;
 
 typedef eli::geom::surface::piecewise_general_skinning_surface_creator<double, 3, surface_tolerance_type> general_creator_type;
+typedef eli::geom::surface::piecewise_uniform_skinning_surface_creator<double, 3, surface_tolerance_type> uniform_creator_type;
 typedef eli::geom::surface::piecewise_multicap_surface_creator<double, 3, surface_tolerance_type> multicap_creator_type;
 typedef eli::geom::surface::piecewise_cubic_spline_skinning_surface_creator<double, 3, surface_tolerance_type> spline_creator_type;
+
+// Tolerant ordering for merging skinning joint parameters: joints closer together than
+// the tolerance are the same joint.
+static bool JointLess( const double &a, const double &b )
+{
+    surface_tolerance_type tol;
+    return tol.approximately_less_than( a, b );
+}
 
 typedef piecewise_curve_type::index_type curve_index_type;
 typedef piecewise_curve_type::point_type curve_point_type;
@@ -60,11 +73,18 @@ VspSurf::VspSurf()
     m_SurfCfdType = vsp::CFD_NORMAL;
     m_ThickSurf = true;
     m_PlateNum = -1;
+    m_CFDCapUMin = false;
+    m_CFDCapUMax = false;
+    m_CFDCutCaps = false;
     m_SkinType = SKIN_NONE;
+    m_SkinBlendedFlag = false;
 
     m_FeaOrientationType = vsp::FEA_ORIENT_OML_U;
     m_FeaOrientation = vec3d();
     m_FeaSymmIndex = -1;
+
+    m_CapFrameFlag = false;
+    m_CamberFlag = false;
 
     m_CloneIndex = -1;
 
@@ -76,15 +96,11 @@ VspSurf::VspSurf()
     m_SkinClosedFlag = 0;
 
     m_UMapMax = -1;
+    m_TrimmedUTess = false;
 
     m_Lmax = 0;
 
     m_PlanarUWAspect = -1;
-}
-
-//===== Destructor  =====//
-VspSurf::~VspSurf()
-{
 }
 
 void VspSurf::CopyNonSurfaceData( const VspSurf & s )
@@ -99,8 +115,20 @@ void VspSurf::CopyNonSurfaceData( const VspSurf & s )
     m_FeaOrientation = s.m_FeaOrientation;
     m_FeaSymmIndex = s.m_FeaSymmIndex;
 
+    m_CapFrameFlag = s.m_CapFrameFlag;
+    m_CapAxis = s.m_CapAxis;
+    m_CapUp = s.m_CapUp;
+
+    m_CamberFlag = s.m_CamberFlag;
+    m_CamberOrigin = s.m_CamberOrigin;
+    m_CamberX = s.m_CamberX;
+    m_CamberZ = s.m_CamberZ;
+
     m_ThickSurf = s.m_ThickSurf;
     m_PlateNum = s.m_PlateNum;
+    m_CFDCapUMin = s.m_CFDCapUMin;
+    m_CFDCapUMax = s.m_CFDCapUMax;
+    m_CFDCutCaps = s.m_CFDCutCaps;
     // Main surface, do not copy.
     // m_Surface
 
@@ -109,6 +137,7 @@ void VspSurf::CopyNonSurfaceData( const VspSurf & s )
 
     m_UMapping = s.m_UMapping;
     m_UMapMax = s.m_UMapMax;
+    m_TrimmedUTess = s.m_TrimmedUTess;
 
     m_Lmax = s.m_Lmax;
     m_LCurve = s.m_LCurve;
@@ -118,6 +147,10 @@ void VspSurf::CopyNonSurfaceData( const VspSurf & s )
 
     //==== Store Skinning Inputs =====//
     m_SkinType = s.m_SkinType;
+    m_SkinBlendedFlag = s.m_SkinBlendedFlag;
+    m_SkinRibSets = s.m_SkinRibSets;
+    m_SkinWs = s.m_SkinWs;
+    m_SkinInsets = s.m_SkinInsets;
     m_BodyRevCurve = s.m_BodyRevCurve;
     m_SkinRibVec = s.m_SkinRibVec;
     m_SkinDegreeVec = s.m_SkinDegreeVec;
@@ -188,6 +221,16 @@ int VspSurf::GetNumSectW() const
     return m_Surface.number_v_patches();
 }
 
+bool VspSurf::Empty() const
+{
+    if ( m_Surface.number_u_patches() == 0 || m_Surface.number_v_patches() == 0)
+    {
+        // Empty surface.
+        return true;
+    }
+    return false;
+}
+
 double VspSurf::GetUMax() const
 {
   return m_Surface.get_umax();
@@ -215,10 +258,10 @@ void VspSurf::SwapUWDirections()
 }
 
 //==== Transform Control Points =====//
-void VspSurf::Transform( Matrix4d & mat )
+void VspSurf::Transform( const Matrix4d & mat )
 {
     surface_rotation_matrix_type rmat;
-    double *mmat( mat.data() );
+    const double *mmat( mat.const_data() );
     surface_point_type trans;
 
     rmat << mmat[0], mmat[4], mmat[8],
@@ -229,7 +272,125 @@ void VspSurf::Transform( Matrix4d & mat )
     m_Surface.rotate( rmat );
     m_Surface.translate( trans );
 
+    // The ribs the surface was skinned from move with it, so it can be skinned again from them where it is.
+    piecewise_curve_type::rotation_matrix_type crot;
+    crot << mmat[0], mmat[4], mmat[8],
+         mmat[1], mmat[5], mmat[9],
+         mmat[2], mmat[6], mmat[10];
+    piecewise_curve_type::point_type ctrans;
+    ctrans << mmat[12], mmat[13], mmat[14];
+    for ( int i = 0; i < ( int )m_SkinRibVec.size(); i++ )
+    {
+        rib_data_type & rib = m_SkinRibVec[i];
+        piecewise_curve_type c;
+        if ( rib.use_f() )
+        {
+            c = rib.get_f();
+            c.rotate( crot );
+            c.translate( ctrans );
+            rib.set_f( c );
+        }
+        if ( rib.use_left_fp() )
+        {
+            c = rib.get_left_fp();
+            c.rotate( crot );
+            rib.set_left_fp( c );
+        }
+        if ( rib.use_right_fp() )
+        {
+            c = rib.get_right_fp();
+            c.rotate( crot );
+            rib.set_right_fp( c );
+        }
+        if ( rib.use_left_fpp() )
+        {
+            c = rib.get_left_fpp();
+            c.rotate( crot );
+            rib.set_left_fpp( c );
+        }
+        if ( rib.use_right_fpp() )
+        {
+            c = rib.get_right_fpp();
+            c.rotate( crot );
+            rib.set_right_fpp( c );
+        }
+    }
+
     m_FeaOrientation = mat.xformnorm( m_FeaOrientation );
+
+    m_CapAxis = mat.xformnorm( m_CapAxis );
+    m_CapUp = mat.xformnorm( m_CapUp );
+    m_CamberOrigin = mat.xform( m_CamberOrigin );
+}
+
+void VspSurf::SetCamber( const vec3d &origin, const vector < double > &x, const vector < double > &z )
+{
+    m_CamberFlag = !x.empty() && z.size() == x.size();
+    m_CamberOrigin = origin;
+    m_CamberX = x;
+    m_CamberZ = z;
+}
+
+// The value of vals at d, linear between stations xs, which increase, and as at the first or last beyond them.
+double VspSurf::CamberInterp( const vector < double > &xs, const vector < double > &vals, double d )
+{
+    int n = xs.size();
+    if ( d <= xs[0] )
+    {
+        return vals[0];
+    }
+    for ( int i = 1; i < n; i++ )
+    {
+        if ( d <= xs[i] )
+        {
+            double dx = xs[i] - xs[i - 1];
+            if ( dx <= 0.0 )
+            {
+                return vals[i];
+            }
+            return vals[i - 1] + ( vals[i] - vals[i - 1] ) * ( d - xs[i - 1] ) / dx;
+        }
+    }
+    return vals[n - 1];
+}
+
+// Each control point moves.  Where a patch lies between two stations the camber is a linear map, and a Bezier
+// patch moves exactly with its control points under one; so each station should fall on a joint across the
+// surface, where its cross sections and the cap's end are.
+void VspSurf::ApplyCamber()
+{
+    if ( !m_CamberFlag || !m_CapFrameFlag )
+    {
+        return;
+    }
+
+    vec3d axis = m_CapAxis;
+    axis.normalize();
+    vec3d up = m_CapUp - axis * dot( axis, m_CapUp );
+    up.normalize();
+
+    for ( int iu = 0; iu < ( int )m_Surface.number_u_patches(); iu++ )
+    {
+        for ( int iv = 0; iv < ( int )m_Surface.number_v_patches(); iv++ )
+        {
+            piecewise_surface_type::surface_type patch;
+            m_Surface.get( patch, iu, iv );
+            for ( int i = 0; i <= ( int )patch.degree_u(); i++ )
+            {
+                for ( int j = 0; j <= ( int )patch.degree_v(); j++ )
+                {
+                    surface_point_type cp = patch.get_control_point( i, j );
+                    vec3d p( cp.x(), cp.y(), cp.z() );
+                    vec3d r = p - m_CamberOrigin;
+                    double z = CamberInterp( m_CamberX, m_CamberZ, dot( r, axis ) );
+                    p = p + up * z;
+                    cp << p.x(), p.y(), p.z();
+                    patch.set_control_point( cp, i, j );
+                }
+            }
+            m_Surface.set( patch, iu, iv );
+        }
+    }
 }
 
 void VspSurf::GetBoundingBox( BndBox &bb ) const
@@ -243,6 +404,80 @@ void VspSurf::GetBoundingBox( BndBox &bb ) const
     bb.Reset();
     bb.Update( v3min );
     bb.Update( v3max );
+}
+
+// The bound comes from the control points of the difference between the two, which enclose it.
+// Both are first split and raised to a common structure, so it is found whether or not they
+// shared one to begin with.
+bool VspSurf::Compare( const VspSurf & other, double & bound ) const
+{
+    piecewise_surface_type a( m_Surface );
+    piecewise_surface_type b( other.m_Surface );
+
+    vector< double > au, aw, bu, bw;
+    a.get_pmap_uv( au, aw );
+    b.get_pmap_uv( bu, bw );
+
+    // A surface with no patches matches only another with none.
+    if ( au.empty() || aw.empty() || bu.empty() || bw.empty() )
+    {
+        if ( au.empty() == bu.empty() && aw.empty() == bw.empty() )
+        {
+            bound = 0.0;
+            return true;
+        }
+        bound = -1.0;
+        return false;
+    }
+
+    double utol = 1e-12 * std::max( 1.0, std::abs( au.back() - au.front() ) );
+    double wtol = 1e-12 * std::max( 1.0, std::abs( aw.back() - aw.front() ) );
+
+    if ( std::abs( au.front() - bu.front() ) > utol || std::abs( au.back() - bu.back() ) > utol ||
+         std::abs( aw.front() - bw.front() ) > wtol || std::abs( aw.back() - bw.back() ) > wtol )
+    {
+        bound = -1.0;
+        return false;
+    }
+
+    vector< piecewise_surface_type::index_type > adu, adw, bdu, bdw;
+    a.degree_u( adu );
+    a.degree_v( adw );
+    b.degree_u( bdu );
+    b.degree_v( bdw );
+
+    bool same = au.size() == bu.size() && aw.size() == bw.size() && adu == bdu && adw == bdw;
+    for ( int i = 0; same && i < ( int )au.size(); i++ )
+    {
+        same = std::abs( au[i] - bu[i] ) <= utol;
+    }
+    for ( int i = 0; same && i < ( int )aw.size(); i++ )
+    {
+        same = std::abs( aw[i] - bw[i] ) <= wtol;
+    }
+
+    // Surfaces whose parameterizations cannot be brought to the same patches cannot be differenced.
+    if ( piecewise_surface_type::parm_match_u( a, b ) != piecewise_surface_type::NO_ERRORS ||
+         piecewise_surface_type::parm_match_v( a, b ) != piecewise_surface_type::NO_ERRORS )
+    {
+        bound = -1.0;
+        return false;
+    }
+    piecewise_surface_type::order_match_u( a, b );
+    piecewise_surface_type::order_match_v( a, b );
+
+    piecewise_surface_type diff;
+    diff.scaledsum( 1.0, a, -1.0, b );
+
+    // No point of the difference lies farther from the origin than its box's farthest corner.
+    surface_bounding_box_type bb;
+    diff.get_bounding_box( bb );
+    double x = std::max( std::abs( bb.get_min().x() ), std::abs( bb.get_max().x() ) );
+    double y = std::max( std::abs( bb.get_min().y() ), std::abs( bb.get_max().y() ) );
+    double z = std::max( std::abs( bb.get_min().z() ), std::abs( bb.get_max().z() ) );
+    bound = sqrt( x * x + y * y + z * z );
+
+    return same;
 }
 
 void VspSurf::GetLimitedBoundingBox( BndBox &bb, const double &U0, const double &Uf, const double &W0, const double &Wf )
@@ -308,6 +543,101 @@ double VspSurf::FindNearest01( double &u, double &w, const vec3d &pt ) const
     return dist;
 }
 
+// Find a normal near a parameter where the surface has none.
+//
+// A zero normal means the patch at that parameter has no area of its own.  OpenVSP builds such
+// patches deliberately -- zero width strips at a leading or trailing edge, so those edges have an
+// exact parameter value, and collapsed pieces of an end cap -- and on one of them Su is parallel
+// to Sv everywhere, not merely at a point.  The cross product vanishes across the whole region, so
+// no expansion about the point can recover anything and the answer has to come from off it.
+//
+// The nearest surface that has a normal is usually the one to take, and searching outwards and
+// stopping at the first hit says that.  What it does not say is that some of those neighbours are
+// across a crease.  A zero width strip at a sharp leading edge has a different surface either
+// side, so a search that steps through it comes back with a normal from the wrong side -- and at
+// a leading edge that is very nearly the negative of the right one.
+//
+// So the direction the caller asks for is tried, and both directions along the other parameter,
+// but stepping the other way along the caller's parameter is a last resort, taken only when
+// nothing else has a normal at any distance.  That is the one step that can cross the strip the
+// point is sitting on the edge of.
+//
+// Traced on NormalVecTest2, whose extended trailing edge rounded tip cap is degenerate over
+// u in [2.0, 2.4] along v = 1.996: the surface either side in u has the normal (-0.866, 0.5, 0),
+// the leading edge strip is 0.008 of V away while the live surface is 0.1 of U away, and taking
+// the nearer one returned (0.866, -0.5, 0) -- inverted.
+bool VspSurf::FindNearbyNorm( double u, double v, double du, double dv, vec3d &norm ) const
+{
+    double umax = GetUMax();
+    double wmax = GetWMax();
+
+    // Two passes.  The second holds the one direction that can cross a crease.
+    for ( int pass = 0; pass < 2; pass++ )
+    {
+        // Start far finer than any strip OpenVSP builds and grow until the surface turns up, out
+        // to the whole parameter range.  A quarter of it is not enough: a wing tip cap whose
+        // leading edge has been closed off has S_u zero over a two dimensional region, not a
+        // strip.  Doubling rather than quadrupling, so that among the directions tried together
+        // the one that turns up first is really the nearer.
+        for ( double s = 1.0e-6; s <= 1.0; s *= 2.0 )
+        {
+            double try_du[3], try_dv[3];
+            int ntry;
+
+            if ( pass == 0 )
+            {
+                try_du[0] = 0.0;  try_dv[0] = dv;
+                try_du[1] = du;   try_dv[1] = 0.0;
+                try_du[2] = -du;  try_dv[2] = 0.0;
+                ntry = 3;
+            }
+            else
+            {
+                try_du[0] = 0.0;  try_dv[0] = -dv;
+                ntry = 1;
+            }
+
+            for ( int k = 0; k < ntry; k++ )
+            {
+                double un = u + s * try_du[k] * umax;
+                double vn = v + s * try_dv[k] * wmax;
+
+                if ( un < 0.0 )
+                {
+                    un = 0.0;
+                }
+                if ( un > umax )
+                {
+                    un = umax;
+                }
+                if ( vn < 0.0 )
+                {
+                    vn = 0.0;
+                }
+                if ( vn > wmax )
+                {
+                    vn = wmax;
+                }
+
+                // The raw surface normal, not CompNorm.  CompNorm applies m_FlipNormal, and so
+                // does Tesselate to whatever this returns -- flipping it twice leaves it pointing
+                // exactly backwards on any surface that is flipped.  The grid this stands in for
+                // is unflipped too, so this has to match it.
+                surface_point_type sp( m_Surface.normal( un, vn ) );
+                vec3d n( sp.x(), sp.y(), sp.z() );
+
+                if ( n.mag() > 1.0e-6 )
+                {
+                    n.normalize();
+                    norm = n;
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
 double VspSurf::FindNearest01( double &u, double &w, const vec3d &pt, const double &u0, const double &w0 ) const
 {
     double dist;
@@ -469,8 +799,12 @@ double VspSurf::ProjectPt01( const vec3d &inpt, const int &idir, double &u_out, 
 {
     double idist = ProjectPt( inpt, idir, u_out, w_out );
 
-    u_out = u_out / GetUMax();
-    w_out = w_out / GetWMax();
+    // A miss leaves u_out and w_out at -1.
+    if ( idist >= 0 )
+    {
+        u_out = u_out / GetUMax();
+        w_out = w_out / GetWMax();
+    }
 
     return idist;
 }
@@ -479,8 +813,12 @@ double VspSurf::ProjectPt01( const vec3d &inpt, const int &idir, const double &u
 {
     double idist = ProjectPt( inpt, idir, u0 * GetUMax(), w0 * GetWMax(), u_out, w_out );
 
-    u_out = u_out / GetUMax();
-    w_out = w_out / GetWMax();
+    // A miss leaves u_out and w_out at -1.
+    if ( idist >= 0 )
+    {
+        u_out = u_out / GetUMax();
+        w_out = w_out / GetWMax();
+    }
 
     return idist;
 }
@@ -607,6 +945,9 @@ Matrix4d VspSurf::CompTransCoordSys( const double &u, const double &w ) const
 
     double uprm = m_UMapping.Invert( u * m_UMapMax ) / GetUMax();
 
+    // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
+    uprm = clamp( uprm, 0.0, 1.0 );
+
     // Get x,y,z location of u,w coordinate and place in translation matrix
     vec3d cartCoords = CompPnt01( uprm, w );
     retMat.translatef( cartCoords.x(), cartCoords.y(), cartCoords.z() );
@@ -658,6 +999,9 @@ Matrix4d VspSurf::CompTransCoordSysRST( const double &r, const double &s, const 
 
     double rprm = m_UMapping.Invert( r * m_UMapMax ) / GetUMax();
 
+    // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
+    rprm = clamp( rprm, 0.0, 1.0 );
+
     // Get x,y,z location of r, s, t coordinate and place in translation matrix
     vec3d cartCoords = CompPntRST( rprm, s, t );
     retMat.translatef( cartCoords.x(), cartCoords.y(), cartCoords.z() );
@@ -678,6 +1022,19 @@ Matrix4d VspSurf::CompTransCoordSysLMN( const double &l, const double &m, const 
     return CompTransCoordSysRST( r, s, t );
 }
 
+// Let go of what a previous blend left here.  CopyNonSurfaceData copies these to every
+// symmetry image on every update, so a body that was briefly blended would otherwise carry
+// and re-copy its old rib sets for the rest of the session -- unread, because the flag
+// guards every use, which is the sort of thing that stays true until it does not.  Every
+// routine that gives this surface a shape some other way calls it.
+void VspSurf::ClearBlendData()
+{
+    m_SkinBlendedFlag = false;
+    m_SkinRibSets.clear();
+    m_SkinWs.clear();
+    m_SkinInsets.clear();
+}
+
 void VspSurf::CreateBodyRevolution( const VspCurve &input_crv, bool match_uparm, int iaxis )
 {
     eli::geom::surface::create_body_of_revolution( m_Surface, input_crv.GetCurve(), iaxis, true, match_uparm );
@@ -686,6 +1043,7 @@ void VspSurf::CreateBodyRevolution( const VspCurve &input_crv, bool match_uparm,
     ResetUSkip();
 
     //==== Store Skinning Data ====//
+    ClearBlendData();
     m_SkinType = SKIN_BODY_REV;
     m_BodyRevCurve = input_crv;
 }
@@ -750,6 +1108,37 @@ void VspSurf::CreatePlane( double xmin, double xmax, double ymin, double ymax )
 
     m_Surface.init_uv( 1, 1 );
     m_Surface.set( patch, 0, 0 );
+}
+
+// A grid of bicubic patches from their control points, cpts[i][j] with i along u and j along w,
+// 3 nu + 1 by 3 nw + 1; neighbouring patches share the points on their common edge.
+void VspSurf::CreateBicubic( const vector < vector < vec3d > > &cpts )
+{
+    int nu = ( (int)cpts.size() - 1 ) / 3;
+    int nw = ( (int)cpts[0].size() - 1 ) / 3;
+
+    m_Surface.clear();
+    m_Surface.init_uv( nu, nw );
+
+    for ( int iu = 0; iu < nu; iu++ )
+    {
+        for ( int iw = 0; iw < nw; iw++ )
+        {
+            surface_patch_type patch( 3, 3 );
+
+            for ( int i = 0; i < 4; i++ )
+            {
+                for ( int j = 0; j < 4; j++ )
+                {
+                    threed_point_type p;
+                    cpts[ 3 * iu + i ][ 3 * iw + j ].get_pnt( p );
+                    patch.set_control_point( p, i, j );
+                }
+            }
+
+            m_Surface.set( patch, iu, iw );
+        }
+    }
 }
 
 // Simplifed skinning for when curves and derivatives are known at patches.
@@ -840,6 +1229,12 @@ void VspSurf::SkinRibs( const vector<rib_data_type> &ribs, const vector < int > 
 
     nrib = ribs.size();
 
+    if ( nrib == 1 )
+    {
+        SkinOneRib( ribs, degree, param, closed_flag );
+        return;
+    }
+
     std::vector<typename general_creator_type::index_type> max_degree( nrib - 1, 0 );
 
     assert( degree.size() == nrib - 1 );
@@ -879,6 +1274,9 @@ void VspSurf::SkinRibs( const vector<rib_data_type> &ribs, const vector < int > 
 
     //==== Store Skinning Data ====//
     m_SkinType = SKIN_RIBS;
+
+    ClearBlendData();
+
     m_SkinRibVec = ribs;
     m_SkinDegreeVec = degree;
     m_SkinParmVec = param;
@@ -915,8 +1313,549 @@ void VspSurf::SkinRibs( const vector<rib_data_type> &ribs, bool closed_flag )
     SkinRibs( ribs, degree, closed_flag );
 }
 
+// The one weight shape there is: degree zero in u, cubic in v, control points [1,1,0,0]
+// ramping down across the span or [0,0,1,1] ramping up.  Only where it sits changes.
+static void BuildSpanWeight( double u0, double umax, double v0, double vmax, bool down,
+                             oned_piecewise_surface_type &w )
+{
+    vector< double > upmap, vpmap;
+    upmap.push_back( u0 );
+    upmap.push_back( umax );
+    vpmap.push_back( v0 );
+    vpmap.push_back( vmax );
+
+    w.init_uv( upmap, vpmap );
+
+    double cp[4] = { 0.0, 0.0, 1.0, 1.0 };
+    if ( down )
+    {
+        cp[0] = 1.0; cp[1] = 1.0; cp[2] = 0.0; cp[3] = 0.0;
+    }
+
+    oned_surface_patch_type wp;
+    wp.resize( 0, 3 );
+
+    for ( int j = 0; j <= 3; j++ )
+    {
+        oned_surface_point_type pt;
+        pt << cp[j];
+        wp.set_control_point( pt, 0, j );
+    }
+
+    w.set( wp, 0, 0 );
+}
+
+// Raise both patches to the degree of the higher, so their control points can be added.
+static void MatchDegree( surface_patch_type &a, surface_patch_type &b )
+{
+    if ( a.degree_u() < b.degree_u() ) { a.promote_u_to( b.degree_u() ); }
+    if ( b.degree_u() < a.degree_u() ) { b.promote_u_to( a.degree_u() ); }
+    if ( a.degree_v() < b.degree_v() ) { a.promote_v_to( b.degree_v() ); }
+    if ( b.degree_v() < a.degree_v() ) { b.promote_v_to( a.degree_v() ); }
+}
+
+// Skin one surface per condition set and blend the results.
+//
+// A single skin cannot enforce different conditions on different parts of a cross section
+// without tearing: adjacent control point strips share their end control points, so if two
+// neighboring strips are solved under different constraints their shared patch edge is
+// computed twice and the two answers disagree.  Solving the whole surface once per set and
+// blending is continuous by construction -- every input surface is continuous, the weights
+// are continuous, and control points shared between patches receive identical weights.
+//
+// Each set enforces its conditions exactly at its own station, where its weight is one and
+// the others are zero, and blends in between.  That is the same compromise the condition
+// values already make: they come from one periodic spline through all four stations.
+void VspSurf::SkinRibsBlended( const vector< vector< rib_data_type > > &ribsets, const vector < double > &ws,
+                               const vector < vector < bool > > &insets, const vector < double > & param, bool closed_flag )
+{
+    int nset = ribsets.size();
+
+    if ( nset <= 0 )
+    {
+        return;
+    }
+
+    // Nothing to blend -- take the ordinary path so the common case costs one solve.  One section has no span
+    // to blend across.
+    if ( nset == 1 || ribsets[0].size() == 1 )
+    {
+        SkinRibs( ribsets[0], param, closed_flag );
+        return;
+    }
+
+    surface_index_type nrib = ribsets[0].size();
+
+    // Every set skins the same cross sections, and param says where each one sits.  A caller
+    // that disagrees would be read past the end of one of these rather than told.
+    if ( ( int )param.size() < nrib )
+    {
+        printf( "SkinRibsBlended: %d parameters for %d ribs\n", ( int )param.size(), ( int )nrib );
+        return;
+    }
+
+    for ( int s = 1; s < nset; s++ )
+    {
+        if ( ( surface_index_type )ribsets[s].size() != nrib )
+        {
+            printf( "SkinRibsBlended: set %d has %d ribs against %d\n",
+                    s, ( int )ribsets[s].size(), ( int )nrib );
+            return;
+        }
+    }
+
+    int nst = ws.size();
+
+    // Where each set is wanted.
+    //
+    // A set's weight is one at its own stations and zero at every other, ramping across the
+    // spans between, so it is nonzero only on the spans touching a station it owns.  Every
+    // other span multiplies that set's solution by zero.  Since a span has two ends, no span
+    // ever needs more than two of the sets, however many there are -- so solving every set
+    // over the whole cross section costs N skins where the answer only ever uses two.
+    vector< vector< double > > vlo( nset ), vhi( nset );
+
+    for ( int s = 0; s < nset; s++ )
+    {
+        for ( int k = 0; k < nst; k++ )
+        {
+            double a = ws[k];
+
+            // The last span closes onto the seam, whose parameter is not known until the
+            // surface exists.  Leave its far end open.
+            double b = 1.0e30;
+            if ( k + 1 < nst )
+            {
+                b = ws[k + 1];
+            }
+
+            if ( insets[s][k] || insets[s][( k + 1 ) % nst] )
+            {
+                vlo[s].push_back( a );
+                vhi[s].push_back( b );
+            }
+        }
+    }
+
+    // Bring the sets onto one patch grid.  Each set is skinned on its own, and the creator
+    // takes a surface's v joints from that set's own rib joints and condition breaks, so two
+    // sets need not agree.  The blend below indexes every set by a single grid, so collect
+    // the joints every set asks for and split every set's ribs to the union.  set_conditions
+    // then reaches the same v-parameterization for each set, since the union already holds
+    // everything it would add, and patch (u,v) is the same span in every set.
+    vector< double > vjoints;
+
+    for ( int s = 0; s < nset; s++ )
+    {
+        general_creator_type gc;
+        std::vector< typename general_creator_type::index_type > max_degree( nrib - 1, 0 );
+
+        if ( !gc.set_conditions( ribsets[s], max_degree, closed_flag ) )
+        {
+            printf( "Failure in SkinRibsBlended set_conditions\n" );
+            return;
+        }
+
+        vector< double > sjoints( 1, gc.get_v0() );
+        for ( surface_index_type j = 0; j < gc.get_number_v_segments(); j++ )
+        {
+            sjoints.push_back( sjoints[j] + gc.get_segment_dv( j ) );
+        }
+
+        vector< double > merged;
+        std::set_union( vjoints.begin(), vjoints.end(), sjoints.begin(), sjoints.end(),
+                        std::back_inserter( merged ), JointLess );
+        vjoints.swap( merged );
+    }
+
+    vector< piecewise_surface_type > surfvec( nset );
+
+    for ( int s = 0; s < nset; s++ )
+    {
+        general_creator_type gc;
+        std::vector< typename general_creator_type::index_type > max_degree( nrib - 1, 0 );
+
+        vector< rib_data_type > ribs( ribsets[s] );
+        for ( surface_index_type i = 0; i < nrib; i++ )
+        {
+            vector< typename general_creator_type::index_type > jdegs;
+            ribs[i].split( vjoints.begin(), vjoints.end(), std::back_inserter( jdegs ) );
+        }
+
+        if ( !gc.set_conditions( ribs, max_degree, closed_flag ) )
+        {
+            printf( "Failure in SkinRibsBlended set_conditions\n" );
+            return;
+        }
+
+        gc.set_u0( param[0] );
+        for ( surface_index_type i = 0; i < gc.get_number_u_segments(); ++i )
+        {
+            gc.set_segment_du( param[i + 1] - param[i], i );
+        }
+
+        if ( !gc.create( surfvec[s], vlo[s], vhi[s] ) )
+        {
+            printf( "Failure in SkinRibsBlended create\n" );
+            return;
+        }
+    }
+
+    // Multiply each solution by its weight surface and sum the products.  Every term is an
+    // exact Bernstein product, so the result is exactly sum_s w_s * S_s: it inherits the
+    // continuity of the surfaces and of the weights rather than approximating it.
+    double u0 = surfvec[0].get_u0();
+    double umax = surfvec[0].get_umax();
+    double vmax = surfvec[0].get_vmax();
+
+    // Assemble the blend a span at a time.
+    //
+    // Between two stations there are only ever two cases.  If both ends belong to the
+    // same set, that set's weight is identically one across the span and every other
+    // set's is identically zero, so the answer is that set's patches -- copied, with no
+    // arithmetic at all.  If the ends belong to different sets, exactly those two
+    // contribute, one ramping down and the other up, and they are the only spans that
+    // cost a product and a sum.
+    //
+    // So the only weight patches that exist are [1,1,0,0] and [0,0,1,1], degree zero in
+    // u and cubic in v.  Where a span sits is a matter of v0 and dv, not of shape, and
+    // nothing has to be built per set or carried across the whole cross section.
+    vector< double > upmap, vpmap;
+    surfvec[0].get_pmap_uv( upmap, vpmap );
+
+    m_Surface.init_uv( upmap, vpmap );
+
+    surface_index_type npu = surfvec[0].number_u_patches();
+    int nvseg = ( int )vpmap.size() - 1;
+
+    // Every set is cut in the same places, because the ribs were all split to the union of
+    // every set's joints before they were skinned.  The assembly below relies on it: it
+    // pairs patches by index, and piecewise::get leaves its output untouched and merely
+    // returns an error code when asked for a patch that is not there, which summed and
+    // stored would put a patch at the origin with nothing said.  Say it here instead.
+    for ( int s = 1; s < nset; s++ )
+    {
+        if ( surfvec[s].number_u_patches() != npu ||
+             ( int )surfvec[s].number_v_patches() != nvseg )
+        {
+            printf( "SkinRibsBlended: set %d has a %d by %d patch grid against %d by %d\n",
+                    s, ( int )surfvec[s].number_u_patches(), ( int )surfvec[s].number_v_patches(),
+                    ( int )npu, nvseg );
+            return;
+        }
+    }
+
+    double uw0 = upmap[0];
+    double uwmax = upmap[upmap.size() - 1];
+
+    // Which set owns each station.  A station belongs to exactly one.
+    vector< int > owner( nst, 0 );
+    for ( int s = 0; s < nset; s++ )
+    {
+        for ( int k = 0; k < nst; k++ )
+        {
+            if ( insets[s][k] )
+            {
+                owner[k] = s;
+            }
+        }
+    }
+
+    for ( int k = 0; k < nst; k++ )
+    {
+        double wa = ws[k];
+        double wb = vpmap[nvseg];
+        if ( k + 1 < nst )
+        {
+            wb = ws[k + 1];
+        }
+
+        // The skin's joints include every station, so each of its segments lies wholly
+        // within one span.
+        int va = -1;
+        int vb = -1;
+        for ( int v = 0; v < nvseg; v++ )
+        {
+            double vmid = 0.5 * ( vpmap[v] + vpmap[v + 1] );
+            if ( vmid > wa && vmid < wb )
+            {
+                if ( va < 0 )
+                {
+                    va = v;
+                }
+                vb = v;
+            }
+        }
+
+        if ( va < 0 )
+        {
+            continue;
+        }
+
+        int g0 = owner[k];
+        int g1 = owner[( k + 1 ) % nst];
+
+        if ( g0 == g1 )
+        {
+            for ( int v = va; v <= vb; v++ )
+            {
+                for ( surface_index_type u = 0; u < npu; u++ )
+                {
+                    surface_patch_type sp;
+                    if ( surfvec[g0].get( sp, u, v ) != piecewise_surface_type::NO_ERRORS )
+                    {
+                        printf( "SkinRibsBlended: no patch %d %d in set %d\n", ( int )u, v, g0 );
+                        return;
+                    }
+                    if ( m_Surface.set( sp, u, v ) != piecewise_surface_type::NO_ERRORS )
+                    {
+                        printf( "Failure setting patch in SkinRibsBlended\n" );
+                        return;
+                    }
+                }
+            }
+            continue;
+        }
+
+        // A transition.  One weight ramps down across the span, the other up; split each
+        // at whatever joints fall inside, which is a handful, not the whole quilt.
+        oned_piecewise_surface_type wdn, wup;
+        BuildSpanWeight( uw0, uwmax, wa, wb, true, wdn );
+        BuildSpanWeight( uw0, uwmax, wa, wb, false, wup );
+
+        for ( int v = va; v < vb; v++ )
+        {
+            wdn.split_v( vpmap[v + 1] );
+            wup.split_v( vpmap[v + 1] );
+        }
+
+        for ( int v = va; v <= vb; v++ )
+        {
+            oned_surface_patch_type wp0, wp1;
+            wdn.get( wp0, 0, v - va );
+            wup.get( wp1, 0, v - va );
+
+            for ( surface_index_type u = 0; u < npu; u++ )
+            {
+                surface_patch_type s0, s1, p0, p1, acc;
+
+                if ( surfvec[g0].get( s0, u, v ) != piecewise_surface_type::NO_ERRORS ||
+                     surfvec[g1].get( s1, u, v ) != piecewise_surface_type::NO_ERRORS )
+                {
+                    printf( "SkinRibsBlended: no patch %d %d in set %d or %d\n", ( int )u, v, g0, g1 );
+                    return;
+                }
+
+                p0.product1d( s0, wp0 );
+                p1.product1d( s1, wp1 );
+
+                MatchDegree( p0, p1 );
+                acc.sum( p0, p1 );
+
+                if ( m_Surface.set( acc, u, v ) != piecewise_surface_type::NO_ERRORS )
+                {
+                    printf( "Failure setting patch in SkinRibsBlended\n" );
+                    return;
+                }
+            }
+        }
+    }
+
+    ResetFlipNormal();
+    ResetUSkip();
+
+    //==== Store Skinning Data ====//
+    m_SkinType = SKIN_RIBS;
+    m_SkinRibVec = ribsets[0];
+    m_SkinDegreeVec = vector< int >( nrib - 1, 0 );
+    m_SkinParmVec = param;
+    m_SkinClosedFlag = closed_flag;
+
+    // Keep everything the blend was made of.  m_SkinRibVec alone is one group's ribs, which
+    // is not this surface and, once a group's conditions are confined to its own spans, not
+    // even a valid rib for the uniform creator.
+    m_SkinBlendedFlag = true;
+    m_SkinRibSets = ribsets;
+    m_SkinWs = ws;
+    m_SkinInsets = insets;
+}
+
+// Skin again from modified rib sets, keeping the weights and parameterization this surface
+// was blended with.
+void VspSurf::ReSkinBlended( const vector< vector< rib_data_type > > & sets )
+{
+    SkinRibsBlended( sets, m_SkinWs, m_SkinInsets, m_SkinParmVec, m_SkinClosedFlag );
+}
+
+void VspSurf::SkinRibsBlended( const vector< vector< rib_data_type > > &ribsets, const vector < double > &ws,
+                               const vector < vector < bool > > &insets, bool closed_flag )
+{
+    if ( ribsets.empty() )
+    {
+        return;
+    }
+
+    surface_index_type nrib = ribsets[0].size();
+    vector< double > param( nrib );
+    for ( int i = 0; i < nrib; i++ )
+    {
+        param[i] = 1.0 * i;
+    }
+    SkinRibsBlended( ribsets, ws, insets, param, closed_flag );
+}
+
+void VspSurf::SkinOneRib( const vector<rib_data_type> &ribs, const vector < int > &degree, const vector < double > & param, bool closed_flag )
+{
+    typedef piecewise_surface_type::surface_type surface_type;
+    typedef piecewise_curve_type::curve_type curve_type;
+
+    // Split where the skinning would split it: at the joints of its curve and its conditions, and where the
+    // conditions change.
+    piecewise_curve_type crv = ribs[0].get_f();
+    vector< double > joints;
+    ribs[0].get_joints( std::back_inserter( joints ) );
+    vector< double > brks;
+    ribs[0].get_condition_breaks( brks );
+    joints.insert( joints.end(), brks.begin(), brks.end() );
+    for ( int i = 0; i < ( int )joints.size(); i++ )
+    {
+        if ( joints[i] > crv.get_t0() && joints[i] < crv.get_tmax() )
+        {
+            crv.split( joints[i] );
+        }
+    }
+
+    // One section across, of degree zero.
+    vector< double > umap( 2 );
+    umap[0] = param[0];
+    umap[1] = param[0] + 1.0;
+    vector< double > vmap;
+    crv.get_pmap( vmap );
+
+    m_Surface.clear();
+    m_Surface.init_uv( umap, vmap );
+
+    for ( int j = 0; j < ( int )crv.number_segments(); j++ )
+    {
+        curve_type c;
+        crv.get( c, j );
+
+        surface_type patch( 0, c.degree() );
+        for ( int k = 0; k <= ( int )c.degree(); k++ )
+        {
+            patch.set_control_point( c.get_control_point( k ), 0, k );
+        }
+        m_Surface.replace( patch, 0, j );
+    }
+
+    ResetFlipNormal();
+    ResetUSkip();
+
+    //==== Store Skinning Data ====//
+    m_SkinType = SKIN_RIBS;
+
+    ClearBlendData();
+
+    m_SkinRibVec = ribs;
+    m_SkinDegreeVec = degree;
+    m_SkinParmVec = param;
+    m_SkinClosedFlag = closed_flag;
+}
+
+void VspSurf::SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < int > &degree, const vector < double > & param, bool closed_flag )
+{
+    uniform_creator_type gc;
+    surface_index_type nrib, i;
+
+    nrib = ribs.size();
+
+    if ( nrib == 1 )
+    {
+        SkinOneRib( ribs, degree, param, closed_flag );
+        return;
+    }
+
+    std::vector<typename uniform_creator_type::index_type> max_degree( nrib - 1, 0 );
+
+    assert( degree.size() == nrib - 1 );
+    for( i = 0; i < nrib - 1; i++ )
+    {
+        max_degree[i] = degree[i];
+    }
+
+    // create surface
+    bool setcond = gc.set_conditions(ribs, max_degree, closed_flag);
+    assert( setcond );
+
+    if ( !setcond )
+    {
+        printf( "Failure in SkinRibsUniform set_conditions\n" );
+        return;
+    }
+
+    // set the delta u for each surface segment
+    gc.set_u0( param[0] );
+    for ( i = 0; i < gc.get_number_u_segments(); ++i )
+    {
+        gc.set_segment_du( param[i + 1] - param[i], i );
+    }
+
+    m_Surface.clear();
+    bool creat = gc.create( m_Surface );
+
+    if ( !creat )
+    {
+        printf( "Failure in SkinRibsUniform create\n" );
+        return;
+    }
+
+    ResetFlipNormal();
+    ResetUSkip();
+
+    //==== Store Skinning Data ====//
+    m_SkinType = SKIN_RIBS;
+
+    ClearBlendData();
+
+    m_SkinRibVec = ribs;
+    m_SkinDegreeVec = degree;
+    m_SkinParmVec = param;
+    m_SkinClosedFlag = closed_flag;
+
+}
+
+void VspSurf::SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < double > & param, bool closed_flag )
+{
+    surface_index_type nrib;
+    nrib = ribs.size();
+    vector< int > degree( nrib - 1, 0 );
+    SkinRibsUniform( ribs, degree, param, closed_flag );
+}
+
+void VspSurf::SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < int > &degree, bool closed_flag )
+{
+    surface_index_type nrib;
+    nrib = ribs.size();
+    vector< double > param( nrib );
+    for ( int i = 0; i < nrib; i++ )
+    {
+        param[i] = 1.0 * i;
+    }
+    SkinRibsUniform( ribs, degree, param, closed_flag );
+}
+
+void VspSurf::SkinRibsUniform( const vector<rib_data_type> &ribs, bool closed_flag )
+{
+    surface_index_type nrib;
+    nrib = ribs.size();
+    vector< int > degree( nrib - 1, 0 );
+    SkinRibsUniform( ribs, degree, closed_flag );
+}
+
 void VspSurf::SkinCubicSpline( const vector<rib_data_type> &ribs, const vector<double> &param, const vector <double> &tdisc, const vector < int > &degree, bool closed_flag )
 {
+    ClearBlendData();
+
     spline_creator_type sc;
     surface_index_type nrib, i;
 
@@ -1082,6 +2021,55 @@ void VspSurf::SkinC1( const vector< VspCurve > &input_crv_vec, bool closed_flag 
     SkinCX( input_crv_vec, rib_data_type::C1, closed_flag );
 }
 
+void VspSurf::SkinCXUniform( const vector< VspCurve > &input_crv_vec, const vector< int > &cx, const vector < int > &degree, const vector<double> &param, bool closed_flag )
+{
+    surface_index_type i, ncrv;
+
+    ncrv = input_crv_vec.size();
+
+    std::vector<rib_data_type> ribs( ncrv );
+
+    for( i = 0; i < ncrv; i++ )
+    {
+        ribs[i].set_f( input_crv_vec[i].GetCurve() );
+    }
+
+    for( i = 1; i < ncrv-1; i++ )
+    {
+        ribs[i].set_continuity( ( rib_data_type::connection_continuity ) cx[i] );
+    }
+
+    // create surface
+    SkinRibsUniform( ribs, degree, param, closed_flag );
+}
+
+void VspSurf::SkinC0Uniform( const vector< VspCurve > &input_crv_vec, const vector<double> &param, bool closed_flag )
+{
+    surface_index_type ncrv;
+
+    ncrv = input_crv_vec.size();
+
+    vector < int > cxv( ncrv, rib_data_type::C0 );
+    vector< int > degree( ncrv - 1, 0 );
+
+    SkinCXUniform( input_crv_vec, cxv, degree, param, closed_flag );
+}
+
+void VspSurf::SkinC0Uniform( const vector< VspCurve > &input_crv_vec, bool closed_flag )
+{
+    surface_index_type ncrv;
+
+    ncrv = input_crv_vec.size();
+
+    vector< double > param( ncrv );
+    for ( int i = 0; i < ncrv; i++ )
+    {
+        param[i] = 1.0 * i;
+    }
+
+    SkinC0Uniform( input_crv_vec, param, closed_flag );
+}
+
 //==== Interpolate A Set Of Points =====//
 void VspSurf::SkinC2( const vector< VspCurve > &input_crv_vec, bool closed_flag )
 {
@@ -1181,6 +2169,11 @@ vec3d VspSurf::CompTanUW01( double u01, double v01 ) const
 //===== Compute Second Derivative U,U   =====//
 vec3d VspSurf::CompTanUU( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_uu( u, v ) );
 
@@ -1191,6 +2184,11 @@ vec3d VspSurf::CompTanUU( double u, double v ) const
 //===== Compute Second Derivative W,W   =====//
 vec3d VspSurf::CompTanWW( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_vv( u, v ) );
 
@@ -1201,6 +2199,11 @@ vec3d VspSurf::CompTanWW( double u, double v ) const
 //===== Compute Second Derivative U,W   =====//
 vec3d VspSurf::CompTanUW( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_uv( u, v ) );
 
@@ -1211,6 +2214,11 @@ vec3d VspSurf::CompTanUW( double u, double v ) const
 //===== Compute Tangent In U Direction   =====//
 vec3d VspSurf::CompTanU( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_u( u, v ) );
 
@@ -1221,6 +2229,11 @@ vec3d VspSurf::CompTanU( double u, double v ) const
 //===== Compute Tangent In W Direction   =====//
 vec3d VspSurf::CompTanW( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_v( u, v ) );
 
@@ -1230,6 +2243,11 @@ vec3d VspSurf::CompTanW( double u, double v ) const
 
 vec3d VspSurf::CompPntRST( double r, double s, double t ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.fRST( r, s, t ) );
 
@@ -1239,6 +2257,11 @@ vec3d VspSurf::CompPntRST( double r, double s, double t ) const
 
 vec3d VspSurf::CompTanR( double r, double s, double t ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_R( r, s, t ) );
 
@@ -1248,6 +2271,11 @@ vec3d VspSurf::CompTanR( double r, double s, double t ) const
 
 vec3d VspSurf::CompTanS( double r, double s, double t ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_S( r, s, t ) );
 
@@ -1257,6 +2285,11 @@ vec3d VspSurf::CompTanS( double r, double s, double t ) const
 
 vec3d VspSurf::CompTanT( double r, double s, double t ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f_T( r, s, t ) );
 
@@ -1267,6 +2300,11 @@ vec3d VspSurf::CompTanT( double r, double s, double t ) const
 //===== Compute Point On Surf Given  U W =====//
 vec3d VspSurf::CompPnt( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.f( u, v ) );
 
@@ -1277,6 +2315,11 @@ vec3d VspSurf::CompPnt( double u, double v ) const
 //===== Compute Point On Surf Given  U W =====//
 vec3d VspSurf::CompDegenPnt( const int &type, const double &u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     const double wmax = GetWMax();
 
@@ -1307,6 +2350,11 @@ vec3d VspSurf::CompDegenPnt( const int &type, const double &u, double v ) const
 //===== Compute Normal  =====//
 vec3d VspSurf::CompNorm( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.normal( u, v ) );
 
@@ -1321,6 +2369,11 @@ vec3d VspSurf::CompNorm( double u, double v ) const
 
 vec3d VspSurf::CompAveNorm( double u, double v ) const
 {
+    if ( Empty() )
+    {
+        return vec3d();
+    }
+
     vec3d rtn;
     surface_point_type p( m_Surface.average_normal( u, v ) );
 
@@ -1347,6 +2400,15 @@ vec3d VspSurf::CompAveNorm01( double u01, double v01 ) const
 //===== Compute Surface Curvature Metrics Given  U W =====//
 void VspSurf::CompCurvature( double u, double w, double& k1, double& k2, double& ka, double& kg ) const
 {
+    if ( Empty() )
+    {
+        k1 = 0.0;
+        k2 = 0.0;
+        ka = 0.0;
+        kg = 0.0;
+        return;
+    }
+
     double umn = m_Surface.get_u0();
     double wmn = m_Surface.get_v0();
 
@@ -1640,8 +2702,90 @@ void VspSurf::MakeUTess( vector < double > &u, vector < int > num_u, const std::
 
 
     }
+    else if ( !m_TrimmedUTess )
+    {
+        // Each section's rows are spaced along the whole section, wherever the patches within it meet.
+        const int nusect = m_Surface.number_u_patches();
+
+        // The section of the original each patch maps to, and where each patch starts in u.
+        vector < int > iorigvec( nusect );
+        vector < double > upatch( nusect + 1 );
+        upatch[0] = m_Surface.get_u0();
+        for ( int isect = 0; isect < nusect; ++isect )
+        {
+            iorigvec[isect] = floor( m_UMapping.GetSegFirstPoint( isect ) );
+            upatch[isect + 1] = upatch[isect] + m_Surface.get_du( isect );
+        }
+
+        u.clear();
+        double ulast = upatch[0];
+        int isect = 0;
+        while ( isect < nusect )
+        {
+            // The patches isect to iend - 1 make up one section.
+            int iorig = iorigvec[isect];
+            int iend = isect + 1;
+            while ( iend < nusect && iorigvec[iend] == iorig )
+            {
+                iend++;
+            }
+
+            int nuu = n_default;
+            double rc = 1.0;
+            double tc = 1.0;
+            bool skip = false;
+            if ( iorig == -1 )        // Cap added by GeomEngine::UpdateEngine();
+            {
+                nuu = n_cap;
+            }
+            else if ( iorig >= 0 )    // Maps to an original section.
+            {
+                skip = GetUSkip( iorig );
+                nuu = num_u[iorig];
+                rc = GetRootCluster( iorig );
+                tc = GetTipCluster( iorig );
+            }
+
+            if ( !skip )
+            {
+                double fstart = m_UMapping.GetSegFirstPoint( isect );
+                double fend = m_UMapping.GetSegLastPoint( iend - 1 );
+                int ip = isect;
+                for ( int isecttess = 0; isecttess < nuu - 1; ++isecttess )
+                {
+                    double s = Cluster( static_cast<double>( isecttess ) / ( nuu - 1 ), rc, tc );
+                    if ( fend > fstart )
+                    {
+                        // The row's place in the section, found in the patch that holds it.
+                        double f = fstart + s * ( fend - fstart );
+                        while ( ip < iend - 1 && f >= m_UMapping.GetSegLastPoint( ip ) )
+                        {
+                            ip++;
+                        }
+                        double f0 = m_UMapping.GetSegFirstPoint( ip );
+                        double f1 = m_UMapping.GetSegLastPoint( ip );
+                        double t = 0.0;
+                        if ( f1 > f0 )
+                        {
+                            t = ( f - f0 ) / ( f1 - f0 );
+                        }
+                        u.push_back( upatch[ip] + t * ( upatch[ip + 1] - upatch[ip] ) );
+                    }
+                    else
+                    {
+                        u.push_back( upatch[isect] + s * ( upatch[iend] - upatch[isect] ) );
+                    }
+                }
+                ulast = upatch[iend];
+            }
+            isect = iend;
+        }
+        u.push_back( ulast );
+    }
     else
     {
+        // A surface GeomEngine trimmed gives each piece of a section the rows of the whole section nearest its ends,
+        // so a section cut short keeps the rows the untrimmed section has.
         const int nusect = m_Surface.number_u_patches();
 
         vector < double > umap;
@@ -1655,6 +2799,7 @@ void VspSurf::MakeUTess( vector < double > &u, vector < int > num_u, const std::
         // Count nu and build up tess parameters, translating from specification to modified
         // parameter space in the case of a GeomEngine.
         int nu = 1;
+        int inext = 0;
         for ( int isect = 0; isect < nusect; ++isect )
         {
             double ustart = m_UMapping.GetSegFirstPoint( isect );
@@ -1706,6 +2851,26 @@ void VspSurf::MakeUTess( vector < double > &u, vector < int > num_u, const std::
                         int istart = vector_find_nearest( fvec, fstart );
                         int iend = vector_find_nearest( fvec, fend );
 
+                        // Each point goes to the first piece that reaches it, and the piece at the section's
+                        // start keeps that start however short the piece is.
+                        if ( fstart <= tol )
+                        {
+                            inext = 0;
+                            if ( iend == 0 && nuu > 1 )
+                            {
+                                iend = 1;
+                            }
+                        }
+                        if ( istart < inext )
+                        {
+                            istart = inext;
+                        }
+                        if ( iend < istart )
+                        {
+                            iend = istart;
+                        }
+                        inext = iend;
+
                         if ( istart > 0 )
                         {
                             if ( istart < nuu - 1 )
@@ -1745,6 +2910,13 @@ void VspSurf::MakeUTess( vector < double > &u, vector < int > num_u, const std::
             }
         }
 
+        // The last section that is not skipped.
+        int ilast = nusect - 1;
+        while ( ilast > 0 && skip[ ilast ] )
+        {
+            ilast--;
+        }
+
         // Construct u tessellation.
         u.resize( nu );
         double uumin( m_Surface.get_u0() );
@@ -1761,7 +2933,7 @@ void VspSurf::MakeUTess( vector < double > &u, vector < int > num_u, const std::
                     iu++;
                 }
             }
-            if ( !( isect == nusect - 1 && skip[ isect ] ) )
+            if ( isect <= ilast )
             {
                 uumin += du;
             }
@@ -1806,9 +2978,12 @@ void VspSurf::MakeVTess( int num_v, std::vector<double> &vtess, int n_cap, bool 
             vtess[j] = vabsmin;
             j++;
         }
+        // The lower surface is laid out with the same spacing as the upper surface below, so the
+        // two halves mirror each other.  That leaves the lower half one step short of vlelow; the
+        // point that reaches it is added after these loops.
         for ( ; j < jle; ++j )
         {
-            vtess[j] = vmin + ( vlelow - vmin ) * Cluster( 2.0 * static_cast<double>( j ) / ( nv - 1 ), m_TECluster, m_LECluster );
+            vtess[j] = vmin + ( vlelow - vmin ) * Cluster( static_cast<double>( j ) / jle, m_TECluster, m_LECluster );
         }
         if ( degen )
         {
@@ -2038,25 +3213,27 @@ void VspSurf::Tesselate( const vector<double> &u, const vector<double> &v, std::
             vec3d norm = nmat[i][j];
             if ( norm.mag() < 1e-6 ) // Zero normal vector
             {
-                double tmax = GetWMax();
-                double thalf = 0.5 * GetWMax();
-                if ( v[j] <= TMAGIC ) // Near TE lower
+                // The strip through this parameter has no area, so its normal has to come from
+                // off the strip.  FindNearbyNorm decides where from; all the block supplies is a
+                // tie-break.  Tesselate is handed one block at a time, already split at its
+                // feature lines, so at the low edge of a block the surface lies up and at the
+                // high edge it lies down.
+                //
+                // This replaces four hard coded tests against TMAGIC and the half way point of W,
+                // which only described where a wing keeps its degenerate strips.
+                double dv = 1.0;
+                if ( j == nv - 1 )
                 {
-                    norm = CompNorm( u[i], TMAGIC + 1e-6 );
+                    dv = -1.0;
                 }
-                else if ( v[j] <= thalf && v[j] >= ( thalf - TMAGIC ) ) // Near leading edge
+
+                double du = 1.0;
+                if ( i == nu - 1 )
                 {
-                    norm = CompNorm( u[i], thalf - ( TMAGIC + 1e-6 ) );
+                    du = -1.0;
                 }
-                else if ( v[j] >= thalf && v[j] <= ( thalf + TMAGIC ) ) // Near leading edge
-                {
-                    norm = CompNorm( u[i], thalf + TMAGIC + 1e-6 );
-                }
-                else if ( v[j] >= ( tmax - TMAGIC ) ) // Near TE upper
-                {
-                    norm = CompNorm( u[i], tmax - ( TMAGIC + 1e-6 ) );
-                }
-                norm.normalize();
+
+                FindNearbyNorm( u[i], v[j], du, dv, norm );
             }
 
             if ( m_FlipNormal )
@@ -2154,97 +3331,73 @@ void VspSurf::SplitTesselate( const vector<double> &usplit, const vector<double>
     }
 }
 
-void VspSurf::TessULine( double u, std::vector< vec3d > & pnts, double tol ) const
+int VspSurf::TessULine( double u, std::vector < vec3d > &pnts, double tol ) const
 {
-    double vmin, vmax;
-    vec3d pmin, pmax;
+    VspCurve c;
+    GetUConstCurve( c, u );
 
     // Use WFeature points as starting point for adaptation for U lines because file-type
     // XSecs can be made of a large number of segments and using them would be inefficient.
-    vmin = m_WFeature[0];
-    pmin = CompPnt( u, vmin );
-
     pnts.clear();
-    for ( int i = 0; i < m_WFeature.size() - 1; i++ )
-    {
-        vmax = m_WFeature[i+1];
-        pmax = CompPnt( u, vmax );
-
-        TessAdaptLine( u, u, vmin, vmax, pmin, pmax, pnts, tol, 10 );
-
-        vmin = vmax;
-        pmin = pmax;
-    }
-    pnts.push_back( pmax );
+    vector < double > tout;
+    return c.TessBreaks( m_WFeature, pnts, tout, tol, 10 );
 }
 
-void VspSurf::TessUFeatureLine( int iu, std::vector< vec3d > & pnts, double tol ) const
+int VspSurf::TessUFeatureLine( int iu, std::vector < vec3d > &pnts, double tol ) const
 {
     double u = m_UFeature[ iu ];
 
-    TessULine( u, pnts, tol );
+    return TessULine( u, pnts, tol );
 }
 
-void VspSurf::TessWFeatureLine( int iw, std::vector< vec3d > & pnts, double tol ) const
+int VspSurf::TessWFeatureLine( int iw, std::vector < vec3d > &pnts, double tol ) const
 {
     double v = m_WFeature[ iw ];
 
-    vector < double > upts;
-    m_Surface.get_pmap_u( upts );
-
-    double umin, umax;
-    vec3d pmin, pmax;
+    VspCurve c;
+    GetWConstCurve( c, v );
 
     // Use segment boundary points as starting point for adaptation for W lines because
     // not all segment boundaries are features and this helps resolve behavior along a body.
-    umin = upts[0];
-    pmin = CompPnt( umin, v );
+    vector < double > upts;
+    m_Surface.get_pmap_u( upts );
 
     pnts.clear();
-    for ( int i = 0; i < upts.size() - 1; i++ )
-    {
-        umax = upts[i+1];
-        pmax = CompPnt( umax, v );
-
-        TessAdaptLine( umin, umax, v, v, pmin, pmax, pnts, tol, 10 );
-
-        umin = umax;
-        pmin = pmax;
-    }
-    pnts.push_back( pmax );
+    vector < double > tout;
+    return c.TessBreaks( upts, pnts, tout, tol, 10 );
 }
 
-void VspSurf::TessAdaptLine( double umin, double umax, double wmin, double wmax, std::vector< vec3d > & pnts, double tol, int Nlimit ) const
-{
-    vec3d pmin = CompPnt( umin, wmin );
-    vec3d pmax = CompPnt( umax, wmax );
-
-    TessAdaptLine( umin, umax, wmin, wmax, pmin, pmax, pnts, tol, Nlimit );
-
-    pnts.push_back( pmax );
-}
-
-void VspSurf::TessAdaptLine( double umin, double umax, double wmin, double wmax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pnts, double tol, int Nlimit, int Nadapt ) const
-{
-    double umid = ( umin + umax ) * 0.5;
-    double wmid = ( wmin + wmax ) * 0.5;
-
-    vec3d pmid = CompPnt( umid, wmid );
-
-    double len = dist( pmin, pmax );
-    double d = dist_pnt_2_line( pmin, pmax, pmid ) / len;
-
-    if ( ( len > DBL_EPSILON && d > tol && Nlimit > 0 ) || Nadapt < 2 )
-    {
-        TessAdaptLine( umin, umid, wmin, wmid, pmin, pmid, pnts, tol, Nlimit - 1, Nadapt + 1 );
-        TessAdaptLine( umid, umax, wmid, wmax, pmid, pmax, pnts, tol, Nlimit - 1, Nadapt + 1 );
-    }
-    else
-    {
-        pnts.push_back( pmin );
-        pnts.push_back( pmid );
-    }
-}
+// void VspSurf::TessAdaptLine( double umin, double umax, double wmin, double wmax, std::vector< vec3d > & pnts, double tol, int Nlimit ) const
+// {
+//     vec3d pmin = CompPnt( umin, wmin );
+//     vec3d pmax = CompPnt( umax, wmax );
+//
+//     TessAdaptLine( umin, umax, wmin, wmax, pmin, pmax, pnts, tol, Nlimit );
+//
+//     pnts.push_back( pmax );
+// }
+//
+// void VspSurf::TessAdaptLine( double umin, double umax, double wmin, double wmax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pnts, double tol, int Nlimit, int Nadapt ) const
+// {
+//     double umid = ( umin + umax ) * 0.5;
+//     double wmid = ( wmin + wmax ) * 0.5;
+//
+//     vec3d pmid = CompPnt( umid, wmid );
+//
+//     double len = dist( pmin, pmax );
+//     double d = dist_pnt_2_line( pmin, pmax, pmid ) / len;
+//
+//     if ( ( len > DBL_EPSILON && d > tol && Nlimit > 0 ) || Nadapt < 2 )
+//     {
+//         TessAdaptLine( umin, umid, wmin, wmid, pmin, pmid, pnts, tol, Nlimit - 1, Nadapt + 1 );
+//         TessAdaptLine( umid, umax, wmid, wmax, pmid, pmax, pnts, tol, Nlimit - 1, Nadapt + 1 );
+//     }
+//     else
+//     {
+//         pnts.push_back( pmin );
+//         pnts.push_back( pmid );
+//     }
+// }
 
 void VspSurf::BuildSimpleFeatureLines()
 {
@@ -2344,30 +3497,36 @@ void VspSurf::BuildFeatureLines( bool force_xsec_flag)
     }
 }
 
-bool VspSurf::CapUMin(int CapType, double len, double str, double offset, const vec3d &pt, bool swflag)
+bool VspSurf::CapUMin(int CapType, double len, double str, double offset, const vec3d &pt, bool swflag, double rad, double ogang, double pexp, double haack, bool trunc, bool shear, bool scaled)
 {
-    return CapUHandler( multicap_creator_type::CAP_UMIN, CapType, len, str, offset, pt, swflag );
-}
-
-bool VspSurf::CapUMax(int CapType, double len, double str, double offset, const vec3d &pt, bool swflag)
-{
-    return CapUHandler( multicap_creator_type::CAP_UMAX, CapType, len, str, offset, pt, swflag );
-}
-
-bool VspSurf::CapUHandler(int whichCap, int CapType, double len, double str, double offset, const vec3d &pt, bool swflag)
-{
-    if (CapType == vsp::NO_END_CAP)
+    bool capped = CapUHandler( multicap_creator_type::CAP_UMIN, CapType, len, str, offset, pt, swflag, rad, ogang, pexp, haack, trunc, shear,
+                        scaled );
+    if ( capped )
     {
-      ResetUSkip();
-      return false;
+        m_CFDCapUMin = true;
     }
-    multicap_creator_type cc;
-    bool rtn_flag;
+    return capped;
+}
 
+bool VspSurf::CapUMax(int CapType, double len, double str, double offset, const vec3d &pt, bool swflag, double rad, double ogang, double pexp, double haack, bool trunc, bool shear, bool scaled)
+{
+    bool capped = CapUHandler( multicap_creator_type::CAP_UMAX, CapType, len, str, offset, pt, swflag, rad, ogang, pexp, haack, trunc, shear,
+                        scaled );
+    if ( capped )
+    {
+        m_CFDCapUMax = true;
+    }
+    return capped;
+}
+
+// Code-Eli cap type for an end cap type, and whether an extended round cap extends past the leading
+// and trailing edges.
+static int MultiCapType( int CapType, bool &extle, bool &extte )
+{
     int captype = multicap_creator_type::FLAT;
 
-    bool extle = false;
-    bool extte = false;
+    extle = false;
+    extte = false;
 
     switch( CapType ){
       case vsp::FLAT_END_CAP:
@@ -2401,73 +3560,174 @@ bool VspSurf::CapUHandler(int whichCap, int CapType, double len, double str, dou
         extle = true;
         extte = true;
         break;
+      case vsp::CONE_END_CAP:
+        captype = multicap_creator_type::CONE;
+        break;
+      case vsp::OGIVE_END_CAP:
+      case vsp::OGIVE_SURF_END_CAP:
+        captype = multicap_creator_type::OGIVE;
+        break;
+      case vsp::POWER_LAW_END_CAP:
+      case vsp::VON_KARMAN_END_CAP:
+      case vsp::SEARS_HAACK_END_CAP:
+        captype = multicap_creator_type::PROFILE;
+        break;
     }
+    return captype;
+}
+
+// Code-Eli profile for a profile end cap type.
+static int MultiCapProfile( int CapType )
+{
+    if ( CapType == vsp::VON_KARMAN_END_CAP )
+    {
+        return multicap_creator_type::VON_KARMAN;
+    }
+    if ( CapType == vsp::SEARS_HAACK_END_CAP )
+    {
+        return multicap_creator_type::SEARS_HAACK;
+    }
+    return multicap_creator_type::POWER_LAW;
+}
+
+// Give cc the height of an extended round cap on the edge with control point rows edg and edgnext, and find
+// where the edge is to be split, wlow and wup, where the cap is highest.  wmax is the edge's last w.  False
+// where the edge gives no curve.
+static bool RoundExtConditions( const piecewise_curve_type &edg, const piecewise_curve_type &edgnext, double wmax,
+                                multicap_creator_type &cc, bool extle, bool extte, double len, double str,
+                                const surface_point_type &p, bool swflag, double &wlow, double &wup )
+{
+    piecewise_curve_type b, e, d, dsq;
+
+    cc.set_ext_conditions( extle, extte );
+
+    bool rtn_flag = cc.set_conditions( edg, edgnext, multicap_creator_type::FLAT, 1.0, len, 0, str, p, swflag );
+    if ( rtn_flag )
+    {
+        rtn_flag = cc.create_curve( b );
+    }
+
+    if ( rtn_flag )
+    {
+        rtn_flag = cc.set_conditions( edg, edgnext, multicap_creator_type::ROUND, 1.0, len, 0, str, p, swflag );
+    }
+    if ( rtn_flag )
+    {
+        rtn_flag = cc.create_curve( e );
+    }
+
+    if ( !rtn_flag )
+    {
+        return false;
+    }
+
+    // Height of the round cap across the forward direction.
+    b.scale( -1.0 );
+    d.sum( b, e );
+    cc.remove_forward_component( d );
+    dsq.square( d );
+
+    typedef piecewise_curve_type::onedpiecewisecurve onedpwc;
+    typedef onedpwc::point_type onedpt;
+    onedpwc objfun;
+
+    objfun = dsq.sumcompcurve();
+
+    // Negate to allow minimization instead of maximization.
+    objfun.scale( -1.0 );
+
+    cc.dirty_prep(); // Needed because the caller splits the edge and needs it re-loaded later.
+
+    double utmax;
+    double hmax = sqrt( -1.0 * eli::geom::intersect::minimum_dimension( utmax, objfun, 0 ) );
+
+    double xloc;
+
+    wlow = utmax;
+    wup = wmax - ( utmax - 0.0 );
+
+    typedef onedpwc::curve_type onedcurve_type;
+    onedcurve_type c;
+
+    onedpt onedp;
+    objfun.get( c, 1 );
+    onedp = c.get_control_point( 0 );
+    double h_start = sqrt( -onedp.x() );
+
+    objfun.get( c, objfun.number_segments() - 2 );
+    onedp = c.get_control_point( c.degree() );
+    double h_end = sqrt( -onedp.x() );
+
+    // Need to pass wlow (which we do) and then search for i_hmax internally after surface has been split,
+    // flipped, and matched top to bottom.  This matching is likely throwing off the patch count.
+    cc.set_h_vals( wlow, hmax, h_start, h_end );
+
+    return true;
+}
+
+// Give cc the frame a surface is built in, axis and up, for its umax or umin end.  The surface runs along
+// axis, so away from the body is along axis at its umax end and against it at its umin end, where the
+// surface does not say.
+static void CapFrameConditions( bool frame, const vec3d &axis, const vec3d &up, bool umax, multicap_creator_type &cc )
+{
+    if ( !frame )
+    {
+        return;
+    }
+
+    vec3d out = axis;
+    if ( !umax )
+    {
+        out = -1.0 * axis;
+    }
+
+    surface_point_type a, u;
+    a << out.x(), out.y(), out.z();
+    u << up.x(), up.y(), up.z();
+    cc.set_frame_conditions( a, u );
+}
+
+bool VspSurf::CapUHandler(int whichCap, int CapType, double len, double str, double offset, const vec3d &pt, bool swflag, double rad, double ogang, double pexp, double haack, bool trunc, bool shear, bool scaled)
+{
+    if (CapType == vsp::NO_END_CAP)
+    {
+      ResetUSkip();
+      return false;
+    }
+    multicap_creator_type cc;
+    bool rtn_flag;
+
+    bool extle, extte;
+    int captype = MultiCapType( CapType, extle, extte );
 
     surface_point_type p;
     p << pt.x(), pt.y(), pt.z();
 
-    if ( CapType >= vsp::ROUND_EXT_END_CAP_NONE )
+    if ( captype == multicap_creator_type::ROUND_EXT )
     {
-        piecewise_curve_type b, e, d, dsq;
+        piecewise_curve_type edg, edgnext;
+        multicap_creator_type::get_edge_curves( m_Surface, (typename multicap_creator_type::edge_cap_identifier) whichCap, edg, edgnext );
 
-        cc.set_ext_conditions( extle, extte );
-
-        rtn_flag = cc.set_conditions( m_Surface, multicap_creator_type::FLAT, 1.0, (typename multicap_creator_type::edge_cap_identifier) whichCap, len, 0, str, p, swflag );
-        rtn_flag = cc.create_curve( b );
-
-        rtn_flag = cc.set_conditions( m_Surface, multicap_creator_type::ROUND, 1.0, (typename multicap_creator_type::edge_cap_identifier) whichCap, len, 0, str, p, swflag );
-        rtn_flag = cc.create_curve( e );
-
-        b.scale( -1.0 );
-        d.sum( b, e );
-        dsq.square( d );
-
-        typedef piecewise_curve_type::onedpiecewisecurve onedpwc;
-        typedef onedpwc::point_type onedpt;
-        onedpwc sumsq;
-
-        sumsq = dsq.sumcompcurve();
-
-        // Negate to allow minimization instead of maximization.
-        sumsq.scale( -1.0 );
-
-        onedpwc sweepcurve;
-        cc.create_sweepfactor_sq_curve( sweepcurve );
-        cc.dirty_prep(); // Needed because we split the surface and need to re-load it later.
-
-
-        onedpwc objfun;
-        objfun.product( sumsq, sweepcurve );
-
-        double utmax;
-        double hmax = sqrt( -1.0 * eli::geom::intersect::minimum_dimension( utmax, objfun, 0 ) );
-
-        double xloc, wlow, wup;
-
-        wlow = utmax;
-        wup = GetWMax() - ( utmax - 0.0 );
+        double wlow, wup;
+        // No cap where the edge gives no curve, such as an edge closed to a point.
+        if ( !RoundExtConditions( edg, edgnext, m_Surface.get_vmax(), cc, extle, extte, len, str, p, swflag, wlow, wup ) )
+        {
+            ResetUSkip();
+            return false;
+        }
 
         SplitW( wup );
         SplitW( wlow );
-
-        typedef onedpwc::curve_type onedcurve_type;
-        onedcurve_type c;
-
-        onedpt onedp;
-        objfun.get( c, 1 );
-        onedp = c.get_control_point( 0 );
-        double h_start = sqrt( -onedp.x() );
-
-        objfun.get( c, objfun.number_segments() - 2 );
-        onedp = c.get_control_point( c.degree() );
-        double h_end = sqrt( -onedp.x() );
-
-        // Need to pass wlow (which we do) and then search for i_hmax internally after surface has been split,
-        // flipped, and matched top to bottom.  This matching is likely throwing off the patch count.
-        cc.set_h_vals( wlow, hmax, h_start, h_end );
     }
 
     rtn_flag = cc.set_conditions(m_Surface, captype, 1.0, (typename multicap_creator_type::edge_cap_identifier) whichCap, len, offset, str, p, swflag );
+    cc.set_cone_conditions( rad );
+    cc.set_ogive_conditions( ogang, CapType == vsp::OGIVE_SURF_END_CAP );
+    cc.set_profile_conditions( MultiCapProfile( CapType ), pexp, haack );
+    cc.set_truncate_conditions( trunc );
+    cc.set_shear_conditions( shear );
+    cc.set_scaled_conditions( scaled );
+    CapFrameConditions( m_CapFrameFlag, m_CapAxis, m_CapUp, whichCap == multicap_creator_type::CAP_UMAX, cc );
 
     if ( whichCap == multicap_creator_type::CAP_UMAX )
     {
@@ -2501,13 +3761,116 @@ bool VspSurf::CapUHandler(int whichCap, int CapType, double len, double str, dou
     return true;
 }
 
+// Give cc the cap of type capType on the umax or umin end of surface s, of length len and offset offset, in
+// the frame axis and up where frame is set.  The cap depends only on the end's row of control points and the
+// row next to it.
+static bool EdgeCapConditions( const piecewise_surface_type &s, bool umax, int capType, double len, double str,
+                               double offset, bool swflag, bool frame, const vec3d &axis, const vec3d &up,
+                               multicap_creator_type &cc )
+{
+    if ( capType == vsp::NO_END_CAP )
+    {
+        return false;
+    }
+
+    bool extle, extte;
+    int captype = MultiCapType( capType, extle, extte );
+
+    typename multicap_creator_type::edge_cap_identifier whichCap = multicap_creator_type::CAP_UMIN;
+    if ( umax )
+    {
+        whichCap = multicap_creator_type::CAP_UMAX;
+    }
+
+    if ( s.number_u_patches() == 0 || s.number_v_patches() == 0 )
+    {
+        return false;
+    }
+
+    piecewise_curve_type edg, edgnext;
+    multicap_creator_type::get_edge_curves( s, whichCap, edg, edgnext );
+
+    surface_point_type p;
+    p << 0, 0, 0;
+
+    if ( captype == multicap_creator_type::ROUND_EXT )
+    {
+        double wlow, wup;
+        RoundExtConditions( edg, edgnext, s.get_vmax(), cc, extle, extte, len, str, p, swflag, wlow, wup );
+
+        edg.split( wup );
+        edg.split( wlow );
+        edgnext.split( wup );
+        edgnext.split( wlow );
+    }
+
+    if ( !cc.set_conditions( edg, edgnext, captype, 1.0, len, offset, str, p, swflag ) )
+    {
+        return false;
+    }
+    CapFrameConditions( frame, axis, up, umax, cc );
+    return true;
+}
+
+// Greatest height of the tip of a cap across the end's forward direction per unit non-dimensional length,
+// and greatest distance it moves per unit non-dimensional offset, for a cap of non-dimensional length len.
+bool VspSurf::CapScales( bool umax, int capType, double len, double str, bool swflag, double &lenscale, double &offscale ) const
+{
+    lenscale = 0.0;
+    offscale = 0.0;
+
+    multicap_creator_type cc;
+
+    typedef piecewise_curve_type::onedpiecewisecurve onedpwc;
+    onedpwc lensq, offsq;
+
+    if ( !EdgeCapConditions( m_Surface, umax, capType, len, str, 0.0, swflag, m_CapFrameFlag, m_CapAxis, m_CapUp,
+                             cc ) ||
+         !cc.create_scale_sq_curves( lensq, offsq ) )
+    {
+        return false;
+    }
+
+    // Negate to allow minimization instead of maximization.
+    lensq.scale( -1.0 );
+    offsq.scale( -1.0 );
+
+    double t;
+    lenscale = sqrt( std::max( 0.0, -1.0 * eli::geom::intersect::minimum_dimension( t, lensq, 0 ) ) );
+    offscale = sqrt( std::max( 0.0, -1.0 * eli::geom::intersect::minimum_dimension( t, offsq, 0 ) ) );
+    return true;
+}
+
+// Where the tip of a cap of type capType, length len and offset offset reaches the middle of the umax or umin
+// end: the point its length and offset place.  Found from the end before it is capped.
+bool VspSurf::CapTipPnt( bool umax, int capType, double len, double str, double offset, bool swflag, vec3d &pnt ) const
+{
+    multicap_creator_type cc;
+    if ( !EdgeCapConditions( m_Surface, umax, capType, len, str, offset, swflag, m_CapFrameFlag, m_CapAxis, m_CapUp,
+                             cc ) )
+    {
+        return false;
+    }
+
+    piecewise_curve_type c;
+    if ( !cc.create_curve( c ) )
+    {
+        return false;
+    }
+
+    surface_point_type p = c.f( ( c.get_t0() + c.get_tmax() ) * 0.5 );
+    pnt.set_xyz( p.x(), p.y(), p.z() );
+    return true;
+}
+
 void VspSurf::RollU( const double &u )
 {
     m_Surface.split_u( u );
 
     vector < double > pmap;
     m_Surface.get_pmap_u( pmap );
-    int iu = vector_find_val( pmap, u );
+    // Within tolerance of a joint, the split makes none; the roll is to the nearest joint.
+    int iu = vector_find_nearest( pmap, u );
 
     m_Surface.roll_u( iu );
 
@@ -2520,7 +3883,8 @@ void VspSurf::RollW( const double &w )
 
     vector < double > pmap;
     m_Surface.get_pmap_v( pmap );
-    int iw = vector_find_val( pmap, w );
+    // Within tolerance of a joint, the split makes none; the roll is to the nearest joint.
+    int iw = vector_find_nearest( pmap, w );
 
     m_Surface.roll_v( iw );
 }
@@ -2549,6 +3913,18 @@ void VspSurf::JoinW( const VspSurf & sa, const VspSurf & sb )
     m_Surface.join_v( sa.m_Surface, sb.m_Surface );
 }
 
+void VspSurf::SplitSurfs( vector< piecewise_surface_type > &surfvec, const vector < double > &usuppress, const vector < double > &wsuppress, vector< vector< UWRegion > > &regionvec ) const
+{
+    vector < double > usplits = m_UFeature;
+    vector < double > wsplits = m_WFeature;
+
+    vector_remove_vector( usplits, usuppress );
+    vector_remove_vector( wsplits, wsuppress );
+
+    SplitSurfsU( surfvec, usplits, regionvec );
+    SplitSurfsW( surfvec, wsplits, regionvec );
+}
+
 void VspSurf::SplitSurfs( vector< piecewise_surface_type > &surfvec, const vector < double > &usuppress, const vector < double > &wsuppress ) const
 {
     vector < double > usplits = m_UFeature;
@@ -2567,6 +3943,291 @@ void VspSurf::SplitSurfs( vector< piecewise_surface_type > &surfvec ) const
     SplitSurfsW( surfvec, m_WFeature );
 }
 
+// Cut one surface's regions at a value given in the patch's own parameters.
+//
+// A region either falls wholly on one side of the cut or straddles it; a straddling region is
+// divided in two.  The map itself does not change -- only the piece of the original that the
+// region covers -- so the new extents come from running the cut back through the map.
+static void SplitRegionsU( const vector< UWRegion > &in, double usplit,
+                           vector< UWRegion > &lo, vector< UWRegion > &hi )
+{
+    for ( int i = 0; i < ( int )in.size(); i++ )
+    {
+        double a, b;
+        in[i].PatchExtentU( a, b );
+
+        if ( b <= usplit )
+        {
+            lo.push_back( in[i] );
+        }
+        else if ( a >= usplit )
+        {
+            hi.push_back( in[i] );
+        }
+        else
+        {
+            double ucut = in[i].ToOrigU( usplit );
+
+            UWRegion r0 = in[i];
+            UWRegion r1 = in[i];
+
+            if ( in[i].m_USign > 0.0 )
+            {
+                r0.m_UMax = ucut;       // the patch runs the same way as the original
+                r1.m_UMin = ucut;
+            }
+            else
+            {
+                r0.m_UMin = ucut;       // and the other way when it is reversed
+                r1.m_UMax = ucut;
+            }
+
+            lo.push_back( r0 );
+            hi.push_back( r1 );
+        }
+    }
+}
+
+static void SplitRegionsW( const vector< UWRegion > &in, double wsplit,
+                           vector< UWRegion > &lo, vector< UWRegion > &hi )
+{
+    for ( int i = 0; i < ( int )in.size(); i++ )
+    {
+        double a, b;
+        in[i].PatchExtentW( a, b );
+
+        if ( b <= wsplit )
+        {
+            lo.push_back( in[i] );
+        }
+        else if ( a >= wsplit )
+        {
+            hi.push_back( in[i] );
+        }
+        else
+        {
+            double wcut = in[i].ToOrigW( wsplit );
+
+            UWRegion r0 = in[i];
+            UWRegion r1 = in[i];
+
+            if ( in[i].m_WSign > 0.0 )
+            {
+                r0.m_WMax = wcut;
+                r1.m_WMin = wcut;
+            }
+            else
+            {
+                r0.m_WMin = wcut;
+                r1.m_WMax = wcut;
+            }
+
+            lo.push_back( r0 );
+            hi.push_back( r1 );
+        }
+    }
+}
+
+// Where a split written in the original surface's parameters lands in a patch's own.
+//
+// A patch built by joining two pieces of the surface covers two disjoint stretches of the
+// original, and the second of them sits at parameters that continue past the first -- so the
+// value a feature line is written at says nothing about where that line falls on the patch
+// until it is run back through the region map.  Comparing the two directly silently drops the
+// line on the joined half and could cut the wrong place on a reversed one.
+//
+// One original value can land in more than one piece, so all of them are returned.  Splits
+// that fall on a patch edge are not splits and are left out.
+static void PatchSplitsW( const vector< UWRegion > &rv, double worig,
+                          double v0, double vmax, vector < double > &splits )
+{
+    for ( int i = 0; i < ( int )rv.size(); i++ )
+    {
+        if ( worig > rv[i].m_WMin && worig < rv[i].m_WMax )
+        {
+            double w = rv[i].ToPatchW( worig );
+
+            if ( w > v0 && w < vmax )
+            {
+                splits.push_back( w );
+            }
+        }
+    }
+}
+
+static void PatchSplitsU( const vector< UWRegion > &rv, double uorig,
+                          double u0, double umax, vector < double > &splits )
+{
+    for ( int i = 0; i < ( int )rv.size(); i++ )
+    {
+        if ( uorig > rv[i].m_UMin && uorig < rv[i].m_UMax )
+        {
+            double u = rv[i].ToPatchU( uorig );
+
+            if ( u > u0 && u < umax )
+            {
+                splits.push_back( u );
+            }
+        }
+    }
+}
+
+void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < double > &USplit,
+                  vector< vector< UWRegion > > &regionvec )
+{
+    for ( int i = 0; i < USplit.size(); ++i )
+    {
+        vector < piecewise_surface_type > splitsurfvec;
+        vector < vector < UWRegion > > splitregionvec;
+
+        for ( int j = 0; j < surfvec.size(); j++ )
+        {
+            // A joined patch can see one original value in either of its two pieces, so the
+            // pieces are worked over until none of them still contains it.  Kept in order, so
+            // the numbering of the patches that come out does not depend on this.
+            vector < piecewise_surface_type > q;
+            vector < vector < UWRegion > > qr;
+
+            q.push_back( std::move( surfvec[j] ) );
+            qr.push_back( std::move( regionvec[j] ) );
+
+            for ( int k = 0; k < ( int )q.size(); k++ )
+            {
+                vector < double > cuts;
+                PatchSplitsU( qr[k], USplit[i], q[k].get_u0(), q[k].get_umax(), cuts );
+
+                if ( cuts.empty() )
+                {
+                    continue;
+                }
+
+                piecewise_surface_type s1, s2;
+                vector < UWRegion > r1, r2;
+
+                s1 = std::move( q[k] );
+                s1.split_u( s2, cuts[0] );
+                SplitRegionsU( qr[k], cuts[0], r1, r2 );
+
+                bool keep1 = ( s1.number_u_patches() > 0 && s1.number_v_patches() > 0 );
+                bool keep2 = ( s2.number_u_patches() > 0 && s2.number_v_patches() > 0 );
+
+                if ( keep1 && keep2 )
+                {
+                    q[k] = std::move( s1 );
+                    qr[k] = std::move( r1 );
+                    q.insert( q.begin() + k + 1, std::move( s2 ) );
+                    qr.insert( qr.begin() + k + 1, std::move( r2 ) );
+                    k--;
+                }
+                else if ( keep1 )
+                {
+                    q[k] = std::move( s1 );
+                    qr[k] = std::move( r1 );
+                    k--;
+                }
+                else if ( keep2 )
+                {
+                    q[k] = std::move( s2 );
+                    qr[k] = std::move( r2 );
+                    k--;
+                }
+                else
+                {
+                    q.erase( q.begin() + k );
+                    qr.erase( qr.begin() + k );
+                    k--;
+                }
+            }
+
+            for ( int k = 0; k < ( int )q.size(); k++ )
+            {
+                splitsurfvec.push_back( std::move( q[k] ) );
+                splitregionvec.push_back( std::move( qr[k] ) );
+            }
+        }
+        surfvec.swap( splitsurfvec );
+        regionvec.swap( splitregionvec );
+    }
+}
+
+void SplitSurfsW( vector< piecewise_surface_type > &surfvec, const vector < double > &WSplit,
+                  vector< vector< UWRegion > > &regionvec )
+{
+    for ( int i = 0; i < WSplit.size(); ++i )
+    {
+        vector < piecewise_surface_type > splitsurfvec;
+        vector < vector < UWRegion > > splitregionvec;
+
+        for ( int j = 0; j < surfvec.size(); j++ )
+        {
+            // A joined patch can see one original value in either of its two pieces, so the
+            // pieces are worked over until none of them still contains it.  Kept in order, so
+            // the numbering of the patches that come out does not depend on this.
+            vector < piecewise_surface_type > q;
+            vector < vector < UWRegion > > qr;
+
+            q.push_back( std::move( surfvec[j] ) );
+            qr.push_back( std::move( regionvec[j] ) );
+
+            for ( int k = 0; k < ( int )q.size(); k++ )
+            {
+                vector < double > cuts;
+                PatchSplitsW( qr[k], WSplit[i], q[k].get_v0(), q[k].get_vmax(), cuts );
+
+                if ( cuts.empty() )
+                {
+                    continue;
+                }
+
+                piecewise_surface_type s1, s2;
+                vector < UWRegion > r1, r2;
+
+                s1 = std::move( q[k] );
+                s1.split_v( s2, cuts[0] );
+                SplitRegionsW( qr[k], cuts[0], r1, r2 );
+
+                bool keep1 = ( s1.number_u_patches() > 0 && s1.number_v_patches() > 0 );
+                bool keep2 = ( s2.number_u_patches() > 0 && s2.number_v_patches() > 0 );
+
+                if ( keep1 && keep2 )
+                {
+                    q[k] = std::move( s1 );
+                    qr[k] = std::move( r1 );
+                    q.insert( q.begin() + k + 1, std::move( s2 ) );
+                    qr.insert( qr.begin() + k + 1, std::move( r2 ) );
+                    k--;
+                }
+                else if ( keep1 )
+                {
+                    q[k] = std::move( s1 );
+                    qr[k] = std::move( r1 );
+                    k--;
+                }
+                else if ( keep2 )
+                {
+                    q[k] = std::move( s2 );
+                    qr[k] = std::move( r2 );
+                    k--;
+                }
+                else
+                {
+                    q.erase( q.begin() + k );
+                    qr.erase( qr.begin() + k );
+                    k--;
+                }
+            }
+
+            for ( int k = 0; k < ( int )q.size(); k++ )
+            {
+                splitsurfvec.push_back( std::move( q[k] ) );
+                splitregionvec.push_back( std::move( qr[k] ) );
+            }
+        }
+        surfvec.swap( splitsurfvec );
+        regionvec.swap( splitregionvec );
+    }
+}
+
 void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < double > &USplit )
 {
     for ( int i = 0; i < USplit.size(); ++i )
@@ -2574,29 +4235,29 @@ void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < doub
         vector < piecewise_surface_type > splitsurfvec;
         for ( int j = 0; j < surfvec.size(); j++ )
         {
-            piecewise_surface_type s, s1, s2;
+            piecewise_surface_type s, s2;
 
-            s = surfvec[j];
+            s = std::move( surfvec[j] );
 
             if ( s.get_u0() < USplit[i] && s.get_umax() > USplit[i] )
             {
-                s.split_u( s1, s2, USplit[i] );
+                s.split_u( s2, USplit[i] );
 
-                if ( s1.number_u_patches() > 0 && s1.number_v_patches() > 0 )
+                if ( s.number_u_patches() > 0 && s.number_v_patches() > 0 )
                 {
-                    splitsurfvec.push_back( s1 );
+                    splitsurfvec.push_back( std::move( s ) );
                 }
                 if ( s2.number_u_patches() > 0 && s2.number_v_patches() > 0 )
                 {
-                    splitsurfvec.push_back( s2 );
+                    splitsurfvec.push_back( std::move( s2 ) );
                 }
             }
             else
             {
-                splitsurfvec.push_back( s );
+                splitsurfvec.push_back( std::move( s ) );
             }
         }
-        surfvec = splitsurfvec;
+        surfvec.swap( splitsurfvec );
     }
 }
 
@@ -2607,29 +4268,29 @@ void SplitSurfsW( vector< piecewise_surface_type > &surfvec, const vector < doub
         vector < piecewise_surface_type > splitsurfvec;
         for ( int j = 0; j < surfvec.size(); j++ )
         {
-            piecewise_surface_type s, s1, s2;
+            piecewise_surface_type s, s2;
 
-            s = surfvec[j];
+            s = std::move( surfvec[j] );
 
             if ( s.get_v0() < WSplit[i] && s.get_vmax() > WSplit[i] )
             {
-                s.split_v( s1, s2, WSplit[i] );
+                s.split_v( s2, WSplit[i] );
 
-                if ( s1.number_u_patches() > 0 && s1.number_v_patches() > 0 )
+                if ( s.number_u_patches() > 0 && s.number_v_patches() > 0 )
                 {
-                    splitsurfvec.push_back( s1 );
+                    splitsurfvec.push_back( std::move( s ) );
                 }
                 if ( s2.number_u_patches() > 0 && s2.number_v_patches() > 0 )
                 {
-                    splitsurfvec.push_back( s2 );
+                    splitsurfvec.push_back( std::move( s2 ) );
                 }
             }
             else
             {
-                splitsurfvec.push_back( s );
+                splitsurfvec.push_back( std::move( s ) );
             }
         }
-        surfvec = splitsurfvec;
+        surfvec.swap( splitsurfvec );
     }
 }
 
@@ -2738,22 +4399,731 @@ bool VspSurf::CheckValidPatch( const piecewise_surface_type &surf )
         return false;
     }
 
+    // A patch that encloses no area is not a surface, whatever its outline looks like, and
+    // nothing downstream can make anything of it: the distance map flattens it to a singular
+    // system, and every triangle built on it is degenerate.
+    //
+    // The tests above do not see these.  The ones that come off a wing tip have a whole side
+    // collapsed to a point, and their other three sides all lie along one curve -- the long
+    // side retraces exactly what the two short ones cover, so the boundary runs out and back
+    // and encloses nothing.  Their corners are distinct and no two opposite edges are equal,
+    // so both earlier tests pass them.
+    //
+    // Rather than try to enumerate the ways an outline can fold, ask the surface for the one
+    // thing that has to be true of it: it must have area.  The area integrand is never
+    // negative, so it integrates to zero exactly when it is everywhere zero, and there is no
+    // need to integrate to find that out -- it is enough that every control point of
+    // |Su x Sv|^2 vanish.  Code-Eli builds that surface exactly.  Nothing here depends on how
+    // the patch is oriented or how big the model is.
+    //
+    // A surface has area if any one of its patches does.
+    bool anyarea = false;
+
+    for ( int ip = 0; ip < surf.number_u_patches() && !anyarea; ip++ )
+    {
+        for ( int jp = 0; jp < surf.number_v_patches() && !anyarea; jp++ )
+        {
+            const surface_patch_type *patch = surf.get_patch( ip, jp );
+
+            if ( patch && !patch->degenerate_area( 1.0e-10 ) )
+            {
+                anyarea = true;
+            }
+        }
+    }
+
+    if ( !anyarea )
+    {
+        // Collapsed onto a curve, or onto a point.
+        return false;
+    }
+
     // Passed all tests, valid surface.
     return true;
 }
 
-void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress ) const
+// Keep the tessellation lines that fall within a split piece of a surface, and make sure
+// the piece's own edges are among them.  Splitting happens along feature lines, which are
+// usually tessellation lines too, but the ends have to be there either way.
+// Merge a list of parameter values, dropping ones that repeat.  The seam between two
+// pieces of a joined patch is a boundary of both, so it arrives twice.
+static void SortUniqueTess( vector < double > &v )
+{
+    std::sort( v.begin(), v.end() );
+
+    if ( v.size() < 2 )
+    {
+        return;
+    }
+
+    double tol = 1.0e-6 * ( v.back() - v.front() );
+
+    vector < double > out;
+    out.push_back( v[0] );
+
+    for ( int i = 1; i < ( int )v.size(); i++ )
+    {
+        if ( v[i] > out.back() + tol )
+        {
+            out.push_back( v[i] );
+        }
+    }
+
+    // Reversing a region can turn a zero into a negative zero, which compares equal but
+    // prints as "-0".  Nothing downstream should have to wonder about that.
+    for ( int i = 0; i < ( int )out.size(); i++ )
+    {
+        if ( out[i] == 0.0 )
+        {
+            out[i] = 0.0;
+        }
+    }
+
+    v = out;
+}
+
+// The Geom's tessellation lines are given in the Geom's parameters.  A patch may cover more
+// than one piece of that surface, and may carry a piece reversed, so each piece is clipped
+// against the part of the original it covers and then converted to the patch's parameters.
+// For a patch that is a plain piece this comes out the same as clipping against the patch's
+// own range.
+static void ClipTessRegionsU( const vector < double > &tess, const vector < UWRegion > &rv,
+                              vector < double > &clipped )
+{
+    clipped.clear();
+
+    for ( int i = 0; i < ( int )rv.size(); i++ )
+    {
+        double lo = rv[i].m_UMin;
+        double hi = rv[i].m_UMax;
+        double tol = 1.0e-6 * ( hi - lo );
+
+        double plo, phi;
+        rv[i].PatchExtentU( plo, phi );
+
+        clipped.push_back( plo );
+        clipped.push_back( phi );
+
+        for ( int j = 0; j < ( int )tess.size(); j++ )
+        {
+            if ( tess[j] > lo + tol && tess[j] < hi - tol )
+            {
+                clipped.push_back( rv[i].ToPatchU( tess[j] ) );
+            }
+        }
+    }
+
+    SortUniqueTess( clipped );
+}
+
+static void ClipTessRegionsW( const vector < double > &tess, const vector < UWRegion > &rv,
+                              vector < double > &clipped )
+{
+    clipped.clear();
+
+    for ( int i = 0; i < ( int )rv.size(); i++ )
+    {
+        double lo = rv[i].m_WMin;
+        double hi = rv[i].m_WMax;
+        double tol = 1.0e-6 * ( hi - lo );
+
+        double plo, phi;
+        rv[i].PatchExtentW( plo, phi );
+
+        clipped.push_back( plo );
+        clipped.push_back( phi );
+
+        for ( int j = 0; j < ( int )tess.size(); j++ )
+        {
+            if ( tess[j] > lo + tol && tess[j] < hi - tol )
+            {
+                clipped.push_back( rv[i].ToPatchW( tess[j] ) );
+            }
+        }
+    }
+
+    SortUniqueTess( clipped );
+}
+
+// A patch that is a plain piece of the surface, the same way round.
+static vector < UWRegion > MakeIdentityRegion( double u0, double u1, double w0, double w1 )
+{
+    vector < UWRegion > rv( 1 );
+
+    rv[0].m_UMin = u0;
+    rv[0].m_UMax = u1;
+    rv[0].m_WMin = w0;
+    rv[0].m_WMax = w1;
+
+    return rv;
+}
+
+// Add t to lines unless a line within tol of it is there already.
+static void AddLine( vector < double > &lines, double t, double tol )
+{
+    for ( int i = 0; i < ( int )lines.size(); i++ )
+    {
+        if ( std::abs( lines[i] - t ) <= tol )
+        {
+            return;
+        }
+    }
+
+    lines.push_back( t );
+}
+
+static bool HasLine( const vector < double > &lines, double t, double tol )
+{
+    for ( int i = 0; i < ( int )lines.size(); i++ )
+    {
+        if ( std::abs( lines[i] - t ) <= tol )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// On a closed direction the seam is one line with two names; call it by its start.
+static double SeamToStart( double t, double tmin, double tmax, bool closed, double tol )
+{
+    if ( closed && std::abs( t - tmax ) <= tol )
+    {
+        return tmin;
+    }
+
+    return t;
+}
+
+// Does the line at this u (or w) lie in the symmetry plane the mesher cuts a half mesh along?
+//
+// Sampled rather than solved: a body's lines are either in the plane along their whole length or
+// nowhere near it, so a handful of stations settles it.
+bool VspSurf::LineInSymPlane( bool uline, double t, double tol ) const
+{
+    const int nstation = 9;
+
+    double smin = m_Surface.get_v0();
+    double smax = m_Surface.get_vmax();
+    if ( !uline )
+    {
+        smin = m_Surface.get_u0();
+        smax = m_Surface.get_umax();
+    }
+
+    for ( int i = 0; i <= nstation; i++ )
+    {
+        double sp = smin + ( smax - smin ) * ( double )i / ( double )nstation;
+
+        vec3d p;
+        if ( uline )
+        {
+            p = CompPnt( t, sp );
+        }
+        else
+        {
+            p = CompPnt( sp, t );
+        }
+
+        if ( std::abs( p.y() ) > tol )
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// A patch may not close on itself, so a direction the surface closes in needs at least two cuts
+// around it.  With one, the second goes opposite it.  With none, the surface is cut into two
+// halves about a plane of its own symmetry.  Every plane through a body of revolution's axis is
+// one, so its start and half lines serve, wherever the curve it was turned from lies.  A skinned
+// body starts at the side of its sections, so its quarter and three quarter lines run along the
+// top and bottom.  A pair lying in the symmetry plane is taken whatever the skinning, so that a
+// half mesh throws away whole patches.
+void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts ) const
+{
+    double tmin = m_Surface.get_v0();
+    double tmax = m_Surface.get_vmax();
+    if ( udir )
+    {
+        tmin = m_Surface.get_u0();
+        tmax = m_Surface.get_umax();
+    }
+    double period = tmax - tmin;
+
+    if ( cuts.size() == 1 )
+    {
+        double t = cuts[0] + 0.5 * period;
+        if ( t >= tmax - tol )
+        {
+            t -= period;
+        }
+        AddLine( cuts, t, tol );
+    }
+    else if ( cuts.empty() )
+    {
+        double tqtr = tmin + 0.25 * period;
+        double tmid = tmin + 0.5 * period;
+        double tthreeqtr = tmin + 0.75 * period;
+
+        bool start_in_plane = LineInSymPlane( udir, tmin, symtol ) && LineInSymPlane( udir, tmid, symtol );
+        bool qtr_in_plane = LineInSymPlane( udir, tqtr, symtol ) && LineInSymPlane( udir, tthreeqtr, symtol );
+
+        if ( start_in_plane || ( !qtr_in_plane && GetSkinType() == SKIN_BODY_REV ) )
+        {
+            AddLine( cuts, tmin, tol );
+            AddLine( cuts, tmid, tol );
+        }
+        else
+        {
+            AddLine( cuts, tqtr, tol );
+            AddLine( cuts, tthreeqtr, tol );
+        }
+    }
+}
+
+// Decide where CFDMesh cuts this surface into patches, and which feature lines it holds as
+// creases inside them instead.  A patch boundary goes:
+//
+//   - at a sharp corner, in u or w;
+//   - along the strips a lifting surface keeps at its trailing and leading edges;
+//   - where an end cap meets the surface;
+//   - in a half mesh, along any feature line in the symmetry plane;
+//   - at least twice around a direction the surface closes on itself in.
+//
+// Every other feature line is held as a crease, so the mesh still follows it.  FEA leaves out
+// both kinds of line where a planar structural part lies along it.
+void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const vector < double > &usuppress,
+                                 const vector < double > &wsuppress, CFDMeshLines &lines ) const
+{
+    double umin = m_Surface.get_u0();
+    double umax = m_Surface.get_umax();
+    double vmin = m_Surface.get_v0();
+    double vmax = m_Surface.get_vmax();
+    double vmid = 0.5 * ( vmin + vmax );
+
+    double utol = 1.0e-9 * ( umax - umin );
+    double wtol = 1.0e-9 * ( vmax - vmin );
+
+    bool uclosed = IsClosedU();
+    bool wclosed = IsClosedW();
+
+    BndBox bbox;
+    GetBoundingBox( bbox );
+    double symtol = 1.0e-8 * std::max( bbox.GetLargestDist(), 1.0 );
+
+    // Sharp corners, found on the curves along every patch edge; on a closed direction the seam
+    // is tested too.  An end cap is never cut inside, and its own sections are left out of the
+    // test: a cap closes on its tip, and a tip folded flat turns back on itself at the leading
+    // and trailing edges.
+    double ucapmin = umin;
+    double ucapmax = umax;
+    if ( capumin )
+    {
+        ucapmin = umin + 1.0;
+    }
+    if ( capumax )
+    {
+        ucapmax = umax - 1.0;
+    }
+
+    vector < double > upmap, vpmap, tdisc;
+    m_Surface.get_pmap_uv( upmap, vpmap );
+    piecewise_curve_type c;
+
+    for ( int i = 0; i < ( int )vpmap.size(); i++ )
+    {
+        m_Surface.get_vconst_curve( c, vpmap[i] );
+        c.find_discontinuities( CFD_SHARP_TOL, tdisc );
+
+        for ( int j = 0; j < ( int )tdisc.size(); j++ )
+        {
+            if ( tdisc[j] < ucapmin - utol || tdisc[j] > ucapmax + utol )
+            {
+                continue;
+            }
+            AddLine( lines.m_UCut, SeamToStart( tdisc[j], umin, umax, uclosed, utol ), utol );
+        }
+    }
+    for ( int i = 0; i < ( int )upmap.size(); i++ )
+    {
+        if ( upmap[i] < ucapmin - utol || upmap[i] > ucapmax + utol )
+        {
+            continue;
+        }
+
+        m_Surface.get_uconst_curve( c, upmap[i] );
+        c.find_discontinuities( CFD_SHARP_TOL, tdisc );
+
+        for ( int j = 0; j < ( int )tdisc.size(); j++ )
+        {
+            // A lifting surface's corners at its trailing and leading edges are the edges of the
+            // strips it keeps there, which are cut below.  A corner found inside a strip is one
+            // collapsed to nothing on one side, and the strip stays whole.  A half body of
+            // revolution has no leading edge strip.
+            if ( IsMagicVParm() && ( tdisc[j] < vmin + TMAGIC - wtol || tdisc[j] > vmax - TMAGIC + wtol ||
+                                     ( !IsHalfBOR() && std::abs( tdisc[j] - vmid ) < TMAGIC - wtol ) ) )
+            {
+                continue;
+            }
+            AddLine( lines.m_WCut, SeamToStart( tdisc[j], vmin, vmax, wclosed, wtol ), wtol );
+        }
+    }
+
+    // The trailing and leading edge strips.  A half body of revolution has no leading edge.
+    if ( IsMagicVParm() )
+    {
+        AddLine( lines.m_WCut, vmin + TMAGIC, wtol );
+        AddLine( lines.m_WCut, vmax - TMAGIC, wtol );
+
+        if ( !IsHalfBOR() )
+        {
+            AddLine( lines.m_WCut, vmid - TMAGIC, wtol );
+            AddLine( lines.m_WCut, vmid + TMAGIC, wtol );
+        }
+    }
+
+    if ( capumin )
+    {
+        AddLine( lines.m_UCut, umin + 1.0, utol );
+    }
+    if ( capumax )
+    {
+        AddLine( lines.m_UCut, umax - 1.0, utol );
+    }
+
+    if ( symcut )
+    {
+        for ( int i = 0; i < ( int )m_UFeature.size(); i++ )
+        {
+            if ( LineInSymPlane( true, m_UFeature[i], symtol ) )
+            {
+                AddLine( lines.m_UCut, SeamToStart( m_UFeature[i], umin, umax, uclosed, utol ), utol );
+            }
+        }
+        for ( int i = 0; i < ( int )m_WFeature.size(); i++ )
+        {
+            if ( LineInSymPlane( false, m_WFeature[i], symtol ) )
+            {
+                AddLine( lines.m_WCut, SeamToStart( m_WFeature[i], vmin, vmax, wclosed, wtol ), wtol );
+            }
+        }
+    }
+
+    vector < double > ucut, wcut;
+    for ( int i = 0; i < ( int )lines.m_UCut.size(); i++ )
+    {
+        if ( !HasLine( usuppress, lines.m_UCut[i], utol ) )
+        {
+            ucut.push_back( lines.m_UCut[i] );
+        }
+    }
+    for ( int i = 0; i < ( int )lines.m_WCut.size(); i++ )
+    {
+        if ( !HasLine( wsuppress, lines.m_WCut[i], wtol ) )
+        {
+            wcut.push_back( lines.m_WCut[i] );
+        }
+    }
+    lines.m_UCut = ucut;
+    lines.m_WCut = wcut;
+
+    if ( uclosed )
+    {
+        AddPeriodicCuts( true, symtol, utol, lines.m_UCut );
+    }
+    if ( wclosed )
+    {
+        AddPeriodicCuts( false, symtol, wtol, lines.m_WCut );
+    }
+
+    std::sort( lines.m_UCut.begin(), lines.m_UCut.end() );
+    std::sort( lines.m_WCut.begin(), lines.m_WCut.end() );
+
+    // The ends of an open direction are its boundary, not a crease.  A closed direction's seam
+    // is written at its end, where the patch holding it meets itself.
+    for ( int i = 0; i < ( int )m_UFeature.size(); i++ )
+    {
+        double u = m_UFeature[i];
+        bool atend = ( std::abs( u - umin ) <= utol || std::abs( u - umax ) <= utol );
+
+        if ( ( !uclosed && atend ) || HasLine( usuppress, u, utol ) ||
+             HasLine( lines.m_UCut, SeamToStart( u, umin, umax, uclosed, utol ), utol ) )
+        {
+            continue;
+        }
+        if ( atend )
+        {
+            u = umax;
+        }
+        AddLine( lines.m_UJoin, u, utol );
+    }
+    for ( int i = 0; i < ( int )m_WFeature.size(); i++ )
+    {
+        double w = m_WFeature[i];
+        bool atend = ( std::abs( w - vmin ) <= wtol || std::abs( w - vmax ) <= wtol );
+
+        if ( ( !wclosed && atend ) || HasLine( wsuppress, w, wtol ) ||
+             HasLine( lines.m_WCut, SeamToStart( w, vmin, vmax, wclosed, wtol ), wtol ) )
+        {
+            continue;
+        }
+        if ( atend )
+        {
+            w = vmax;
+        }
+        AddLine( lines.m_WJoin, w, wtol );
+    }
+}
+
+// Start a surface closed in u again at the first of the cuts, unless one is at its seam: the
+// stretch from that cut round to the seam and the stretch from the seam on to the cut become
+// one patch.  The regions follow, the second stretch at parameters a period on.  s is a plain
+// piece of the surface in u here, so the cuts are in its own parameters.
+static void RollToFirstCutU( piecewise_surface_type &s, vector < UWRegion > &rv, const vector < double > &cuts,
+                             double tol )
+{
+    double umin = s.get_u0();
+    double umax = s.get_umax();
+
+    if ( cuts.empty() || cuts[0] <= umin + tol || cuts[0] >= umax - tol )
+    {
+        return;
+    }
+
+    piecewise_surface_type before, after;
+    s.split_u( before, after, cuts[0] );
+
+    vector < UWRegion > rbefore, rafter;
+    SplitRegionsU( rv, cuts[0], rbefore, rafter );
+
+    for ( int i = 0; i < ( int )rbefore.size(); i++ )
+    {
+        rbefore[i].m_UOff -= rbefore[i].m_USign * ( umax - umin );
+    }
+
+    s.join_u( after, before );
+
+    rv = rafter;
+    rv.insert( rv.end(), rbefore.begin(), rbefore.end() );
+}
+
+// The same in w.
+static void RollToFirstCutW( piecewise_surface_type &s, vector < UWRegion > &rv, const vector < double > &cuts,
+                             double tol )
+{
+    double vmin = s.get_v0();
+    double vmax = s.get_vmax();
+
+    if ( cuts.empty() || cuts[0] <= vmin + tol || cuts[0] >= vmax - tol )
+    {
+        return;
+    }
+
+    piecewise_surface_type below, above;
+    s.split_v( below, above, cuts[0] );
+
+    vector < UWRegion > rbelow, rabove;
+    SplitRegionsW( rv, cuts[0], rbelow, rabove );
+
+    for ( int i = 0; i < ( int )rbelow.size(); i++ )
+    {
+        rbelow[i].m_WOff -= rbelow[i].m_WSign * ( vmax - vmin );
+    }
+
+    s.join_v( above, below );
+
+    rv = rabove;
+    rv.insert( rv.end(), rbelow.begin(), rbelow.end() );
+}
+
+// Take a wing's end caps off the ends of s, and fold each at its tip into one patch.
+static void FoldWingCaps( piecewise_surface_type &s, bool capumin, bool capumax,
+                          vector < piecewise_surface_type > &surfvec, vector < vector < UWRegion > > &regionvec,
+                          vector < pair < vec3d, vec3d > > &joins )
+{
+    double umin = s.get_u0();
+    double umax = s.get_umax();
+
+    double vmin = s.get_v0();
+    double vmax = s.get_vmax();
+    double vmid = 0.5 * ( vmin + vmax );
+
+    piecewise_surface_type srest;
+
+    if ( capumin )
+    {
+        piecewise_surface_type scaplower, scapupper, scap;
+        double ucap = umin + 1.0;
+
+        s.split_u( scap, srest, ucap );
+        s = std::move( srest );
+
+        scap.split_v( scaplower, scapupper, vmid );
+
+        scapupper.reverse_u();
+        scapupper.reverse_v();
+        scaplower.set_v0( scapupper.get_v0() );
+        scaplower.set_u0( scapupper.get_umax() );
+        // The upper half's edge at u = umin, which the lower half meets along.
+        joins.push_back( make_pair( vec3d( umin, vmid, 0 ), vec3d( umin, vmax, 0 ) ) );
+
+        scap.join_u( scapupper, scaplower );
+
+        surfvec.emplace_back( std::move( scap ) );
+
+        // The upper half was turned end for end in both directions; the lower half was
+        // slid up to meet it.  Neither covers the same parameters it started in.
+        {
+            vector < UWRegion > rv( 2 );
+
+            rv[0].m_UMin = umin;    rv[0].m_UMax = ucap;
+            rv[0].m_WMin = vmid;    rv[0].m_WMax = vmax;
+            rv[0].m_USign = -1.0;   rv[0].m_UOff = umin + ucap;
+            rv[0].m_WSign = -1.0;   rv[0].m_WOff = vmid + vmax;
+
+            rv[1].m_UMin = umin;    rv[1].m_UMax = ucap;
+            rv[1].m_WMin = vmin;    rv[1].m_WMax = vmid;
+            rv[1].m_USign = 1.0;    rv[1].m_UOff = umin - ucap;
+            rv[1].m_WSign = 1.0;    rv[1].m_WOff = vmin - vmid;
+
+            regionvec.push_back( rv );
+        }
+    }
+
+    if ( capumax )
+    {
+        piecewise_surface_type scaplower, scapupper, scap;
+        double ucap = umax - 1.0;
+
+        s.split_u( srest, scap, ucap );
+        s = std::move( srest );
+
+        scap.split_v( scaplower, scapupper, vmid );
+
+        scapupper.reverse_u();
+        scapupper.reverse_v();
+        scapupper.set_v0( scaplower.get_v0() );
+        scapupper.set_u0( scaplower.get_umax() );
+        joins.push_back( make_pair( vec3d( umax, vmin, 0 ), vec3d( umax, vmid, 0 ) ) );
+
+        scap.join_u( scaplower, scapupper );
+
+
+        surfvec.emplace_back( std::move( scap ) );
+
+        // Here the lower half stayed where it was and the upper half was turned round
+        // and slid past the end of it.
+        {
+            vector < UWRegion > rv( 2 );
+
+            rv[0].m_UMin = ucap;    rv[0].m_UMax = umax;
+            rv[0].m_WMin = vmin;    rv[0].m_WMax = vmid;
+            rv[0].m_USign = 1.0;    rv[0].m_UOff = 0.0;
+            rv[0].m_WSign = 1.0;    rv[0].m_WOff = 0.0;
+
+            rv[1].m_UMin = ucap;    rv[1].m_UMax = umax;
+            rv[1].m_WMin = vmid;    rv[1].m_WMax = vmax;
+            rv[1].m_USign = -1.0;   rv[1].m_UOff = 2.0 * umax;
+            rv[1].m_WSign = -1.0;   rv[1].m_WOff = vmin + vmax;
+
+            regionvec.push_back( rv );
+        }
+    }
+}
+
+void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress, const vector < double > &utess, const vector < double > &wtess, bool capumin, bool capumax, bool splitjoin, bool symcut, bool cfdcaps ) const
 {
     vector < piecewise_surface_type > surfvec;
-    surfvec.push_back( m_Surface );
-    SplitSurfs( surfvec, usuppress, wsuppress );
+
+    // Where each of those came from on this surface.  Runs parallel to surfvec.
+    vector < vector < UWRegion > > regionvec;
+
+    // Where this surface gets joined to itself.  See XferSurf::m_JoinLines.
+    vector < pair < vec3d, vec3d > > joins;
+
+    // The caps an engine closed its surfaces with, which the CFD mesh cuts apart like end caps.
+    bool cfdcapumin = cfdcaps && m_CFDCutCaps && m_CFDCapUMin;
+    bool cfdcapumax = cfdcaps && m_CFDCutCaps && m_CFDCapUMax;
+    bool cutumin = capumin || cfdcapumin;
+    bool cutumax = capumax || cfdcapumax;
+
+    if ( splitjoin )
+    {
+        CFDMeshLines lines;
+        BuildCFDMeshLines( cutumin, cutumax, symcut, usuppress, wsuppress, lines );
+
+        piecewise_surface_type s( m_Surface );
+
+        if ( GetSurfType() == vsp::WING_SURF )
+        {
+            FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
+        }
+
+        vector < UWRegion > rv = MakeIdentityRegion( s.get_u0(), s.get_umax(), s.get_v0(), s.get_vmax() );
+
+        // A surface closed on itself starts again at its first cut, so the stretch either side
+        // of its seam is one patch: a trailing edge, or the side of a body its seam runs down.
+        if ( IsClosedU() )
+        {
+            RollToFirstCutU( s, rv, lines.m_UCut, 1.0e-9 * ( s.get_umax() - s.get_u0() ) );
+        }
+        if ( IsClosedW() )
+        {
+            RollToFirstCutW( s, rv, lines.m_WCut, 1.0e-9 * ( s.get_vmax() - s.get_v0() ) );
+        }
+
+        surfvec.push_back( std::move( s ) );
+        regionvec.push_back( rv );
+
+        double umin = m_Surface.get_u0();
+        double umax = m_Surface.get_umax();
+        double vmin = m_Surface.get_v0();
+        double vmax = m_Surface.get_vmax();
+
+        for ( int i = 0; i < ( int )lines.m_UJoin.size(); i++ )
+        {
+            joins.push_back( make_pair( vec3d( lines.m_UJoin[i], vmin, 0 ), vec3d( lines.m_UJoin[i], vmax, 0 ) ) );
+        }
+        for ( int i = 0; i < ( int )lines.m_WJoin.size(); i++ )
+        {
+            joins.push_back( make_pair( vec3d( umin, lines.m_WJoin[i], 0 ), vec3d( umax, lines.m_WJoin[i], 0 ) ) );
+        }
+
+        SplitSurfsU( surfvec, lines.m_UCut, regionvec );
+        SplitSurfsW( surfvec, lines.m_WCut, regionvec );
+    }
+    else
+    {
+        surfvec.push_back( m_Surface );
+        regionvec.push_back( MakeIdentityRegion( m_Surface.get_u0(), m_Surface.get_umax(),
+                                                 m_Surface.get_v0(), m_Surface.get_vmax() ) );
+
+        SplitSurfs( surfvec, usuppress, wsuppress, regionvec );
+
+        vector < double > ucap;
+        if ( cfdcapumin )
+        {
+            ucap.push_back( m_Surface.get_u0() + 1.0 );
+        }
+        if ( cfdcapumax )
+        {
+            ucap.push_back( m_Surface.get_umax() - 1.0 );
+        }
+        if ( !ucap.empty() )
+        {
+            SplitSurfsU( surfvec, ucap, regionvec );
+        }
+    }
 
     int num_sections = surfvec.size();
 
     int ivalid = 0;
     for ( int isect = 0; isect < num_sections; isect++ )
     {
-        const piecewise_surface_type & surf = surfvec[isect];
+        piecewise_surface_type & surf = surfvec[isect];
 
         if ( !CheckValidPatch( surf ) )
         {
@@ -2763,10 +5133,23 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
         // Made it through all checks, keep surface.
         XferSurf xsurf;
         xsurf.m_FlipNormal = m_FlipNormal;
-        xsurf.m_Surface = surf;
+        xsurf.m_Surface = std::move( surf );
         xsurf.m_GeomID = geom_id;
         xsurf.m_Name = name;
         xsurf.m_SplitNum = ivalid;
+
+        xsurf.m_UWRegions = std::move( regionvec[isect] );
+        xsurf.m_JoinLines = joins;
+
+        if ( !utess.empty() )
+        {
+            ClipTessRegionsU( utess, xsurf.m_UWRegions, xsurf.m_UTess );
+        }
+        if ( !wtess.empty() )
+        {
+            ClipTessRegionsW( wtess, xsurf.m_UWRegions, xsurf.m_WTess );
+        }
+
         xsurf.m_SurfIndx = surf_ind;
         xsurf.m_SurfType = GetSurfType();
         xsurf.m_SurfCfdType = m_SurfCfdType;
@@ -2779,7 +5162,7 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
         xsurf.m_CompIndx = comp_ind;
         xsurf.m_FeaPartSurfNum = part_surf_num;
         xsurf.m_FeaSymmIndex = m_FeaSymmIndex;
-        xfersurfs.push_back( xsurf );
+        xfersurfs.push_back( std::move( xsurf ) );
         ivalid++;
     }
 }
@@ -2806,7 +5189,8 @@ void VspSurf::ToSTEP_BSpline_Quilt( STEPutil *step, vector < SdaiB_spline_surfac
     {
         piecewise_surface_type s = surfvec[isurf];
 
-        if( !m_FlipNormal )
+        // Face out of the body, as the surface does unless its normal is flipped
+        if( m_FlipNormal )
         {
             s.reverse_v();
         }
@@ -2909,7 +5293,8 @@ void VspSurf::ToIGES( IGESutil *iges, bool splitsurf, bool tocubic, double tol, 
     {
         piecewise_surface_type s = surfvec[is];
 
-        if( !m_FlipNormal )
+        // Face out of the body, as the surface does unless its normal is flipped
+        if( m_FlipNormal )
         {
             s.reverse_v();
         }
@@ -3050,7 +5435,7 @@ VspSurf::PrepCADSurfs( bool splitsurf, bool tocubic, double tol, bool trimTE, bo
         s.degree_u( minu, maxu );
         s.degree_v( minv, maxv );
 
-        if ( maxv > 3 )
+        if ( maxu > 3 )
         {
             s.to_cubic_u( tol );
         }
@@ -3301,7 +5686,8 @@ double VspSurf::InvertUMapping( double u ) const
 {
     if ( m_UMapMax >= 0 )
     {
-        return m_UMapping.Invert( u );
+        // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
+        return clamp( m_UMapping.Invert( u ), 0.0, GetUMax() );
     }
     return u;
 }
@@ -3317,6 +5703,12 @@ double VspSurf::EvalUMapping( double u ) const
 
 void VspSurf::BuildLCurve()
 {
+    if ( Empty() )
+    {
+        m_Lmax = 0;
+        m_LCurve = Vsp1DCurve();
+        return;
+    }
     double umin, vmin, umax, vmax, dv;
     double vlow, vup;
 
@@ -3418,3 +5810,17 @@ void VspSurf::BuildMCurve( const double &r, Vsp1DCurve &mcurve ) const
         mcurve.InterpolateLinear( m, s, false );
     }
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that vector<VspSurf> relies on to avoid deep copies.
+// MSVC's std::map move operations are not noexcept (sentinel node allocation), so the
+// nothrow guarantee cannot hold for types holding Code-Eli piecewise members there --
+// vector reallocation copies these types on MSVC and moves them elsewhere.
+#if defined(_MSC_VER)
+static_assert( std::is_move_constructible< VspSurf >::value, "VspSurf must be move constructible" );
+static_assert( std::is_move_assignable< VspSurf >::value, "VspSurf must be move assignable" );
+#else
+static_assert( std::is_nothrow_move_constructible< VspSurf >::value, "VspSurf must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< VspSurf >::value, "VspSurf must be nothrow move assignable" );
+#endif

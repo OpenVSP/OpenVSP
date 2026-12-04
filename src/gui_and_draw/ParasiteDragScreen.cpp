@@ -14,6 +14,7 @@
 #endif
 
 #include "ParasiteDragScreen.h"
+#include "MathLabel.h"
 #include "ParasiteDragMgr.h"
 #include "StlHelper.h"
 #include "ModeMgr.h"
@@ -51,6 +52,8 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     // Inputs
     int layoutHeight = 600;
 
+    m_AddTableDevices = false;
+
     // Add Tabs
     Fl_Group* overview_tab = AddTab( "Overview" );
     Fl_Group* excrescence_tab = AddTab( "Excrescence" );
@@ -72,7 +75,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_PersistenceLayout.AddY( m_OptionsLayout.GetY() );
 
     // Set up Slot for Component Label Layout in top left corner of Persistent Space to the Right
-    m_PersistenceLayout.AddSubGroupLayout( m_ComponentLabelLayout, TYPICAL_INPUT_WIDTH * 2 + 20, m_PersistenceLayout.GetStdHeight() );
+    m_PersistenceLayout.AddSubGroupLayout( m_ComponentLabelLayout, TYPICAL_INPUT_WIDTH * 2 + 20, m_PersistenceLayout.GetStdHeight() * 2 );
 
     // Create Scroll Group for Component Label
     m_ComponentLabelScrollGroup = m_ComponentLabelLayout.AddFlScroll( m_PersistenceLayout.GetStdHeight() * 2 );
@@ -111,8 +114,6 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     // Set up Table Layout in Persistent Space to the Right
     m_PersistenceLayout.AddSubGroupLayout( m_TableLayout, DRAG_TABLE_WIDTH - m_TableCompNamesLayout.GetW(), layoutHeight );
 
-    // Set the Main Table as the Resizable Portion
-    m_FLTK_Window->resizable( m_TableLayout.GetGroup() );
     m_FLTK_Window->size_range( m_FLTK_Window->w(), m_FLTK_Window->h() );
     m_TableLayout.SetSameLineFlag( false );
 
@@ -171,7 +172,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_ConstantViewLayout.AddButton( m_fTotalLabel, "" );
     m_fTotalLabel.GetFlButton()->box( FL_THIN_UP_BOX );
     m_fTotalLabel.GetFlButton()->labelcolor( FL_BLACK );
-    m_ConstantViewLayout.AddLabel( "C_D", TYPICAL_INPUT_WIDTH - 10 );
+    m_ConstantViewLayout.AddLabel( "$C_D$", TYPICAL_INPUT_WIDTH - 10 );
     m_ConstantViewLayout.AddLabel( "% Total", TYPICAL_INPUT_WIDTH - 10 );
     m_ConstantViewLayout.SetSameLineFlag( true );
     m_ConstantViewLayout.SetFitWidthFlag( false );
@@ -268,8 +269,6 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TurbCfEqnChoice.AddItem( "Roughness Schlichting Avg", vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG );
     m_TurbCfEqnChoice.SetFlagByVal( vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG, FL_MENU_DIVIDER );
     m_TurbCfEqnChoice.AddItem( "Roughness Schlichting Avg Compressible", vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION );
-    m_TurbCfEqnChoice.SetFlagByVal( vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION, FL_MENU_DIVIDER );
-    m_TurbCfEqnChoice.AddItem( "Heat Transfer White-Christoph", vsp::CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnChoice.UpdateItems();
 
 
@@ -465,6 +464,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
 
     m_ExcresBrowser = m_ExcrescenceListLayout.AddColResizeBrowser( col_widths, 3, excrescence_browser_height );
     m_ExcresBrowser->Init( this, m_ExcrescenceListLayout.GetGroup() );
+    m_ExcresBrowser->type( FL_MULTI_BROWSER );
 
     m_ExcrescenceListLayout.AddYGap();
 
@@ -640,6 +640,28 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_DocumentationLayout.AddYGap();
 
     m_DocumentationLayout.AddButton( m_EqnDocumentation, "Link to Complete Wiki Parasite Drag Documentation" );
+
+    // A taller window shows more rows of the table, each its own height, and lengthens the excrescence list and the
+    // documentation.  The options, the table's column labels and its totals keep their size.
+    SetGrowWidget( outputs_group, m_MenuTabs );
+    outputs_group->resizable( nullptr );
+    SetGrowWidget( m_ExcresBrowser, m_ExcrescenceListLayout.GetGroup() );
+    AddGrowBox( excrescence_group, excrescence_group->x(), m_ExcresBrowser->y(), excrescence_group->w(),
+                m_ExcresBrowser->h() );
+    SetGrowWidget( excrescence_group, m_MenuTabs );
+    SetGrowWidget( m_TextDisplay, m_MenuTabs );
+
+    SetGrowWidget( m_MainTableCompNamesScrollGroup, m_TableCompNamesLayout.GetGroup() );
+    SetGrowWidget( m_MainTableScrollGroup, m_TableLayout.GetGroup() );
+    SetGrowWidget( m_ConstantTableScrollGroup, m_ConstantViewLayout.GetGroup() );
+
+    // The column labels keep their height; those of the main table widen with it
+    m_ComponentLabelLayout.GetGroup()->resizable( nullptr );
+    m_ConstantTableLabelsLayout.GetGroup()->resizable( nullptr );
+    KeepHeights( m_MainTableLabelsLayout.GetGroup() );
+
+    AddGrowBox( m_FLTK_Window, m_MainTableScrollGroup->x(), m_MainTableScrollGroup->y(), m_MainTableScrollGroup->w(),
+                m_MainTableScrollGroup->h() );
 }
 
 ParasiteDragScreen::~ParasiteDragScreen()
@@ -657,7 +679,7 @@ bool ParasiteDragScreen::Update()
     {
         m_ScreenMgr->LoadSetChoice( {&m_SetChoice}, {ParasiteDragMgr.m_SetChoice.GetID()} );
 
-        m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, m_SelectedModeChoice );
+        m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, ParasiteDragMgr.m_ModeID );
 
         m_ModeSetToggleGroup.Update( ParasiteDragMgr.m_UseMode.GetID() );
 
@@ -680,7 +702,13 @@ bool ParasiteDragScreen::Update()
             m_ModeChoice.Activate();
             m_SetChoice.Deactivate();
 
-            Mode *m = ModeMgr.GetMode( m_ModeIDs[m_SelectedModeChoice] );
+            // An unset or deleted mode falls back to the first, as the choice shows
+            if ( !ModeMgr.GetMode( ParasiteDragMgr.m_ModeID ) && !m_ModeIDs.empty() )
+            {
+                ParasiteDragMgr.m_ModeID = m_ModeIDs[0];
+            }
+
+            Mode *m = ModeMgr.GetMode( ParasiteDragMgr.m_ModeID );
             if ( m )
             {
                 if ( ParasiteDragMgr.m_SetChoice() != m->m_NormalSet() )
@@ -702,8 +730,7 @@ bool ParasiteDragScreen::Update()
 
         ParasiteDragMgr.Update();     // Update Atmos, Excres & Activate Correct GUI Elements
 
-        RebuildBuildUpTable();
-        UpdateIncorporateDropDowns();
+        UpdateBuildUpTable();
 
         UpdateExcresTab();
 
@@ -727,63 +754,63 @@ void ParasiteDragScreen::UpdateTableLabels()
     switch ( ParasiteDragMgr.m_LengthUnit() )
     {
     case vsp::LEN_MM:
-        temp = "S_wet (mm" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (mm)" );
+        temp = "$S_\\mathrm{wet}$ (mm" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (mm)" );
         temp = "f (mm" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_CM:
-        temp = "S_wet (cm" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (cm)" );
+        temp = "$S_\\mathrm{wet}$ (cm" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (cm)" );
         temp = "f (cm" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_M:
-        temp = "S_wet (m" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (m)" );
+        temp = "$S_\\mathrm{wet}$ (m" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (m)" );
         temp = "f (m" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_IN:
-        temp = "S_wet (in" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (in)" );
+        temp = "$S_\\mathrm{wet}$ (in" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (in)" );
         temp = "f (in" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_FT:
-        temp = "S_wet (ft" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (ft)" );
+        temp = "$S_\\mathrm{wet}$ (ft" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (ft)" );
         temp = "f (ft" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_YD:
-        temp = "S_wet (yd" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (yd)" );
+        temp = "$S_\\mathrm{wet}$ (yd" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (yd)" );
         temp = "f (yd" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
         break;
 
     case vsp::LEN_UNITLESS:
-        temp = "S_wet (LU" + squared + ")";
-        m_SwetUnitLabel.GetFlButton()->copy_label( temp.c_str() );
-        m_LrefUnitLabel.GetFlButton()->copy_label( "L_ref (LU)" );
+        temp = "$S_\\mathrm{wet}$ (LU" + squared + ")";
+        SetMathLabel( m_SwetUnitLabel.GetFlButton(), temp.c_str() );
+        SetMathLabel( m_LrefUnitLabel.GetFlButton(), "$L_\\mathrm{ref}$ (LU)" );
         temp = "f (LU" + squared + ")";
         m_fLabel.GetFlButton()->copy_label( temp.c_str() );
         m_fTotalLabel.GetFlButton()->copy_label( temp.c_str() );
@@ -834,8 +861,8 @@ void ParasiteDragScreen::UpdateSrefChoice()
     Vehicle* veh = VehicleMgr.GetVehicle();
 
     // Adding Items to Rerefence Wing Choice Setting Val if Necessary
-    m_RefWingChoice.ClearItems();
     m_WingGeomVec.clear();
+    vector < string > wingNames;
     unordered_map <string, int> WingCompIDMap;
     int iwing = 0;
 
@@ -857,16 +884,26 @@ void ParasiteDragScreen::UpdateSrefChoice()
             {
                 snprintf( str, sizeof( str ),  "%d_%s", i, geom->GetName().c_str() );
 
-                if ( geom->GetType().m_Type == MS_WING_GEOM_TYPE )
+                if ( geom->GetBehaviorType() == MS_WING_GEOM_TYPE )
                 {
-                    m_RefWingChoice.AddItem( str );
+                    wingNames.push_back( str );
                     WingCompIDMap[g_IDs[i]] = iwing;
                     m_WingGeomVec.push_back( g_IDs[i] );
                     iwing++;
                 }
             }
         }
-        m_RefWingChoice.UpdateItems();
+
+        // Repopulating frees the items an open pulldown is showing
+        if ( wingNames != m_RefWingChoice.GetItems() )
+        {
+            m_RefWingChoice.ClearItems();
+            for ( size_t i = 0; i < wingNames.size(); i++ )
+            {
+                m_RefWingChoice.AddItem( wingNames[i] );
+            }
+            m_RefWingChoice.UpdateItems();
+        }
     }
 
     // Setting the Wing to Pull Reference Area from
@@ -987,23 +1024,48 @@ void ParasiteDragScreen::UpdateExcresTab()
     m_ExcresBrowser->hposition( h_pos );
     m_ExcresBrowser->vposition( v_pos );
 
+    // Only one Margin excrescence is allowed
+    int marginFlag = 0;
     for ( size_t i = 0; i < excresVec.size(); ++i )
     {
         if ( excresVec[i].Type == vsp::EXCRESCENCE_MARGIN )
         {
-            m_excresTypeChoice.SetFlagByVal( vsp::EXCRESCENCE_MARGIN, FL_MENU_INACTIVE );
+            marginFlag = FL_MENU_INACTIVE;
             break;
         }
-        m_excresTypeChoice.SetFlagByVal( vsp::EXCRESCENCE_MARGIN, 0 );
     }
 
-    if ( excresVec.size() == 0 )
+    if ( m_excresTypeChoice.GetFlagByVal( vsp::EXCRESCENCE_MARGIN ) != marginFlag )
     {
-        m_excresTypeChoice.SetFlagByVal( vsp::EXCRESCENCE_MARGIN, 0 );
+        m_excresTypeChoice.SetFlagByVal( vsp::EXCRESCENCE_MARGIN, marginFlag );
+        m_excresTypeChoice.UpdateItems();
+    }
+    m_excresTypeChoice.SetVal( ParasiteDragMgr.m_ExcresType() );
+
+    //==== Sync selection with current excres, which may be changed outside this browser ====//
+    int index = ParasiteDragMgr.GetCurrExcresIndex();
+    if ( index >= 0 && index < ( int )excresVec.size() )
+    {
+        if ( m_ExcresSelVec.size() != 1 || m_ExcresSelVec[0] != index )
+        {
+            m_ExcresSelVec.clear();
+            m_ExcresSelVec.push_back( index );
+        }
+    }
+    else if ( m_ExcresSelVec.size() == 1 )
+    {
+        m_ExcresSelVec.clear();
     }
 
-    m_excresTypeChoice.UpdateItems();
-    m_excresTypeChoice.SetVal( ParasiteDragMgr.m_ExcresType() );
+    //==== Repopulate browser with existing selection ====//
+    for ( int i = 0; i < ( int )m_ExcresSelVec.size(); i++ )
+    {
+        if ( m_ExcresSelVec[i] >= 0 && m_ExcresSelVec[i] < ( int )excresVec.size() )
+        {
+            // offset by +2 to convert to browser indexing past header row
+            m_ExcresBrowser->select( m_ExcresSelVec[i] + 2 );
+        }
+    }
 
     // Select Current Excres
     if ( ParasiteDragMgr.GetCurrExcresIndex() != -1 )
@@ -1114,7 +1176,7 @@ void ParasiteDragScreen::Show()
 
 void ParasiteDragScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -1210,11 +1272,22 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     {
         // Reference Wing Choice
         int id = m_RefWingChoice.GetVal();
-        ParasiteDragMgr.m_RefGeomID = m_WingGeomVec[id];
+        if ( id >= 0 && id < ( int )m_WingGeomVec.size() )
+        {
+            ParasiteDragMgr.m_RefGeomID = m_WingGeomVec[id];
+        }
     }
     else if ( device == &m_ModeChoice )
     {
-        m_SelectedModeChoice = m_ModeChoice.GetVal();
+        int indx = m_ModeChoice.GetVal();
+        if ( indx >= 0 && indx < ( int )m_ModeIDs.size() )
+        {
+            ParasiteDragMgr.m_ModeID = m_ModeIDs[ indx ];
+        }
+        else
+        {
+            ParasiteDragMgr.m_ModeID = "";
+        }
     }
     else if ( device == &m_LamCfEqnChoice )
     {
@@ -1280,8 +1353,25 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_excresDelete )
     {
-        // Delete Excrescence from Table
-        ParasiteDragMgr.DeleteExcrescence();
+        // Delete Excrescence(s) from Table
+        if ( !m_ExcresSelVec.empty() )
+        {
+            // delete in descending index order so remaining selected indices stay valid
+            for ( int i = ( int )m_ExcresSelVec.size() - 1; i >= 0; i-- )
+            {
+                ParasiteDragMgr.DeleteExcrescence( m_ExcresSelVec[i] );
+            }
+
+            // select the excres that shifts into the first deleted slot, or the new last excres
+            int index = min( m_ExcresSelVec[0], ( int )ParasiteDragMgr.GetExcresVec().size() - 1 );
+            ParasiteDragMgr.SetCurrExcresIndex( index );
+            m_ExcresSelVec.clear();
+            if ( index > -1 )
+            {
+                m_ExcresSelVec.push_back( index );
+                ParasiteDragMgr.UpdateCurrentExcresVal();
+            }
+        }
         UpdateExcrescenceSliderLimits();
     }
     else if ( device == &m_excresNameInput )
@@ -1297,222 +1387,154 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     // Clause for Updating Table Values on FF Choice Switch ( Must go last )
     else if ( !m_ffType.empty() )
     {
-        // Setting FF Eqn Choice for Selected Row
-        for ( int i = 0; i < m_ffType.size(); i++ )
+        if ( device->GetType() != vsp::GDEV_CHOICE && device->GetType() != vsp::GDEV_TRIGGER_BUTTON &&
+             device->GetType() != vsp::GDEV_STRING_INPUT )
         {
-            if ( device->GetType() == vsp::GDEV_CHOICE || device->GetType() == vsp::GDEV_TRIGGER_BUTTON ||
-                    device->GetType() == vsp::GDEV_STRING_INPUT )
-            {
-                break;
-            }
-            else
-            {
-                return;
-            }
+            return;
         }
 
         vector < ParasiteDragTableRow > rowVec = ParasiteDragMgr.GetMainTableVec();
-        for ( size_t i = 0; i < rowVec.size(); ++i )
+        for ( size_t i = 0; i < rowVec.size() && i < m_ffType.size(); ++i )
         {
+            if ( device != &m_ffType[i] && device != &m_grouped[i] && device != &m_labels[i] &&
+                 device != &m_subsurfinclude[i] && device != &m_ffIn[i] && device != &m_percLam[i] &&
+                 device != &m_Q[i] &&
+                 device != &m_Roughness[i] )
+            {
+                continue;
+            }
+
+            // The row's Geom or subsurface may be gone since the table was built
+            Geom* geom = vptr->FindGeom( rowVec[i].GeomID );
+            if ( !geom )
+            {
+                break;
+            }
+            SubSurface* ssurf = nullptr;
+            if ( rowVec[i].SubSurfID.compare( "" ) != 0 )
+            {
+                ssurf = geom->GetSubSurf( rowVec[i].SubSurfID );
+                if ( !ssurf )
+                {
+                    break;
+                }
+            }
+
             if ( device == &m_ffType[i] )
             {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
+                if ( rowVec[i].GeomShapeType == vsp::NORMAL_SURF )
                 {
-                    if ( rowVec[i].GeomShapeType == vsp::NORMAL_SURF )
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_FFBodyEqnType.Set( m_ffType[i].GetVal() );
+                        ssurf->m_FFBodyEqnType.Set( m_ffType[i].GetVal() );
                     }
-                    else if ( rowVec[i].GeomShapeType == vsp::WING_SURF )
+                    else
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_FFWingEqnType.Set( m_ffType[i].GetVal() );
+                        geom->m_FFBodyEqnType.Set( m_ffType[i].GetVal() );
                     }
                 }
-                else
+                else if ( rowVec[i].GeomShapeType == vsp::WING_SURF )
                 {
-                    if ( rowVec[i].GeomShapeType == vsp::NORMAL_SURF )
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_FFBodyEqnType.Set( m_ffType[i].GetVal() );
+                        ssurf->m_FFWingEqnType.Set( m_ffType[i].GetVal() );
                     }
-                    else if ( rowVec[i].GeomShapeType == vsp::WING_SURF )
+                    else
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_FFWingEqnType.Set( m_ffType[i].GetVal() );
+                        geom->m_FFWingEqnType.Set( m_ffType[i].GetVal() );
                     }
                 }
             }
-            if ( device == &m_grouped[i] )
+            else if ( device == &m_grouped[i] )
             {
-                vptr->FindGeom( rowVec[i].GeomID )->m_GroupedAncestorGen.Set( m_grouped[i].GetVal() ); // Zero Value is SELF
+                geom->m_GroupedAncestorGen.Set( m_grouped[i].GetVal() ); // Zero Value is SELF
             }
-            if ( device == &m_labels[i] )
+            else if ( device == &m_labels[i] )
             {
-                bool expandflag = vptr->FindGeom( rowVec[i].GeomID )->m_ExpandedListFlag();
-                vptr->FindGeom( rowVec[i].GeomID )->m_ExpandedListFlag.Set( !expandflag );
+                geom->m_ExpandedListFlag.Set( !geom->m_ExpandedListFlag() );
             }
-            if ( device == &m_subsurfinclude[i] )
+            else if ( device == &m_subsurfinclude[i] )
             {
-                if ( m_subsurfinclude[i].GetVal() == vsp::SS_INC_SEPARATE_TREATMENT && ParasiteDragMgr.IsCaclualted() )
+                if ( ssurf )
                 {
-                    vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_IncludeType.Set( m_subsurfinclude[i].GetVal() );
-                    m_ScreenMgr->LoadSetChoice( {&m_SetChoice}, {ParasiteDragMgr.m_SetChoice.GetID()} );
-                    m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, m_SelectedModeChoice );
-                    ParasiteDragMgr.RefreshBaseDataVectors();
-                    RebuildBuildUpTable();
-                    ParasiteDragMgr.RenewDegenGeomVec();
+                    // Separate treatment adds or removes a row, so the table and geometry are rebuilt
+                    int newinc = m_subsurfinclude[i].GetVal();
+                    bool rebuild = ( newinc == vsp::SS_INC_SEPARATE_TREATMENT ||
+                                     ssurf->m_IncludeType() == vsp::SS_INC_SEPARATE_TREATMENT ) &&
+                                   ParasiteDragMgr.IsCaclualted();
+
+                    ssurf->m_IncludeType.Set( newinc );
+
+                    if ( rebuild )
+                    {
+                        m_ScreenMgr->LoadSetChoice( {&m_SetChoice}, {ParasiteDragMgr.m_SetChoice.GetID()} );
+                        m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, ParasiteDragMgr.m_ModeID );
+                        ParasiteDragMgr.RefreshBaseDataVectors();
+                        UpdateBuildUpTable();
+                        ParasiteDragMgr.RenewDegenGeomVec();
+                    }
+                }
+            }
+            else
+            {
+                double val;
+                try
+                {
+                    val = stod( static_cast < StringInput* > ( device )->GetString() );
+                }
+                catch ( const std::exception& )
+                {
+                    break;
                 }
 
-                if ( vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_IncludeType() == vsp::SS_INC_SEPARATE_TREATMENT &&
-                        ParasiteDragMgr.IsCaclualted() )
+                if ( device == &m_ffIn[i] )
                 {
-                    vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_IncludeType.Set( m_subsurfinclude[i].GetVal() );
-                    m_ScreenMgr->LoadSetChoice( {&m_SetChoice}, {ParasiteDragMgr.m_SetChoice.GetID()} );
-                    m_ScreenMgr->LoadModeChoice( m_ModeChoice, m_ModeIDs, m_SelectedModeChoice );
-                    ParasiteDragMgr.RefreshBaseDataVectors();
-                    RebuildBuildUpTable();
-                    ParasiteDragMgr.RenewDegenGeomVec();
-                }
-                else
-                {
-                    vptr->FindGeom(rowVec[i].GeomID)->GetSubSurf(rowVec[i].SubSurfID)->m_IncludeType.Set(m_subsurfinclude[i].GetVal());
-                }
-            }
-            if ( device == &m_ffIn[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
-                {
-                    try
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_FFUser.Set( stod( m_ffIn[i].GetString() ) );
+                        ssurf->m_FFUser.Set( val );
                     }
-                    catch ( const std::exception& )
+                    else
                     {
+                        geom->m_FFUser.Set( val );
                     }
                 }
-                else
+                else if ( device == &m_percLam[i] )
                 {
-                    try
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_FFUser.Set( stod( m_ffIn[i].GetString() ) );
+                        ssurf->m_PercLam.Set( val );
                     }
-                    catch ( const std::exception& )
+                    else
                     {
+                        geom->m_PercLam.Set( val );
                     }
                 }
-            }
-            if ( device == &m_percLam[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
+                else if ( device == &m_Q[i] )
                 {
-                    try
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_PercLam.Set( stod( m_percLam[i].GetString() ) );
+                        ssurf->m_Q.Set( val );
                     }
-                    catch ( const std::exception& )
+                    else
                     {
+                        geom->m_Q.Set( val );
                     }
                 }
-                else
+                else if ( device == &m_Roughness[i] )
                 {
-                    try
+                    if ( ssurf )
                     {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_PercLam.Set( stod( m_percLam[i].GetString() ) );
+                        ssurf->m_Roughness.Set( val );
                     }
-                    catch ( const std::exception& )
+                    else
                     {
+                        geom->m_Roughness.Set( val );
                     }
                 }
             }
-            if ( device == &m_Q[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_Q.Set( stod( m_Q[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_Q.Set( stod( m_Q[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-            }
-            if ( device == &m_TawTwRatio[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_TawTwRatio.Set( stod( m_TawTwRatio[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_TawTwRatio.Set( stod( m_TawTwRatio[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-            }
-            if ( device == &m_TeTwRatio[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_TeTwRatio.Set( stod( m_TeTwRatio[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_TeTwRatio.Set( stod( m_TeTwRatio[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-            }
-            if ( device == &m_Roughness[i] )
-            {
-                if ( rowVec[i].SubSurfID.compare( "" ) == 0 )
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->m_Roughness.Set( stod( m_Roughness[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-                else
-                {
-                    try
-                    {
-                        vptr->FindGeom( rowVec[i].GeomID )->GetSubSurf( rowVec[i].SubSurfID )->m_Roughness.Set( stod( m_Roughness[i].GetString() ) );
-                    }
-                    catch ( const std::exception& )
-                    {
-                    }
-                }
-            }
+
+            // The table may have been rebuilt; the device vectors are not this row's any more
+            break;
         }
     }
     else
@@ -1542,7 +1564,7 @@ void ParasiteDragScreen::RebuildBuildUpTableLabels()
 
     //  Changing Units - therefore isButton
     m_MainTableLabelsLayout.SetButtonWidth( TYPICAL_INPUT_WIDTH + 20 );
-    m_MainTableLabelsLayout.AddButton( m_SwetUnitLabel, "S_wet (ft2)" );
+    m_MainTableLabelsLayout.AddButton( m_SwetUnitLabel, "$S_\\mathrm{wet}$ (ft2)" );
     m_SwetUnitLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_SwetUnitLabel.GetFlButton()->copy_tooltip( "Wetted Area of Geometry" );
 
@@ -1565,7 +1587,7 @@ void ParasiteDragScreen::RebuildBuildUpTableLabels()
     m_FFLabel.GetFlButton()->copy_tooltip( "Manual or Calculated Form Factor" );
 
     m_MainTableLabelsLayout.SetButtonWidth( TYPICAL_INPUT_WIDTH + 5 );
-    m_MainTableLabelsLayout.AddButton( m_LrefUnitLabel, "L_ref (ft)" );
+    m_MainTableLabelsLayout.AddButton( m_LrefUnitLabel, "$L_\\mathrm{ref}$ (ft)" );
     m_LrefUnitLabel.GetFlButton()->box( FL_THIN_UP_BOX );
     m_LrefUnitLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_LrefUnitLabel.GetFlButton()->copy_tooltip( "Reference Length of Geometry" );
@@ -1582,21 +1604,7 @@ void ParasiteDragScreen::RebuildBuildUpTableLabels()
     m_ReLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_ReLabel.GetFlButton()->copy_tooltip( "Unitless Reynolds Number" );
 
-    if ( ParasiteDragMgr.m_TurbCfEqnType() == vsp::CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH )
-    {
-        m_MainTableLabelsLayout.SetButtonWidth( TYPICAL_INPUT_WIDTH - 20 );
-        m_MainTableLabelsLayout.AddButton( m_TeTwLabel, "Te/Tw" );
-        m_TeTwLabel.GetFlButton()->box( FL_THIN_UP_BOX );
-        m_TeTwLabel.GetFlButton()->labelcolor( FL_BLACK );
-        m_TeTwLabel.GetFlButton()->copy_tooltip( "Freestream Temperature over Wall Temperature" );
-
-        m_MainTableLabelsLayout.SetButtonWidth( TYPICAL_INPUT_WIDTH - 10 );
-        m_MainTableLabelsLayout.AddButton( m_TawTwLabel, "Taw/Tw" );
-        m_TawTwLabel.GetFlButton()->box( FL_THIN_UP_BOX );
-        m_TawTwLabel.GetFlButton()->labelcolor( FL_BLACK );
-        m_TawTwLabel.GetFlButton()->copy_tooltip( "Adiabatic Wall Temperature over Wall Temperature" );
-    }
-    else if ( ParasiteDragMgr.m_TurbCfEqnType() >= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG &&
+    if ( ParasiteDragMgr.m_TurbCfEqnType() >= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG &&
               ParasiteDragMgr.m_TurbCfEqnType() <= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION )
     {
         AddRoughnessLabel();
@@ -1606,10 +1614,10 @@ void ParasiteDragScreen::RebuildBuildUpTableLabels()
     m_MainTableLabelsLayout.AddButton( m_PercLamLabel, "% Lam" );
     m_PercLamLabel.GetFlButton()->box( FL_THIN_UP_BOX );
     m_PercLamLabel.GetFlButton()->labelcolor( FL_BLACK );
-    m_PercLamLabel.GetFlButton()->copy_tooltip( "Percentage of Flow that is Turbulent \n Values should be input from 0 - 100" );
+    m_PercLamLabel.GetFlButton()->copy_tooltip( "Percentage of Flow that is Laminar \n Values should be input from 0 - 100" );
 
     m_MainTableLabelsLayout.SetButtonWidth( TYPICAL_INPUT_WIDTH );
-    m_MainTableLabelsLayout.AddButton( m_CfLabel, "C_f (1e-3)" );
+    m_MainTableLabelsLayout.AddButton( m_CfLabel, "$C_f$ (1e-3)" );
     m_CfLabel.GetFlButton()->box( FL_THIN_UP_BOX );
     m_CfLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_CfLabel.GetFlButton()->copy_tooltip( "Friction Coefficient Calculated from Selected Equations" );
@@ -1626,7 +1634,7 @@ void ParasiteDragScreen::RebuildBuildUpTableLabels()
     m_fLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_fLabel.GetFlButton()->copy_tooltip( "Flat Plate Friction Drag" );
 
-    m_ConstantTableLabelsLayout.AddButton( m_CdLabel, "C_D" );
+    m_ConstantTableLabelsLayout.AddButton( m_CdLabel, "$C_D$" );
     m_CdLabel.GetFlButton()->box( FL_THIN_UP_BOX );
     m_CdLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_CdLabel.GetFlButton()->copy_tooltip( "Coefficient of Parasite Drag Per Component" );
@@ -1647,51 +1655,137 @@ void ParasiteDragScreen::InitSortToggleGroup()
     m_SortToggle.AddButton( m_PercTotalLabel.GetFlButton() );
 }
 
+void ParasiteDragScreen::GetGroupedItems( const ParasiteDragTableRow &row, vector < string > &items, vector < int > &flags )
+{
+    items.clear();
+    flags.clear();
+
+    Vehicle* veh = VehicleMgr.GetVehicle();
+    Geom* geom = veh->FindGeom( row.GeomID );
+    if ( !geom )
+    {
+        return;
+    }
+
+    char str[256];
+    vector < string > ancestorNames;
+    geom->BuildAncestorList( ancestorNames );
+
+    items.push_back( "SELF" );
+    flags.push_back( 0 );
+    for ( size_t j = 1; j < ancestorNames.size(); ++j )
+    {
+        snprintf( str, sizeof( str ),  "%zu %s", j, ancestorNames[j].c_str() );
+        items.push_back( str );
+
+        int flag = FL_MENU_INACTIVE;
+        Geom* ancestor = veh->FindGeom( geom->GetAncestorID( j ) );
+        if ( ancestor && ancestor->GetBehaviorType() != HINGE_GEOM_TYPE && ancestor->GetBehaviorType() != BLANK_GEOM_TYPE &&
+             row.GeomShapeType == ancestor->GetSurfType( 0 ) )
+        {
+            flag = 0;
+        }
+        flags.push_back( flag );
+    }
+}
+
 void ParasiteDragScreen::UpdateIncorporateDropDowns()
 {
-    Vehicle* veh = VehicleMgr.GetVehicle();
-    if ( veh )
+    vector < ParasiteDragTableRow > rowVec = ParasiteDragMgr.GetMainTableVec();
+    for ( size_t i = 0; i < rowVec.size() && i < m_grouped.size(); ++i )
     {
-        char str[256];
-        vector < string > ancestorNames;
-        vector < ParasiteDragTableRow > rowVec = ParasiteDragMgr.GetMainTableVec();
-        for ( size_t i = 0; i < rowVec.size(); ++i )
+        if ( m_grouped[i].GetFlChoice() )
         {
-            if ( m_grouped[i].GetFlChoice() )
+            if ( m_AddTableDevices )
             {
-                // Incorporate Drop Downs
+                vector < string > items;
+                vector < int > flags;
+                GetGroupedItems( rowVec[i], items, flags );
+
                 m_grouped[i].ClearItems();
-
-                m_grouped[i].AddItem( "SELF" );
-                veh->FindGeom( rowVec[i].GeomID )->BuildAncestorList( ancestorNames );
-                for ( size_t j = 1; j < ancestorNames.size(); ++j )
+                for ( size_t j = 0; j < items.size(); ++j )
                 {
-                    snprintf( str, sizeof( str ),  "%zu %s", j, ancestorNames[j].c_str() );
-                    m_grouped[i].AddItem( str );
-                }
-                ancestorNames.clear();
-
-                for ( size_t j = 1; j < m_grouped[i].GetItems().size(); ++j )
-                {
-                    if ( veh->FindGeom( veh->FindGeom( rowVec[i].GeomID )->GetAncestorID( j ) )->GetType().m_Type != HINGE_GEOM_TYPE &&
-                        veh->FindGeom( veh->FindGeom( rowVec[i].GeomID )->GetAncestorID( j ) )->GetType().m_Type != BLANK_GEOM_TYPE)
-                    {
-                        if ( rowVec[i].GeomShapeType !=
-                                veh->FindGeom( veh->FindGeom( rowVec[i].GeomID )->GetAncestorID( j ) )->GetSurfType(0) )
-                        {
-                            m_grouped[ i ].SetFlagByVal( j, FL_MENU_INACTIVE );
-                        }
-                    }
-                    else
-                    {
-                        m_grouped[ i ].SetFlagByVal( j, FL_MENU_INACTIVE );
-                    }
+                    m_grouped[i].AddItem( items[j] );
+                    m_grouped[i].SetFlagByVal( j, flags[j] );
                 }
                 m_grouped[i].UpdateItems();
-                m_grouped[i].SetVal( rowVec[i].GroupedAncestorGen );
             }
+            m_grouped[i].SetVal( rowVec[i].GroupedAncestorGen );
         }
     }
+}
+
+string ParasiteDragScreen::BuildUpTableKey()
+{
+    Vehicle* veh = VehicleMgr.GetVehicle();
+    ostringstream key;
+
+    // Columns
+    key << ParasiteDragMgr.m_TurbCfEqnType() << " " << ParasiteDragMgr.m_LengthUnit() << "\n";
+
+    vector < ParasiteDragTableRow > rowVec = ParasiteDragMgr.GetMainTableVec();
+    for ( size_t i = 0; i < rowVec.size(); ++i )
+    {
+        const ParasiteDragTableRow &row = rowVec[i];
+        key << row.GeomID << " " << row.SubSurfID << " " << row.MasterRow << " " << row.GroupedAncestorGen << " " << row.Grouped << " "
+            << row.GeomShapeType << " " << row.FFEqnChoice << " " << row.SurfNum << " " << row.ExpandedList << " " << row.Label;
+
+        Geom* geom = veh->FindGeom( row.GeomID );
+        if ( geom )
+        {
+            key << " " << geom->GetName() << " " << geom->m_ExpandedListFlag() << " " << ( geom->GetParasiteDragGeom() != geom );
+            SubSurface* ssurf = geom->GetSubSurf( row.SubSurfID );
+            if ( ssurf )
+            {
+                key << " " << ssurf->m_IncludeType();
+            }
+        }
+
+        vector < string > items;
+        vector < int > flags;
+        GetGroupedItems( row, items, flags );
+        for ( size_t j = 0; j < items.size(); ++j )
+        {
+            key << " " << items[j] << " " << flags[j];
+        }
+        key << "\n";
+    }
+
+    vector < ExcrescenceTableRow > excresVec = ParasiteDragMgr.GetExcresVec();
+    for ( size_t i = 0; i < excresVec.size(); ++i )
+    {
+        key << excresVec[i].Label << " " << excresVec[i].TypeString << "\n";
+    }
+
+    return key.str();
+}
+
+void ParasiteDragScreen::UpdateBuildUpTable()
+{
+    ParasiteDragMgr.Calculate_ALL();
+    ParasiteDragMgr.SortMap();
+    ParasiteDragMgr.UpdateExcres();
+
+    // Deleting the table's widgets would free a Choice whose pulldown is open, so they are
+    // rebuilt only when the rows or columns change
+    string key = BuildUpTableKey();
+    if ( key != m_TableKey )
+    {
+        m_TableKey = key;
+        m_AddTableDevices = true;
+        RebuildBuildUpTable();
+        m_AddTableDevices = false;
+    }
+    else
+    {
+        AddGeomsToTable();
+        AddSimpleExcresToTable();
+        UpdateIncorporateDropDowns();
+    }
+
+    UpdateReynoldsLabel();
+    UpdateFinalValues();
+    UpdateTableLabels();
 }
 
 void ParasiteDragScreen::RebuildBuildUpTable()
@@ -1711,17 +1805,11 @@ void ParasiteDragScreen::RebuildBuildUpTable()
     ResizeDeviceVectors( ParasiteDragMgr.CalcRowSize(),
                          ParasiteDragMgr.GetExcresVec().size() );
 
-    ParasiteDragMgr.Calculate_ALL();
-
-    UpdateReynoldsLabel();
-
     AddGeomsToTable();
 
     AddSimpleExcresToTable();
 
-    UpdateFinalValues();
-
-    UpdateTableLabels();
+    UpdateIncorporateDropDowns();
 
     RevertScrollbarPositions();
 }
@@ -1791,8 +1879,6 @@ void ParasiteDragScreen::ClearGUIElements()
     m_lref.clear();
     m_Re.clear();
     m_Roughness.clear();
-    m_TeTwRatio.clear();
-    m_TawTwRatio.clear();
     m_percLam.clear();
     m_Cf.clear();
     m_fineRatorToC.clear();
@@ -1828,8 +1914,6 @@ void ParasiteDragScreen::DeactivateRow( int index, int grayFlag )
         m_grouped[index].Deactivate();
         m_Re[index].Deactivate();
         m_Roughness[index].Deactivate();
-        m_TeTwRatio[index].Deactivate();
-        m_TawTwRatio[index].Deactivate();
         m_percLam[index].Deactivate();
         m_Cf[index].Deactivate();
         m_fineRatorToC[index].Deactivate();
@@ -1852,8 +1936,6 @@ void ParasiteDragScreen::ResizeDeviceVectors( int geomSize, int excresSize )
     m_lref.resize( geomSize );
     m_Re.resize( geomSize );
     m_Roughness.resize( geomSize );
-    m_TeTwRatio.resize( geomSize );
-    m_TawTwRatio.resize( geomSize );
     m_percLam.resize( geomSize );
     m_Cf.resize( geomSize );
     m_fineRatorToC.resize( geomSize );
@@ -1877,32 +1959,39 @@ void ParasiteDragScreen::AddGeomsToTable()
     string lastID = "";
     string lastIncorporatedID = "";
 
-    ParasiteDragMgr.SortMap();
-
     vector < ParasiteDragTableRow > rowVec = ParasiteDragMgr.GetMainTableVec();
 
     m_GeomOrderInTableVec.clear();
-    for ( size_t i = 0; i < rowVec.size(); ++i )
+    for ( size_t i = 0; i < rowVec.size() && i < m_swet.size(); ++i )
     {
         m_GeomOrderInTableVec.push_back( rowVec[i].GeomID );
 
         GetTableFlags( i, lastID, lastIncorporatedID, lastShape,
                        OUT skipFlag, OUT subsurfFlag, OUT grayFlag );
 
-        m_TableLayout.SetSameLineFlag( true );
-        m_ConstantViewLayout.SetSameLineFlag( true );
+        if ( m_AddTableDevices )
+        {
+            m_TableLayout.SetSameLineFlag( true );
+            m_ConstantViewLayout.SetSameLineFlag( true );
+        }
 
         if ( !skipFlag )
         {
             // ---- These two components are the same regardless of subsurfFlag ---- //
-            SetupRowLabel( subsurfFlag, lastID, i );
+            if ( m_AddTableDevices )
+            {
+                SetupRowLabel( subsurfFlag, lastID, i );
+            }
             SetupSwet( i, rowVec[i].Swet );
 
             if ( !subsurfFlag )
             {
                 // Set Up of Incorporate Choice
-                m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH ); // Sets Drop Down Menu Width
-                m_TableLayout.AddChoice( m_grouped[i], "" ); // Is updated later in UpdateIncorporatedDropDowns()
+                if ( m_AddTableDevices )
+                {
+                    m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH ); // Sets Drop Down Menu Width
+                    m_TableLayout.AddChoice( m_grouped[i], "" ); // Is updated later in UpdateIncorporatedDropDowns()
+                }
 
                 // Setup Rest of Row
                 SetupFFType( i, rowVec[i].GeomShapeType, rowVec[i].FFEqnChoice );
@@ -1911,7 +2000,6 @@ void ParasiteDragScreen::AddGeomsToTable()
                 SetupFineRatorToC( i, rowVec[i].fineRatorToC );
                 SetupReyNum( i, rowVec[i].Re );
                 SetupRoughness( i, rowVec[i].Roughness );
-                SetupHeatTransfer( i, rowVec[i].TeTwRatio, rowVec[i].TawTwRatio );
                 SetupPercLaminar( i, rowVec[i].PercLam );
                 SetupCf( i, rowVec[i].Cf );
                 SetupQ( i, rowVec[i].Q, rowVec[i].GeomShapeType, rowVec[i].FFEqnChoice );
@@ -1919,29 +2007,36 @@ void ParasiteDragScreen::AddGeomsToTable()
                 SetupCD( i, rowVec[i].CD );
                 SetupPercCD( i, rowVec[i].PercTotalCD );
 
-                m_TableLayout.SetSameLineFlag( false );
-                m_TableLayout.ForceNewLine();
-
-                m_ConstantViewLayout.SetSameLineFlag( false );
-                m_ConstantViewLayout.ForceNewLine();
-
-                DeactivateRow( i, grayFlag );
-
-                if ( rowVec[i].MasterRow )
+                if ( m_AddTableDevices )
                 {
-                    m_grouped[i].Activate();
+                    m_TableLayout.SetSameLineFlag( false );
+                    m_TableLayout.ForceNewLine();
+
+                    m_ConstantViewLayout.SetSameLineFlag( false );
+                    m_ConstantViewLayout.ForceNewLine();
+
+                    DeactivateRow( i, grayFlag );
+
+                    if ( rowVec[i].MasterRow )
+                    {
+                        m_grouped[i].Activate();
+
+                        // A Clone using its original's settings shows them; they are set there
+                        Geom* geom = veh->FindGeom( rowVec[i].GeomID );
+                        if ( geom->GetParasiteDragGeom() != geom )
+                        {
+                            m_Roughness[i].Deactivate();
+                            m_percLam[i].Deactivate();
+                            m_ffType[i].Deactivate();
+                            m_ffIn[i].Deactivate();
+                            m_Q[i].Deactivate();
+                        }
+                    }
                 }
                 lastID = rowVec[i].GeomID;
                 lastShape = rowVec[i].GeomShapeType;
 
-                if ( m_grouped[i].GetVal() == 0 )
-                {
-                    lastIncorporatedID = lastID;
-                }
-                else
-                {
-                    lastIncorporatedID = VehicleMgr.GetVehicle()->FindGeom( rowVec[i].GeomID )->GetAncestorID( rowVec[i].GroupedAncestorGen );
-                }
+                lastIncorporatedID = veh->FindGeom( rowVec[i].GeomID )->GetAncestorID( rowVec[i].GroupedAncestorGen );
             }
             else
             {
@@ -1958,7 +2053,6 @@ void ParasiteDragScreen::AddGeomsToTable()
                         SetupFineRatorToC( i, rowVec[i].fineRatorToC );
                         SetupReyNum( i, rowVec[i].Re );
                         SetupRoughness( i, rowVec[i].Roughness );
-                        SetupHeatTransfer( i, rowVec[i].TeTwRatio, rowVec[i].TawTwRatio );
                         SetupPercLaminar( i, rowVec[i].PercLam );
                         SetupCf( i, rowVec[i].Cf );
                         SetupQ( i, rowVec[i].Q, rowVec[i].GeomShapeType, rowVec[i].FFEqnChoice );
@@ -1967,13 +2061,16 @@ void ParasiteDragScreen::AddGeomsToTable()
                     SetupCD( i, rowVec[i].CD );
                     SetupPercCD( i, rowVec[i].PercTotalCD );
 
-                    m_TableLayout.SetSameLineFlag( false );
-                    m_TableLayout.ForceNewLine();
+                    if ( m_AddTableDevices )
+                    {
+                        m_TableLayout.SetSameLineFlag( false );
+                        m_TableLayout.ForceNewLine();
 
-                    m_ConstantViewLayout.SetSameLineFlag( false );
-                    m_ConstantViewLayout.ForceNewLine();
+                        m_ConstantViewLayout.SetSameLineFlag( false );
+                        m_ConstantViewLayout.ForceNewLine();
 
-                    DeactivateRow( i, grayFlag );
+                        DeactivateRow( i, grayFlag );
+                    }
                     lastID = rowVec[i].GeomID;
                 }
             }
@@ -1981,7 +2078,7 @@ void ParasiteDragScreen::AddGeomsToTable()
     }
 
     // This solves a UI issues causing the geometries to start much lower than immediately below labels
-    if ( rowVec.size() > 0 )
+    if ( rowVec.size() > 0 && m_AddTableDevices )
     {
         m_TableLayout.AddYGap();
         m_TableCompNamesLayout.AddYGap();
@@ -2023,13 +2120,13 @@ void ParasiteDragScreen::GetTableFlags( int index, const string &lastID, const s
                 grayFlag = 1;
             }
         }
-        else if ( rowVec[index].GroupedAncestorGen > 0 && rowVec[index].MasterRow )
+        else if ( rowVec[index].Grouped && rowVec[index].MasterRow )
         {
             skipFlag = 0;
             grayFlag = 1;
             subsurfFlag = 0;
         }
-        else if ( lastID == rowVec[index].GeomID && lastShape == rowVec[index].GeomShapeType )
+        else if ( lastID == rowVec[index].GeomID )
         {
             skipFlag = !veh->FindGeom( rowVec[index].GeomID )->m_ExpandedListFlag();
             grayFlag = 1;
@@ -2043,7 +2140,8 @@ void ParasiteDragScreen::GetTableFlags( int index, const string &lastID, const s
         }
 
         if ( lastID.compare( rowVec[index].GeomID ) != 0 &&
-                lastIncorporatedID.compare( veh->FindGeom( rowVec[index].GeomID )->GetAncestorID( rowVec[index].GroupedAncestorGen ) ) != 0 )
+                lastIncorporatedID.compare( veh->FindGeom( rowVec[index].GeomID )->GetAncestorID( rowVec[index].GroupedAncestorGen ) ) != 0 &&
+                m_AddTableDevices )
         {
             m_TableLayout.AddYGap();
             m_TableCompNamesLayout.AddYGap();
@@ -2064,7 +2162,7 @@ string ParasiteDragScreen::GetComponentTableLabel( int subsurfFlag, const string
     {
         if ( rowVec[index].MasterRow )
         {
-            if ( veh->FindGeom( rowVec[index].GeomID )->GetType().m_Type == CUSTOM_GEOM_TYPE )
+            if ( IsXSecSurfGeomType( veh->FindGeom( rowVec[index].GeomID )->GetBehaviorType() ) )
             {
                 snprintf( str, sizeof( str ),  "(+) %s", rowVec[index].Label.c_str() );
             }
@@ -2104,308 +2202,295 @@ void ParasiteDragScreen::SetupRowLabel( int subsurfFlag, const string &lastID, i
 
 void ParasiteDragScreen::SetupSwet( int index, double swet )
 {
-    m_TableLayout.SetButtonWidth( 0 );
-    ostringstream strs;
-    int precision = 2;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 20 );
-    m_TableLayout.AddOutput( m_swet[index], "" );
-    if ( swet != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << swet;
-        m_swet[index].Update( strs.str() );
+        m_TableLayout.SetButtonWidth( 0 );
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 20 );
+        m_TableLayout.AddOutput( m_swet[index], "" );
     }
+    UpdateTableValue( m_swet[index], swet, 2 );
 }
 
 void ParasiteDragScreen::SetupLref( int index, double lref )
 {
-    ostringstream strs;
-    int precision = ParasiteDragMgr.GetLrefSigFig();
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 5 );
-    m_TableLayout.AddOutput( m_lref[index], "" );
-    if ( lref != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << lref;
-        m_lref[index].Update( strs.str() );
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 5 );
+        m_TableLayout.AddOutput( m_lref[index], "" );
     }
+    UpdateTableValue( m_lref[index], lref, ParasiteDragMgr.GetLrefSigFig() );
 }
 
 void ParasiteDragScreen::SetupFineRatorToC( int index, double finerat )
 {
-    ostringstream strs;
-    int precision = 3;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 10 );
-    m_TableLayout.AddOutput( m_fineRatorToC[index], "" );
-    if ( finerat != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << finerat;
-        m_fineRatorToC[index].Update( strs.str() );
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 10 );
+        m_TableLayout.AddOutput( m_fineRatorToC[index], "" );
     }
+    UpdateTableValue( m_fineRatorToC[index], finerat, 3 );
 }
 
 void ParasiteDragScreen::SetupFFType( int index, int shapetype, int eqnchoice )
 {
-    m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH + 30 );
-    m_TableLayout.AddChoice( m_ffType[index], "" );
-    m_ffType[index].ClearItems();
-    if ( shapetype == vsp::NORMAL_SURF )
+    if ( m_AddTableDevices )
     {
-        m_ffType[index].AddItem( "Manual" );
-        m_ffType[index].AddItem( "Schemensky DATCOM RAND Fuselage" );
-        m_ffType[index].AddItem( "Schemensky DATCOM RAND Nacelle" );
-        m_ffType[index].AddItem( "Hoerner Streamlined Body" );
-        m_ffType[index].AddItem( "Torenbeek" );
-        m_ffType[index].AddItem( "Shevell" );
-        m_ffType[index].AddItem( "Covert" );
-        m_ffType[index].AddItem( "Jenkinson Fuselage" );
-        m_ffType[index].AddItem( "Jenkinson Wing Mounted Nacelle" );
-        m_ffType[index].AddItem( "Jenkinson Aft Fuse Mounted Nacelle" );
+        m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH + 30 );
+        m_TableLayout.AddChoice( m_ffType[index], "" );
+        m_ffType[index].ClearItems();
+        if ( shapetype == vsp::NORMAL_SURF )
+        {
+            m_ffType[index].AddItem( "Manual" );
+            m_ffType[index].AddItem( "Schemensky DATCOM RAND Fuselage" );
+            m_ffType[index].AddItem( "Schemensky DATCOM RAND Nacelle" );
+            m_ffType[index].AddItem( "Hoerner Streamlined Body" );
+            m_ffType[index].AddItem( "Torenbeek" );
+            m_ffType[index].AddItem( "Shevell" );
+            m_ffType[index].AddItem( "Covert" );
+            m_ffType[index].AddItem( "Jenkinson Fuselage" );
+            m_ffType[index].AddItem( "Jenkinson Wing Mounted Nacelle" );
+            m_ffType[index].AddItem( "Jenkinson Aft Fuse Mounted Nacelle" );
+        }
+        else
+        {
+            m_ffType[index].AddItem( "Manual" );
+            m_ffType[index].AddItem( "EDET Conventional" );
+            m_ffType[index].AddItem( "EDET Advanced" );
+            m_ffType[index].AddItem( "Hoerner" );
+            m_ffType[index].AddItem( "Covert" );
+            m_ffType[index].AddItem( "Williams" );
+            m_ffType[index].AddItem( "Kroo" );
+            m_ffType[index].AddItem( "Torenbeek" );
+            m_ffType[index].AddItem( "DATCOM" );
+            m_ffType[index].AddItem( "Schemensky 6 Series AF" );
+            m_ffType[index].AddItem( "Schemensky 4 Series AF" );
+            m_ffType[index].AddItem( "Jenkinson Wing" );
+            m_ffType[index].AddItem( "Jenkinson Tail" );
+        }
+        m_ffType[index].UpdateItems();
     }
-    else
-    {
-        m_ffType[index].AddItem( "Manual" );
-        m_ffType[index].AddItem( "EDET Conventional" );
-        m_ffType[index].AddItem( "EDET Advanced" );
-        m_ffType[index].AddItem( "Hoerner" );
-        m_ffType[index].AddItem( "Covert" );
-        m_ffType[index].AddItem( "Williams" );
-        m_ffType[index].AddItem( "Kroo" );
-        m_ffType[index].AddItem( "Torenbeek" );
-        m_ffType[index].AddItem( "DATCOM" );
-        m_ffType[index].AddItem( "Schemensky 6 Series AF" );
-        m_ffType[index].AddItem( "Schemensky 4 Series AF" );
-        m_ffType[index].AddItem( "Jenkinson Wing" );
-        m_ffType[index].AddItem( "Jenkinson Tail" );
-    }
-    m_ffType[index].UpdateItems();
     m_ffType[index].SetVal( eqnchoice );
 }
 
 void ParasiteDragScreen::SetupFFValue( int index, double formfactor, int eqnchoice )
 {
-    ostringstream strs;
-    int precision = 2;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
     if ( eqnchoice == 0 )
     {
-        m_TableLayout.AddInput( m_ffIn[index], "" );
-        if ( formfactor != -1 )
+        if ( m_AddTableDevices )
         {
-            strs << setprecision( precision ) << fixed << formfactor;
-            m_ffIn[index].Update( strs.str() );
+            m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
+            m_TableLayout.AddInput( m_ffIn[index], "" );
         }
+        UpdateTableValue( m_ffIn[index], formfactor, 2 );
     }
     else
     {
-        m_TableLayout.AddOutput( m_ffOut[index], "" );
-        if ( formfactor != -1 )
+        if ( m_AddTableDevices )
         {
-            strs << setprecision( precision ) << fixed << formfactor;
-            m_ffOut[index].Update( strs.str() );
+            m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
+            m_TableLayout.AddOutput( m_ffOut[index], "" );
         }
+        UpdateTableValue( m_ffOut[index], formfactor, 2 );
     }
 }
 
 void ParasiteDragScreen::SetupReyNum( int index, double reynum )
 {
-    ostringstream strs;
-    int precision = 2;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
-    m_TableLayout.AddOutput( m_Re[index], "" );
+    if ( m_AddTableDevices )
+    {
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
+        m_TableLayout.AddOutput( m_Re[index], "" );
+    }
     if ( reynum != -1 )
     {
-        strs << setprecision( precision ) << fixed << reynum / pow( 10.0, ParasiteDragMgr.GetReynoldsDivisor() );
-        m_Re[index].Update( strs.str() );
+        reynum = reynum / pow( 10.0, ParasiteDragMgr.GetReynoldsDivisor() );
     }
+    UpdateTableValue( m_Re[index], reynum, 2 );
 }
 
 void ParasiteDragScreen::SetupRoughness( int index, double roughness )
 {
-    ostringstream strs;
-    int precision = 2;
-    if ( ParasiteDragMgr.m_TurbCfEqnType() >= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG && ParasiteDragMgr.m_TurbCfEqnType() < vsp::CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH )
+    if ( ParasiteDragMgr.m_TurbCfEqnType() >= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG && ParasiteDragMgr.m_TurbCfEqnType() <= vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION )
     {
-        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 30 );
-        m_TableLayout.AddInput( m_Roughness[index], "" );
-        if ( roughness != -1 )
+        if ( m_AddTableDevices )
         {
-            strs << setprecision( precision ) << fixed << roughness;
-            m_Roughness[index].Update( strs.str() );
+            m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 30 );
+            m_TableLayout.AddInput( m_Roughness[index], "" );
         }
-    }
-}
-
-void ParasiteDragScreen::SetupHeatTransfer( int index, double tetwratio, double tawtwratio )
-{
-    int precision = 2;
-    if ( ParasiteDragMgr.m_TurbCfEqnType() == vsp::CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH )
-    {
-        // Set up of Te/Tw Input
-        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
-        m_TableLayout.AddInput( m_TeTwRatio[index], "" );
-        if ( tetwratio != -1 )
-        {
-            ostringstream strs;
-            strs << setprecision( precision ) << fixed << tetwratio;
-            m_TeTwRatio[index].Update( strs.str() );
-        }
-
-        // Set up of Taw/Tw Input
-        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 10 );
-        m_TableLayout.AddInput( m_TawTwRatio[index], "" );
-        if ( tawtwratio != -1 )
-        {
-            ostringstream strs;
-            strs << setprecision( precision ) << fixed << tawtwratio;
-            m_TawTwRatio[index].Update( strs.str() );
-        }
+        UpdateTableValue( m_Roughness[index], roughness, 2 );
     }
 }
 
 void ParasiteDragScreen::SetupPercLaminar( int index, double perclam )
 {
-    ostringstream strs;
-    int precision = 1;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
-    m_TableLayout.AddInput( m_percLam[index], "" );
-    if ( perclam != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << perclam;
-        m_percLam[index].Update( strs.str() );
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
+        m_TableLayout.AddInput( m_percLam[index], "" );
     }
+    UpdateTableValue( m_percLam[index], perclam, 1 );
 }
 
 void ParasiteDragScreen::SetupCf( int index, double cf )
 {
-    ostringstream strs;
-    int precision = 2;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
-    m_TableLayout.AddOutput( m_Cf[index], "" );
+    if ( m_AddTableDevices )
+    {
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
+        m_TableLayout.AddOutput( m_Cf[index], "" );
+    }
     if ( cf != -1 )
     {
-        strs << setprecision( precision ) << fixed << cf / 1e-3;
-        m_Cf[index].Update( strs.str() );
+        cf = cf / 1e-3;
     }
+    UpdateTableValue( m_Cf[index], cf, 2 );
 }
 
 void ParasiteDragScreen::SetupQ( int index, double Q, int shapetype, int eqnchoice )
 {
     // TODO: Update to use output GUI element for Jenkinson Tail
-    ostringstream strs;
-    int precision = 2;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
-    m_TableLayout.AddInput( m_Q[index], "" );
-    if ( Q != -1 )
+    if ( m_AddTableDevices )
     {
-        if ( shapetype == vsp::WING_SURF && eqnchoice == vsp::FF_W_JENKINSON_TAIL )
-        {
-            Q = 1.2;
-        }
-
-        strs << setprecision( precision ) << fixed << Q;
-        m_Q[index].Update( strs.str() );
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 20 );
+        m_TableLayout.AddInput( m_Q[index], "" );
     }
+    if ( Q != -1 && shapetype == vsp::WING_SURF && eqnchoice == vsp::FF_W_JENKINSON_TAIL )
+    {
+        Q = 1.2;
+    }
+    UpdateTableValue( m_Q[index], Q, 2 );
 }
 
 void ParasiteDragScreen::Setupf( int index, double f )
 {
-    ostringstream strs;
-    int precision = 4;
-    m_ConstantViewLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 10 );
-    m_ConstantViewLayout.AddOutput( m_f[index], "" );
-    if ( f != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << f;
-        m_f[index].Update( strs.str() );
+        m_ConstantViewLayout.SetInputWidth( TYPICAL_INPUT_WIDTH - 10 );
+        m_ConstantViewLayout.AddOutput( m_f[index], "" );
     }
+    UpdateTableValue( m_f[index], f, 4 );
 }
 
 void ParasiteDragScreen::SetupCD( int index, double CD )
 {
-    ostringstream strs;
-    int precision = 5;
-    m_ConstantViewLayout.AddOutput( m_cd[index], "" );
-    if ( CD != -1 )
+    if ( m_AddTableDevices )
     {
-        strs << setprecision( precision ) << fixed << CD;
-        m_cd[index].Update( strs.str() );
+        m_ConstantViewLayout.AddOutput( m_cd[index], "" );
     }
+    UpdateTableValue( m_cd[index], CD, 5 );
 }
 
 void ParasiteDragScreen::SetupPercCD( int index, double percCD )
 {
-    ostringstream strs;
-    int precision = 2;
-    m_ConstantViewLayout.AddOutput( m_percTotal[index], "" );
+    if ( m_AddTableDevices )
+    {
+        m_ConstantViewLayout.AddOutput( m_percTotal[index], "" );
+    }
     if ( percCD != -1 )
     {
-        strs << setprecision( precision ) << fixed << percCD * 100;
-        m_percTotal[index].Update( strs.str() );
+        percCD = percCD * 100;
     }
+    UpdateTableValue( m_percTotal[index], percCD, 2 );
 }
 
 void ParasiteDragScreen::SetupSubSurfInclude( int index, const string &geomid, const string &subsurfid )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
-    m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH );
-    m_TableLayout.AddChoice( m_subsurfinclude[index], "" );
-    m_subsurfinclude[index].ClearItems();
+    if ( m_AddTableDevices )
+    {
+        m_TableLayout.SetSliderWidth( TYPICAL_INPUT_WIDTH );
+        m_TableLayout.AddChoice( m_subsurfinclude[index], "" );
+        m_subsurfinclude[index].ClearItems();
 
-    m_subsurfinclude[index].AddItem( "Same as Parent" );
-    m_subsurfinclude[index].AddItem( "Separate Treatment" );
-    m_subsurfinclude[index].AddItem( "Zero Drag" );
-    m_subsurfinclude[index].UpdateItems();
+        m_subsurfinclude[index].AddItem( "Same as Parent" );
+        m_subsurfinclude[index].AddItem( "Separate Treatment" );
+        m_subsurfinclude[index].AddItem( "Zero Drag" );
+        m_subsurfinclude[index].UpdateItems();
+    }
     m_subsurfinclude[index].SetVal( veh->FindGeom( geomid )->GetSubSurf( subsurfid )->m_IncludeType() );
 }
 
 void ParasiteDragScreen::SetupExcresType( int index, const string &type )
 {
-    ostringstream strs;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 45 );
-    m_TableLayout.AddOutput( m_excresType[index], "" );
-    strs << type;
-    m_excresType[index].Update( strs.str() );
+    if ( m_AddTableDevices )
+    {
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH + 45 );
+        m_TableLayout.AddOutput( m_excresType[index], "" );
+    }
+    m_excresType[index].Update( type );
 }
 
 void ParasiteDragScreen::SetupExcresInput( int index, double input )
 {
+    if ( m_AddTableDevices )
+    {
+        m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
+        m_TableLayout.AddOutput( m_excresOutput[index], "" );
+    }
     ostringstream strs;
-    int precision = 5;
-    m_TableLayout.SetInputWidth( TYPICAL_INPUT_WIDTH );
-    m_TableLayout.AddOutput( m_excresOutput[index], "" );
-    strs << setprecision( precision ) << fixed << input;
+    strs << setprecision( 5 ) << fixed << input;
     m_excresOutput[index].Update( strs.str() );
+}
+
+void ParasiteDragScreen::UpdateTableValue( StringOutput &output, double val, int precision )
+{
+    ostringstream strs;
+    if ( val != -1 )
+    {
+        strs << setprecision( precision ) << fixed << val;
+    }
+    output.Update( strs.str() );
+}
+
+void ParasiteDragScreen::UpdateTableValue( StringInput &input, double val, int precision )
+{
+    ostringstream strs;
+    if ( val != -1 )
+    {
+        strs << setprecision( precision ) << fixed << val;
+    }
+    input.Update( strs.str() );
 }
 
 void ParasiteDragScreen::AddSimpleExcresToTable()
 {
-    RebuildExcresTableLabels();
-
-    ParasiteDragMgr.UpdateExcres();
+    if ( m_AddTableDevices )
+    {
+        RebuildExcresTableLabels();
+    }
 
     vector < ExcrescenceTableRow > excresRowVec = ParasiteDragMgr.GetExcresVec();
 
-    for ( size_t i = 0; i < excresRowVec.size(); ++i )
-    {
-        m_TableLayout.SetButtonWidth( 0 );
-        m_TableLayout.SetSameLineFlag( true );
-        m_ConstantViewLayout.SetSameLineFlag( true );
+    // The f, CD and % columns hold the Geom rows first
+    size_t ioff = m_f.size() - m_excresType.size();
 
-        m_TableCompNamesLayout.AddLabel( excresRowVec[i].Label.c_str(), TYPICAL_INPUT_WIDTH * 2 - 15 );
+    for ( size_t i = 0; i < excresRowVec.size() && i < m_excresType.size(); ++i )
+    {
+        if ( m_AddTableDevices )
+        {
+            m_TableLayout.SetButtonWidth( 0 );
+            m_TableLayout.SetSameLineFlag( true );
+            m_ConstantViewLayout.SetSameLineFlag( true );
+
+            m_TableCompNamesLayout.AddLabel( excresRowVec[i].Label.c_str(), TYPICAL_INPUT_WIDTH * 2 - 15 );
+        }
 
         SetupExcresType( i, excresRowVec[i].TypeString );
         SetupExcresInput( i, excresRowVec[i].Input );
 
-        Setupf( i, excresRowVec[i].f );
-        SetupCD( i, excresRowVec[i].Amount );
-        SetupPercCD( i, excresRowVec[i].PercTotalCD );
+        Setupf( ioff + i, excresRowVec[i].f );
+        SetupCD( ioff + i, excresRowVec[i].Amount );
+        SetupPercCD( ioff + i, excresRowVec[i].PercTotalCD );
 
-        m_TableCompNamesLayout.ForceNewLine();
+        if ( m_AddTableDevices )
+        {
+            m_TableCompNamesLayout.ForceNewLine();
 
-        m_TableLayout.SetSameLineFlag( false );
-        m_TableLayout.ForceNewLine();
+            m_TableLayout.SetSameLineFlag( false );
+            m_TableLayout.ForceNewLine();
 
-        m_ConstantViewLayout.SetSameLineFlag( false );
-        m_ConstantViewLayout.ForceNewLine();
+            m_ConstantViewLayout.SetSameLineFlag( false );
+            m_ConstantViewLayout.ForceNewLine();
+        }
 
         m_CurrentRowIndex++;
     }
@@ -2528,13 +2613,28 @@ void ParasiteDragScreen::UpdateReynoldsLabel()
 
 void ParasiteDragScreen::ExresBrowserCallback()
 {
-    int last = m_ExcresBrowser->value();
-    if ( last >= 2 )
+    m_ExcresBrowser->GetSelected( m_ExcresSelVec );
+    for ( int i = ( int )m_ExcresSelVec.size() - 1; i >= 0; i-- )
     {
-        if ( ParasiteDragMgr.GetCurrExcresIndex() != last - 2 )
+        if ( m_ExcresSelVec[i] > 0 )
         {
-            ParasiteDragMgr.SetCurrExcresIndex( last - 2 );
+            // offset by -1 to skip header row
+            m_ExcresSelVec[i]--;
         }
+        else
+        {
+            // erase index if <= 0 as this is at or below header row
+            m_ExcresSelVec.erase( m_ExcresSelVec.begin() + i );
+        }
+    }
+
+    if ( m_ExcresSelVec.size() == 1 )
+    {
+        ParasiteDragMgr.SetCurrExcresIndex( m_ExcresSelVec[0] );
+    }
+    else
+    {
+        ParasiteDragMgr.SetCurrExcresIndex( -1 );
     }
 }
 
@@ -2546,6 +2646,6 @@ void ParasiteDragScreen::SelectExcresBrowser( int index )
         m_ExcresBrowser->select( index );
 
         //==== Position Browser ====//
-        m_ExcresBrowser->topline( index );
+        m_ExcresBrowser->ScrollToLine( index );
     }
 }

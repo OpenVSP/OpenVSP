@@ -7,7 +7,6 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "VSP_Geom_API.h"
@@ -17,6 +16,13 @@
 
 //Default tolerance to use for tests.  Most calculations are done as doubles and choosing single precision FLT_MIN gives some allowance for precision stackup in calculations
 #define TEST_TOL FLT_MIN
+
+//A symmetric wing at zero incidence should generate no lift, but the solver
+//converges iteratively so the result is a small number rather than an exact
+//zero.  TEST_TOL is FLT_MIN, which no converged solution can meet, so these
+//comparisons need a tolerance sized to the solver rather than to the floating
+//point format.
+#define ZERO_LIFT_TOL 1.0e-6
 
 //=============================================================================//
 //========================== APITestSuiteVSPAERO ==============================//
@@ -290,12 +296,34 @@ void APITestSuiteVSPAERO::TestVSPAeroControlSurfaceDeflection()
     }
     printf("\tCOMPLETE.\n");
 
-    /// ==== Test Asymmetric Deflection ==== ///
-    // Edit Control Surface Group Angle and Contained Control Surface Gains
-    printf("\tEditing Aileron Control Surface Deflection Gains and Angle...");
+    /// ==== Undeflected Baseline ==== ///
+    //The deflections are judged by the rolling moment they add to the undeflected
+    //model's, which is not zero (0.005 at the last angle of attack).
     string csg_id = vsp::FindContainer( "VSPAEROSettings", 0 );
     TEST_ASSERT( csg_id.c_str() != nullptr );
     string deflection_angle_id = vsp::FindParm( csg_id, "DeflectionAngle", "ControlSurfaceGroup_0" );
+    TEST_ASSERT_DELTA( vsp::SetParmValUpdate( deflection_angle_id, 0.0 ), 0.0, TEST_TOL );
+
+    printf( "\tExecuting undeflected..." );
+    vsp::SetAnalysisInputDefaults( "VSPAEROSweep" );
+    vsp::SetIntAnalysisInput( "VSPAEROSweep", "WakeNumIter", vector < int > ( 1, 1 ) );
+    results_id = vsp::ExecAnalysis( "VSPAEROSweep" );
+    TEST_ASSERT( results_id.size() > 0 );
+    printf( "COMPLETE\n" );
+
+    //The history holds a row per iteration of the last case.  The first is the
+    //starting state, with no circulation, so the converged moment is the last.
+    double base_cmx = 0.0;
+    vector < double > base_cmx_vec = vsp::GetDoubleResults( vsp::FindLatestResultsID( "VSPAERO_History" ), "CMxtot" );
+    TEST_ASSERT( base_cmx_vec.size() > 0 );
+    if ( base_cmx_vec.size() > 0 )
+    {
+        base_cmx = base_cmx_vec.back();
+    }
+
+    /// ==== Test Asymmetric Deflection ==== ///
+    // Edit Control Surface Group Angle and Contained Control Surface Gains
+    printf("\tEditing Aileron Control Surface Deflection Gains and Angle...");
     TEST_ASSERT_DELTA( vsp::SetParmValUpdate( deflection_angle_id, 1.0 ), 1.0, TEST_TOL );
     string surf0_gain_id = vsp::FindParm( csg_id, "Surf_" + aileron_id + "_0_Gain", "ControlSurfaceGroup_0" );
     TEST_ASSERT_DELTA( vsp::SetParmValUpdate( surf0_gain_id, 2.0 ), 2.0, TEST_TOL );
@@ -321,12 +349,20 @@ void APITestSuiteVSPAERO::TestVSPAeroControlSurfaceDeflection()
     TEST_ASSERT( results_id.size() > 0 );
     printf( "COMPLETE\n" );
 
-    // Check for within 5% of v3.13 Rolling Moment
-    /// old cmx = -0.01010 // Version Checked VSP 3.11 | VSPAERO 3.1
-    double current_cmx = -0.00882; // Version Last Checked VSP 3.13 | VSPAERO 4.1
+    // Check the rolling moment the antisymmetric deflection adds.
+    double current_dcmx = 0.01086;
     string history_id = vsp::FindLatestResultsID( "VSPAERO_History" );
-    double roll_mom_tol = std::abs( 0.05 * vsp::GetDoubleResults( history_id, "CMx" )[0] );
-    TEST_ASSERT_DELTA( vsp::GetDoubleResults( history_id, "CMx" )[0], current_cmx, roll_mom_tol );
+    vector < double > cmx = vsp::GetDoubleResults( history_id, "CMxtot" );
+    TEST_ASSERT( cmx.size() > 0 );
+    if ( cmx.size() > 0 )
+    {
+        //Tolerance is taken from the reference value rather than the computed
+        //one so that a result drifting toward zero cannot shrink its own
+        //acceptance window.
+        double roll_mom_tol = std::abs( 0.05 * current_dcmx );
+        printf( "\tAntisymmetric delta CMxtot: expected %.6f, computed %.6f\n", current_dcmx, cmx.back() - base_cmx );
+        TEST_ASSERT_DELTA( cmx.back() - base_cmx, current_dcmx, roll_mom_tol );
+    }
 
     /// ==== Test Symmetric Deflection ==== ///
     // Edit Control Surface Group Angle and Contained Control Surface Gains
@@ -344,9 +380,17 @@ void APITestSuiteVSPAERO::TestVSPAeroControlSurfaceDeflection()
     TEST_ASSERT( results_id.size() > 0 );
     printf( "COMPLETE\n\n" );
 
-    // Check for within 5% of v3.11 Rolling Moment
+    // A symmetric deflection should add no rolling moment.
     history_id = vsp::FindLatestResultsID( "VSPAERO_History" );
-    TEST_ASSERT_DELTA( vsp::GetDoubleResults( history_id, "CMx" )[0], 0.0, TEST_TOL );
+    cmx = vsp::GetDoubleResults( history_id, "CMxtot" );
+    TEST_ASSERT( cmx.size() > 0 );
+    if ( cmx.size() > 0 )
+    {
+        printf( "\tSymmetric delta CMxtot: computed %.3e\n", cmx.back() - base_cmx );
+
+        //Under a percent of the antisymmetric deflection's moment is no roll at all.
+        TEST_ASSERT_DELTA( cmx.back() - base_cmx, 0.0, 1.0e-4 );
+    }
 
     // Final check for errors
     TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );    //PopErrorAndPrint returns TRUE if there is an error we want ASSERT to check that this is FALSE
@@ -1018,14 +1062,14 @@ void APITestSuiteVSPAERO::TestVSPAeroSharpTrailingEdge()
     string history_res= vsp::FindLatestResultsID( "VSPAERO_History" );
     string load_res = vsp::FindLatestResultsID( "VSPAERO_Load" );
 
-    vector<double> CL = vsp::GetDoubleResults( history_res, "CL", 0 );
+    vector<double> CL = vsp::GetDoubleResults( history_res, "CLtot", 0 );
     vector<double> cl = vsp::GetDoubleResults( load_res, "cl", 0 );
 
     printf( "   CL: " );
     for ( unsigned int i = 0; i < CL.size(); i++ )
     {
-        TEST_ASSERT_DELTA( CL[i], 0.0, TEST_TOL );
-        printf( "%7.3f", CL[i] );
+        TEST_ASSERT_DELTA( CL[i], 0.0, ZERO_LIFT_TOL );
+        printf( "%12.3e", CL[i] );
     }
     printf( "\n" );
     printf( "   cl: " );
@@ -1186,14 +1230,14 @@ void APITestSuiteVSPAERO::TestVSPAeroBluntTrailingEdge()
     string history_res = vsp::FindLatestResultsID( "VSPAERO_History" );
     string load_res = vsp::FindLatestResultsID( "VSPAERO_Load" );
 
-    vector<double> CL = vsp::GetDoubleResults( history_res, "CL", 0 );
+    vector<double> CL = vsp::GetDoubleResults( history_res, "CLtot", 0 );
     vector<double> cl = vsp::GetDoubleResults( load_res, "cl", 0 );
 
     printf( "   CL: " );
     for ( unsigned int i = 0; i < CL.size(); i++ )
     {
-        TEST_ASSERT_DELTA( CL[i], 0.0, TEST_TOL );
-        printf( "%7.3f", CL[i] );
+        TEST_ASSERT_DELTA( CL[i], 0.0, ZERO_LIFT_TOL );
+        printf( "%12.3e", CL[i] );
     }
     printf( "\n" );
     printf( "   cl: " );

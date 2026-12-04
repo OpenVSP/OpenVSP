@@ -14,7 +14,6 @@ INCLUDE_DIRECTORIES(
     ${XMLVSP_INCLUDE_DIR}
     ${UTIL_INCLUDE_DIR}
     ${CPPTEST_INCLUDE_DIRS}
-    ${EIGEN3_INCLUDE_DIR}
     ${CodeEli_INCLUDE_DIRS}
     ${STEPCODE_INCLUDE_DIR}
     ${GEOM_API_INCLUDE_DIR}
@@ -29,15 +28,19 @@ CADutil.cpp
 Cluster.cpp
 DrawObj.cpp
 DXFUtil.cpp
+FastFormat.cpp
 FileUtil.cpp
+LocaleUtil.cpp
 PntNodeMerge.cpp
 ProcessUtil.cpp
 Quat.cpp
 SimpleFeatureTess.cpp
 SimpleTess.cpp
+StackTrace.cpp
 StlHelper.cpp
 StringUtil.cpp
 SuperEllipse.cpp
+UnformattedFile.cpp
 UnitConversion.cpp
 UtilTestSuite.cpp
 VKTAirfoil.cpp
@@ -52,25 +55,43 @@ Cluster.h
 Combination.h
 DrawObj.h
 DXFUtil.h
+FastFormat.h
 FileUtil.h
 GuiDeviceEnums.h
+LocaleUtil.h
 PntNodeMerge.h
 ProcessUtil.h
 Quat.h
+RepeatedPointSpline.h
 SimpleFeatureTess.h
 SimpleTess.h
+StackTrace.h
 StlHelper.h
 StreamUtil.h
 StringUtil.h
 SuperEllipse.h
 tinydir.h
+UnformattedFile.h
 UnitConversion.h
 UtilTestSuite.h
 VKTAirfoil.h
 Vsp1DCurve.h
 VspCurve.h
+VspError.h
 VspSurf.h
 VspUtil.h
 WriteMatlab.h
 XferSurf.h
 )
+
+target_link_libraries( util Eigen3::Eigen )
+
+IF( WIN32 )
+    # DbgHelp is a standard Windows SDK component; provides symbol + line info.
+    target_link_libraries( util dbghelp )
+ELSEIF( UNIX AND NOT APPLE )
+    # dl provides dladdr (used for per-frame module resolution on Linux).
+    target_link_libraries( util dl )
+ELSE()
+    # macOS: dladdr is in libSystem (always linked); atos is invoked at runtime.
+ENDIF()

@@ -7,7 +7,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
+#include <cfloat>
 #include <cmath>
 
 #include "ProjectionMgr.h"
@@ -15,9 +15,14 @@
 #include "Vehicle.h"
 #include "MeshGeom.h"
 #include "ModeMgr.h"
+#include "MessageMgr.h"
+#include "IDMgr.h"
+#include "PGMesh.h"
 
 #include "triangle.h"
 #include "triangle_api.h"
+
+#include "delabella.h"
 
 #include "StlHelper.h"
 
@@ -46,6 +51,48 @@ void ProjectionMgrSingleton::Renew()
 {
     Wype();
     Init();
+
+    m_TargetSetIndex = DEFAULT_SET;
+    m_BoundarySetIndex = DEFAULT_SET;
+
+    m_ModeID = string();
+    m_TargetGeomID = string();
+    m_BoundaryGeomID = string();
+    m_DirectionGeomID = string();
+}
+
+xmlNodePtr ProjectionMgrSingleton::EncodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr projnode = xmlNewChild( node, nullptr, BAD_CAST"ProjectionMgr", nullptr );
+
+    if ( projnode )
+    {
+        XmlUtil::AddIntNode( projnode, "TargetSetIndex", m_TargetSetIndex );
+        XmlUtil::AddIntNode( projnode, "BoundarySetIndex", m_BoundarySetIndex );
+        XmlUtil::AddStringNode( projnode, "ModeID", m_ModeID );
+        XmlUtil::AddStringNode( projnode, "TargetGeomID", m_TargetGeomID );
+        XmlUtil::AddStringNode( projnode, "BoundaryGeomID", m_BoundaryGeomID );
+        XmlUtil::AddStringNode( projnode, "DirectionGeomID", m_DirectionGeomID );
+    }
+
+    return projnode;
+}
+
+xmlNodePtr ProjectionMgrSingleton::DecodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr projnode = XmlUtil::GetNode( node, "ProjectionMgr", 0 );
+
+    if ( projnode )
+    {
+        m_TargetSetIndex = XmlUtil::FindInt( projnode, "TargetSetIndex", m_TargetSetIndex );
+        m_BoundarySetIndex = XmlUtil::FindInt( projnode, "BoundarySetIndex", m_BoundarySetIndex );
+        m_ModeID = IDMgr.RemapRefID( XmlUtil::FindString( projnode, "ModeID", m_ModeID ) );
+        m_TargetGeomID = IDMgr.RemapRefID( XmlUtil::FindString( projnode, "TargetGeomID", m_TargetGeomID ) );
+        m_BoundaryGeomID = IDMgr.RemapRefID( XmlUtil::FindString( projnode, "BoundaryGeomID", m_BoundaryGeomID ) );
+        m_DirectionGeomID = IDMgr.RemapRefID( XmlUtil::FindString( projnode, "DirectionGeomID", m_DirectionGeomID ) );
+    }
+
+    return projnode;
 }
 
 void ProjectionMgrSingleton::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
@@ -100,6 +147,38 @@ vec3d ProjectionMgrSingleton::GetDirection( int dirtype, const string &dirid )
     return dir;
 }
 
+// Report a missing direction Geom or a direction of zero length, which would project to no area.
+bool ProjectionMgrSingleton::CheckDirection( int dirtype, const string &dirid, const vec3d &dir )
+{
+    MessageData errMsgData;
+    errMsgData.m_String = "Error";
+
+    Vehicle *veh = VehicleMgr.GetVehicle();
+    if ( dirtype == vsp::GEOM_PROJ && ( !veh || !veh->FindGeom( dirid ) ) )
+    {
+        errMsgData.m_IntVec.push_back( vsp::VSP_INVALID_GEOM_ID );
+        errMsgData.m_StringVec.push_back( "Error:  No projection direction Geom '" + dirid + "'." );
+    }
+    else if ( dir.mag() <= DBL_EPSILON )
+    {
+        errMsgData.m_IntVec.push_back( vsp::VSP_INVALID_INPUT_VAL );
+        if ( dirtype == vsp::GEOM_PROJ )
+        {
+            errMsgData.m_StringVec.push_back( "Error:  Projection direction Geom '" + dirid + "' has no normal at u = 0, w = 0 of its first surface." );
+        }
+        else
+        {
+            errMsgData.m_StringVec.push_back( "Error:  Projection direction has zero length." );
+        }
+    }
+    else
+    {
+        return true;
+    }
+
+    MessageMgr::getInstance().SendAll( errMsgData );
+    return false;
+}
 
 void ProjectionMgrSingleton::UpdateDirection()
 {
@@ -136,6 +215,7 @@ Results* ProjectionMgrSingleton::Project( )
 
     bool thullflag = veh->m_TargetHullFlag();
     bool bhullflag = veh->m_BoundaryHullFlag();
+    bool diskSegmentBreakdown = veh->m_DiskSegmentBreakdownFlag();
 
     if ( ttype == vsp::MODE_TARGET )
     {
@@ -147,7 +227,14 @@ Results* ProjectionMgrSingleton::Project( )
         }
     }
 
+    // After the Mode, which can move the direction Geom.
+    UpdateDirection();
     vec3d dir = GetDirection();
+
+    if ( !CheckDirection( veh->m_DirectionType(), m_DirectionGeomID, dir ) )
+    {
+        return nullptr;
+    }
 
     switch ( veh->m_BoundaryType() )
     {
@@ -164,21 +251,21 @@ Results* ProjectionMgrSingleton::Project( )
         case vsp::SET_BOUNDARY:
             if ( ttype == vsp::SET_TARGET || ttype == vsp::MODE_TARGET )
             {
-                return Project( tset, thullflag, m_BoundarySetIndex, bhullflag, dir);
+                return Project( tset, thullflag, m_BoundarySetIndex, bhullflag, dir, diskSegmentBreakdown );
             }
             else
             {
-                return Project( m_TargetGeomID, thullflag, m_BoundarySetIndex, bhullflag, dir);
+                return Project( m_TargetGeomID, thullflag, m_BoundarySetIndex, bhullflag, dir, diskSegmentBreakdown );
             }
             break;
         case vsp::GEOM_BOUNDARY:
             if ( ttype == vsp::SET_TARGET || ttype == vsp::MODE_TARGET )
             {
-                return Project( tset, thullflag, m_BoundaryGeomID, bhullflag, dir);
+                return Project( tset, thullflag, m_BoundaryGeomID, bhullflag, dir, diskSegmentBreakdown );
             }
             else
             {
-                return Project( m_TargetGeomID, thullflag, m_BoundaryGeomID, bhullflag, dir);
+                return Project( m_TargetGeomID, thullflag, m_BoundaryGeomID, bhullflag, dir, diskSegmentBreakdown );
             }
             break;
     }
@@ -535,7 +622,7 @@ Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, const vec3d 
     return res;
 }
 
-Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, int bset, bool bhullflag, const vec3d & dir )
+Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, int bset, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
 
@@ -556,14 +643,14 @@ Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, int bset, bo
         boundaryTMeshVec.push_back( tm );
     }
 
-    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir );
+    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir, diskSegmentBreakdown );
 
     DeleteTMeshVec( targetTMeshVec );
     DeleteTMeshVec( boundaryTMeshVec );
     return res;
 }
 
-Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir )
+Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
 
@@ -584,7 +671,7 @@ Results* ProjectionMgrSingleton::Project( int tset, bool thullflag, const string
         boundaryTMeshVec.push_back( tm );
     }
 
-    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir );
+    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir, diskSegmentBreakdown );
 
     DeleteTMeshVec( targetTMeshVec );
     DeleteTMeshVec( boundaryTMeshVec );
@@ -609,7 +696,7 @@ Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, c
     return res;
 }
 
-Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, int bset, bool bhullflag, const vec3d & dir )
+Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, int bset, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
 
@@ -630,14 +717,14 @@ Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, i
         boundaryTMeshVec.push_back( tm );
     }
 
-    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir );
+    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir, diskSegmentBreakdown );
 
     DeleteTMeshVec( targetTMeshVec );
     DeleteTMeshVec( boundaryTMeshVec );
     return res;
 }
 
-Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir )
+Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
 
@@ -658,13 +745,40 @@ Results* ProjectionMgrSingleton::Project( const string &tgeom, bool thullflag, c
         boundaryTMeshVec.push_back( tm );
     }
 
-    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir );
+    Results* res = Project( targetTMeshVec, boundaryTMeshVec, dir, diskSegmentBreakdown );
     DeleteTMeshVec( targetTMeshVec );
     DeleteTMeshVec( boundaryTMeshVec );
     return res;
 }
 
 Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, const vec3d & dir )
+{
+    //==== Create Results ====//
+    Results* res = ResultsMgr.CreateResults( "Projection", "Projected area results." );
+
+    vector < TMesh* > solutionTMeshVec;
+    vector < vector < vec3d > > solutionPolyVec3d;
+    bool success = Project( targetTMeshVec, dir, res, solutionTMeshVec, solutionPolyVec3d );
+
+    if ( success )
+    {
+        string id = MakeMeshGeom( solutionTMeshVec, solutionPolyVec3d );
+
+        res->Add( new NameValData( "Mesh_GeomID", id, "GeomID of MeshGeom of the projected area." ) );
+
+        // Clear pointers, they have been transferred to the MeshGeom.
+        // Do not delete TMeshs.
+        solutionTMeshVec.clear();
+    }
+    else
+    {
+        res->Add( new NameValData( "Mesh_GeomID", string( "" ), "Empty GeomID.  Projection had no solution." ) );
+    }
+
+    return res;
+}
+
+bool ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, const vec3d & dir, Results* res, vector < TMesh* > &solutionTMeshVec, vector < vector < vec3d > > &solutionPolyVec3d )
 {
     Matrix4d mat;
     mat.rotatealongX( dir );
@@ -687,9 +801,6 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
 
     Union( targetvec, utargetvec, targetids );
 
-    //==== Create Results ====//
-    Results* res = ResultsMgr.CreateResults( "Projection", "Projected area results." );
-
     Vehicle* veh = VehicleMgr.GetVehicle();
 
     vector < string > namevec( targetids.size() );
@@ -710,6 +821,7 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
 
     Clipper2Lib::Paths64 solution;
     Union( utargetvec, solution );
+    RemoveSpikes( solution );
 
     vector < bool > isHole;
     AreaReport( res, "Area", "Projected area.", solution, scale, isHole, true );
@@ -718,7 +830,6 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
     {
         ClosePaths( solution );
 
-        vector < vector < vec3d > > solutionPolyVec3d;
         PathsToPolyVec( solution, solutionPolyVec3d );
 
         TransformPolyVec( solutionPolyVec3d, fromclipper );
@@ -731,7 +842,7 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
         vector < vector < vec2d > > solutionPolyVec2d;
         Poly3dToPoly2d( solutionPolyVec3d, solutionPolyVec2d );
 
-        vector < TMesh* > solutionTMeshVec = Triangulate( solutionPolyVec2d, solutionPolyVec3d, isHole );
+        solutionTMeshVec = Triangulate( solutionPolyVec2d, solutionPolyVec3d, isHole );
 
         mat.affineInverse();
         TransformPolyVec( solutionPolyVec3d, mat );
@@ -743,7 +854,23 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
 
         TransformMeshVec( solutionTMeshVec, mat );
 
-        string id = MakeMeshGeom( solutionTMeshVec, solutionPolyVec3d );
+        return true;
+    }
+    return false;
+}
+
+Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir, bool diskSegmentBreakdown )
+{
+    //==== Create Results ====//
+    Results* res = ResultsMgr.CreateResults( "Projection", "Projected area with bounding mesh results." );
+
+    vector < TMesh* > solutionTMeshVec;
+    vector < vector < vec3d > > solutionPolyVec3d;
+    bool success = Project( targetTMeshVec, boundaryTMeshVec, dir, diskSegmentBreakdown, res, solutionTMeshVec, solutionPolyVec3d );
+
+    if ( success )
+    {
+        string id =  MakeMeshGeom( solutionTMeshVec, solutionPolyVec3d );
 
         res->Add( new NameValData( "Mesh_GeomID", id, "GeomID of MeshGeom of the projected area." ) );
 
@@ -759,10 +886,13 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, con
     return res;
 }
 
-Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir )
+bool ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir, bool diskSegmentBreakdown,
+                                      Results* res, vector < TMesh* > &solutionTMeshVec, vector < vector < vec3d > > &solutionPolyVec3d )
 {
     Matrix4d mat;
     mat.rotatealongX( dir );
+    Matrix4d matinv = mat;
+    matinv.affineInverse();
 
     TransformMeshVec( targetTMeshVec, mat );
     TransformMeshVec( boundaryTMeshVec, mat );
@@ -785,9 +915,6 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
 
     Union( targetvec, utargetvec, targetids );
 
-    //==== Create Results ====//
-    Results* res = ResultsMgr.CreateResults( "Projection", "Projected area with bounding mesh results." );
-
     Vehicle* veh = VehicleMgr.GetVehicle();
 
     vector < string > namevec( targetids.size() );
@@ -805,6 +932,141 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
     res->Add( new NameValData( "Direction", dir, "Projection direction vector." ) );
 
     AreaReport( res, "Comp_Areas", "Component projected areas.", utargetvec, scale );
+
+    if ( diskSegmentBreakdown )
+    {
+        // Normal BuildToFromClipper makes the fromclipper transformation translate the 2D plane to the max boundary of the
+        // bounding box.  This locates the projected plane at a good location for visualization.  We run this twice to also
+        // generate a transformation that will restore something to its original location.
+        Matrix4d toclipper_dummy, fromclipper_notrans;
+        BuildToFromClipper( toclipper_dummy, fromclipper_notrans, false );
+
+        Clipper2Lib::Paths64 utarget;
+        Union( utargetvec, utarget );
+
+        for ( int i = 0; i < boundaryTMeshVec.size(); i++ )
+        {
+            TMesh *btm = boundaryTMeshVec[i];
+
+            if ( btm->m_SurfType == vsp::DISK_SURF )
+            {
+                PGMulti pg_multi;
+                PGMesh* pgm = pg_multi.AddMesh();
+
+                pgm->BuildFromTMesh( btm );
+
+                pgm->MergeCoincidentNodes();
+
+                pgm->PolygonizeMesh();
+
+                vector < Clipper2Lib::Paths64 > boundaryvec;
+                vector < double > uminvec, umaxvec, wminvec, wmaxvec;
+                vector < vec3d > cenvec;
+                PGMeshToPathsVec( pgm, boundaryvec, uminvec, umaxvec, wminvec, wmaxvec, cenvec );
+
+                // Transform segment centers back to world coordinates.
+                TransformPolyVec( cenvec, fromclipper_notrans ); // Note fromclipper_notrans here.
+                TransformPolyVec( cenvec, matinv );
+
+                vector < Clipper2Lib::Paths64 > solvec;
+                Intersect( boundaryvec, utarget, solvec );
+
+                NameValData* area_ptr = AreaReport( res, "Seg_Areas", "Disk segment areas.", solvec, scale );
+
+                vector < double > areavec;
+                if ( area_ptr )
+                {
+                    areavec = area_ptr->GetDoubleData();
+                }
+
+                res->Add( new NameValData( "Seg_Umin", uminvec, "Segment U min." ) );
+                res->Add( new NameValData( "Seg_Umax", umaxvec, "Segment U max." ) );
+                res->Add( new NameValData( "Seg_Wmin", wminvec, "Segment W min." ) );
+                res->Add( new NameValData( "Seg_Wmax", wmaxvec, "Segment W max." ) );
+                res->Add( new NameValData( "Seg_Center", cenvec, "Segment Center." ) );
+
+                int nseg = wminvec.size();
+                vector < double > thetamin( nseg ), thetamax( nseg );
+                for ( int j = 0; j < nseg; j++ )
+                {
+                    thetamin[j] = 360.0 * wminvec[j] / 4.0;
+                    thetamax[j] = 360.0 * wmaxvec[j] / 4.0;
+
+                    if ( thetamin[j] == 0 && thetamax[j] > 180.0 )
+                    {
+                        thetamin[j] = thetamax[j];
+                        thetamax[j] = 360.0;
+                    }
+                }
+
+                res->Add( new NameValData( "Seg_rmin/R", uminvec, "Segment r/R min." ) );
+                res->Add( new NameValData( "Seg_rmax/R", umaxvec, "Segment r/R max." ) );
+                res->Add( new NameValData( "Seg_thetamin", thetamin, "Segment theta min." ) );
+                res->Add( new NameValData( "Seg_thetamax", thetamax, "Segment theta max." ) );
+
+                // Reduce to unique values.
+                vector < double > umins = uminvec;
+                vector < double > umaxs = umaxvec;
+                vector < double > wmins = wminvec;
+                vector < double > wmaxs = wmaxvec;
+
+                std::sort( umins.begin(), umins.end() );
+                umins.erase( std::unique( umins.begin(), umins.end() ), umins.end() );
+
+                std::sort( umaxs.begin(), umaxs.end() );
+                umaxs.erase( std::unique( umaxs.begin(), umaxs.end() ), umaxs.end() );
+
+                std::sort( wmins.begin(), wmins.end() );
+                wmins.erase( std::unique( wmins.begin(), wmins.end() ), wmins.end() );
+
+                std::sort( wmaxs.begin(), wmaxs.end() );
+                wmaxs.erase( std::unique( wmaxs.begin(), wmaxs.end() ), wmaxs.end() );
+
+                res->Add( new NameValData( "Ann_Umin", umins, "Annulus U min." ) );
+                res->Add( new NameValData( "Ann_Umax", umaxs, "Annulus U max." ) );
+                res->Add( new NameValData( "Sect_Wmin", wmins, "Sector W min." ) );
+                res->Add( new NameValData( "Sect_Wmax", wmaxs, "Sector W max." ) );
+
+                int nsector = wmaxs.size();
+                vector < double > thetamins( nsector ), thetamaxs( nsector );
+                for ( int j = 0; j < nsector; j++ )
+                {
+                    thetamins[j] = 360.0 * wmins[j] / 4.0;
+                    thetamaxs[j] = 360.0 * wmaxs[j] / 4.0;
+
+                    if ( thetamins[j] == 0 && thetamaxs[j] > 180.0 )
+                    {
+                        thetamins[j] = thetamaxs[j];
+                        thetamaxs[j] = 360.0;
+                    }
+                }
+
+                res->Add( new NameValData( "Ann_rmin/R", umins, "Annulus r/R min." ) );
+                res->Add( new NameValData( "Ann_rmax/R", umaxs, "Annulus r/R max." ) );
+                res->Add( new NameValData( "Sect_thetamin", thetamins, "Sector theta min." ) );
+                res->Add( new NameValData( "Sect_thetamax", thetamaxs, "Sector theta max." ) );
+
+                if ( areavec.size() == uminvec.size() )
+                {
+                    int nann = umaxs.size();
+                    vector < double > ann_area( nann, 0.0 );
+                    vector < double > sect_area( nsector, 0.0 );
+
+                    for ( int j = 0; j < nseg; j++ )
+                    {
+                        int iann = vector_find_val( umaxs, umaxvec[j] );
+                        ann_area[ iann ] += areavec[ j ];
+
+                        int isect = vector_find_val( wmaxs, wmaxvec[ j ] );
+                        sect_area[ isect ] += areavec[ j ];
+                    }
+
+                    res->Add( new NameValData( "Ann_Areas", ann_area, "Annulus areas." ) );
+                    res->Add( new NameValData( "Sect_Areas", sect_area, "Sector areas." ) );
+                }
+            }
+        }
+    }
 
     Clipper2Lib::Paths64 boundary;
     MeshToPaths( boundaryTMeshVec, boundary );
@@ -825,6 +1087,7 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
     Clipper2Lib::Paths64 solution;
 
     Union( solvec, solution );
+    RemoveSpikes( solution );
 
     AreaReport( res, "Area", "Bounded projected area.", solution, scale, isHole, true );
 
@@ -832,7 +1095,6 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
     {
         ClosePaths( solution );
 
-        vector < vector < vec3d > > solutionPolyVec3d;
         PathsToPolyVec( solution, solutionPolyVec3d );
 
         TransformPolyVec( solutionPolyVec3d, fromclipper );
@@ -845,32 +1107,20 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
         vector < vector < vec2d > > solutionPolyVec2d;
         Poly3dToPoly2d( solutionPolyVec3d, solutionPolyVec2d );
 
-        vector < TMesh* > solutionTMeshVec = Triangulate( solutionPolyVec2d, solutionPolyVec3d, isHole );
+        solutionTMeshVec = Triangulate( solutionPolyVec2d, solutionPolyVec3d, isHole );
 
-        mat.affineInverse();
-        TransformPolyVec( solutionPolyVec3d, mat );
+        TransformPolyVec( solutionPolyVec3d, matinv );
 
         for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
         {
             res->Add( new NameValData( "Path", solutionPolyVec3d[i], "Path outline of projection in three-dimensional space." ) );
         }
 
-        TransformMeshVec( solutionTMeshVec, mat );
+        TransformMeshVec( solutionTMeshVec, matinv );
 
-        string id =  MakeMeshGeom( solutionTMeshVec, solutionPolyVec3d );
-
-        res->Add( new NameValData( "Mesh_GeomID", id, "GeomID of MeshGeom of the projected area." ) );
-
-        // Clear pointers, they have been transferred to the MeshGeom.
-        // Do not delete TMeshs.
-        solutionTMeshVec.clear();
+        return true;
     }
-    else
-    {
-        res->Add( new NameValData( "Mesh_GeomID", string( "" ), "Empty GeomID.  Projection had no solution." ) );
-    }
-
-    return res;
+    return false;
 }
 
 bool TMeshCompare( TMesh* a, TMesh* b )
@@ -976,6 +1226,14 @@ void ProjectionMgrSingleton::PolyVecToCartesian( vector < vector < vec3d > > & p
     }
 }
 
+void ProjectionMgrSingleton::TransformPolyVec( vector < vec3d > & polyvec, const Matrix4d & mat )
+{
+    for ( int i = 0 ; i < ( int )polyvec.size() ; i++ )
+    {
+        polyvec[i] = mat.xform( polyvec[i] );
+    }
+}
+
 void ProjectionMgrSingleton::TransformPolyVec( vector < vector < vec3d > > & polyvec, const Matrix4d & mat )
 {
     for ( int i = 0 ; i < ( int )polyvec.size() ; i++ )
@@ -1029,6 +1287,70 @@ void ProjectionMgrSingleton::MeshToPaths( const vector < TMesh* > & tmv, Clipper
             }
 
             itri++;
+        }
+    }
+}
+
+void ProjectionMgrSingleton::PGMeshToPathsVec( PGMesh *pgm, vector < Clipper2Lib::Paths64 > & pths,
+                                               vector < double > & uminvec, vector < double > & umaxvec,
+                                               vector < double > & wminvec, vector < double > & wmaxvec,
+                                               vector < vec3d > & cenvec )
+{
+    const int nface = pgm->m_FaceList.size();
+    pths.resize( nface );
+
+    uminvec.resize( nface );
+    umaxvec.resize( nface );
+    wminvec.resize( nface );
+    wmaxvec.resize( nface );
+    cenvec.resize( nface );
+
+    unsigned int iface = 0;
+    list< PGFace* >::iterator f;
+    for ( f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
+    {
+        cenvec[iface] = ( *f )->ComputeCenter();
+
+        vector < PGNode* > nodVec;
+        ( *f )->GetNodes( nodVec );
+        int tag = ( *f )->m_Tag;
+
+        if ( nodVec.size() > 0 )
+        {
+            // index to size-1 because first/last point is repeated.
+            int npt = nodVec.size() - 1;
+
+            pths[iface].resize( 1 );
+            pths[iface][0].resize( npt );
+
+            double umin = 100, umax = 0;
+            double wmin = 100, wmax = 0;
+            for ( int k = 0; k < npt; k++ )
+            {
+                vec3d p = nodVec[k]->m_Pt->m_Pnt;
+
+                vec2d uw;
+                nodVec[k]->GetUW( tag, uw );
+
+                umin = std::min( umin, uw.x() );
+                umax = std::max( umax, uw.x() );
+                wmin = std::min( wmin, uw.y() );
+                wmax = std::max( wmax, uw.y() );
+
+
+                pths[iface][0][k] = Clipper2Lib::Point64( (int64_t) p.y(), (int64_t) p.z() );
+            }
+            uminvec[iface] = umin;
+            umaxvec[iface] = umax;
+            wminvec[iface] = wmin;
+            wmaxvec[iface] = wmax;
+
+            if ( !Clipper2Lib::IsPositive( pths[iface][0] ) )
+            {
+                std::reverse( pths[iface][0].begin(), pths[iface][0].end() );
+            }
+
+            iface++;
         }
     }
 }
@@ -1211,6 +1533,42 @@ void ProjectionMgrSingleton::PathsToPolyVec( const Clipper2Lib::Paths64 & pths, 
     }
 }
 
+void ProjectionMgrSingleton::PathsToPolyVec( const vector < Clipper2Lib::Paths64 > & pths, vector < vector < vec3d > > & polyvec, int keepdir1, int keepdir2 )
+{
+    polyvec.clear();
+
+    int npath = 0;
+    for ( int i = 0; i < pths.size(); i++ )
+    {
+        npath += pths[i].size();
+    }
+
+    polyvec.reserve( npath );
+
+    int k = 0;
+    for ( int i = 0; i < pths.size(); i++ )
+    {
+        for ( int m = 0; m < pths[i].size(); m++ )
+        {
+            if ( pths[i][m].size() >= 3 )
+            {
+                polyvec.resize( polyvec.size() + 1 );
+                polyvec[k].resize( pths[i][m].size() );
+                for ( int j = 0; j < pths[i][m].size(); j++ )
+                {
+                    Clipper2Lib::Point64 p = pths[i][m][j];
+                    vec3d pv;
+                    pv[keepdir1] = p.x;
+                    pv[keepdir2] = p.y;
+                    polyvec[k][j] = pv;
+                }
+                k++;
+            }
+        }
+
+    }
+}
+
 void ProjectionMgrSingleton::RefinePolyVec( vector < vector < vec3d > > & polyvec )
 {
     constexpr double thtol = SCALERAD * M_PI / 180.0; // degrees of arc per edge.
@@ -1291,6 +1649,61 @@ void ProjectionMgrSingleton::ClosePaths( Clipper2Lib::Paths64 & pths )
             pths[i].push_back( pths[i][0] );
         }
     }
+}
+
+// Drop each repeated vertex and each spike tip, where the outline turns back along the edge it came in on.
+// Paths left with fewer than three vertices are dropped.
+void ProjectionMgrSingleton::RemoveSpikes( Clipper2Lib::Paths64 & pths )
+{
+    // A billionth of the 1e15 the grid spans
+    const double eps = 1.0e6;
+
+    Clipper2Lib::Paths64 clean;
+    for ( int i = 0; i < pths.size(); i++ )
+    {
+        Clipper2Lib::Path64 p = pths[i];
+
+        bool changed = true;
+        while ( changed && p.size() >= 3 )
+        {
+            changed = false;
+            int j = 0;
+            while ( j < p.size() && p.size() >= 3 )
+            {
+                int n = p.size();
+                const Clipper2Lib::Point64 &a = p[ ( j + n - 1 ) % n ];
+                const Clipper2Lib::Point64 &b = p[ j ];
+                const Clipper2Lib::Point64 &c = p[ ( j + 1 ) % n ];
+
+                double ux = static_cast < double > ( b.x - a.x );
+                double uy = static_cast < double > ( b.y - a.y );
+                double vx = static_cast < double > ( c.x - b.x );
+                double vy = static_cast < double > ( c.y - b.y );
+
+                double lu = sqrt( ux * ux + uy * uy );
+                double lv = sqrt( vx * vx + vy * vy );
+                double cross = ux * vy - uy * vx;
+                double dot = ux * vx + uy * vy;
+
+                // The shorter edge's far end lies on the longer edge's line, behind its turn
+                if ( lu == 0 || ( dot < 0 && std::abs( cross ) <= eps * std::max( lu, lv ) ) )
+                {
+                    p.erase( p.begin() + j );
+                    changed = true;
+                }
+                else
+                {
+                    j++;
+                }
+            }
+        }
+
+        if ( p.size() >= 3 )
+        {
+            clean.push_back( p );
+        }
+    }
+    pths = clean;
 }
 
 void ProjectionMgrSingleton::Union( Clipper2Lib::Paths64 & pths, Clipper2Lib::Paths64 & sol )
@@ -1441,8 +1854,23 @@ vector < TMesh* > ProjectionMgrSingleton::Triangulate( const vector < vector < v
     }
 
     vector < vector < int > > connlist;
+    vector < vec3d > newpts;
 
-    Triangulate_TRI( solutionPolyVec3d, connlist, addpts );
+    // Triangulate_TRI( solutionPolyVec3d, connlist, addpts );
+    //
+    // if ( connlist.empty() )
+    // {
+    //     printf( "Triangle failed in Triangulate, trying Delabella.\n" );
+    //     Triangulate_DBA( solutionPolyVec3d, connlist, addpts );
+    // }
+
+    Triangulate_DBA( solutionPolyVec3d, connlist, addpts );
+
+    if ( connlist.empty() )
+    {
+        printf( "Delabella failed in Triangulate, trying Triangle.\n" );
+        Triangulate_TRI( solutionPolyVec3d, connlist, addpts, newpts );
+    }
 
     int ntri = connlist.size();
 
@@ -1465,6 +1893,14 @@ vector < TMesh* > ProjectionMgrSingleton::Triangulate( const vector < vector < v
         {
             TNode *n = new TNode();
             n->m_Pnt = addpts[ i ];
+            tMesh->m_NVec.push_back( n );
+        }
+
+        // Points the triangulator added, numbered after the given points
+        for ( int i = 0; i < newpts.size(); i++ )
+        {
+            TNode *n = new TNode();
+            n->m_Pnt = newpts[ i ];
             tMesh->m_NVec.push_back( n );
         }
 
@@ -1498,7 +1934,7 @@ vector < TMesh* > ProjectionMgrSingleton::Triangulate( const vector < vector < v
     return tmv;
 }
 
-void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts )
+void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts, vector < vec3d > &newpts )
 {
     int nseg = 0;
     for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
@@ -1593,7 +2029,8 @@ void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > 
 
     if ( tristatus == TRI_OK )
     {
-        triangle_mesh_copy( ctx, &out, 1, 1 );
+        // The points and triangles only: no edge or neighbor lists.
+        triangle_mesh_copy( ctx, &out, 0, 0 );
 
         connlist.clear();
         connlist.resize( out.numberoftriangles);
@@ -1607,6 +2044,32 @@ void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > 
             connlist[i].push_back( out.trianglelist[ptcnt + 2] );
 
             ptcnt += 3;
+        }
+
+        // Triangle adds a point where segments cross; it takes the x every given point shares.
+        newpts.clear();
+        if ( out.numberofpoints > npt )
+        {
+            // x of the first point given to Triangle
+            double x = 0;
+            bool found = false;
+            for ( int i = 0; i < solutionPolyVec3d.size() && !found; i++ )
+            {
+                if ( solutionPolyVec3d[ i ].size() > 1 )
+                {
+                    x = solutionPolyVec3d[ i ][ 0 ].x();
+                    found = true;
+                }
+            }
+            if ( !found && nadd > 0 )
+            {
+                x = addpts[ 0 ].x();
+            }
+
+            for ( int i = npt; i < out.numberofpoints; i++ )
+            {
+                newpts.push_back( vec3d( x, out.pointlist[ 2 * i ], out.pointlist[ 2 * i + 1 ] ) );
+            }
         }
     }
 
@@ -1644,6 +2107,93 @@ void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > 
     // cleanup
     triangle_context_destroy( ctx );
 
+}
+
+bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts )
+{
+    int nseg = 0;
+    for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
+    {
+        nseg += solutionPolyVec3d[i].size() - 1;
+    }
+
+    int nadd = addpts.size();
+    int npt = nseg + nadd;
+
+    dba_point* cloud = new dba_point[npt];
+    dba_edge* bounds = new dba_edge[nseg];
+
+    int ptcnt = 0;
+    int segcnt = 0;
+    for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
+    {
+        int firstseg = segcnt;
+        for ( int j = 0; j < ( int )solutionPolyVec3d[i].size() - 1; j++ )
+        {
+            vec3d pnt = solutionPolyVec3d[i][j];
+
+            cloud[ptcnt].x = pnt.y();
+            cloud[ptcnt].y = pnt.z();
+            ptcnt++;
+
+            bounds[segcnt].a = segcnt;
+            if ( j == ( int )solutionPolyVec3d[i].size() - 2 )
+            {
+                bounds[segcnt].b = firstseg;
+            }
+            else
+            {
+                bounds[segcnt].b = segcnt + 1;
+            }
+            segcnt++;
+        }
+    }
+
+    for ( int i = 0; i < nadd; i++ )
+    {
+        vec3d pnt = addpts[i];
+        cloud[ptcnt].x = pnt.y();
+        cloud[ptcnt].y = pnt.z();
+        ptcnt++;
+    }
+
+    IDelaBella2 < double > * idb = IDelaBella2 < double > ::Create();
+
+    bool success = false;
+
+    int verts = idb->Triangulate( npt, &cloud->x, &cloud->y, sizeof( dba_point ) );
+
+    if ( verts > 0 )
+    {
+        idb->ConstrainEdges( nseg, &bounds->a, &bounds->b, sizeof( dba_edge ) );
+
+        int tris = idb->FloodFill( false, 0, 1 );
+
+        const IDelaBella2<double>::Simplex* dela = idb->GetFirstDelaunaySimplex();
+
+        connlist.clear();
+        connlist.resize( tris );
+
+        for ( int i = 0; i < tris; i++ )
+        {
+            connlist[i].push_back( dela->v[2]->i );
+            connlist[i].push_back( dela->v[1]->i );
+            connlist[i].push_back( dela->v[0]->i );
+            dela = dela->next;
+        }
+
+        success = true;
+    }
+    else
+    {
+        printf( "DBA Error in Triangulate_DBA: %d\n", verts );
+    }
+
+    delete[] cloud;
+    delete[] bounds;
+    idb->Destroy();
+
+    return success;
 }
 
 bool ProjectionMgrSingleton::PtInHole( const vec2d &p, const vector < vector < vec2d > > &polyvec2d, const vector < bool > &isHole )
@@ -1690,6 +2240,7 @@ string ProjectionMgrSingleton::MakeMeshGeom( const vector < TMesh* > &tmv, const
         mesh_geom->m_PolyVec = solutionPolyVec3d;
 
         mesh_geom->m_TMeshVec = tmv;
+        SubTagTris( false, mesh_geom->m_TMeshVec );
         mesh_geom->m_SurfDirty = true;
         mesh_geom->Update();
 
@@ -1747,7 +2298,8 @@ void ProjectionMgrSingleton::AreaReport( Results* res, const string &resname, co
     res->Add( new NameValData( resname, asum/(scale*scale), doc ) );
 }
 
-void ProjectionMgrSingleton::AreaReport( Results* res, const string &resname, const string &doc, const vector < Clipper2Lib::Paths64 > & pthsvec, double scale )
+NameValData *ProjectionMgrSingleton::AreaReport ( Results *res, const string &resname, const string &doc,
+                                                  const vector < Clipper2Lib::Paths64 > &pthsvec, double scale )
 {
     vector < double > areavec( pthsvec.size() );
 
@@ -1763,7 +2315,9 @@ void ProjectionMgrSingleton::AreaReport( Results* res, const string &resname, co
         areavec[i] = asum/(scale*scale);
     }
 
-    res->Add( new NameValData( resname, areavec, doc ) );
+    NameValData * nvd = new NameValData( resname, areavec, doc );
+    res->Add( nvd );
+    return nvd;
 }
 
 void ProjectionMgrSingleton::Dump( vector < vector < vec3d > > & pthsvec, const string & fname )
@@ -1794,6 +2348,14 @@ void ProjectionMgrSingleton::Dump( Clipper2Lib::Paths64 & pth, const string & fn
 {
     vector < vector < vec3d > > polyvec;
     PathsToPolyVec( pth, polyvec, 1, 2 );
+
+    Dump( polyvec, fname );
+}
+
+void ProjectionMgrSingleton::Dump( vector < Clipper2Lib::Paths64 > & pthvec, const string & fname )
+{
+    vector < vector < vec3d > > polyvec;
+    PathsToPolyVec( pthvec, polyvec, 1, 2 );
 
     Dump( polyvec, fname );
 }

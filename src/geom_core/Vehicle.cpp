@@ -10,8 +10,13 @@
 #define _HAS_STD_BYTE 0
 #endif
 
-#define _USE_MATH_DEFINES
+#include <atomic>
 #include <cmath>
+#include <exception>
+#include <functional>
+#include <list>
+#include <mutex>
+#include <thread>
 
 #include <filesystem>
 
@@ -25,6 +30,7 @@
 #include "Background3DMgr.h"
 #include "BlankGeom.h"
 #include "BORGeom.h"
+#include "CloneGeom.h"
 #include "ConformalGeom.h"
 #include "CustomGeom.h"
 #include "DesignVarMgr.h"
@@ -38,18 +44,25 @@
 #include "HumanGeom.h"
 #include "GeometryAnalysisMgr.h"
 #include "LinkMgr.h"
+#include "LocaleUtil.h"
 #include "MeasureMgr.h"
 #include "MeshGeom.h"
 #include "ModeMgr.h"
 #include "NGonMeshGeom.h"
 #include "ParasiteDragMgr.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "PodGeom.h"
 #include "ProjectionMgr.h"
 #include "PropGeom.h"
 #include "PtCloudGeom.h"
 #include "Quat.h"
+#include "ResultsPlotMgr.h"
 #include "CobraGeom.h"
+#include "MdcBodGeom.h"
+#include "MdcProtubGeom.h"
+#include "MdcInletGeom.h"
+#include "MdcFinGeom.h"
 #include "RoutingGeom.h"
 #include "ScriptMgr.h"
 #include "StlHelper.h"
@@ -57,6 +70,7 @@
 #include "StructureMgr.h"
 #include "SubSurfaceMgr.h"
 #include "SVGUtil.h"
+#include "UnformattedFile.h"
 #include "VarPresetMgr.h"
 #include "VSPAEROMgr.h"
 #include "WingGeom.h"
@@ -68,6 +82,29 @@ using namespace vsp;
 Vehicle::Vehicle()
 {
     m_Name = "Vehicle_Constructor";
+
+    // A read decodes into the Vehicle and its settings, never into new ones.
+    SetReadsIntoSelf( true );
+    m_ISectSettings.SetReadsIntoSelf( true );
+    m_CfdSettings.SetReadsIntoSelf( true );
+    m_CfdGridDensity.SetReadsIntoSelf( true );
+    m_ClippingMgr.SetReadsIntoSelf( true );
+
+    // Every number OpenVSP writes or reads as text needs a '.' decimal point.  The API wrappers
+    // set the C numeric locale for each call; a program that uses the C++ library directly must
+    // keep its threads in it.
+    if ( !CNumericLocaleGuard::IsCNumeric() )
+    {
+        string msg = "Error: the numeric locale does not use a '.' decimal point, so files OpenVSP "
+                     "writes and reads will be corrupt.  Set LC_NUMERIC to \"C\" before using OpenVSP.\n";
+        fprintf( stderr, "%s", msg.c_str() );
+
+        MessageData errMsgData;
+        errMsgData.m_String = "Error";
+        errMsgData.m_IntVec.push_back( vsp::VSP_NON_C_NUMERIC_LOCALE );
+        errMsgData.m_StringVec.push_back( msg );
+        MessageMgr::getInstance().SendAll( errMsgData );
+    }
 
     m_ExperimentalFlag = false;
 
@@ -153,12 +190,12 @@ Vehicle::Vehicle()
     m_DXFColorFlag.Init( "DXFColorFlag", "DXFSettings", this, false, 0, 1 );
     m_DXFColorFlag.SetDescript( "Flag To Make Each Layer A Different Color" );
     m_DXF2D3DFlag.Init( "DimFlag", "DXFSettings", this , vsp::SET_3D, vsp::SET_3D, vsp::SET_2D );
-    m_DXF2DView.Init( "ViewType", "DXFSettings", this, vsp::VIEW_1, vsp::VIEW_1, vsp::VIEW_4 );
+    m_DXF2DView.Init( "ViewType", "DXFSettings", this, vsp::VIEW_4, vsp::VIEW_1, vsp::VIEW_4 );
     m_DXF2DView.SetDescript( "Sets Number Of 2D Views" );
     m_DXF4View1.Init( "TopLeftView", "DXFSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_DXF4View2.Init( "TopRightView", "DXFSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_DXF4View3.Init( "BottomLeftView", "DXFSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_DXF4View4.Init( "BottomRightView", "DXFSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_DXF4View2.Init( "TopRightView", "DXFSettings", this, vsp::VIEW_NONE, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_DXF4View3.Init( "BottomLeftView", "DXFSettings", this, vsp::VIEW_FRONT, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_DXF4View4.Init( "BottomRightView", "DXFSettings", this, vsp::VIEW_LEFT, vsp::VIEW_LEFT, vsp::VIEW_NONE );
     m_DXF4View1_rot.Init( "TopLeftRotation", "DXFSettings", this, vsp::ROT_90, vsp::ROT_0, vsp::ROT_270 );
     m_DXF4View2_rot.Init( "TopRightRotation", "DXFSettings", this, vsp::ROT_0, vsp::ROT_0, vsp::ROT_270 );
     m_DXF4View3_rot.Init( "BottomLeftRotation", "DXFSettings", this, vsp::ROT_0, vsp::ROT_0, vsp::ROT_270 );
@@ -175,24 +212,30 @@ Vehicle::Vehicle()
     m_SVGTessFactor.SetDescript( "SVG Tessellation Multiplier. Caution: May Slow Export" );
     m_SVGAllXSecFlag.Init( "SVGAllXSecFlag", "SVGSettings", this, false, 0, 1 );
     m_SVGAllXSecFlag.SetDescript( "Flag To Export XSec Feature Lines" );
-    m_SVGView.Init( "ViewType", "SVGSettings", this, vsp::VIEW_1, vsp::VIEW_1, vsp::VIEW_4 );
+    m_SVGView.Init( "ViewType", "SVGSettings", this, vsp::VIEW_4, vsp::VIEW_1, vsp::VIEW_4 );
     m_SVGView.SetDescript( "Sets Number Of 2D Views" );
     m_SVGView1.Init( "TopLeftView", "SVGSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_SVGView2.Init( "TopRightView", "SVGSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_SVGView3.Init( "BottomLeftView", "SVGSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
-    m_SVGView4.Init( "BottomRightView", "SVGSettings", this, vsp::VIEW_TOP, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_SVGView2.Init( "TopRightView", "SVGSettings", this, vsp::VIEW_NONE, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_SVGView3.Init( "BottomLeftView", "SVGSettings", this, vsp::VIEW_FRONT, vsp::VIEW_LEFT, vsp::VIEW_NONE );
+    m_SVGView4.Init( "BottomRightView", "SVGSettings", this, vsp::VIEW_LEFT, vsp::VIEW_LEFT, vsp::VIEW_NONE );
     m_SVGView1_rot.Init( "TopLeftRotation", "SVGSettings", this, vsp::ROT_90, vsp::ROT_0, vsp::ROT_270 );
     m_SVGView2_rot.Init( "TopRightRotation", "SVGSettings", this, vsp::ROT_0, vsp::ROT_0, vsp::ROT_270 );
     m_SVGView3_rot.Init( "BottomLeftRotation", "SVGSettings", this, vsp::ROT_0, vsp::ROT_0, vsp::ROT_270 );
     m_SVGView4_rot.Init( "BottomRightRotation", "SVGSettings", this, vsp::ROT_0, vsp::ROT_0, vsp::ROT_270 );
 
     m_WorkingXDDMType.Init( "Working_XDDM_Type", "Design", this, vsp::XDDM_VAR, vsp::XDDM_VAR, vsp::XDDM_CONST );
+    // 1e12 is the largest observed Parm lower/upper limit in OpenVSP.  This needs to meet or exceed that limit.
+    m_WorkingDVMin.Init( "WorkingDVMin", "Design", this, 0, -1e12, 1e12 );
+    m_WorkingDVMax.Init( "WorkingDVMax", "Design", this, 0, -1e12, 1e12 );
 
-    m_UType.Init( "U_Type", "FitModel", this, TargetPt::FREE, TargetPt::FIXED, TargetPt::FREE );
+    m_SurfIndx.Init( "SurfIndx", "FitModel", this, 0, 0, 1e6 );
+    m_SurfIndx.SetDescript( "Surface index a target point is matched to" );
+
+    m_UType.Init( "U_Type", "FitModel", this, vsp::FIT_MODEL_FREE, vsp::FIT_MODEL_FIXED, vsp::FIT_MODEL_FREE );
     m_UType.SetDescript( "Target U fixed or free" );
     m_UTargetPt.Init( "U_TargetPt", "FitModel", this, 0, 0, 1 );
     m_UTargetPt.SetDescript( "U Coordinate of Fixed Point" );
-    m_WType.Init( "W_Type", "FitModel", this, TargetPt::FREE, TargetPt::FIXED, TargetPt::FREE );
+    m_WType.Init( "W_Type", "FitModel", this, vsp::FIT_MODEL_FREE, vsp::FIT_MODEL_FIXED, vsp::FIT_MODEL_FREE );
     m_WType.SetDescript( "Target W fixed or free" );
     m_WTargetPt.Init( "W_TargetPt", "FitModel", this, 0, 0, 1 );
     m_WTargetPt.SetDescript( "W Coordinate of Fixed Point" );
@@ -203,6 +246,7 @@ Vehicle::Vehicle()
     m_TargetHullFlag.Init( "TargetHullFlag", "Projection", this, false, false, true );
     m_BoundaryType.Init( "BoundaryType", "Projection", this, vsp::NO_BOUNDARY, vsp::NO_BOUNDARY, vsp::NUM_PROJ_BNDY_OPTIONS - 1 );
     m_BoundaryHullFlag.Init( "BoundaryHullFlag", "Projection", this, false, false, true );
+    m_DiskSegmentBreakdownFlag.Init( "DiskSegmentBreakdownFlag", "Projection", this, false, false, true );
     m_DirectionType.Init( "DirectionType", "Projection", this, vsp::X_PROJ, vsp::X_PROJ, vsp::NUM_PROJ_DIR_OPTIONS - 1 );
     m_XComp.Init( "XComp", "Projection", this, 0.0, -1.0, 1.0 );
     m_YComp.Init( "YComp", "Projection", this, 0.0, -1.0, 1.0 );
@@ -225,6 +269,13 @@ Vehicle::Vehicle()
     m_NewHeightValue.Init( "Height", "Screenshot", this, 1.0, 0.0, 1.0e12 );
     m_TransparentBGFlag.Init( "TransparentBGFlag", "Screenshot", this, 1, 0, 1 );
     m_AutoCropFlag.Init( "AutoCropFlag", "Screenshot", this, false, false, true );
+
+    m_VecFileType.Init( "FileType", "VectorScreenshot", this, vsp::VEC_SVG, vsp::VEC_SVG, vsp::VEC_NUM_TYPES - 1 );
+    m_VecAutoCropFlag.Init( "AutoCropFlag", "VectorScreenshot", this, false, false, true );
+    m_VecScaleToPageFlag.Init( "ScaleToPageFlag", "VectorScreenshot", this, false, false, true );
+    m_VecPageWidth.Init( "PageWidth", "VectorScreenshot", this, 4.0, 1e-3, 1.0e12 );
+    m_VecPageHeight.Init( "PageHeight", "VectorScreenshot", this, 3.0, 1e-3, 1.0e12 );
+    m_VecPageUnits.Init( "PageUnits", "VectorScreenshot", this, vsp::LEN_IN, vsp::LEN_MM, vsp::LEN_IN );
 
     m_UserParmVal.Init( "Val", "UserParm", this, 0.0, -1.0e12, 1.0e12 );
     m_UserParmMin.Init( "Min", "UserParm", this, -1.0e5, -1.0e12, 1.0e12 );
@@ -351,6 +402,10 @@ Vehicle::Vehicle()
     m_ColorCount = 0;
 
     m_ViewDirty = true;
+    m_ViewFromCamera = false;
+
+    m_SavedXSec = nullptr;
+    m_SavedXSecCurve = nullptr;
 
     // Protect required enum value.
     assert( CUSTOM_GEOM_TYPE == 9 );
@@ -367,13 +422,16 @@ Vehicle::~Vehicle()
     }
     m_GeomStoreMap.clear();
     SetGeomMapDirtyFlag( true );
+
+    DeleteSavedXSec();
+    DeleteSavedXSecCurve();
 }
 
 //=== Init ====//
 void Vehicle::Init()
 {
-    // Reset number of sets to default here so it can be used in this function.
-    m_NumUserSets.Set( 20 );
+    // The Parms are back at the values they were set up with by the time this runs -- Wype
+    // resets them -- so the set count the loop below reads is already the default.
 
     //==== Init Custom Geom and Script Mgr ====//
     LightMgr.Init();
@@ -436,6 +494,11 @@ void Vehicle::Init()
     m_GeomTypeVec.push_back( GeomType( ROUTING_GEOM_TYPE, "ROUTING", true ) );
     m_GeomTypeVec.push_back( GeomType( AUXILIARY_GEOM_TYPE, "AUXILIARY", true ) );
     m_GeomTypeVec.push_back( GeomType( COBRA_GEOM_TYPE, "COBRA", true ) );
+    m_GeomTypeVec.push_back( GeomType( CLONE_GEOM_TYPE, "CLONE", true ) );
+    m_GeomTypeVec.push_back( GeomType( MDC_BOD_GEOM_TYPE, "MDC_BOD", true ) );
+    m_GeomTypeVec.push_back( GeomType( MDC_PROTUB_GEOM_TYPE, "MDC_PROTUB", true ) );
+    m_GeomTypeVec.push_back( GeomType( MDC_INLET_GEOM_TYPE, "MDC_INLET", true ) );
+    m_GeomTypeVec.push_back( GeomType( MDC_FIN_GEOM_TYPE, "MDC_FIN", true ) );
 
     //==== Get Custom Geom Types =====//
     vector< GeomType > custom_types = CustomGeomMgr.GetCustomTypes();
@@ -451,106 +514,33 @@ void Vehicle::Init()
     LinkMgr.RegisterContainer( VSPAEROMgr.GetID() );
     LinkMgr.RegisterContainer( WaveDragMgr.GetID() );
     LinkMgr.RegisterContainer( ParasiteDragMgr.GetID() );
+    LinkMgr.RegisterContainer( AeroStructMgr.GetID() );
+    LinkMgr.RegisterContainer( MaterialMgr.GetID() );
+    LinkMgr.RegisterContainer( m_SnapTo.GetID() );
+    LinkMgr.RegisterContainer( m_GroupTransformations.GetID() );
+
+    vector< Light* > lights = LightMgr.GetVec();
+    for ( int i = 0 ; i < ( int )lights.size() ; i++ )
+    {
+        LinkMgr.RegisterContainer( lights[i]->GetID() );
+    }
 
     m_IxxIyyIzz = vec3d( 0, 0, 0 );
     m_IxyIxzIyz = vec3d( 0, 0, 0 );
     m_CG = vec3d( 0, 0, 0 );
-    m_NumMassSlices = 20;
-    m_MassSliceDir = vsp::X_DIR;
     m_TotalMass = 0;
-
-    m_STEPLenUnit.Set( vsp::LEN_FT );
-    m_STEPTol.Set( 1e-6 );
-    m_STEPSplitSurfs.Set( true );
-    m_STEPSplitSubSurfs.Set( false );
-    m_STEPMergePoints.Set( false );
-    m_STEPToCubic.Set( false );
-    m_STEPToCubicTol.Set( 1e-6 );
-    m_STEPTrimTE.Set( false );
-
-    m_IGESLenUnit.Set( vsp::LEN_FT );
-    m_IGESSplitSurfs.Set( true );
-    m_IGESSplitSubSurfs.Set( false );
-    m_IGESToCubic.Set( false );
-    m_IGESToCubicTol.Set( 1e-6 );
-    m_IGESTrimTE.Set( false );
-
-    //=== DXF Initial Conditions ===//
-    m_DXFLenUnit.Set( vsp::LEN_FT );
-    m_DXF2DView.Set( vsp::VIEW_4 );
-    m_DXF2D3DFlag.Set( vsp::SET_3D );
-    m_DXF4View1.Set( vsp::VIEW_TOP );
-    m_DXF4View2.Set( vsp::VIEW_NONE );
-    m_DXF4View3.Set( vsp::VIEW_FRONT );
-    m_DXF4View4.Set( vsp::VIEW_LEFT );
-    m_DXF4View1_rot.Set( vsp::ROT_90 );
-    m_DXF4View2_rot.Set( vsp::ROT_0 );
-    m_DXF4View3_rot.Set( vsp::ROT_0 );
-    m_DXF4View4_rot.Set( vsp::ROT_0 );
-
-    //=== SVG Initial Conditions ===//
-    m_SVGLenUnit.Set( vsp::LEN_FT );
-    m_SVGView.Set( vsp::VIEW_4 );
-    m_SVGView1.Set( vsp::VIEW_TOP );
-    m_SVGView2.Set( vsp::VIEW_NONE );
-    m_SVGView3.Set( vsp::VIEW_FRONT );
-    m_SVGView4.Set( vsp::VIEW_LEFT );
-    m_SVGView1_rot.Set( vsp::ROT_90 );
-    m_SVGView2_rot.Set( vsp::ROT_0 );
-    m_SVGView3_rot.Set( vsp::ROT_0 );
-    m_SVGView4_rot.Set( vsp::ROT_0 );
-
-    m_WorkingXDDMType.Set( vsp::XDDM_VAR );
-
-    m_UType.Set( TargetPt::FREE );
-    m_UTargetPt.Set( 0 );
-    m_WType.Set( TargetPt::FREE );
-    m_WTargetPt.Set( 0 );
-    m_SelectOneFlag.Set( false );
-    m_SelectBoxFlag.Set( false );
-
-    m_TargetType.Set( vsp::SET_TARGET );
-    m_BoundaryType.Set( vsp::NO_BOUNDARY );
-    m_DirectionType.Set( vsp::X_PROJ );
-    m_XComp.Set( 0.0 );
-    m_YComp.Set( 0.0 );
-    m_ZComp.Set( 0.0 );
-
-    m_NewRatioValue.Set( 1.0 );
-    m_NewWidthValue.Set( 1.0 );
-    m_NewHeightValue.Set( 1.0 );
-    m_TransparentBGFlag.Set( true );
-    m_AutoCropFlag.Set( false );
-
-    m_STLMultiSolid.Set( false );
-    m_STLExportPropMainSurf.Set( false );
 
     m_BEMPropID = string();
 
-    m_AFExportType.Set( vsp::BEZIER_AF_EXPORT );
-    m_AFWTessFactor.Set( 1.0 );
-    m_AFAppendGeomIDFlag.Set( true );
+    m_CompGeomModeID = string();
+    m_MassPropModeID = string();
+    m_DegenGeomModeID = string();
+    m_PlanarSlicesModeID = string();
+    m_ExportModeID = string();
+
     m_AFFileDir = string();
 
     m_UpdatingBBox = false;
-    m_BbXLen.Set( 0 );
-    m_BbYLen.Set( 0 );
-    m_BbZLen.Set( 0 );
-    m_BbXMin.Set( 0 );
-    m_BbYMin.Set( 0 );
-    m_BbZMin.Set( 0 );
-
-    m_ScaleIndependentBbXLen.Set( 0 );
-    m_ScaleIndependentBbYLen.Set( 0 );
-    m_ScaleIndependentBbZLen.Set( 0 );
-    m_ScaleIndependentBbXMin.Set( 0 );
-    m_ScaleIndependentBbYMin.Set( 0 );
-    m_ScaleIndependentBbZMin.Set( 0 );
-
-    m_exportCompGeomTxtFile.Set( true );
-    m_exportCompGeomCsvFile.Set( true );
-    m_exportDegenGeomCsvFile.Set( true );
-    m_exportDegenGeomMFile.Set( true );
 
     m_ViewDirty = true;
 
@@ -685,17 +675,38 @@ void Vehicle::Wype()
 
     // Remove references to this set up in Init()
 
+    // Put every Parm back the way a new one starts.  Init used to do this a Parm at a time
+    // for the Vehicle's own, which meant a list to extend by hand every time a Parm was
+    // added -- 94 of them had been missed -- and the settings containers had no such list at
+    // all, so nothing about a CFD mesh was ever reset.
+    //
+    // Nothing wants to hear about these one by one while the model is being torn down, so
+    // ParmChanged is held off the way it is while the bounding box Parms are assigned.
+    {
+        bool was_updating = m_UpdatingBBox;
+        m_UpdatingBBox = true;
+
+        ResetToInitVals();
+        m_CfdSettings.ResetToInitVals();
+        m_ISectSettings.ResetToInitVals();
+        m_CfdGridDensity.ResetToInitVals();
+        m_ClippingMgr.ResetToInitVals();
+
+        m_UpdatingBBox = was_updating;
+    }
+
     //wype the attributeManager BEFORE removing geoms etc.
     AttributeMgr.Wype();
 
     LinkMgr.UnRegisterContainer( this->GetID() );
 
     // Public member variables
+    // The two Parms that used to be clobbered here, NumMassSlices and MassSliceDir, are
+    // reset above.  Clobbering NumMassSlices with a default constructed int asked for zero,
+    // which is below its lower limit of ten, and Init put it back to twenty afterwards.
     m_IxxIyyIzz = vec3d();
     m_IxyIxzIyz = vec3d();
     m_CG = vec3d();
-    m_NumMassSlices = int();
-    m_MassSliceDir = vsp::X_DIR;
     m_TotalMass = double();
     m_AttrCollection.Wype();
 
@@ -710,12 +721,35 @@ void Vehicle::Wype()
 
     m_BEMPropID = string();
 
+    m_CompGeomModeID = string();
+    m_MassPropModeID = string();
+    m_DegenGeomModeID = string();
+    m_PlanarSlicesModeID = string();
+    m_ExportModeID = string();
+    m_SnapTo.m_ModeID = string();
+
+    // Named a Geom that the loop below deletes.
+    m_LastMassMeshID = string();
+
+    // Results of the last run, holding copies of geometry that is going away.
+    m_DegenGeomVec.clear();
+    m_DegenPtMassVec.clear();
+
+    // Counts layers through a DXF or SVG export.  It starts over at each export, so this
+    // only matters for looking the way a new Vehicle does.
+    m_ColorCount = 0;
+
+    m_XSecLineColor = vec3d();
+
     for ( auto it = m_GeomStoreMap.begin(); it != m_GeomStoreMap.end(); ++it )
     {
         delete it->second;
     }
     m_GeomStoreMap.clear();
     SetGeomMapDirtyFlag( true );
+
+    DeleteSavedXSec();
+    DeleteSavedXSecCurve();
 
     m_ActiveGeom.clear();
     m_TopGeom.clear();
@@ -733,6 +767,7 @@ void Vehicle::Wype()
     m_GeomTypeVec.clear();
 
     m_BBox = BndBox();
+    m_ScaleIndependentBBox = BndBox();
 
     m_ExportFileNames.clear();
 
@@ -741,20 +776,30 @@ void Vehicle::Wype()
     AdvLinkMgr.Renew();
     DesignVarMgr.Renew();
     FitModelMgr.Renew();
-    AnalysisMgr.Renew();
     VarPresetMgr.Renew();
     OldVarPresetMgr.Renew();
     ModeMgr.Renew();
     ParasiteDragMgr.Renew();
+    ProjectionMgr.Renew();
     VSPAEROMgr.Renew();
+    WaveDragMgr.Renew();
     MeasureMgr.Renew();
     Background3DMgr.Renew();
     StructureMgr.Renew();
     GeometryAnalysisMgr.Renew();
+    ResultsPlotMgr.Renew();
+
+    // The analyses take their defaults from the managers above
+    AnalysisMgr.Renew();
 
     ResultsMgr.DeleteAllResults();
 
-    // Need to renew FeaMeshMgr to  FeaMeshMgr.CleanMeshMap() however, it is invisible from here.
+    // The meshers keep their results and everything drawn from them, and they outlive any one
+    // model, so a mesh left behind here would survive into a model it has nothing to do with.
+    // They cannot be called directly -- the geometry core does not depend on the meshing
+    // library, and must not -- so they are told, which is what MessageMgr is for.  Any that
+    // was never used has never registered, and has nothing to throw away in any case.
+    MessageMgr::getInstance().Send( "MeshRenew", "Renew" );
 
     LightMgr.Wype();
 }
@@ -939,7 +984,9 @@ void Vehicle::ParmChanged( Parm* parm_ptr, int type )
         return;
     }
 
-    if ( parm_ptr && parm_ptr->GetGroupName() == string( "AdjustView" ) )
+    // A view Parm the camera writes need not go back to it, but one set by a link does.
+    if ( parm_ptr && parm_ptr->GetGroupName() == string( "AdjustView" ) &&
+         ( !m_ViewFromCamera || type == Parm::SET_FROM_LINK ) )
     {
         m_ViewDirty = true;
     }
@@ -1168,6 +1215,26 @@ string Vehicle::CreateGeom( const GeomType & type )
     {
         new_geom = new CobraGeom( this );
     }
+    else if ( type.m_Name == "Clone" || type.m_Name == "CLONE" )
+    {
+        new_geom = new CloneGeom( this );
+    }
+    else if ( type.m_Name == "MdcBod" || type.m_Name == "MDC_BOD" )
+    {
+        new_geom = new MdcBodGeom( this );
+    }
+    else if ( type.m_Name == "MdcProtub" || type.m_Name == "MDC_PROTUB" )
+    {
+        new_geom = new MdcProtubGeom( this );
+    }
+    else if ( type.m_Name == "MdcInlet" || type.m_Name == "MDC_INLET" )
+    {
+        new_geom = new MdcInletGeom( this );
+    }
+    else if ( type.m_Name == "MdcFin" || type.m_Name == "MDC_FIN" )
+    {
+        new_geom = new MdcFinGeom( this );
+    }
 
     if ( !new_geom )
     {
@@ -1177,13 +1244,6 @@ string Vehicle::CreateGeom( const GeomType & type )
 
     m_GeomStoreMap[ new_geom->GetID() ] = new_geom;
     SetGeomMapDirtyFlag( true );
-
-    Geom* type_geom_ptr = FindGeom( type.m_GeomID );
-    if ( type_geom_ptr )
-    {
-        new_geom->CopyFrom( type_geom_ptr );
-        new_geom->SetName( type.m_Name );
-    }
 
     return new_geom->GetID();
 }
@@ -1212,7 +1272,8 @@ string Vehicle::AddGeom( const GeomType & type )
             if ( par )
             {
                 if ( par->isNonSurfaceType() ||
-                     par->GetType().m_Type == CONFORMAL_GEOM_TYPE )
+                     par->GetType().m_Type == CONFORMAL_GEOM_TYPE ||
+                     par->GetBehaviorType() == GEAR_GEOM_TYPE )
                 {
                     MessageData errMsgData;
                     errMsgData.m_String = "Error";
@@ -1221,7 +1282,7 @@ string Vehicle::AddGeom( const GeomType & type )
 
                     MessageMgr::getInstance().SendAll( errMsgData );
 
-                    DeleteGeom( geom_id );
+                    DeleteGeomVec( { geom_id } );
                     return "NONE";
                 }
             }
@@ -1234,7 +1295,7 @@ string Vehicle::AddGeom( const GeomType & type )
 
                 MessageMgr::getInstance().SendAll( errMsgData );
 
-                DeleteGeom( geom_id );
+                DeleteGeomVec( { geom_id } );
                 return "NONE";
             }
 
@@ -1277,7 +1338,13 @@ string Vehicle::AddGeom( Geom* add_geom )
     return add_id;
 }
 
-string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat )
+string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID )
+{
+    BndBox bbox;
+    return AddMeshGeom( bbox, normal_set, degen_set, suppressdisks, skipnegflipnormal, n_ref, checkFlat, singleGeomID );
+}
+
+string Vehicle::AddMeshGeom( BndBox & bbox, int normal_set, int degen_set, bool suppressdisks, bool skipnegflipnormal, int n_ref, bool checkFlat, const string & singleGeomID )
 {
     ClearActiveGeom();
 
@@ -1308,9 +1375,81 @@ string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, 
         Geom* g_ptr = FindGeom( geom_vec[i] );
         if ( g_ptr )
         {
+            vector< TMesh* > tMeshVec;
             if ( g_ptr->GetSetFlag( normal_set ) )
             {
-                vector< TMesh* > tMeshVec = g_ptr->CreateTMeshVec( skipnegflipnormal, n_ref );
+                tMeshVec = g_ptr->CreateTMeshVec( skipnegflipnormal, n_ref );
+            }
+
+            if ( g_ptr->GetSetFlag( degen_set ) )
+            {
+                if( g_ptr->GetBehaviorType() != BLANK_GEOM_TYPE )
+                {
+                    vector< DegenGeom > DegenGeomVec; // Vector of geom in degenerate representation
+
+                    g_ptr->CreateDegenGeom( DegenGeomVec, true, n_ref );
+
+                    for ( int j = 0; j < DegenGeomVec.size(); j++ )
+                    {
+                        // Flip normals because surfaces are based on 'bottom' surface and we'd prefer normals face up.
+                        DegenGeomVec[j].setFlipNormal( ! DegenGeomVec[j].getFlipNormal() );
+                        // Create MeshGeom from DegenGeom
+                        // Camber surfaces for wings & props, plates for bodies.
+                        DegenGeomVec[j].createTMeshVec( g_ptr, tMeshVec, skipnegflipnormal, n_ref, checkFlat );
+                    }
+                }
+            }
+
+            if ( g_ptr->IsBndBoxScaleDependent() )
+            {
+                bbox.Update( g_ptr->GetScaleIndependentBndBox() );
+            }
+            else
+            {
+                for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
+                {
+                    tMeshVec[j]->UpdateBBox( bbox );
+                }
+            }
+
+            for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
+            {
+                if ( suppressdisks && ( tMeshVec[j]->m_SurfType == vsp::DISK_SURF ) )
+                {
+                    // Skip actuator disk.
+                    delete tMeshVec[j];
+                }
+                else
+                {
+                    mesh_geom->m_TMeshVec.push_back( tMeshVec[j] );
+                }
+            }
+
+        }
+    }
+
+    if ( !singleGeomID.empty() )
+    {
+        Geom* g_ptr = FindGeom( singleGeomID );
+        if ( g_ptr )
+        {
+            if( g_ptr->GetBehaviorType() != BLANK_GEOM_TYPE )
+            {
+                vector< DegenGeom > DegenGeomVec; // Vector of geom in degenerate representation
+
+                g_ptr->CreateDegenGeom( DegenGeomVec, true, n_ref );
+
+                vector< TMesh* > tMeshVec;
+                for ( int j = 0; j < DegenGeomVec.size(); j++ )
+                {
+                    // Flip normals because surfaces are based on 'bottom' surface and we'd prefer normals face up.
+                    DegenGeomVec[j].setFlipNormal( ! DegenGeomVec[j].getFlipNormal() );
+                    // Create MeshGeom from DegenGeom
+                    // Camber surfaces for wings & props, plates for bodies.
+                    DegenGeomVec[j].createTMeshVec( g_ptr, tMeshVec, skipnegflipnormal, n_ref, checkFlat );
+                }
+
+                // Do not combine these loops.  tMeshVec.size() != DegenGeomVec.size()
                 for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
                 {
                     if ( suppressdisks && ( tMeshVec[j]->m_SurfType == vsp::DISK_SURF ) )
@@ -1324,40 +1463,6 @@ string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, 
                     }
                 }
             }
-
-            if ( g_ptr->GetSetFlag( degen_set ) )
-            {
-                if( g_ptr->GetType().m_Type != BLANK_GEOM_TYPE )
-                {
-                    vector< DegenGeom > DegenGeomVec; // Vector of geom in degenerate representation
-
-                    g_ptr->CreateDegenGeom( DegenGeomVec, true, n_ref );
-
-                    vector< TMesh* > tMeshVec;
-                    for ( int j = 0; j < DegenGeomVec.size(); j++ )
-                    {
-                        // Flip normals because surfaces are based on 'bottom' surface and we'd prefer normals face up.
-                        DegenGeomVec[j].setFlipNormal( ! DegenGeomVec[j].getFlipNormal() );
-                        // Create MeshGeom from DegenGeom
-                        // Camber surfaces for wings & props, plates for bodies.
-                        DegenGeomVec[j].createTMeshVec( g_ptr, tMeshVec, skipnegflipnormal, n_ref, checkFlat );
-                    }
-
-                    // Do not combine these loops.  tMeshVec.size() != DegenGeomVec.size()
-                    for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
-                    {
-                        if ( suppressdisks && ( tMeshVec[j]->m_SurfType == vsp::DISK_SURF ) )
-                        {
-                            // Skip actuator disk.
-                            delete tMeshVec[j];
-                        }
-                        else
-                        {
-                            mesh_geom->m_TMeshVec.push_back( tMeshVec[j] );
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -1367,7 +1472,99 @@ string Vehicle::AddMeshGeom( int normal_set, int degen_set, bool suppressdisks, 
     return id;
 }
 
+void Vehicle::SetSavedXSec ( XSec *xSec )
+{
+    // Should be null, but just in case.
+    DeleteSavedXSec();
+    // Only allow one clipboard to be used at a time.
+    DeleteSavedXSecCurve();
+    m_SavedXSec = xSec;
+}
+
+XSec * Vehicle::GetSavedXSec ()
+{
+    return m_SavedXSec;
+}
+
+void Vehicle::DeleteSavedXSec ()
+{
+    if ( m_SavedXSec )
+    {
+        delete m_SavedXSec;
+        m_SavedXSec = nullptr;
+    }
+}
+
+void Vehicle::SetSavedXSecCurve ( XSecCurve *xSecCurve )
+{
+    // Should be null, but just in case.
+    DeleteSavedXSecCurve();
+    // Only allow one clipboard to be used at a time.
+    DeleteSavedXSec();
+    m_SavedXSecCurve = xSecCurve;
+}
+
+XSecCurve * Vehicle::GetSavedXSecCurve ()
+{
+    return m_SavedXSecCurve;
+}
+
+void Vehicle::DeleteSavedXSecCurve ()
+{
+    if ( m_SavedXSecCurve )
+    {
+        delete m_SavedXSecCurve;
+        m_SavedXSecCurve = nullptr;
+    }
+}
+
+void Vehicle::SaveXSecCurve( XSecCurve * source )
+{
+    if ( !source )
+    {
+        return;
+    }
+
+    XSecCurve* crv = XSecSurf::CreateXSecCurve( source->GetType() );
+    if ( crv )
+    {
+        crv->CopyFrom( source );
+        SetSavedXSecCurve( crv );
+    }
+}
+
+XSecCurve * Vehicle::GetXSecCurveToPaste()
+{
+    if ( m_SavedXSecCurve )
+    {
+        return m_SavedXSecCurve;
+    }
+    if ( m_SavedXSec )
+    {
+        return m_SavedXSec->GetXSecCurve();
+    }
+    return nullptr;
+}
+
 vector< TMesh* > Vehicle::CreateTMeshVec( int normal_set )
+{
+    BndBox bbox;
+    return CreateTMeshVec( normal_set, bbox );
+}
+
+vector< TMesh* > Vehicle::CreateTMeshVec( const vector < string > &geom_vec )
+{
+    BndBox bbox;
+    return CreateTMeshVec( geom_vec, bbox );
+}
+
+vector< TMesh* > Vehicle::CreateTMeshVec( const string &geomid )
+{
+    BndBox bbox;
+    return CreateTMeshVec( geomid, bbox );
+}
+
+vector< TMesh* > Vehicle::CreateTMeshVec( int normal_set, BndBox & bbox )
 {
     vector< TMesh* > tmv;
     vector<string> geom_vec = GetGeomVec();
@@ -1384,13 +1581,25 @@ vector< TMesh* > Vehicle::CreateTMeshVec( int normal_set )
                 {
                     tmv.push_back( tMeshVec[j] );
                 }
+
+                if ( g_ptr->IsBndBoxScaleDependent() )
+                {
+                    bbox.Update( g_ptr->GetScaleIndependentBndBox() );
+                }
+                else
+                {
+                    for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
+                    {
+                        tMeshVec[j]->UpdateBBox( bbox );
+                    }
+                }
             }
         }
     }
     return tmv;
 }
 
-vector< TMesh* > Vehicle::CreateTMeshVec( const vector < string > &geom_vec )
+vector< TMesh* > Vehicle::CreateTMeshVec( const vector < string > &geom_vec, BndBox & bbox )
 {
     vector< TMesh* > tmv;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
@@ -1403,20 +1612,114 @@ vector< TMesh* > Vehicle::CreateTMeshVec( const vector < string > &geom_vec )
             {
                 tmv.push_back( tMeshVec[j] );
             }
+
+            if ( g_ptr->IsBndBoxScaleDependent() )
+            {
+                bbox.Update( g_ptr->GetScaleIndependentBndBox() );
+            }
+            else
+            {
+                for ( int j = 0 ; j < ( int )tMeshVec.size() ; j++ )
+                {
+                    tMeshVec[j]->UpdateBBox( bbox );
+                }
+            }
         }
     }
     return tmv;
 }
 
-vector< TMesh* > Vehicle::CreateTMeshVec( const string &geomid )
+vector< TMesh* > Vehicle::CreateTMeshVec( const string &geomid, BndBox & bbox )
 {
     vector< TMesh* > tmv;
     Geom *g = FindGeom( geomid );
     if ( g )
     {
         tmv = g->CreateTMeshVec( false );
+
+        if ( g->IsBndBoxScaleDependent() )
+        {
+            bbox.Update( g->GetScaleIndependentBndBox() );
+        }
+        else
+        {
+            for ( int j = 0 ; j < ( int )tmv.size() ; j++ )
+            {
+                tmv[j]->UpdateBBox( bbox );
+            }
+        }
     }
     return tmv;
+}
+
+vector< TetraMassProp* > Vehicle::CreateTetraMassPropVec( int set )
+{
+    vector< TetraMassProp* > pmv;
+    vector<string> geom_vec = GetGeomVec();
+
+    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    {
+        Geom* g_ptr = FindGeom( geom_vec[i] );
+        if ( g_ptr )
+        {
+            if ( g_ptr->GetSetFlag( set ) )
+            {
+                vector< TetraMassProp* > gpmv = CreateTetraMassPropVec( geom_vec[i] );
+                for ( int j = 0 ; j < ( int )gpmv.size() ; j++ )
+                {
+                    pmv.push_back( gpmv[j] );
+                }
+            }
+        }
+    }
+    return pmv;
+}
+
+vector< TetraMassProp* > Vehicle::CreateTetraMassPropVec( const string &geomid )
+{
+    vector< TetraMassProp* > pmv;
+
+    Geom* geom_ptr = FindGeom( geomid );
+    if ( geom_ptr )
+    {
+        if ( geom_ptr->m_PointMass() != 0.0 )
+        {
+            vector <Matrix4d> tmv = geom_ptr->GetCopyTransMatVec();
+
+            for ( int j = 0; j < tmv.size(); j++ )
+            {
+                TetraMassProp *pm = new TetraMassProp(); // Deleted by mesh_ptr
+
+                pm->SetDistributedMass( geom_ptr->m_PointMass(),
+                                        vec3d( geom_ptr->m_CGx(), geom_ptr->m_CGy(), geom_ptr->m_CGz()),
+                                        geom_ptr->m_Ixx(), geom_ptr->m_Iyy(), geom_ptr->m_Izz(),
+                                        geom_ptr->m_Ixy(), geom_ptr->m_Ixz(), geom_ptr->m_Iyz(), tmv[ j ] );
+                pm->m_CompId = geom_ptr->GetID();
+                pm->m_Name = geom_ptr->GetName() + "_pm";
+
+                pmv.push_back( pm );
+            }
+
+        }
+
+        // By role, so a Clone of a route is weighed too.
+        RouteRole *rg = Geom::CastTo< RouteRole >( geom_ptr );
+        if ( rg )
+        {
+            if ( rg->GetRouteLinearDensity() != 0.0 )
+            {
+                vector < TetraMassProp* > rgm = rg->ComputeMassProp(); // Deleted by mesh_ptr
+
+                for ( int j = 0; j < rgm.size(); j++ )
+                {
+                    pmv.push_back( rgm[ j ] );
+                }
+            }
+        }
+
+    }
+
+    return pmv;
 }
 
 //==== Traverse Top Geoms And Get All Geoms - Check Display Flag if True ====//
@@ -1466,7 +1769,7 @@ vector < int > Vehicle::GetDegenGeomTypeVec( int set_index )
             {
                 surftype = DegenGeom::DISK_TYPE;
             }
-            else if ( geom->GetType().m_Type == MESH_GEOM_TYPE || geom->GetType().m_Type == HUMAN_GEOM_TYPE )
+            else if ( geom->GetType().m_Type == MESH_GEOM_TYPE || ( geom->GetType().m_Type == HUMAN_GEOM_TYPE && geom->isNonSurfaceType() ) )
             {
                 surftype = DegenGeom::MESH_TYPE;
             }
@@ -1512,6 +1815,89 @@ void Vehicle::DeleteGeomVec( const vector< string > & del_vec )
         const string& id = del_vec[c];
         DeleteGeom( id );
     }
+}
+
+void Vehicle::DeleteGeomVec( const vector< string > & del_vec, int clone_delete )
+{
+    DeleteGeomVec( SettleClonesOf( del_vec, clone_delete ) );
+}
+
+void Vehicle::CutGeomVec( const vector< string > & cut_vec, int clone_delete )
+{
+    CutGeomVec( SettleClonesOf( cut_vec, clone_delete ) );
+}
+
+vector< string > Vehicle::FindClonesOf( const vector< string > & geom_id_vec )
+{
+    vector< string > clone_vec;
+
+    vector< string > all_vec = GetGeomVec();
+    for ( int i = 0; i < ( int )all_vec.size(); i++ )
+    {
+        CloneGeom* clone = dynamic_cast < CloneGeom* > ( FindGeom( all_vec[i] ) );
+        if ( clone && !vector_contains_val( geom_id_vec, clone->GetID() ) &&
+             vector_contains_val( geom_id_vec, clone->GetOriginalID() ) )
+        {
+            clone_vec.push_back( clone->GetID() );
+        }
+    }
+
+    return clone_vec;
+}
+
+vector< string > Vehicle::FindAllClonesOf( const vector< string > & geom_id_vec )
+{
+    vector< string > all_vec;
+    vector< string > going_vec = geom_id_vec;
+
+    // Follow Clones of Clones.
+    vector< string > clone_vec = FindClonesOf( going_vec );
+    while ( !clone_vec.empty() )
+    {
+        all_vec.insert( all_vec.end(), clone_vec.begin(), clone_vec.end() );
+        going_vec.insert( going_vec.end(), clone_vec.begin(), clone_vec.end() );
+        clone_vec = FindClonesOf( going_vec );
+    }
+
+    return all_vec;
+}
+
+vector< string > Vehicle::SettleClonesOf( const vector< string > & geom_id_vec, int clone_delete )
+{
+    vector< string > gone_vec = geom_id_vec;
+
+    if ( clone_delete == vsp::CLONE_DELETE_WITH_ORIGINAL )
+    {
+        vector< string > clone_vec = FindAllClonesOf( gone_vec );
+        gone_vec.insert( gone_vec.end(), clone_vec.begin(), clone_vec.end() );
+        return gone_vec;
+    }
+
+    // ReplaceCloneGeom changes the selection; restore it afterwards.
+    vector< string > active_store = GetActiveGeomVec();
+
+    vector< string > clone_vec = FindClonesOf( geom_id_vec );
+    for ( int i = 0; i < ( int )clone_vec.size(); i++ )
+    {
+        // A replacement that cannot be made leaves the Clone to be emptied.
+        if ( clone_delete == vsp::CLONE_DELETE_REPLACE && !ReplaceCloneGeom( clone_vec[i] ).empty() )
+        {
+            UpdateGeom( clone_vec[i] );
+            continue;
+        }
+
+        CloneGeom* clone = dynamic_cast < CloneGeom* > ( FindGeom( clone_vec[i] ) );
+        if ( clone )
+        {
+            clone->ReleaseOriginal();
+
+            clone->Update();
+        }
+    }
+
+    SetActiveGeomVec( active_store );
+
+    return gone_vec;
 }
 
 void Vehicle::CutGeomVec( const vector< string > & cut_vec )
@@ -1565,6 +1951,9 @@ void Vehicle::RemoveGeomVecFromHierarchy( const vector< string > & cut_vec )
         }
     }
 
+    // Set when a Geom left in the tree is moved or a top level entry goes.
+    bool hierarchy_changed = false;
+
     //=== All Geoms To Be Cut ====//
     for ( int c = 0 ; c < ( int )cut_vec.size() ; c++ )
     {
@@ -1581,6 +1970,7 @@ void Vehicle::RemoveGeomVecFromHierarchy( const vector< string > & cut_vec )
                 {
                     gPtr->SetParentID( "NONE" );            // Reassign Parent
                     parentPtr->RemoveChildID( id );         // Remove From Parents Child Vec
+                    hierarchy_changed = true;
                 }
             }
 
@@ -1597,6 +1987,7 @@ void Vehicle::RemoveGeomVecFromHierarchy( const vector< string > & cut_vec )
                     {
                         ancestPtr->AddChildID( child_id );
                         childPtr->SetParentID( ancestPtr->GetID() );
+                        hierarchy_changed = true;
                     }
                     else                                                // No ancestor
                     {
@@ -1604,6 +1995,7 @@ void Vehicle::RemoveGeomVecFromHierarchy( const vector< string > & cut_vec )
                         {
                             childPtr->SetParentID( "NONE" );
                             m_TopGeom.push_back( child_id );
+                            hierarchy_changed = true;
                         }
                     }
                     gPtr->RemoveChildID( child_id );
@@ -1612,10 +2004,19 @@ void Vehicle::RemoveGeomVecFromHierarchy( const vector< string > & cut_vec )
         }
 
         //==== Remove From Top Geom Deque ====//
-        vector_remove_val( m_TopGeom, id );
+        if ( vector_contains_val( m_TopGeom, id ) )
+        {
+            vector_remove_val( m_TopGeom, id );
+            hierarchy_changed = true;
+        }
     }
 
-    Update();
+    // Update only when the tree changed.  Removing a Geom that was never placed in it, such
+    // as a Conformal's working copy, changes nothing.
+    if ( hierarchy_changed )
+    {
+        Update();
+    }
 }
 
 //==== Reorder Active Geom  ====//
@@ -1628,15 +2029,20 @@ void Vehicle::ReorderActiveGeom( int action )
         return;
     }
 
-    const string& active_geom_id = active_geom_vec[0];
-    Geom* active_geom = FindGeom( active_geom_id );
-    if ( !active_geom )
+    ReorderGeom( active_geom_vec[0], action );
+}
+
+//==== Move a Geom Within Its List of Siblings ====//
+void Vehicle::ReorderGeom( const string &geom_id, int action )
+{
+    Geom* geom = FindGeom( geom_id );
+    if ( !geom )
     {
         return;
     }
 
     vector< string > id_vec;
-    string parent_id = active_geom->GetParentID();
+    string parent_id = geom->GetParentID();
     Geom* parent_geom = FindGeom( parent_id );
     if ( !parent_geom )
     {
@@ -1647,7 +2053,7 @@ void Vehicle::ReorderActiveGeom( int action )
         id_vec = parent_geom->GetChildIDVec();
     }
 
-    int index = vector_find_val( id_vec, active_geom_id );
+    int index = vector_find_val( id_vec, geom_id );
     ReorderVectorIndex( id_vec, index, action );
 
     if ( !parent_geom )
@@ -1659,7 +2065,6 @@ void Vehicle::ReorderActiveGeom( int action )
         parent_geom->SetChildIDVec( id_vec );
     }
     SetGeomMapDirtyFlag( true );
-
 }
 
 void Vehicle::ReparentActiveGeom( int action )
@@ -1765,7 +2170,299 @@ void Vehicle::ReparentActiveGeom( int action )
     }
 }
 
-//==== \Delete Active Geom ====//
+//==== Clone Geoms ====//
+// One Clone per Geom, keeping the hierarchy among them.  Each top Clone is a sibling of its
+// original and places itself; the Clones below it copy their relative placement.
+vector< string > Vehicle::CloneGeomVec( const vector<string> & geom_id_vec, const string & name_suffix )
+{
+    vector< string > clone_vec;
+
+    map < string, string > clone_of_id;
+
+    vector< string > active_store = GetActiveGeomVec();
+
+    // Hierarchy order, so a parent's Clone is made before its children's.
+    vector< string > ordered_vec = GetGeomVec();
+
+    for ( int i = 0 ; i < ( int )ordered_vec.size() ; i++ )
+    {
+        if ( !vector_contains_val( geom_id_vec, ordered_vec[i] ) )
+        {
+            continue;
+        }
+
+        Geom* orig_geom = FindGeom( ordered_vec[i] );
+        if ( !orig_geom )
+        {
+            continue;
+        }
+
+        // The nearest ancestor that is also being cloned, if any.
+        string clone_parent_id = "NONE";
+        string walk_id = orig_geom->GetParentID();
+        while ( walk_id != "NONE" && !walk_id.empty() )
+        {
+            map < string, string >::iterator iclone = clone_of_id.find( walk_id );
+            if ( iclone != clone_of_id.end() )
+            {
+                clone_parent_id = iclone->second;
+                break;
+            }
+
+            Geom* walk_geom = FindGeom( walk_id );
+            if ( !walk_geom )
+            {
+                break;
+            }
+            walk_id = walk_geom->GetParentID();
+        }
+
+        // None, so it goes beside the original.
+        bool top_flag = false;
+        if ( clone_parent_id == "NONE" )
+        {
+            clone_parent_id = orig_geom->GetParentID();
+            top_flag = true;
+        }
+
+        // AddGeom parents to the active Geom.
+        vector< string > parent_vec;
+        if ( clone_parent_id != "NONE" && !clone_parent_id.empty() )
+        {
+            parent_vec.push_back( clone_parent_id );
+        }
+        SetActiveGeomVec( parent_vec );
+
+        GeomType clone_type( CLONE_GEOM_TYPE, "CLONE", true );
+        string clone_id = AddGeom( clone_type );
+
+        CloneGeom* clone_geom = dynamic_cast < CloneGeom* > ( FindGeom( clone_id ) );
+        if ( !clone_geom )
+        {
+            continue;
+        }
+
+        clone_geom->SetNameSuffix( name_suffix );
+
+        clone_geom->SetOriginalID( orig_geom->GetID() );
+
+        // The top starts at the original's placement and is free to move; the rest copy theirs.
+        clone_geom->m_CloneXForm.Set( !top_flag );
+        if ( top_flag )
+        {
+            CloneGeom::CopyXFormParms( orig_geom, clone_geom );
+        }
+
+        // Display settings are not Parms, so copy them here.  A Clone added from the Add menu
+        // keeps the defaults.
+        clone_geom->m_GuiDraw.CopyDisplaySettings( orig_geom->m_GuiDraw );
+
+        clone_of_id[ orig_geom->GetID() ] = clone_id;
+        clone_vec.push_back( clone_id );
+    }
+
+    if ( clone_vec.empty() )
+    {
+        SetActiveGeomVec( active_store );
+    }
+    else
+    {
+        SetActiveGeomVec( clone_vec );
+    }
+
+    Update();
+
+    return clone_vec;
+}
+
+// Replaces a Clone with a full copy of the Geom it shows, with the Clone's own Parm values
+// written onto the copy.  The copy takes the Clone's Geom ID, Parm IDs and subsurface IDs, so
+// attached Geoms, design variables, links and control surface groups keep working.
+string Vehicle::ReplaceCloneGeom( const string & clone_id )
+{
+    CloneGeom* clone = dynamic_cast< CloneGeom* >( FindGeom( clone_id ) );
+    if ( !clone )
+    {
+        return string();
+    }
+
+    // The end of the Clone chain, so a Clone of a Clone is not replaced by another Clone.
+    Geom* original = clone->GetBehaviorGeom();
+    if ( !original || original == clone )
+    {
+        return string();
+    }
+
+    // A polygon mesh cannot be copied.
+    if ( original->GetType().m_Type == NGON_GEOM_TYPE )
+    {
+        MessageData errMsgData;
+        errMsgData.m_String = "Error";
+        errMsgData.m_IntVec.push_back( vsp::VSP_WRONG_GEOM_TYPE );
+        errMsgData.m_StringVec.push_back( string( "ReplaceCloneGeom::" ) + clone->GetName() +
+                                          " is a Clone of a polygon mesh, which cannot be copied." );
+        MessageMgr::getInstance().SendAll( errMsgData );
+        return string();
+    }
+
+    string clone_name = clone->GetName();
+    string parent_id = clone->GetParentID();
+    vector< string > children = clone->GetChildIDVec();
+    // Every plane the Clone shows its shape reflected about.  None where the flip does not
+    // apply (e.g. a Blank), whatever its Parm holds.
+    int flip_flag = 0;
+    if ( clone->GetNumFlipPlanes() != 0 )
+    {
+        flip_flag = clone->GetFlipFlag();
+    }
+
+    BndBox clone_box = clone->GetBndBox();
+
+    //==== Full copy of the original ====//
+    vector< string > made = CopyGeomVec( vector< string >( 1, original->GetID() ) );
+    if ( made.size() != 1 )
+    {
+        return string();
+    }
+
+    Geom* replacement = FindGeom( made[0] );
+    if ( !replacement )
+    {
+        return string();
+    }
+
+    //==== Values the Clone shows, taken from the Clone ====//
+    // Not gated on the switches: the Clone holds every value either way, and in a chain of Clones
+    // the copy (from the end of the chain) may differ from what the Clone shows.
+    CloneGeom::CopyXFormParms( clone, replacement );
+    CloneGeom::CopyAttachParms( clone, replacement );
+    CloneGeom::CopySymParms( clone, replacement );
+    if ( replacement->FlipApplies() )
+    {
+        replacement->m_FlipFlag.Set( flip_flag );
+    }
+    CloneGeom::CopySetFlags( clone, replacement );
+    CloneGeom::CopyMassPropParms( clone, replacement );
+    CloneGeom::CopyNegativeVolumeParm( clone, replacement );
+
+    // The drag settings the Clone used, and its own grouping in the tree
+    CloneGeom::CopyParasiteDragParms( clone->GetParasiteDragGeom(), replacement );
+    replacement->m_GroupedAncestorGen.Set( clone->m_GroupedAncestorGen() );
+    replacement->m_ExpandedListFlag.Set( clone->m_ExpandedListFlag() );
+    CloneGeom::CopyAppearance( clone, replacement );
+
+    // Display settings are not Parms, so copy them explicitly.
+    replacement->m_GuiDraw.CopyDisplaySettings( clone->m_GuiDraw );
+
+    // CopySetFlags skips the show flags; the replacement takes the Clone's.
+    replacement->SetSetFlag( vsp::SET_SHOWN, clone->GetSetFlag( vsp::SET_SHOWN ) );
+    replacement->SetSetFlag( vsp::SET_NOT_SHOWN, clone->GetSetFlag( vsp::SET_NOT_SHOWN ) );
+
+    // Joint pose, if the replacement is a joint.
+    JointRole* joint = Geom::CastTo< JointRole >( replacement );
+    if ( joint )
+    {
+        joint->SetJointTranslate( clone->GetJointTranslate() );
+        joint->SetJointRotate( clone->GetJointRotate() );
+    }
+
+    // Rotor angle, if the replacement is a rotor; a Clone may be turned apart from its original.
+    RotorRole* rotor = Geom::CastTo< RotorRole >( replacement );
+    if ( rotor )
+    {
+        rotor->SetRotorRotate( clone->GetRotorRotate() );
+    }
+
+    // Drop the Clone's step-child entry on its original before the ID swap; the replacement
+    // takes the ID, so the stale entry would never be pruned.
+    Geom* registered_on = clone->GetOriginalGeom();
+    if ( registered_on )
+    {
+        registered_on->RemoveStepChildID( clone_id );
+    }
+
+    // Step children of the Clone (routes, gear) do not re-register themselves.
+    vector< string > step_children = clone->GetStepChildIDVec();
+    for ( int i = 0; i < ( int )step_children.size(); i++ )
+    {
+        replacement->AddStepChildID( step_children[i] );
+    }
+
+    //==== Subsurfaces, keeping their IDs ====//
+    clone->HandSubSurfsTo( replacement );
+
+    // Structures built on the Clone are the user's own; keep them alongside any the copy brought.
+    clone->HandFeaStructsTo( replacement );
+
+    // CFD sources are the Clone's own; they replace the copy's.
+    clone->HandCfdSourcesTo( replacement );
+
+    // Textures: with CloneAppearance off the Clone's list (even empty) replaces the copy's;
+    // with it on the Clone's own are appended.  Handed over to keep their IDs and Parms.
+    if ( !clone->m_CloneAppearance() )
+    {
+        clone->m_GuiDraw.getTextureMgr()->HandTexturesTo( replacement->m_GuiDraw.getTextureMgr() );
+    }
+    else
+    {
+        clone->m_GuiDraw.getTextureMgr()->AppendTexturesTo( replacement->m_GuiDraw.getTextureMgr() );
+    }
+
+    // The replacement takes the Clone's attributes, not the copy's.
+    replacement->GetAttrCollection()->DelAllAttrs();
+
+    //==== Swap the Geom ID and the IDs of Parms in common (by group and name) ====//
+    // Only base Geom Parms match; Clone-only Parms are in groups no other Geom has.  Everything
+    // that named the Clone now names the replacement, including its slot in the tree.
+    replacement->SwapIdentity( clone );
+
+    // Attributes follow the IDs; those on Clone-only Parms are kept on the replacement.
+    clone->HandAttributesTo( replacement );
+    clone->HandUnpairedAttributesTo( replacement );
+
+    replacement->SetName( clone_name );
+
+    //==== Parent and children are not covered by the swap ====//
+    replacement->SetParentID( parent_id );
+    for ( int i = 0; i < ( int )children.size(); i++ )
+    {
+        replacement->AddChildID( children[i] );
+    }
+
+    //==== Detach the Clone so deleting it disturbs nothing ====//
+    clone->SetParentID( "NONE" );
+    for ( int i = 0; i < ( int )children.size(); i++ )
+    {
+        clone->RemoveChildID( children[i] );
+    }
+
+    DeleteGeomVec( vector< string >( 1, clone->GetID() ) );
+
+    SetGeomMapDirtyFlag( true );
+
+    Update();
+
+    // Some Geoms place their own shape (e.g. a route or a conformal), so the copy may not land
+    // where the Clone stood.  Keep it, but report it.
+    BndBox replaced_box = replacement->GetBndBox();
+    double tol = 1.0e-9 * std::max( 1.0, clone_box.DiagDist() );
+    if ( dist( clone_box.GetMin(), replaced_box.GetMin() ) > tol ||
+         dist( clone_box.GetMax(), replaced_box.GetMax() ) > tol )
+    {
+        MessageData errMsgData;
+        errMsgData.m_String = "Error";
+        errMsgData.m_IntVec.push_back( vsp::VSP_WRONG_GEOM_TYPE );
+        errMsgData.m_StringVec.push_back( string( "ReplaceCloneGeom::" ) + clone_name +
+                                          " is a Clone of a Geom that places its own shape, so the"
+                                          " replacement does not stand where the Clone did." );
+        MessageMgr::getInstance().SendAll( errMsgData );
+    }
+
+    SetActiveGeomVec( vector< string >( 1, clone_id ) );
+
+    return clone_id;
+}
+
 void Vehicle::DeleteActiveGeomVec()
 {
     vector< string > sel_vec = GetActiveGeomVec();
@@ -1775,6 +2472,19 @@ void Vehicle::DeleteActiveGeomVec()
     }
 
     DeleteGeomVec( sel_vec );
+
+    ClearActiveGeom();
+}
+
+void Vehicle::DeleteActiveGeomVec( int clone_delete )
+{
+    vector< string > sel_vec = GetActiveGeomVec();
+    if ( sel_vec.size() == 0 )
+    {
+        return;
+    }
+
+    DeleteGeomVec( sel_vec, clone_delete );
 
     ClearActiveGeom();
 }
@@ -1790,6 +2500,20 @@ void Vehicle::CutActiveGeomVec()
 
     DeleteClipBoard();
     CutGeomVec( sel_vec );
+
+    ClearActiveGeom();
+}
+
+void Vehicle::CutActiveGeomVec( int clone_delete )
+{
+    vector< string > sel_vec = GetActiveGeomVec();
+    if ( sel_vec.size() == 0 )
+    {
+        return;
+    }
+
+    DeleteClipBoard();
+    CutGeomVec( sel_vec, clone_delete );
 
     ClearActiveGeom();
 }
@@ -1824,6 +2548,1096 @@ void Vehicle::DeleteClipBoard()
         }
     }
     m_ClipBoard.clear();
+}
+
+// A Geom that rotates about a point along its length, m_Center, is replaced by one that rotates about its origin,
+// or the other way round.  The rotations are the same either way; only where the origin lands differs.  An absolute
+// location names where the center is, so it differs whenever there is a center; a relative one only once there is a
+// rotation to pivot.  The new Geom's translation is read off the old one's frame, so the two share one frame and
+// nothing built in that frame moves.
+static void MatchCenterPlacement( Geom* from, Geom* to )
+{
+    bool differs;
+    if ( from->m_AbsRelFlag() == vsp::ABS )
+    {
+        differs = true;
+    }
+    else
+    {
+        differs = from->m_XRelRot() != 0.0 || from->m_YRelRot() != 0.0 || from->m_ZRelRot() != 0.0;
+    }
+
+    if ( differs && from->m_Center.mag() != 0.0 )
+    {
+        if ( from->m_AbsRelFlag() == vsp::ABS )
+        {
+            vec3d trans = from->getModelMatrix().getTranslation();
+            to->m_XLoc = trans.x();
+            to->m_YLoc = trans.y();
+            to->m_ZLoc = trans.z();
+        }
+        else
+        {
+            Matrix4d local = from->getAttachMatrix();
+            local.affineInverse();
+            local.matMult( from->getModelMatrix().data() );
+
+            vec3d trans = local.getTranslation();
+            to->m_XRelLoc = trans.x();
+            to->m_YRelLoc = trans.y();
+            to->m_ZRelLoc = trans.z();
+        }
+
+        to->Update();
+    }
+}
+
+// What a Geom shows that is not a Parm: the sets it is in, its color and material, and how it is drawn.
+static void CopyPresentation( Geom* from, Geom* to )
+{
+    vector< bool > sets = from->GetSetFlags();
+    for ( int i = 0; i < ( int )sets.size(); i++ )
+    {
+        to->SetSetFlag( i, sets[i] );
+    }
+
+    vec3d color = from->GetColor();
+    to->SetColor( color.x(), color.y(), color.z() );
+    to->SetMaterial( *from->GetMaterial() );
+
+    to->m_GuiDraw.SetDisplayType( from->m_GuiDraw.GetDisplayType() );
+    to->m_GuiDraw.SetDrawType( from->m_GuiDraw.GetDrawType() );
+    to->m_GuiDraw.SetDisplayChildrenFlag( from->m_GuiDraw.GetDisplayChildrenFlag() );
+    to->m_GuiDraw.SetDispSubSurfFlag( from->m_GuiDraw.GetDispSubSurfFlag() );
+    to->m_GuiDraw.SetDispFeatureFlag( from->m_GuiDraw.GetDispFeatureFlag() );
+}
+
+// Puts a Geom made from another in the tree beside it: under the same parent, or at the top level, after the Geom
+// given by after_id.
+static void PlaceBeside( Vehicle* veh, Geom* made, Geom* from, const string & after_id )
+{
+    made->SetParentID( from->GetParentID() );
+
+    Geom* parent = veh->FindGeom( from->GetParentID() );
+    if ( parent )
+    {
+        parent->AddChildID( made->GetID(), after_id );
+    }
+    else
+    {
+        veh->AddTopGeomID( made->GetID(), after_id );
+    }
+}
+
+// Gives each subsurface of one Geom to another as a subsurface of its own, under a new ID.
+static void CopySubSurfs( Geom* from, Geom* to )
+{
+    vector< SubSurface* > subs = from->GetSubSurfVec();
+    for ( int i = 0; i < ( int )subs.size(); i++ )
+    {
+        string lastreset = IDMgr.ResetRemapID();
+
+        xmlNodePtr root = xmlNewNode( nullptr, ( const xmlChar * )"Vsp_Geometry" );
+        xmlNodePtr sub_node = xmlNewChild( root, nullptr, BAD_CAST "SubSurface", nullptr );
+        subs[i]->EncodeXml( sub_node );
+        IDMgr.PreRegisterIDs( root );
+
+        SubSurface* made = to->AddSubSurf( subs[i]->GetType(), -1 );
+        if ( made )
+        {
+            made->DecodeXml( sub_node );
+        }
+
+        xmlFreeNode( root );
+        IDMgr.ResetRemapID( lastreset );
+    }
+}
+
+// What a Geom owns apart from its attributes, handed to the Geom that takes its place.
+static void HandOverParts( Geom* from, Geom* to )
+{
+    from->m_GuiDraw.getTextureMgr()->HandTexturesTo( to->m_GuiDraw.getTextureMgr() );
+
+    from->HandSubSurfsTo( to );
+    from->HandFeaStructsTo( to );
+    from->HandCfdSourcesTo( to );
+
+    vector< string > step_children = from->GetStepChildIDVec();
+    for ( int i = 0; i < ( int )step_children.size(); i++ )
+    {
+        to->AddStepChildID( step_children[i] );
+    }
+}
+
+// What a Geom owns, handed to the Geom that takes its place, along with its children.  The Geom itself is deleted by
+// the caller.  Clones of it are made into full copies, so what they show does not change.
+static void HandOver( Vehicle* veh, Geom* from, Geom* to )
+{
+    HandOverParts( from, to );
+
+    from->HandAttributesTo( to );
+
+    vector< string > children = from->GetChildIDVec();
+    for ( int i = 0; i < ( int )children.size(); i++ )
+    {
+        Geom* child = veh->FindGeom( children[i] );
+        if ( child )
+        {
+            child->SetParentID( to->GetID() );
+            to->AddChildID( children[i] );
+        }
+        from->RemoveChildID( children[i] );
+    }
+}
+
+// A station of a fin set's planform: how far along the panel it is, where its leading edge is and its chord.
+struct FinStation
+{
+    double span;
+    double xle;
+    double chord;
+};
+
+// How a matrix turns and scales: negative where it reflects.
+static double LinearDet( const Matrix4d & m )
+{
+    const double* d = m.const_data();
+
+    vec3d c0( d[0], d[1], d[2] );
+    vec3d c1( d[4], d[5], d[6] );
+    vec3d c2( d[8], d[9], d[10] );
+
+    return dot( c0, cross( c1, c2 ) );
+}
+
+// Puts a Geom where a matrix says its shape goes.  A Geom is placed by a translation and rotations, so where the matrix
+// reflects the Geom flips its shape, in its own frame, as well.  It is set in absolute mode, which is the matrix, and
+// then put back to the mode it was to be in.
+static void PlaceByMatrix( Geom* g, const Matrix4d & total, int absrel )
+{
+    Matrix4d m = total;
+    int flip = 0;
+    if ( LinearDet( m ) < 0.0 )
+    {
+        Matrix4d ref;
+        ref.loadXYRef();
+        m.matMult( ref.data() );
+        flip = vsp::SYM_XY;
+    }
+
+    vec3d trans = m.getTranslation();
+    vec3d angles = m.getAngles();
+
+    g->m_AbsRelFlag = vsp::ABS;
+    g->m_XLoc = trans.x();
+    g->m_YLoc = trans.y();
+    g->m_ZLoc = trans.z();
+    g->m_XRot = angles.x();
+    g->m_YRot = angles.y();
+    g->m_ZRot = angles.z();
+    g->m_FlipFlag.Set( flip );
+    g->Update();
+
+    g->m_AbsRelFlag = absrel;
+    g->Update();
+}
+
+// Where a panel of a fin set is in the fin set's frame: its root is on the body at its roll, and it is turned to its
+// own direction, clockwise from the top.  A Wing's leading edge, at its origin, is at the fin set's first section's
+// leading edge, span0 along the panel from the root.
+static Matrix4d PanelMatrix( MdcFinGeom* fin, double xle, double span0, int p, double phi, double gam )
+{
+    double rr = fin->RootRadius( p ) + span0;
+    double rphi = phi * M_PI / 180.0;
+
+    Matrix4d panel;
+    panel.loadIdentity();
+    panel.translatef( xle, rr * sin( rphi ), rr * cos( rphi ) );
+    panel.rotateX( 90.0 - ( phi + gam ) );
+    return panel;
+}
+
+// A Wing with the sections of a fin set's first panel, the planform of the fin set, and no placement.  The sections
+// are inverted where the panel is reflected rather than rotated.  Its sweeps are the panel's, so the surface is the
+// panel's wherever a Wing's skinning gives the sections' shape between them as a fin set's does.  A root carried
+// into the body, buried sections before the root's, is a segment swept along its leading edge from the buried
+// section's to the root's.
+static WingGeom* MakeFinWing( Vehicle* veh, MdcFinGeom* fin, const vector< FinStation > & st, bool reflect,
+                              int buried )
+{
+    WingGeom* wing = dynamic_cast < WingGeom* > ( veh->FindGeom( veh->CreateGeom( GeomType( MS_WING_GEOM_TYPE, "Wing", true ) ) ) );
+    if ( !wing )
+    {
+        return nullptr;
+    }
+
+    PlaceBeside( veh, wing, fin, fin->GetID() );
+
+    //==== The Geom's own Parms ====//
+    // The fin set's symmetry and flip are carried by the matrices the panels are placed with.
+    wing->CopyMatchingVals( fin );
+    wing->m_Origin.Set( 0.0 );
+    wing->m_SymPlanFlag.Set( 0 );
+    wing->m_SymAxFlag.Set( 0 );
+    wing->m_FlipFlag.Set( 0 );
+
+    //==== The sections ====//
+    XSecSurf* fxss = fin->GetXSecSurf( 0 );
+    XSecSurf* wxss = wing->GetXSecSurf( 0 );
+    wxss->DeleteAllXSecs();
+
+    int nxsec = ( int )st.size();
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        XSec* fxs = fxss->FindXSec( i );
+
+        wxss->AddXSec( fxs->GetXSecCurve()->GetType() );
+        WingSect* ws = dynamic_cast < WingSect* > ( wxss->FindXSec( i ) );
+
+        ws->GetXSecCurve()->CopyFrom( fxs->GetXSecCurve() );
+
+        // A fin set's section is turned over with the panel, so it is inverted where the panel is not reflected.
+        Parm* invert = ParmMgr.FindParm( ws->GetXSecCurve()->FindParm( "Invert" ) );
+        if ( invert )
+        {
+            if ( reflect )
+            {
+                invert->Set( 1.0 );
+            }
+            else
+            {
+                invert->Set( 0.0 );
+            }
+        }
+
+        ws->m_TipChord.Set( st[i].chord );
+        if ( i > 0 )
+        {
+            int k = i - 1;
+            double sta = 0.0;
+            double sweep = atan2( st[i].xle - st[k].xle, st[i].span - st[k].span ) * 180.0 / M_PI;
+            if ( k >= buried )
+            {
+                sta = fin->m_Sta[k - buried]->Get();
+                sweep = fin->m_Sweep[k - buried]->Get();
+            }
+
+            // The two locations along the chord sweeps are measured at must differ, so the secondary one is put well
+            // away from the one that is wanted before it is set.
+            double sec_sta = 1.0;
+            if ( std::abs( sec_sta - sta ) < 0.01 )
+            {
+                sec_sta = 0.5;
+            }
+            ws->m_SecSweepLoc.Set( sec_sta );
+
+            ws->m_RootChord.Set( st[k].chord );
+            ws->m_Span.Set( st[i].span - st[k].span );
+            ws->m_SweepLoc.Set( sta );
+            ws->m_Sweep.Set( sweep );
+            ws->m_Dihedral.Set( 0.0 );
+            ws->m_Twist.Set( 0.0 );
+
+            int tess = MdcFinGeom::BURIED_TESS_U;
+            if ( k >= buried )
+            {
+                tess = fin->m_SectTessU[k - buried]->Get();
+            }
+            ws->m_SectTessU.Set( tess );
+        }
+    }
+
+    wing->Update();
+
+    return wing;
+}
+
+// A Clone of a Wing that is placed on its own, with no symmetry of its own to copy, after the Geom given by after_id.
+static CloneGeom* MakeFinClone( Vehicle* veh, MdcFinGeom* fin, WingGeom* wing, const string & after_id )
+{
+    CloneGeom* clone = dynamic_cast < CloneGeom* > ( veh->FindGeom( veh->CreateGeom( GeomType( CLONE_GEOM_TYPE, "CLONE", true ) ) ) );
+    if ( !clone )
+    {
+        return nullptr;
+    }
+
+    PlaceBeside( veh, clone, fin, after_id );
+
+    clone->SetOriginalID( wing->GetID() );
+    clone->m_CloneSym.Set( false );
+    clone->m_AutoName.Set( false );
+
+    return clone;
+}
+
+// Gives a Geom the subsurfaces of the fin set that are on the panel it holds, those on all of them as well, a
+// subsurface on one panel being on the Geom's only surface.
+static void CopyFinSubSurfs( MdcFinGeom* fin, Geom* to, int panel )
+{
+    vector< SubSurface* > subs = fin->GetSubSurfVec();
+    for ( int i = 0; i < ( int )subs.size(); i++ )
+    {
+        int indx = subs[i]->m_MainSurfIndx();
+        if ( indx >= 0 && indx != panel )
+        {
+            continue;
+        }
+
+        string lastreset = IDMgr.ResetRemapID();
+
+        xmlNodePtr root = xmlNewNode( nullptr, ( const xmlChar * )"Vsp_Geometry" );
+        xmlNodePtr sub_node = xmlNewChild( root, nullptr, BAD_CAST "SubSurface", nullptr );
+        subs[i]->EncodeXml( sub_node );
+        IDMgr.PreRegisterIDs( root );
+
+        SubSurface* made = to->AddSubSurf( subs[i]->GetType(), -1 );
+        if ( made )
+        {
+            made->DecodeXml( sub_node );
+            if ( indx >= 0 )
+            {
+                made->m_MainSurfIndx.Set( 0 );
+            }
+        }
+
+        xmlFreeNode( root );
+        IDMgr.ResetRemapID( lastreset );
+    }
+}
+
+// A Fuselage numbers its order policies MONOTONIC, LOOP, FREE; a Stack FREE, LOOP.
+static int StackOrderPolicy( int fuse_policy )
+{
+    if ( fuse_policy == FUSE_LOOP )
+    {
+        return STACK_LOOP;
+    }
+    return STACK_FREE;
+}
+
+// A Stack places each cross section relative to the one before it, where a Fuselage places
+// each one as a fraction of the overall length.  Each Stack XSec is set in absolute mode to
+// exactly where the Fuselage put it, the Stack is updated so that it works out the relative
+// placement, and then each is put back in relative mode.
+//
+// A Stack rotates about its origin where a Fuselage rotates about a point along its length.
+// Where that matters, the Stack's placement is worked out from the Fuselage's, so the two share
+// one frame and nothing built in that frame moves.
+//
+// The Stack takes the Fuselage's identity -- its ID and the IDs of the Parms the two have in
+// common by group and name -- which puts it in the Fuselage's place in the model.
+//
+// What the Fuselage owns rather than computes is handed over whole: its subsurfaces,
+// structures, mesh sources and textures.
+//
+// Each cross section, its curve and its spines take the Fuselage's IDs as well, so a link, a
+// design variable, an advanced link or an analysis naming any of them goes on naming the same
+// thing.  Where a Parm has a counterpart that means something different, it is paired with it
+// anyway: a link that behaves differently is better than a link to nothing.  Only the
+// Fuselage's length has no counterpart at all.
+//
+// Attributes stay on the IDs they were on; those on the length go to the Stack itself.
+string Vehicle::ConvertFuselageToStack( const string & fuse_id )
+{
+    FuselageGeom* fuse = dynamic_cast < FuselageGeom* > ( FindGeom( fuse_id ) );
+    if ( !fuse )
+    {
+        return string();
+    }
+
+    Update();
+
+    XSecSurf* fxss = fuse->GetXSecSurf( 0 );
+    int nxsec = fxss->NumXSec();
+    if ( nxsec < 2 )
+    {
+        return string();
+    }
+
+    StackGeom* stack = dynamic_cast < StackGeom* > ( FindGeom( CreateGeom( GeomType( STACK_GEOM_TYPE, "Stack", true ) ) ) );
+    if ( !stack )
+    {
+        return string();
+    }
+
+    // In the frame it will hang from, before anything is placed.  The parent does not list it
+    // as a child until it takes the Fuselage's ID.
+    stack->SetParentID( fuse->GetParentID() );
+
+    vector< string > children = fuse->GetChildIDVec();
+
+    //==== The Geom's own Parms ====//
+    stack->CopyMatchingVals( fuse );
+
+    stack->m_OrderPolicy = StackOrderPolicy( fuse->m_OrderPolicy() );
+
+    stack->Update();
+
+    //==== The cross sections, placed where the Fuselage put them ====//
+    XSecSurf* sxss = stack->GetXSecSurf( 0 );
+    sxss->DeleteAllXSecs();
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        FuseXSec* fxs = dynamic_cast < FuseXSec* > ( fxss->FindXSec( i ) );
+
+        sxss->AddXSec( fxs->GetXSecCurve()->GetType() );
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+        sxs->CopyFrom( fxs );
+
+        // CopyFrom copies attributes, under new IDs.  The originals are handed over below.
+        sxs->DeleteAttributes();
+
+        // Both place a section by a translation followed by rotations about X, Y and Z, so the
+        // Fuselage's own values are the Stack's absolute ones.
+        vec3d trans = fxs->GetTransform()->getTranslation();
+
+        sxs->m_XSAbsRelFlag = vsp::ABS;
+        sxs->m_XAbs = trans.x();
+        sxs->m_YAbs = trans.y();
+        sxs->m_ZAbs = trans.z();
+        sxs->m_XRotateAbs = fxs->m_XRotate();
+        sxs->m_YRotateAbs = fxs->m_YRotate();
+        sxs->m_ZRotateAbs = fxs->m_ZRotate();
+    }
+
+    stack->Update();
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+        sxs->m_XSAbsRelFlag = vsp::REL;
+    }
+
+    stack->Update();
+
+    //==== Skinning strengths ====//
+    // A strength is multiplied by its XSec's GetScale().  Each type has its own GetScale(); both
+    // measure the distance between neighbouring section origins, which placing the sections
+    // identically preserves, so the factor is one to roundoff -- but it is applied, not assumed.
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        FuseXSec* fxs = dynamic_cast < FuseXSec* > ( fxss->FindXSec( i ) );
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+        double fscale = fxs->GetScale();
+        double sscale = sxs->GetScale();
+        if ( fscale != sscale )
+        {
+            sxs->ScaleTanStrengths( fscale / sscale );
+        }
+    }
+
+    stack->Update();
+
+    //==== Placement ====//
+    MatchCenterPlacement( fuse, stack );
+
+    //==== What is not a Parm ====//
+    stack->SetName( fuse->GetName() );
+    CopyPresentation( fuse, stack );
+
+    HandOverParts( fuse, stack );
+
+    //==== Identities ====//
+    stack->SwapIdentity( fuse );
+    fuse->HandAttributesTo( stack );
+
+    // The length has no counterpart on a Stack, so what was said about it is said about the
+    // Stack instead of being lost with it.
+    fuse->HandUnpairedAttributesTo( stack );
+
+    sxss->SwapIdentity( fxss );
+    fxss->HandAttributesTo( sxss );
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        FuseXSec* fxs = dynamic_cast < FuseXSec* > ( fxss->FindXSec( i ) );
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+        // The location fractions pair with the deltas that place a Stack XSec in the same
+        // mode, which are lengths rather than fractions of one.  Paired by role, so before the
+        // rest pair by name.  The rotations pair by name, though a Stack XSec's is relative to
+        // the one before it and a Fuselage XSec's is not.
+        ParmMgr.SwapIDs( fxs->m_XLocPercent.GetID(), sxs->m_XDelta.GetID() );
+        ParmMgr.SwapIDs( fxs->m_YLocPercent.GetID(), sxs->m_YDelta.GetID() );
+        ParmMgr.SwapIDs( fxs->m_ZLocPercent.GetID(), sxs->m_ZDelta.GetID() );
+
+        sxs->TakeIdentityOf( fxs );
+    }
+
+    //==== Its place in the tree ====//
+    // The Stack answers to the Fuselage's ID now, so the parent's child list and the top level
+    // list already name it.  These two point outward, and are moved by hand.
+    stack->SetParentID( fuse->GetParentID() );
+    for ( int i = 0; i < ( int )children.size(); i++ )
+    {
+        stack->AddChildID( children[i] );
+    }
+
+    fuse->SetParentID( "NONE" );
+    for ( int i = 0; i < ( int )children.size(); i++ )
+    {
+        fuse->RemoveChildID( children[i] );
+    }
+
+    DeleteGeomVec( vector< string >( 1, fuse->GetID() ) );
+
+    SetGeomMapDirtyFlag( true );
+    Update();
+
+    //==== Values kept by ID elsewhere ====//
+    // A preset records the order policy by the Parm's ID, which the Stack's answers to now, in
+    // the Fuselage's numbering.
+    string policy_id = stack->m_OrderPolicy.GetID();
+    vector< string > group_ids = VarPresetMgr.GetAllSettingGroups();
+    for ( int i = 0; i < ( int )group_ids.size(); i++ )
+    {
+        SettingGroup* group = VarPresetMgr.FindSettingGroup( group_ids[i] );
+        if ( !group )
+        {
+            continue;
+        }
+
+        vector< string > parm_ids = group->GetParmIDVec();
+        vector< string > setting_ids = group->GetSettingIDVec();
+        for ( int j = 0; j < ( int )parm_ids.size(); j++ )
+        {
+            if ( parm_ids[j] != policy_id )
+            {
+                continue;
+            }
+
+            for ( int k = 0; k < ( int )setting_ids.size(); k++ )
+            {
+                Setting* setting = VarPresetMgr.FindSetting( setting_ids[k] );
+                if ( setting )
+                {
+                    setting->SetParmVal( j, StackOrderPolicy( ( int )setting->GetParmVal( j ) ) );
+                }
+            }
+        }
+    }
+
+    // An undo names its Parm by ID too, and several of those IDs now belong to Parms that mean
+    // something else -- a fraction of the length would be put back as a distance.
+    ParmMgr.ClearUndo();
+
+    return fuse_id;
+}
+
+// The unit tangent a skin condition of a section's station asks for: the angle and slew, in radians.
+static vec3d SkinTangent( SkinXSec* xs, double w, double angle, double slew )
+{
+    vec3d tangent;
+    vec3d normal;
+    xs->GetTanNormVec( w, -angle, -slew, tangent, normal );
+    return tangent;
+}
+
+// The angle and slew that give a station the direction wanted, found from where it is now.
+static void SolveSkinTangent( SkinXSec* xs, double w, const vec3d & want, double & angle, double & slew )
+{
+    const double h = 1.0e-6;
+
+    for ( int iter = 0; iter < 30; iter++ )
+    {
+        vec3d f = SkinTangent( xs, w, angle, slew ) - want;
+        if ( f.mag() < 1.0e-15 )
+        {
+            break;
+        }
+
+        vec3d fa = ( SkinTangent( xs, w, angle + h, slew ) - SkinTangent( xs, w, angle - h, slew ) ) * ( 0.5 / h );
+        vec3d fs = ( SkinTangent( xs, w, angle, slew + h ) - SkinTangent( xs, w, angle, slew - h ) ) * ( 0.5 / h );
+
+        double jaa = dot( fa, fa );
+        double jas = dot( fa, fs );
+        double jss = dot( fs, fs );
+        double det = jaa * jss - jas * jas;
+        if ( std::abs( det ) < 1.0e-18 )
+        {
+            break;
+        }
+
+        double ba = -dot( fa, f );
+        double bs = -dot( fs, f );
+        angle += ( ba * jss - bs * jas ) / det;
+        slew += ( jaa * bs - jas * ba ) / det;
+    }
+}
+
+// Shears the tangent condition of one side of a section at one of its four sides, so the direction it asks for is
+// the sheared direction, z raised by slope times the way it goes along x, and its strength is the sheared length.
+static void ShearSkinSide( SkinXSec* xs, int side, bool left, double slope )
+{
+    // Right, bottom, left, top; left side and then right side of the section; angle, slew, strength.
+    Parm* parms[4][2][3] = {
+        { { &xs->m_RightLAngle, &xs->m_RightLSlew, &xs->m_RightLStrength },
+          { &xs->m_RightRAngle, &xs->m_RightRSlew, &xs->m_RightRStrength } },
+        { { &xs->m_BottomLAngle, &xs->m_BottomLSlew, &xs->m_BottomLStrength },
+          { &xs->m_BottomRAngle, &xs->m_BottomRSlew, &xs->m_BottomRStrength } },
+        { { &xs->m_LeftLAngle, &xs->m_LeftLSlew, &xs->m_LeftLStrength },
+          { &xs->m_LeftRAngle, &xs->m_LeftRSlew, &xs->m_LeftRStrength } },
+        { { &xs->m_TopLAngle, &xs->m_TopLSlew, &xs->m_TopLStrength },
+          { &xs->m_TopRAngle, &xs->m_TopRSlew, &xs->m_TopRStrength } } };
+    BoolParm* slew_set[4][2] = {
+        { &xs->m_RightLSlewSet, &xs->m_RightRSlewSet },
+        { &xs->m_BottomLSlewSet, &xs->m_BottomRSlewSet },
+        { &xs->m_LeftLSlewSet, &xs->m_LeftRSlewSet },
+        { &xs->m_TopLSlewSet, &xs->m_TopRSlewSet } };
+
+    // The bottom and left sides take their slews with the sign changed.
+    double sign = 1.0;
+    if ( side == SkinXSec::SKIN_SIDE_BOTTOM || side == SkinXSec::SKIN_SIDE_LEFT )
+    {
+        sign = -1.0;
+    }
+
+    int ileft = 1;
+    if ( left )
+    {
+        ileft = 0;
+    }
+
+    Parm* angle = parms[side][ileft][0];
+    Parm* slew = parms[side][ileft][1];
+    Parm* strength = parms[side][ileft][2];
+
+    double w = side;
+    double scale = xs->GetScale();
+    double a = angle->Get() * M_PI / 180.0;
+    double s = sign * slew->Get() * M_PI / 180.0;
+
+    vec3d dir = SkinTangent( xs, w, a, s ) * ( strength->Get() * scale );
+    dir.set_z( dir.z() + slope * dir.x() );
+
+    double mag = dir.mag();
+    if ( mag < 1.0e-12 )
+    {
+        return;
+    }
+
+    SolveSkinTangent( xs, w, dir * ( 1.0 / mag ), a, s );
+
+    angle->Set( a * 180.0 / M_PI );
+    slew->Set( sign * s * 180.0 / M_PI );
+    strength->Set( mag / scale );
+    slew_set[side][ileft]->Set( true );
+}
+
+// An MDC_BOD is skinned through the cross sections of an XSecSurf as a Stack is, so each cross section is copied to a
+// Stack cross section, its skinning conditions with it, and set in absolute mode to exactly where the MDC_BOD put it.
+// Its camber lifts each station by the camber's value there, which is where the Stack's cross section goes; and its
+// nose is capped as it was, the camber across the nose being the shear the cap takes as its offset.
+//
+// Camber is also a lift of each point of the surface along the way between two stations, where a Stack's cross
+// sections can only be lifted at the stations.  The two agree where the surface between stations is determined by the
+// stations alone, and are a little apart where it is also determined by tangent conditions the lift tilts, which is
+// where an ogive aft body is cambered.
+//
+// Each section's tangent conditions are tilted by the camber's slope along the span they are for.  That is exact at
+// the four sides of the section, and a Stack blends it between them where the lift is a different blend, which is
+// the little that is left.
+string Vehicle::ConvertMdcBodToStack( const string & mdc_bod_id, bool replace_flag )
+{
+    MdcBodGeom* body = dynamic_cast < MdcBodGeom* > ( FindGeom( mdc_bod_id ) );
+    if ( !body )
+    {
+        return string();
+    }
+
+    Update();
+
+    XSecSurf* bxss = body->GetXSecSurf( 0 );
+    if ( !bxss || bxss->NumXSec() < 2 )
+    {
+        return string();
+    }
+    int nxsec = bxss->NumXSec();
+
+    StackGeom* stack = dynamic_cast < StackGeom* > ( FindGeom( CreateGeom( GeomType( STACK_GEOM_TYPE, "Stack", true ) ) ) );
+    if ( !stack )
+    {
+        return string();
+    }
+
+    PlaceBeside( this, stack, body, body->GetID() );
+
+    //==== The Geom's own Parms ====//
+    stack->CopyMatchingVals( body );
+
+    // A Stack's caps both take the cap tessellation, as the MDC_BOD's nose and base take the nose's.
+    stack->m_CapUMinTess.Set( body->m_NoseTessU() );
+    stack->Update();
+
+    //==== The cross sections, placed where the MDC_BOD put them, on its camber ====//
+    vector< double > camx;
+    vector< double > camz;
+    body->GetCamber( camx, camz );
+    bool cambered = false;
+    for ( int i = 0; i < ( int )camz.size(); i++ )
+    {
+        if ( camz[i] != 0.0 )
+        {
+            cambered = true;
+        }
+    }
+
+    XSecSurf* sxss = stack->GetXSecSurf( 0 );
+    sxss->DeleteAllXSecs();
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        BareXSec* bxs = dynamic_cast < BareXSec* > ( bxss->FindXSec( i ) );
+
+        sxss->AddXSec( bxs->GetXSecCurve()->GetType() );
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+        sxs->CopyFrom( bxs );
+
+        vec3d loc = bxs->GetLoc();
+        double z = loc.z();
+        if ( cambered )
+        {
+            z += VspSurf::CamberInterp( camx, camz, loc.x() );
+        }
+
+        sxs->m_XSAbsRelFlag = vsp::ABS;
+        sxs->m_XAbs = loc.x();
+        sxs->m_YAbs = loc.y();
+        sxs->m_ZAbs = z;
+        sxs->m_XRotateAbs = 0.0;
+        sxs->m_YRotateAbs = 0.0;
+        sxs->m_ZRotateAbs = 0.0;
+
+        // Each section's rows are those of the part of the body it ends.
+        sxs->m_SectTessU = body->SectTessU( std::max( i - 1, 0 ) );
+    }
+
+    stack->Update();
+
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+        sxs->m_XSAbsRelFlag = vsp::REL;
+    }
+
+    stack->Update();
+
+    //==== Skinning strengths ====//
+    // A strength is multiplied by its XSec's GetScale(), which for a custom cross section is one and for a Stack's
+    // is the distance between neighbouring section origins.
+    for ( int i = 0; i < nxsec; i++ )
+    {
+        BareXSec* bxs = dynamic_cast < BareXSec* > ( bxss->FindXSec( i ) );
+        StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+        double bscale = bxs->GetScale();
+        double sscale = sxs->GetScale();
+        if ( bscale != sscale )
+        {
+            sxs->ScaleTanStrengths( bscale / sscale );
+        }
+    }
+
+    //==== Camber across the span between sections ====//
+    // The camber lifts every point of the surface by its value where the point is, so a tangent that goes along x
+    // for some distance rises as well by the camber's slope, which is the shear of the tangent.  A section's tangent
+    // conditions are taken to the span they are for with the span's slope.
+    if ( cambered )
+    {
+        vector< double > slopes;
+        for ( int i = 0; i + 1 < nxsec; i++ )
+        {
+            double x0 = dynamic_cast < BareXSec* > ( bxss->FindXSec( i ) )->GetLoc().x();
+            double x1 = dynamic_cast < BareXSec* > ( bxss->FindXSec( i + 1 ) )->GetLoc().x();
+            double dz = VspSurf::CamberInterp( camx, camz, x1 ) - VspSurf::CamberInterp( camx, camz, x0 );
+            if ( std::abs( x1 - x0 ) > 1.0e-12 )
+            {
+                slopes.push_back( dz / ( x1 - x0 ) );
+            }
+            else
+            {
+                slopes.push_back( 0.0 );
+            }
+        }
+
+        for ( int i = 0; i < nxsec; i++ )
+        {
+            StackXSec* sxs = dynamic_cast < StackXSec* > ( sxss->FindXSec( i ) );
+
+            double slope_in = slopes[std::max( i - 1, 0 )];
+            double slope_out = slopes[std::min( i, nxsec - 2 )];
+            for ( int side = 0; side < SkinXSec::NUM_SKIN_SIDES; side++ )
+            {
+                ShearSkinSide( sxs, side, true, slope_in );
+                ShearSkinSide( sxs, side, false, slope_out );
+            }
+        }
+
+        stack->Update();
+    }
+
+    //==== The nose ====//
+    // The camber across the nose, from its tip to its base, is a shear of the cap along the surface's up direction
+    // in proportion to the distance along its axis, which is what the cap's offset is when it is set to shear.
+    if ( cambered )
+    {
+        double base_x = dynamic_cast < BareXSec* > ( bxss->FindXSec( 0 ) )->GetLoc().x();
+        double tip_x = base_x - body->m_CapUMinLengthDim();
+        double dz = VspSurf::CamberInterp( camx, camz, tip_x ) - VspSurf::CamberInterp( camx, camz, base_x );
+
+        stack->m_CapUMinRelFlag.Set( false );
+        stack->m_CapUMinOffsetDim.Set( dz );
+        stack->m_CapUMinShearFlag.Set( dz != 0.0 );
+        stack->Update();
+    }
+
+    //==== Placement ====//
+    MatchCenterPlacement( body, stack );
+
+    //==== What is not a Parm ====//
+    CopyPresentation( body, stack );
+
+    string stack_id = stack->GetID();
+
+    if ( replace_flag )
+    {
+        stack->SetName( body->GetName() );
+
+        HandOver( this, body, stack );
+
+        DeleteGeomVec( vector< string >( 1, body->GetID() ), vsp::CLONE_DELETE_REPLACE );
+    }
+    else
+    {
+        stack->SetName( body->GetName() + "_Stack" );
+
+        CopySubSurfs( body, stack );
+    }
+
+    SetGeomMapDirtyFlag( true );
+    Update();
+
+    return stack_id;
+}
+
+// A fin set's panels are skinned through the sections of an XSecSurf each, rolled and turned to where each lies.  The
+// first is a Wing, made of the stations of the fin set's planform and the sections' curves, and placed where the
+// panel is.  Each surface after it, a panel or a copy of one the fin set's symmetry makes, is a Clone of that Wing
+// placed where the surface is, and flipped where it is a reflection of the panel it copies or where the panel is
+// reflected rather than rotated from the first, which a section that is not symmetric top to bottom differs by.
+//
+// A Wing's skinning blends the sections' shape in proportion to their chords, where a fin set's blends the sections
+// themselves.  The two agree where the sections' shape does not change along the span, or the chord does not, and
+// are a little apart where both do.  A Wing's sweep stops at 89 degrees.
+vector< string > Vehicle::ConvertMdcFinToWing( const string & finset_id, bool replace_flag )
+{
+    MdcFinGeom* fin = dynamic_cast < MdcFinGeom* > ( FindGeom( finset_id ) );
+    if ( !fin )
+    {
+        return vector< string >();
+    }
+
+    Update();
+
+    int npanel = fin->GetNumXSecSurfs();
+    XSecSurf* fxss = fin->GetXSecSurf( 0 );
+    int nsurf = fin->GetNumTotalSurfs();
+    vector< Matrix4d > placed = fin->GetTransMatVec();
+    if ( npanel < 1 || !fxss || fxss->NumXSec() < 2 || nsurf < 1 || ( int )placed.size() != nsurf )
+    {
+        return vector< string >();
+    }
+
+    //==== The planform, as the panel's stations ====//
+    // A root carried into the body is a section before the root's.
+    int buried = 0;
+    if ( fin->RootDepth() > 0.0 )
+    {
+        buried = 1;
+    }
+    vector< FinStation > st;
+    for ( int i = 0; i < fxss->NumXSec(); i++ )
+    {
+        BareXSec* fxs = dynamic_cast < BareXSec* > ( fxss->FindXSec( i ) );
+
+        FinStation s;
+        if ( i < buried )
+        {
+            s.chord = fin->BuriedChord();
+        }
+        else
+        {
+            s.chord = fin->m_Chord[i - buried]->Get();
+        }
+        s.span = fxs->GetLoc().x();
+        s.xle = fxs->GetLoc().y() - 0.5 * s.chord;
+        st.push_back( s );
+    }
+
+    vector< double > phis;
+    vector< double > gams;
+    for ( int p = 0; p < npanel; p++ )
+    {
+        phis.push_back( fin->m_PhiF[p]->Get() );
+        gams.push_back( fin->m_Gam[p]->Get() );
+    }
+
+    bool reflect0 = MdcFinGeom::Reflected( phis[0] );
+
+    // Subsurfaces on one panel are given to the Geom that has it.
+    bool by_panel = false;
+    vector< SubSurface* > subs = fin->GetSubSurfVec();
+    for ( int i = 0; i < ( int )subs.size(); i++ )
+    {
+        if ( subs[i]->m_MainSurfIndx() >= 0 )
+        {
+            by_panel = true;
+        }
+    }
+
+    //==== The Wing and its Clones ====//
+    WingGeom* wing = MakeFinWing( this, fin, st, reflect0, buried );
+    if ( !wing )
+    {
+        return vector< string >();
+    }
+
+    vector< Geom* > geoms;
+    vector< int > panels;
+    geoms.push_back( wing );
+    panels.push_back( 0 );
+
+    int absrel = fin->m_AbsRelFlag();
+
+    Matrix4d first = placed[0];
+    Matrix4d panel = PanelMatrix( fin, st[0].xle, st[0].span, 0, phis[0], gams[0] );
+    first.matMult( panel.data() );
+    PlaceByMatrix( wing, first, absrel );
+
+    for ( int k = 1; k < nsurf; k++ )
+    {
+        int p = fin->GetMainSurfID( k );
+
+        Matrix4d total = placed[k];
+        panel = PanelMatrix( fin, st[0].xle, st[0].span, p, phis[p], gams[p] );
+        total.matMult( panel.data() );
+
+        if ( MdcFinGeom::Reflected( phis[p] ) != reflect0 )
+        {
+            Matrix4d ref;
+            ref.loadXYRef();
+            total.matMult( ref.data() );
+        }
+
+        CloneGeom* clone = MakeFinClone( this, fin, wing, geoms.back()->GetID() );
+        if ( !clone )
+        {
+            vector< string > made;
+            for ( int i = 0; i < ( int )geoms.size(); i++ )
+            {
+                made.push_back( geoms[i]->GetID() );
+            }
+            DeleteGeomVec( made );
+            SetGeomMapDirtyFlag( true );
+            Update();
+            return vector< string >();
+        }
+        PlaceByMatrix( clone, total, absrel );
+
+        geoms.push_back( clone );
+        panels.push_back( p );
+    }
+
+    //==== What is not a Parm ====//
+    for ( int i = 0; i < ( int )geoms.size(); i++ )
+    {
+        CopyPresentation( fin, geoms[i] );
+
+        string suffix;
+        if ( geoms.size() > 1 )
+        {
+            suffix = "_" + to_string( i + 1 );
+        }
+
+        if ( replace_flag )
+        {
+            geoms[i]->SetName( fin->GetName() + suffix );
+        }
+        else
+        {
+            geoms[i]->SetName( fin->GetName() + "_Wing" + suffix );
+        }
+    }
+
+    //==== Subsurfaces ====//
+    // A Clone shows its Wing's subsurfaces, which are all of the fin set's unless some are on one panel, and then
+    // each Geom has its own.
+    if ( by_panel )
+    {
+        for ( int i = 1; i < ( int )geoms.size(); i++ )
+        {
+            CloneGeom* clone = dynamic_cast < CloneGeom* > ( geoms[i] );
+            if ( clone )
+            {
+                clone->m_CloneSubSurfs.Set( false );
+            }
+            CopyFinSubSurfs( fin, geoms[i], panels[i] );
+        }
+    }
+
+    vector< string > geom_ids;
+    for ( int i = 0; i < ( int )geoms.size(); i++ )
+    {
+        geom_ids.push_back( geoms[i]->GetID() );
+    }
+
+    if ( replace_flag )
+    {
+        HandOver( this, fin, wing );
+
+        // What the Wing was handed that is on another panel is on that panel's Geom.
+        vector< SubSurface* > held = wing->GetSubSurfVec();
+        for ( int i = ( int )held.size() - 1; i >= 0; i-- )
+        {
+            if ( held[i]->m_MainSurfIndx() > 0 )
+            {
+                wing->DelSubSurf( i );
+            }
+        }
+
+        // A structure or a mesh source on another of the fin set's surfaces is on a surface the Wing does not have.
+        for ( int i = ( int )wing->GetFeaStructVec().size() - 1; i >= 0; i-- )
+        {
+            if ( wing->GetFeaStructVec()[i]->GetFeaStructMainSurfIndx() > 0 )
+            {
+                wing->DeleteFeaStruct( i );
+            }
+        }
+        for ( int i = ( int )wing->GetCfdMeshMainSourceVec().size() - 1; i >= 0; i-- )
+        {
+            if ( wing->GetCfdMeshMainSourceVec()[i]->m_MainSurfIndx() > 0 )
+            {
+                wing->SetCurrSourceID( i );
+                wing->DelCurrSource();
+            }
+        }
+
+        DeleteGeomVec( vector< string >( 1, fin->GetID() ), vsp::CLONE_DELETE_REPLACE );
+    }
+    else
+    {
+        CopyFinSubSurfs( fin, wing, 0 );
+    }
+
+    SetGeomMapDirtyFlag( true );
+    Update();
+
+    return geom_ids;
 }
 
 void Vehicle::DeleteGeom( const string & geom_id )
@@ -1889,7 +3703,7 @@ vector< string > Vehicle::PasteClipboard()
                 parentGeom->AddChildID( gPtr->GetID() );
 
                 //==== Update gPtr and all children  ====//
-                if ( parentGeom->GetType().m_Type != HINGE_GEOM_TYPE )
+                if ( !Geom::CastTo< JointRole >( parentGeom ) )
                 {
                     gPtr->SetIgnoreAbsFlag( true );
                 }
@@ -1899,7 +3713,7 @@ vector< string > Vehicle::PasteClipboard()
 
             if ( parentGeom )
             {
-                if ( parentGeom->GetType().m_Type != HINGE_GEOM_TYPE )
+                if ( !Geom::CastTo< JointRole >( parentGeom ) )
                 {
                     gPtr->SetIgnoreAbsFlag( false );
                 }
@@ -1946,44 +3760,73 @@ bool Vehicle::IDinClipboard( const string & id )
 //==== Copy Geoms In Vec - Create New IDs But Keep Parent/Child ====//
 vector< string > Vehicle::CopyGeomVec( const vector< string > & geom_vec )
 {
-    string lastreset = ParmMgr.ResetRemapID();
+    string lastreset = IDMgr.ResetRemapID();
 
     //==== Create New Geoms ====//
     vector< string > created_id_vec;
 
+    // Make them all first and say which copy stands for which original, before any of them is
+    // filled in.  A reference from one of these Geoms to another then follows the copy however
+    // the two are ordered, while a reference to a Geom that is not being copied stays put.
+    vector< Geom* > to_vec;
+    vector< xmlNodePtr > from_node_vec;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
         Geom* fromPtr = FindGeom( geom_vec[i] );
         if ( fromPtr )
         {
-            GeomType t = fromPtr->GetType();
-            string id = CreateGeom( t );
+            string id = CreateGeom( fromPtr->GetType() );
             Geom* toPtr = FindGeom( id );
             if ( toPtr )
             {
-                toPtr->CopyFrom( fromPtr );
-                if (m_CopySetsWithGeomsFlag.Get() == false)
-                {
-                    // New geom is only in SET_SHOWN
-                    for ( int j = SET_FIRST_USER; j < m_NumUserSets() + SET_FIRST_USER; j++ )
-                    {
-                        toPtr->SetSetFlag( j, false );
-                    }
+                // States the mapping from original to copy rather than reading one, so that
+                // everything decoded below resolves a reference to the original into the copy.
+                IDMgr.RemapID( fromPtr->GetID(), toPtr->GetID() );
 
-                    toPtr->Show();
-                }
+                // Written out once and kept, since the copy is read back from this same tree
+                // below.  Registering it names the copy standing for each thing nested inside --
+                // a subsurface, a cross section, a bogie, a route point -- so a reference from
+                // one of these Geoms into another follows the copy whichever order they read.
+                xmlNodePtr root = xmlNewNode( nullptr, ( const xmlChar * )"Vsp_Geometry" );
+                fromPtr->EncodeGeom( root );
+                IDMgr.PreRegisterIDs( root );
 
-                id = toPtr->GetID();
-                created_id_vec.push_back( id );
+                from_node_vec.push_back( root );
+                to_vec.push_back( toPtr );
             }
         }
     }
 
-    ParmMgr.ResetRemapID( lastreset );
+    for ( int i = 0 ; i < ( int )to_vec.size() ; i++ )
+    {
+        Geom* toPtr = to_vec[i];
 
-    // Scan through and look for parents & children outside copied vector
-    // These have nonexistant ID's because the remap created a new unique
-    // ID, but no geom was ever created and changed to that ID.
+        // Read back from the tree written and registered in the loop above.
+        toPtr->DecodeGeom( from_node_vec[i] );
+
+        if ( m_CopySetsWithGeomsFlag.Get() == false )
+        {
+            // New geom is only in SET_SHOWN
+            for ( int j = SET_FIRST_USER; j < m_NumUserSets() + SET_FIRST_USER; j++ )
+            {
+                toPtr->SetSetFlag( j, false );
+            }
+
+            toPtr->Show();
+        }
+
+        created_id_vec.push_back( toPtr->GetID() );
+    }
+
+    for ( int i = 0 ; i < ( int )from_node_vec.size() ; i++ )
+    {
+        xmlFreeNode( from_node_vec[i] );
+    }
+
+    IDMgr.ResetRemapID( lastreset );
+
+    // Drop anything still naming a Geom outside the copy: a parent becomes "NONE", which puts
+    // the copy at the top level, and a child is removed from the list.
     for ( int i = 0 ; i < ( int )created_id_vec.size() ; i++ )
     {
         Geom* geom = FindGeom( created_id_vec[i] );
@@ -2155,11 +3998,27 @@ vector< string > Vehicle::GetGeomSet( int index )
     return geom_id_vec;
 }
 
+// The Geoms that belong to both sets.
+vector< string > Vehicle::GetGeomsInBothSets( int set_a, int set_b )
+{
+    vector< string > geom_id_vec;
+
+    vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
+    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    {
+        if ( geom_vec[i]->GetSetFlag( set_a ) && geom_vec[i]->GetSetFlag( set_b ) )
+        {
+            geom_id_vec.push_back( geom_vec[i]->GetID() );
+        }
+    }
+    return geom_id_vec;
+}
+
 string Vehicle::GetGeomSetAttrColl( int index )
 {
     string ac_id = string();
 
-    if ( index > -1 && index <= m_SetAttrCollVec.size() )
+    if ( index > -1 && index < m_SetAttrCollVec.size() )
     {
         ac_id = m_SetAttrCollVec[ index ]->GetID();
     }
@@ -2288,45 +4147,6 @@ GeomType Vehicle::GetGeomType( int index )
     return GeomType( 0, "" );
 }
 
-//==== Set Geom Type ====//
-void Vehicle::SetGeomType( int index, const GeomType & type )
-{
-    if ( index >= 0 && index < (int)m_GeomTypeVec.size() )
-    {
-        m_GeomTypeVec[index] = type;
-    }
-}
-
-//==== Get Vector of Geom IDs That Are Valid For Types ====//
-vector< string > Vehicle::GetValidTypeGeoms()
-{
-    vector< string > geom_id_vec;
-    vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
-    {
-        if ( geom_vec[i]->GetType().m_Type != CUSTOM_GEOM_TYPE )
-        {
-           geom_id_vec.push_back( geom_vec[i]->GetID() );
-        }
-    }
-    return geom_id_vec;
-}
-
-
-//==== Get All Geometry Types That Are Editable ====//
-vector< GeomType > Vehicle::GetEditableGeomTypes()
-{
-    vector< GeomType > type_vec;
-    for ( int i = 0 ; i < (int)m_GeomTypeVec.size() ; i++ )
-    {
-        if ( !m_GeomTypeVec[i].m_FixedFlag && m_GeomTypeVec[i].m_Type != CUSTOM_GEOM_TYPE )
-        {
-            type_vec.push_back( m_GeomTypeVec[i] );
-        }
-    }
-    return type_vec;
-}
-
 xmlNodePtr Vehicle::EncodeXml( xmlNodePtr & node, int set )
 {
     xmlNodePtr vehicle_node = xmlNewChild( node, nullptr, BAD_CAST"Vehicle", nullptr );
@@ -2360,11 +4180,23 @@ xmlNodePtr Vehicle::EncodeXml( xmlNodePtr & node, int set )
     m_CfdGridDensity.EncodeXml( node );
     StructureMgr.EncodeXml( node );
     GeometryAnalysisMgr.EncodeXml( node );
+    ResultsPlotMgr.EncodeXml( node );
     m_ClippingMgr.EncodeXml( node );
     WaveDragMgr.EncodeXml( node );
     ParasiteDragMgr.EncodeXml( node );
     AeroStructMgr.EncodeXml( node );
     Background3DMgr.EncodeXml( node );
+    ProjectionMgr.EncodeXml( node );
+
+    xmlNodePtr modenode = xmlNewChild( node, nullptr, BAD_CAST"VehicleModes", nullptr );
+    if ( modenode )
+    {
+        XmlUtil::AddStringNode( modenode, "CompGeomModeID", m_CompGeomModeID );
+        XmlUtil::AddStringNode( modenode, "MassPropModeID", m_MassPropModeID );
+        XmlUtil::AddStringNode( modenode, "DegenGeomModeID", m_DegenGeomModeID );
+        XmlUtil::AddStringNode( modenode, "PlanarSlicesModeID", m_PlanarSlicesModeID );
+        XmlUtil::AddStringNode( modenode, "ExportModeID", m_ExportModeID );
+    }
 
     xmlNodePtr setnamenode = xmlNewChild( node, nullptr, BAD_CAST"SetNames", nullptr );
     if ( setnamenode )
@@ -2433,19 +4265,31 @@ xmlNodePtr Vehicle::DecodeXml( xmlNodePtr & node )
     ParasiteDragMgr.DecodeXml( node );
     AeroStructMgr.DecodeXml( node );
     Background3DMgr.DecodeXml( node );
+    ProjectionMgr.DecodeXml( node );
+
+    xmlNodePtr modenode = XmlUtil::GetNode( node, "VehicleModes", 0 );
+    if ( modenode )
+    {
+        m_CompGeomModeID = IDMgr.RemapRefID( XmlUtil::FindString( modenode, "CompGeomModeID", m_CompGeomModeID ) );
+        m_MassPropModeID = IDMgr.RemapRefID( XmlUtil::FindString( modenode, "MassPropModeID", m_MassPropModeID ) );
+        m_DegenGeomModeID = IDMgr.RemapRefID( XmlUtil::FindString( modenode, "DegenGeomModeID", m_DegenGeomModeID ) );
+        m_PlanarSlicesModeID = IDMgr.RemapRefID( XmlUtil::FindString( modenode, "PlanarSlicesModeID", m_PlanarSlicesModeID ) );
+        m_ExportModeID = IDMgr.RemapRefID( XmlUtil::FindString( modenode, "ExportModeID", m_ExportModeID ) );
+    }
 
     ParasiteDragMgr.CorrectTurbEquation();
 
     xmlNodePtr setnamenode = XmlUtil::GetNode( node, "SetNames", 0 );
     if ( setnamenode )
     {
-        int num = XmlUtil::GetNumNames( setnamenode, "Set" );
+        vector< xmlNodePtr > name_nodes = XmlUtil::GetNodes( setnamenode, "Set" );
+        int num = ( int )name_nodes.size();
 
         SetNumUserSets( num - SET_FIRST_USER );
 
         for ( int i = 0; i < num; i++ )
         {
-            xmlNodePtr namenode = XmlUtil::GetNode( setnamenode, "Set", i );
+            xmlNodePtr namenode = name_nodes[i];
             if ( namenode )
             {
                 string name = XmlUtil::ExtractString( namenode );
@@ -2465,15 +4309,19 @@ xmlNodePtr Vehicle::DecodeXml( xmlNodePtr & node )
         int def_int = -1;
         string def_str = string();
 
-        int num_set_colls = XmlUtil::GetNumNames( set_attr_node, "Set" );
+        vector< xmlNodePtr > set_nodes = XmlUtil::GetNodes( set_attr_node, "Set" );
+        int num_set_colls = ( int )set_nodes.size();
         for ( int i = 0; i < num_set_colls; i++ )
         {
-            xmlNodePtr set_node = XmlUtil::GetNode( set_attr_node, "Set", i );
+            xmlNodePtr set_node = set_nodes[i];
             if ( set_node )
             {
                 string set_name = XmlUtil::FindStringProp( set_node, "SetName", def_str );
                 int set_index = XmlUtil::FindIntProp( set_node, "SetIndex", def_int );
-                m_SetAttrCollVec[set_index]->DecodeXml( set_node );
+                if ( set_index >= 0 )
+                {
+                    m_SetAttrCollVec[set_index]->DecodeXml( set_node );
+                }
             }
         }
     }
@@ -2499,10 +4347,12 @@ xmlNodePtr Vehicle::DecodeXmlGeomsOnly( xmlNodePtr & node )
         // Decode label information.
         MeasureMgr.DecodeXml( vehicle_node );
 
-        int num = XmlUtil::GetNumNames( vehicle_node, "Geom" );
+        vector< Geom* > add_geom_vec;
+        vector< xmlNodePtr > geom_nodes = XmlUtil::GetNodes( vehicle_node, "Geom" );
+        int num = ( int )geom_nodes.size();
         for ( int i = 0 ; i < num ; i++ )
         {
-            xmlNodePtr geom_node = XmlUtil::GetNode( vehicle_node, "Geom", i );
+            xmlNodePtr geom_node = geom_nodes[i];
             if ( geom_node )
             {
                 xmlNodePtr base_node = XmlUtil::GetNode( geom_node, "GeomBase", 0 );
@@ -2521,10 +4371,16 @@ xmlNodePtr Vehicle::DecodeXmlGeomsOnly( xmlNodePtr & node )
 
                     if ( geom->GetParentID().compare( "NONE" ) == 0 )
                     {
-                        AddGeom( geom );
+                        add_geom_vec.push_back( geom );
                     }
                 }
             }
+        }
+
+        // AddGeom can update Geoms, so it waits until every child in the file exists
+        for ( int i = 0 ; i < ( int )add_geom_vec.size() ; i++ )
+        {
+            AddGeom( add_geom_vec[i] );
         }
     }
 
@@ -2536,7 +4392,7 @@ xmlNodePtr Vehicle::DecodeXmlGeomsOnly( xmlNodePtr & node )
     ModeMgr.DecodeXml( node );
     StructureMgr.DecodeXml( node );
     GeometryAnalysisMgr.DecodeXml( node );
-    Background3DMgr.EncodeXml( node );
+    ResultsPlotMgr.DecodeXml( node );
 
     return vehicle_node;
 }
@@ -2565,13 +4421,8 @@ bool Vehicle::WriteXMLFile( const string & file_name, int set )
 }
 
 //==== Read File ====//
-int Vehicle::ReadXMLFile( const string & file_name )
+int Vehicle::ReadXMLFile( const string & file_name, bool replace_model )
 {
-    string lastreset = ParmMgr.ResetRemapID();
-
-    // Disable link updates when until all geoms are loaded
-    LinkMgr.SetFreezeUpdateFlag( true );
-
     //==== Read Xml File ====//
     xmlDocPtr doc;
 
@@ -2582,8 +4433,15 @@ int Vehicle::ReadXMLFile( const string & file_name )
     doc = xmlReadFile( file_name.c_str(), nullptr, XML_PARSE_HUGE );
     if ( doc == nullptr )
     {
-        fprintf( stderr, "could not parse XML document\n" );
-        return 1;
+        fprintf( stderr, "could not parse XML document, trying again with more permissive parser\n" );
+
+        doc = xmlReadFile( file_name.c_str(), nullptr, XML_PARSE_HUGE | XML_PARSE_RECOVER );
+
+        if ( doc == nullptr )
+        {
+            fprintf( stderr, "could not parse XML document\n" );
+            return 1;
+        }
     }
 
     xmlNodePtr root = xmlDocGetRootElement( doc );
@@ -2612,13 +4470,31 @@ int Vehicle::ReadXMLFile( const string & file_name )
         return 4;
     }
 
+    // The file is a model, so the current one can now be replaced.
+    if ( replace_model )
+    {
+        int file_version = m_FileOpenVersion;
+        Renew();
+        SetVSP3FileName( file_name );
+        m_FileOpenVersion = file_version;
+    }
+
+    string lastreset = IDMgr.ResetRemapID();
+
+    // Disable link updates until all geoms are loaded
+    LinkMgr.SetFreezeUpdateFlag( true );
+
+    // Register every identity in the file before reading any of it, so a reference resolves
+    // whichever order the file lists it and the thing it names.
+    IDMgr.PreRegisterIDs( root );
+
     //==== Decode Vehicle from document ====//
     DecodeXml( root );
 
     //===== Free Doc =====//
     xmlFreeDoc( doc );
 
-    ParmMgr.ResetRemapID( lastreset );
+    IDMgr.ResetRemapID( lastreset );
 
     Update();
     AdvLinkMgr.ForceUpdate();
@@ -2632,7 +4508,6 @@ int Vehicle::ReadXMLFile( const string & file_name )
 //==== Read File ====//
 int Vehicle::ReadXMLFileGeomsOnly( const string & file_name )
 {
-    string lastreset = ParmMgr.ResetRemapID();
 
     //==== Read Xml File ====//
     xmlDocPtr doc;
@@ -2644,8 +4519,15 @@ int Vehicle::ReadXMLFileGeomsOnly( const string & file_name )
     doc = xmlReadFile( file_name.c_str(), nullptr, XML_PARSE_HUGE );
     if ( doc == nullptr )
     {
-        fprintf( stderr, "could not parse XML document\n" );
-        return 1;
+        fprintf( stderr, "could not parse XML document, trying again with more permissive parser\n" );
+
+        doc = xmlReadFile( file_name.c_str(), nullptr, XML_PARSE_HUGE | XML_PARSE_RECOVER );
+
+        if ( doc == nullptr )
+        {
+            fprintf( stderr, "could not parse XML document\n" );
+            return 1;
+        }
     }
 
     xmlNodePtr root = xmlDocGetRootElement( doc );
@@ -2674,14 +4556,20 @@ int Vehicle::ReadXMLFileGeomsOnly( const string & file_name )
         return 4;
     }
 
+    string lastreset = IDMgr.ResetRemapID();
+
     //==== Decode Vehicle from document ====//
+
+    // Register every identity in the file before reading any of it, so a reference resolves
+    // whichever order the file lists it and the thing it names.
+    IDMgr.PreRegisterIDs( root );
 
     DecodeXmlGeomsOnly( root );
 
     //===== Free Doc =====//
     xmlFreeDoc( doc );
 
-    ParmMgr.ResetRemapID( lastreset );
+    IDMgr.ResetRemapID( lastreset );
 
     Update();
 
@@ -2789,10 +4677,26 @@ bool Vehicle::ExistMesh( int set )
     return ExistType( set, MESH_GEOM_TYPE );
 }
 
+// Strictly the type; a Clone of that type does not count.  ExistType checks the behaviour.
+bool Vehicle::ExistGeomType( int set, int geomtype )
+{
+    vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
+
+    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    {
+        if ( geom_vec[i] && geom_vec[i]->GetSetFlag( set ) && geom_vec[i]->GetType().m_Type == geomtype )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool Vehicle::ExistType( int set, int geomtype )
 {
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return false;
     }
@@ -2801,7 +4705,7 @@ bool Vehicle::ExistType( int set, int geomtype )
     bool exist = false;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( set ) && geom_vec[i]->GetType().m_Type == geomtype )
+        if ( geom_vec[i]->GetSetFlag( set ) && geom_vec[i]->GetBehaviorType() == geomtype )
         {
             exist = true;
         }
@@ -2815,7 +4719,7 @@ vector < string > Vehicle::GetPtCloudGeoms()
     vector < string > ptclouds;
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return ptclouds;
     }
@@ -2832,7 +4736,7 @@ vector < string > Vehicle::GetPtCloudGeoms()
 }
 
 //==== Write STL File ====//
-string Vehicle::WriteSTLFile( const string & file_name, int write_set, bool useMode, const string &modeID )
+string Vehicle::WriteSTLFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID )
 {
     if ( useMode )
     {
@@ -2848,7 +4752,7 @@ string Vehicle::WriteSTLFile( const string & file_name, int write_set, bool useM
     string mesh_id = string();
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return mesh_id;
     }
@@ -2861,6 +4765,8 @@ string Vehicle::WriteSTLFile( const string & file_name, int write_set, bool useM
             Geom* gPtr = FindGeom( mesh_id );
             if ( gPtr )
             {
+                MeshGeom* mg = dynamic_cast<MeshGeom*>( gPtr );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( gPtr );
                 gPtr->Update();
             }
@@ -2873,7 +4779,7 @@ string Vehicle::WriteSTLFile( const string & file_name, int write_set, bool useM
     fprintf( fid, "solid\n" );
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        if ( geom_vec[i]->GetSetFlag( write_set ) && Geom::CastTo< TMeshRole >( geom_vec[i] ) )
         {
             mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
 
@@ -2904,7 +4810,7 @@ string Vehicle::WriteTaggedMSSTLFile( const string & file_name, int write_set, i
     string mesh_id = string();
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return mesh_id;
     }
@@ -2918,7 +4824,7 @@ string Vehicle::WriteTaggedMSSTLFile( const string & file_name, int write_set, i
             if ( gPtr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( gPtr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( gPtr );
                 gPtr->Update();
             }
@@ -2926,19 +4832,22 @@ string Vehicle::WriteTaggedMSSTLFile( const string & file_name, int write_set, i
         }
     }
 
-    //==== Count Number of Points & Tris ====//
-    int num_pnts = 0;
-    int num_tris = 0;
-    int num_parts = 0;
+    // Pre-build indexed meshes
+    vector< TMeshRole* > mg_vec;
+    vector< Geom* > mg_geom_vec;
+    vector< vector< TTri* > > trivec_vec;
+    vector< vector< TNode* > > nodvec_vec;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+        if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
         {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->BuildIndexedMesh();
-            num_parts += mg->GetNumIndexedParts();
-            num_pnts += mg->GetNumIndexedPnts();
-            num_tris += mg->GetNumIndexedTris();
+            mg_vec.push_back( mg );
+            mg_geom_vec.push_back( geom_vec[i] );
+            trivec_vec.emplace_back();
+            nodvec_vec.emplace_back();
+            BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                              trivec_vec.back(), nodvec_vec.back() );
         }
     }
 
@@ -2951,15 +4860,10 @@ string Vehicle::WriteTaggedMSSTLFile( const string & file_name, int write_set, i
             std::string tagname = SubSurfaceMgr.GetTagNames( i );
             fprintf( file_id, "solid %d_%s\n", tags[i], tagname.c_str() );
 
-            for ( int j = 0 ; j < ( int )geom_vec.size() ; j++ )
+            for ( int j = 0 ; j < ( int )mg_vec.size() ; j++ )
             {
-                if ( geom_vec[j]->GetSetFlag( write_set ) && geom_vec[j]->GetType().m_Type == MESH_GEOM_TYPE )
-                {
-                    MeshGeom* mg = ( MeshGeom* )geom_vec[j];            // Cast
-                    mesh_id = geom_vec[j]->GetID(); // Set ID in case mesh already existed
-
-                    mg->WriteStl( file_id, tags[i] );
-                }
+                mesh_id = mg_geom_vec[j]->GetID(); // Set ID in case mesh already existed
+                WriteStlByTag( file_id, tags[i], trivec_vec[j], mg_vec[j]->GetTMeshTransMat(), mg_vec[j]->GetRoleShapeFlipNormal() );
             }
             fprintf( file_id, "endsolid %d_%s\n", tags[i], tagname.c_str() );
         }
@@ -2987,7 +4891,7 @@ string Vehicle::WriteFacetFile( const string & file_name, int write_set, int sub
     string mesh_id = string();
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return mesh_id;
     }
@@ -3002,7 +4906,7 @@ string Vehicle::WriteFacetFile( const string & file_name, int write_set, int sub
             if ( gPtr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( gPtr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( gPtr );
                 gPtr->Update();
             }
@@ -3029,29 +4933,34 @@ string Vehicle::WriteFacetFile( const string & file_name, int write_set, int sub
         int num_pnts = 0;
         int num_parts = 0;
 
+        // Pre-build indexed meshes
+        vector< TMeshRole* > mg_vec;
+        vector< Geom* > mg_geom_vec;
+        vector< vector< TTri* > > trivec_vec;
+        vector< vector< TNode* > > nodvec_vec;
         for ( int i = 0; i < (int)geom_vec.size(); i++ )
         {
-            if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+            TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+            if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
             {
-                MeshGeom* mg = (MeshGeom*)geom_vec[i];            // Cast
-                mg->BuildIndexedMesh();
-                num_parts += mg->GetNumIndexedParts();
-                num_pnts += mg->GetNumIndexedPnts();
+                mg_vec.push_back( mg );
+                mg_geom_vec.push_back( geom_vec[i] );
+                trivec_vec.emplace_back();
+                nodvec_vec.emplace_back();
+                BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                                  trivec_vec.back(), nodvec_vec.back() );
+                num_parts += (int)mg->GetTMeshVecInSelf().size();
+                num_pnts += (int)nodvec_vec.back().size();
             }
         }
 
         fprintf( fid, "%d \n", num_pnts ); // # of nodes in "Big" part
 
         // List all points (nodes) in "Big" part
-        for ( int i = 0; i < (int)geom_vec.size(); i++ )
+        for ( int i = 0; i < (int)mg_vec.size(); i++ )
         {
-            if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom* mg = (MeshGeom*)geom_vec[i];
-                mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-                mg->WriteFacetNodes( fid );
-            }
+            mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+            WriteFacetNodes( fid, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
         }
 
         // Define each "Small" part by corresponding nodes for each facet
@@ -3063,14 +4972,10 @@ string Vehicle::WriteFacetFile( const string & file_name, int write_set, int sub
         //      of multiple meshes. However, tagging is only supported for a single mesh at this time.
         //      A facet export of more than one mesh will lead to tagging and naming errors.
 
-        for ( int i = 0; i < (int)geom_vec.size(); i++ )
+        for ( int i = 0; i < (int)mg_vec.size(); i++ )
         {
-            if ( geom_vec[i]->GetSetFlag( write_set ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom* mg = (MeshGeom*)geom_vec[i];            // Cast
-                mg->WriteFacetTriParts( fid, offset, tri_count, part_count );
-            }
+            WriteFacetTriParts( fid, offset, tri_count, part_count, mg_vec[i]->GetTMeshVecInSelf(), trivec_vec[i], nodvec_vec[i],
+                                mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
         // Note: The mesh geom created during the export is not deleted.
@@ -3117,7 +5022,7 @@ string Vehicle::WriteTRIFile( const string & file_name, int write_set, int subsF
             if ( geom_ptr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( geom_ptr );
                 geom_ptr->Update();
             }
@@ -3139,53 +5044,47 @@ string Vehicle::WriteTRIFile( const string & file_name, int write_set, int subsF
     int num_parts = 0;
     int i;
 
+    // Pre-build indexed meshes
+    vector< TMeshRole* > mg_vec;
+    vector< Geom* > mg_geom_vec;
+    vector< vector< TTri* > > trivec_vec;
+    vector< vector< TNode* > > nodvec_vec;
     for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+        if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
         {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->BuildIndexedMesh();
-            num_parts += mg->GetNumIndexedParts();
-            num_pnts += mg->GetNumIndexedPnts();
-            num_tris += mg->GetNumIndexedTris();
+            mg_vec.push_back( mg );
+            mg_geom_vec.push_back( geom_vec[i] );
+            trivec_vec.emplace_back();
+            nodvec_vec.emplace_back();
+            BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                              trivec_vec.back(), nodvec_vec.back() );
+            num_parts += (int)mg->GetTMeshVecInSelf().size();
+            num_pnts += (int)nodvec_vec.back().size();
+            num_tris += (int)trivec_vec.back().size();
         }
     }
 
     fprintf( file_id, "%d %d\n", num_pnts, num_tris );
 
     //==== Dump Points ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) &&
-                geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE  )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-            mg->WriteCart3DPnts( file_id );
-        }
+        mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+        WriteCart3DPnts( file_id, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
     }
 
     int offset = 0;
     //==== Dump Tris ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) &&
-                geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE  )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            offset = mg->WriteCart3DTris( file_id, offset );
-        }
+        offset = WriteCart3DTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
     }
 
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) &&
-                geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->WriteCart3DParts( file_id  );
-        }
+        WriteCart3DParts( file_id, trivec_vec[i] );
     }
 
     fclose( file_id );
@@ -3230,7 +5129,7 @@ string Vehicle::WriteOBJFile( const string & file_name, int write_set, int subsF
             if ( geom_ptr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( geom_ptr );
                 geom_ptr->Update();
             }
@@ -3246,50 +5145,46 @@ string Vehicle::WriteOBJFile( const string & file_name, int write_set, int subsF
         return mesh_id;
     }
 
-    //==== Count Number of Points & Tris ====//
+    // Pre-build indexed meshes
     int num_pnts = 0;
     int num_tris = 0;
     int num_parts = 0;
     int i;
 
+    vector< TMeshRole* > mg_vec;
+    vector< Geom* > mg_geom_vec;
+    vector< vector< TTri* > > trivec_vec;
+    vector< vector< TNode* > > nodvec_vec;
     for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+        if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
         {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->BuildIndexedMesh();
-            num_parts += mg->GetNumIndexedParts();
-            num_pnts += mg->GetNumIndexedPnts();
-            num_tris += mg->GetNumIndexedTris();
+            mg_vec.push_back( mg );
+            mg_geom_vec.push_back( geom_vec[i] );
+            trivec_vec.emplace_back();
+            nodvec_vec.emplace_back();
+            BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                              trivec_vec.back(), nodvec_vec.back() );
+            num_parts += (int)mg->GetTMeshVecInSelf().size();
+            num_pnts += (int)nodvec_vec.back().size();
+            num_tris += (int)trivec_vec.back().size();
         }
     }
 
     //==== Dump Points ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) &&
-             geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE  )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-            mg->WriteOBJPnts( file_id );
-        }
+        mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+        WriteOBJPnts( file_id, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
     }
 
     int offset = 0;
     //==== Dump Tris ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) &&
-             geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE  )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-
-            fprintf( file_id, "g %s\n", geom_vec[i]->GetName().c_str() );
-
-            offset = mg->WriteOBJTris( file_id, offset );
-        }
+        fprintf( file_id, "g %s\n", mg_geom_vec[i]->GetName().c_str() );
+        offset = WriteOBJTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
     }
 
     fclose( file_id );
@@ -3357,9 +5252,10 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
         return mesh_id;
     }
 
-    // Add a new mesh if one does not exist in either set
-    if ( ( write_set >= 0 && !ExistMesh( write_set ) && !ExistType( write_set, NGON_GEOM_TYPE ) ) ||
-         ( degen_set >= 0 && !ExistMesh( degen_set ) && !ExistType( degen_set, NGON_GEOM_TYPE ) ) )
+    // Add a new mesh if one does not exist in either set.  Strictly the type for the polygon
+    // mesh, so a Clone of one still gets a mesh built.
+    if ( ( write_set >= 0 && !ExistMesh( write_set ) && !ExistGeomType( write_set, NGON_GEOM_TYPE ) ) ||
+         ( degen_set >= 0 && !ExistMesh( degen_set ) && !ExistGeomType( degen_set, NGON_GEOM_TYPE ) ) )
     {
         mesh_id = AddMeshGeom( write_set, degen_set, suppressdisks );
         if ( mesh_id.compare( "NONE" ) != 0 )
@@ -3374,13 +5270,13 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                     // This check is to ensure any triangles remaining from the positive bodies on the symmetry plane are removed.
                     // Absolute tolerance here, would be perhaps better as a fraction of the triangle's edge lengths.  Comparison
                     // based on triangle center location, so it should be reliable.
-                    mg->IgnoreYLessThan( -1e-5 );
+                    IgnoreYLessThan( mg->m_TMeshVec, -1e-5 );
 
                     // Purge ignored tris.
-                    mg->FlattenTMeshVec();
+                    FlattenTMeshVec( mg->m_TMeshVec );
                 }
 
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( geom_ptr );
                 geom_ptr->Update();
             }
@@ -3402,8 +5298,10 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
         }
     }
 
-    if ( ExistType( write_set, NGON_GEOM_TYPE ) ||
-         ExistType( degen_set, NGON_GEOM_TYPE ) )
+    // Strictly the type: only a real polygon mesh has a PGMulti.  A Clone of one falls through
+    // to the triangle branch below.
+    if ( ExistGeomType( write_set, NGON_GEOM_TYPE ) ||
+         ExistGeomType( degen_set, NGON_GEOM_TYPE ) )
     {
         for ( int i = 0; i < ( int ) geom_vec.size(); i++ )
         {
@@ -3442,19 +5340,79 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
         int num_wakes = 0;
         int i;
 
+        // Pre-build indexed meshes
+        vector< TMeshRole* > mg_vec;
+        vector< Geom* > mg_geom_vec;
+        vector< vector< TTri* > > trivec_vec;
+        vector< vector< TNode* > > nodvec_vec;
         for ( i = 0; i < ( int ) geom_vec.size(); i++ )
         {
+            TMeshRole *mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
             if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) )
-                && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+                && mg )
             {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mg->BuildIndexedMesh();
-                mg->IdentifyWakes();
-                num_parts += mg->GetNumIndexedParts();
-                num_pnts += mg->GetNumIndexedPnts();
-                num_tris += mg->GetNumIndexedTris();
-                num_wakes += mg->GetNumWakes();
+                mg_vec.push_back( mg );
+                mg_geom_vec.push_back( geom_vec[i] );
+                trivec_vec.emplace_back();
+                nodvec_vec.emplace_back();
+                BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                                  trivec_vec.back(), nodvec_vec.back() );
+                MeshGeom* wake_mesh = dynamic_cast< MeshGeom* >( geom_vec[i] );
+                if ( wake_mesh )
+                {
+                    IdentifyWakes( trivec_vec.back(), wake_mesh->m_Wakes, wake_mesh->m_PolyVec );
+                    num_wakes += wake_mesh->GetNumWakes();
+                }
+                num_parts += (int)mg->GetTMeshVecInSelf().size();
+                num_pnts += (int)nodvec_vec.back().size();
+                num_tris += (int)trivec_vec.back().size();
             }
+        }
+
+        // The tag tables describe the last mesh tagged, which may not be these.  Retag them for
+        // writing, and give them their own tags back after.
+        vector< TTri* > saved_tris;
+        vector< vector< int > > saved_tags;
+        bool covered = true;
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
+        {
+            if ( !TagMapsCover( trivec_vec[i] ) )
+            {
+                covered = false;
+            }
+        }
+
+        if ( !covered )
+        {
+            vector< TMesh* > tag_tmv;
+            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
+            {
+                if ( mg_vec[i]->GetTMeshViewMeshFlag() )
+                {
+                    const vector< TMesh* > &tmv = mg_vec[i]->GetTMeshVecInSelf();
+                    tag_tmv.insert( tag_tmv.end(), tmv.begin(), tmv.end() );
+                }
+                if ( mg_vec[i]->GetTMeshViewSliceFlag() )
+                {
+                    const vector< TMesh* > &svec = mg_vec[i]->GetTMeshSliceVec();
+                    tag_tmv.insert( tag_tmv.end(), svec.begin(), svec.end() );
+                }
+            }
+            for ( i = 0; i < ( int ) tag_tmv.size(); i++ )
+            {
+                for ( int t = 0; t < ( int ) tag_tmv[i]->m_TVec.size(); t++ )
+                {
+                    TTri* tri = tag_tmv[i]->m_TVec[t];
+                    saved_tris.push_back( tri );
+                    saved_tags.push_back( tri->m_Tags );
+                    for ( int st = 0; st < ( int ) tri->m_SplitVec.size(); st++ )
+                    {
+                        saved_tris.push_back( tri->m_SplitVec[st] );
+                        saved_tags.push_back( tri->m_SplitVec[st]->m_Tags );
+                    }
+                }
+            }
+            SubTagTris( subsFlag, tag_tmv );
         }
 
         fprintf( file_id, "%d %d %d\n", num_pnts,
@@ -3462,94 +5420,68 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                                         num_wakes );
 
         //==== Dump Points ====//
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-                mg->WriteVSPGeomPnts( file_id );
-            }
+            mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+            WriteVSPGeomPnts( file_id, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
         }
 
         fprintf( file_id, "%d\n", num_tris );
 
         int offset = 0;
         //==== Dump Tris ====//
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                offset = mg->WriteVSPGeomTris( file_id, offset );
-            }
+            offset = WriteVSPGeomTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mg->WriteVSPGeomParts( file_id );
-            }
+            WriteVSPGeomParts( file_id, trivec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
         //==== Write parents ====//
         int tcount = 1;
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mg->WriteVSPGeomParents( file_id, tcount );
-            }
+            WriteVSPGeomParents( file_id, tcount, trivec_vec[i] );
         }
 
         fprintf( file_id, "%d\n", num_wakes );
 
         offset = 0;
         // Wake line data.
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mg->IdentifyWakes();
-                offset = mg->WriteVSPGeomWakes( file_id, offset );
+            // A Clone of a mesh has no wakes, but the offset must still step over its nodes.
+            MeshGeom* wake_mesh = dynamic_cast< MeshGeom* >( mg_geom_vec[i] );
+            vector < vector < TEdge > > no_wakes;
 
-                mg->m_SurfDirty = true;
-                mg->Update();
+            if ( wake_mesh )
+            {
+                offset = WriteVSPGeomWakes( file_id, offset, wake_mesh->m_Wakes, nodvec_vec[i] );
             }
+            else
+            {
+                offset = WriteVSPGeomWakes( file_id, offset, no_wakes, nodvec_vec[i] );
+            }
+
+            mg_geom_vec[i]->SetDirtyFlag( GeomBase::SURF );
+            mg_geom_vec[i]->Update();
         }
 
         offset = 0;
         tcount = 1;
         //==== Dump alternate Tris ====//
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                offset = mg->WriteVSPGeomAlternateTris( file_id, offset, tcount );
-            }
+            offset = WriteVSPGeomAlternateTris( file_id, offset, tcount, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
         tcount = 1;
-        for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+        for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                 geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-            {
-                MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                mg->WriteVSPGeomAlternateParts( file_id, tcount );
-            }
+            WriteVSPGeomAlternateParts( file_id, tcount, trivec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
         fclose( file_id );
 
@@ -3582,6 +5514,56 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
             }
         }
 
+
+
+        vector < string > gidvec;
+        vector < int > partvec2;
+        vector < int > surfvec;
+        SubSurfaceMgr.GetPartData( gidvec, partvec2, surfvec );
+
+        int nhingefile = 0;
+        vector < string > hinges;
+        vector < vector < int > > hingedescendantparts;
+        Vehicle *veh = VehicleMgr.GetVehicle();
+        if ( veh )
+        {
+            // Check all geoms, whether they are in mesh or not.
+            std::vector< std::string > comps = veh->GetGeomVec();
+            for ( int icomp = 0; icomp < comps.size(); icomp++ )
+            {
+                Geom * g = veh->FindGeom( comps[icomp] );
+                if ( g )
+                {
+                    // A Clone of a hinge articulates its children the same way, so it is a
+                    // control surface too.
+                    if ( Geom::CastTo< JointRole >( g ) )
+                    {
+                        ntagfile++;
+                        nhingefile++;
+
+                        hinges.push_back( comps[icomp] );
+
+                        vector < string > descendants;
+                        g->BuildRigidAttachedDescendantList( descendants );
+
+                        vector < int > descpart;
+                        for ( int ides = 0; ides < descendants.size(); ides++ )
+                        {
+                            vector < int > indvec;
+                            vector_find_val_multiple( gidvec, descendants[ ides ], indvec );
+
+                            for ( int iind = 0; iind < indvec.size(); iind++ )
+                            {
+                                descpart.push_back( partvec2[ indvec[ iind ] ] );
+                            }
+                        }
+
+                        hingedescendantparts.push_back( descpart );
+                    }
+                }
+            }
+        }
+
         if ( ntagfile > 0 )
         {
             string base_name = GetBasename( file_name );
@@ -3594,12 +5576,19 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
 
             string taglist_name = base_name + ".ALL.taglist";
             string csf_taglist_name = base_name + ".ControlSurfaces.taglist";
+            string hinge_taglist_name = base_name + ".Hinges.taglist";
 
             FILE* taglist_fid = fopen( taglist_name.c_str(), "w" );
             FILE* csf_taglist_fid = NULL;
             if ( ncsffile > 0 )
             {
                 csf_taglist_fid = fopen( csf_taglist_name.c_str(), "w" );
+            }
+
+            FILE* hinge_taglist_fid = nullptr;
+            if ( nhingefile > 0 )
+            {
+                hinge_taglist_fid = fopen( hinge_taglist_name.c_str(), "w" );
             }
 
             if ( taglist_fid )
@@ -3628,9 +5617,9 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                             parttag.push_back( tag );
 
                             string str = SubSurfaceMgr.m_TagNames[ part ];
-                            int pos = str.find_first_of( '_' );
-                            string gname = str.substr( 0, pos );
-                            string sname = str.substr( pos + 2 );
+                            string gname;
+                            string sname;
+                            StringUtil::split_comp_tag_name( str, gname, sname );
 
                             StringUtil::change_space_to_underscore( gname );
                             StringUtil::change_space_to_underscore( sname );
@@ -3640,8 +5629,8 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
 
                             string ptagname = gname + sname + "_" + tname;
 
-                            string tagfile_name = base_path_nospace + ptagname + ".tag";
-                            string tagfile_localname = base_fname + ptagname;
+                            string tagfile_name = base_path_nospace + "." + ptagname + ".tag";
+                            string tagfile_localname = base_fname + "." + ptagname;
 
                             fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
 
@@ -3657,26 +5646,16 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                             if ( fid )
                             {
                                 int tagcount = 0;
-                                for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+                                for ( i = 0; i < ( int ) mg_vec.size(); i++ )
                                 {
-                                    if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                                         geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-                                    {
-                                        MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                                        tagcount += mg->CountVSPGeomPartTagTris( part, tag );
-                                    }
+                                    tagcount += CountVSPGeomPartTagTris( part, tag, trivec_vec[i] );
                                 }
                                 fprintf( fid, "%d\n\n", tagcount );
 
                                 int tri_offset = 0;
-                                for ( i = 0; i < ( int ) geom_vec.size(); i++ )
+                                for ( i = 0; i < ( int ) mg_vec.size(); i++ )
                                 {
-                                    if ( ( geom_vec[i]->GetSetFlag( write_set ) || geom_vec[i]->GetSetFlag( degen_set ) ) &&
-                                         geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-                                    {
-                                        MeshGeom *mg = ( MeshGeom * ) geom_vec[i];            // Cast
-                                        tri_offset = mg->WriteVSPGeomPartTagTris( fid, tri_offset, part, tag );
-                                    }
+                                    tri_offset = WriteVSPGeomPartTagTris( fid, tri_offset, part, tag, trivec_vec[i] );
                                 }
 
                                 fclose( fid );
@@ -3684,12 +5663,77 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                         }
                     }
                 }
-
-                fclose( taglist_fid );
-
                 if ( csf_taglist_fid )
                 {
                     fclose( csf_taglist_fid );
+                }
+
+                if ( hinge_taglist_fid )
+                {
+                    fprintf( hinge_taglist_fid, "%d\n", nhingefile );
+                }
+
+                for ( int ihinge = 0; ihinge < nhingefile; ihinge++ )
+                {
+                    Geom * g = veh->FindGeom( hinges[ ihinge ] );
+                    if ( g )
+                    {
+                        string hingename = g->GetName() + "_Hinge";
+                        // The taglist records the space-substituted name, so the file has to be
+                        // written under that same name -- and under the space-substituted path --
+                        // or the reader cannot find it.  This is what the part tags above do.
+                        StringUtil::change_space_to_underscore( hingename );
+
+                        string tagfile_name = base_path_nospace + "." + hingename + ".tag";
+                        string tagfile_localname = base_fname + "." + hingename;
+
+                        fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
+
+                        if ( hinge_taglist_fid )
+                        {
+                            fprintf( hinge_taglist_fid, "%s\n", tagfile_localname.c_str() );
+                        }
+
+                        FILE* fid = fopen( tagfile_name.c_str(), "w" );
+                        if ( fid )
+                        {
+                            // trivec_vec holds one entry per mesh, not one per Geom, so
+                            // this is counted over the meshes, as every other loop here does.
+                            int tagcount = 0;
+                            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
+                            {
+                                tagcount += CountVSPGeomParts( hingedescendantparts[ ihinge ], trivec_vec[i] );
+                            }
+                            fprintf( fid, "%d\n\n", tagcount );
+
+                            int tri_offset = 0;
+                            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
+                            {
+                                tri_offset = WriteVSPGeomParts( fid, tri_offset, hingedescendantparts[ ihinge ], trivec_vec[i] );
+                            }
+
+                            fclose( fid );
+                        }
+                    }
+                }
+                if ( hinge_taglist_fid )
+                {
+                    fclose( hinge_taglist_fid );
+                }
+
+                fclose( taglist_fid );
+            }
+            else
+            {
+                // These two were opened before the block above, so they have to be closed
+                // even when the main list could not be opened and that block never ran.
+                if ( csf_taglist_fid )
+                {
+                    fclose( csf_taglist_fid );
+                }
+                if ( hinge_taglist_fid )
+                {
+                    fclose( hinge_taglist_fid );
                 }
             }
         }
@@ -3700,15 +5744,14 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
 
         SubSurfaceMgr.WriteVSPGEOMKeyFile( file_name );
 
-        vector < string > gidvec;
-        vector < int > partvec2;
-        vector < int > surfvec;
-        SubSurfaceMgr.GetPartData( gidvec, partvec2, surfvec );
-
 
         vector < string > all_files;
         WriteControlSurfaceFile( file_name, gidvec, partvec2, surfvec, all_files );
 
+        for ( i = 0; i < ( int ) saved_tris.size(); i++ )
+        {
+            saved_tris[i]->m_Tags = saved_tags[i];
+        }
     }
     return mesh_id;
 
@@ -3732,7 +5775,7 @@ string Vehicle::WriteNascartFiles( const string & file_name, int write_set, int 
     string mesh_id = string();
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return mesh_id;
     }
@@ -3747,7 +5790,7 @@ string Vehicle::WriteNascartFiles( const string & file_name, int write_set, int 
             if ( geom_ptr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( geom_ptr );
                 geom_ptr->Update();
             }
@@ -3767,40 +5810,41 @@ string Vehicle::WriteNascartFiles( const string & file_name, int write_set, int 
     int num_pnts = 0;
     int num_tris = 0;
     int num_parts = 0;
+    // Pre-build indexed meshes
+    vector< TMeshRole* > mg_vec;
+    vector< Geom* > mg_geom_vec;
+    vector< vector< TTri* > > trivec_vec;
+    vector< vector< TNode* > > nodvec_vec;
     for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+        if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
         {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->BuildIndexedMesh();
-            num_parts += mg->GetNumIndexedParts();
-            num_pnts += mg->GetNumIndexedPnts();
-            num_tris += mg->GetNumIndexedTris();
+            mg_vec.push_back( mg );
+            mg_geom_vec.push_back( geom_vec[i] );
+            trivec_vec.emplace_back();
+            nodvec_vec.emplace_back();
+            BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                              trivec_vec.back(), nodvec_vec.back() );
+            num_parts += (int)mg->GetTMeshVecInSelf().size();
+            num_pnts += (int)nodvec_vec.back().size();
+            num_tris += (int)trivec_vec.back().size();
         }
     }
     fprintf( file_id, "%d %d\n", num_pnts, num_tris );
 
     //==== Dump Points ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-            mg->WriteNascartPnts( file_id );
-        }
+        mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+        WriteNascartPnts( file_id, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
     }
 
     int offset = 0;
     //==== Dump Tris ====//
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            offset = mg->WriteNascartTris( file_id, offset );
-        }
+        offset = WriteNascartTris( file_id, offset, trivec_vec[i], nodvec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
     }
 
     fclose( file_id );
@@ -3840,7 +5884,7 @@ string Vehicle::WriteGmshFile( const string & file_name, int write_set, int subs
     string mesh_id = string();
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return mesh_id;
     }
@@ -3855,7 +5899,7 @@ string Vehicle::WriteGmshFile( const string & file_name, int write_set, int subs
             if ( geom_ptr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-                mg->SubTagTris( subsFlag );
+                SubTagTris( subsFlag, mg->m_TMeshVec );
                 geom_vec.push_back( geom_ptr );
                 geom_ptr->Update();
             }
@@ -3870,20 +5914,32 @@ string Vehicle::WriteGmshFile( const string & file_name, int write_set, int subs
         return mesh_id;
     }
 
-    //==== Count Number of Points & Tris ====//
+    // Pre-build indexed meshes
     int num_pnts = 0;
     int num_tris = 0;
     int num_parts = 0;
     int i;
+
+    vector< TMeshRole* > mg_vec;
+    vector< Geom* > mg_geom_vec;
+    vector< vector< TTri* > > trivec_vec;
+    vector< vector< TNode* > > nodvec_vec;
+    vector< int > node_offset_vec;
     for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
+        TMeshRole* mg = Geom::CastTo< TMeshRole >( geom_vec[i] );
+        if ( geom_vec[i]->GetSetFlag( write_set ) && mg )
         {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mg->BuildIndexedMesh();
-            num_parts += mg->GetNumIndexedParts();
-            num_pnts += mg->GetNumIndexedPnts();
-            num_tris += mg->GetNumIndexedTris();
+            node_offset_vec.push_back( num_pnts );
+            mg_vec.push_back( mg );
+            mg_geom_vec.push_back( geom_vec[i] );
+            trivec_vec.emplace_back();
+            nodvec_vec.emplace_back();
+            BuildIndexedMesh( mg->GetTMeshVecInSelf(), mg->GetTMeshSliceVec(), mg->GetTMeshViewMeshFlag(), mg->GetTMeshViewSliceFlag(),
+                              trivec_vec.back(), nodvec_vec.back() );
+            num_parts += (int)mg->GetTMeshVecInSelf().size();
+            num_pnts += (int)nodvec_vec.back().size();
+            num_tris += (int)trivec_vec.back().size();
         }
     }
 
@@ -3895,17 +5951,10 @@ string Vehicle::WriteGmshFile( const string & file_name, int write_set, int subs
     fprintf( file_id, "$Nodes\n" );
     fprintf( file_id, "%d\n", num_pnts );
     int node_offset = 0;
-    vector< int > node_offset_vec;
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        node_offset_vec.push_back( node_offset );
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            mesh_id = geom_vec[i]->GetID(); // Set ID in case mesh already existed
-
-            node_offset = mg->WriteGMshNodes( file_id, node_offset );
-        }
+        mesh_id = mg_geom_vec[i]->GetID(); // Set ID in case mesh already existed
+        node_offset = WriteGMshNodes( file_id, node_offset, nodvec_vec[i], mg_vec[i]->GetTMeshTransMat() );
     }
     fprintf( file_id, "$EndNodes\n" );
 
@@ -3913,13 +5962,9 @@ string Vehicle::WriteGmshFile( const string & file_name, int write_set, int subs
     fprintf( file_id, "$Elements\n" );
     fprintf( file_id, "%d\n", num_tris );
     int tri_offset = 0;
-    for ( i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type == MESH_GEOM_TYPE )
-        {
-            MeshGeom* mg = ( MeshGeom* )geom_vec[i];            // Cast
-            tri_offset = mg->WriteGMshTris( file_id, node_offset_vec[i], tri_offset );
-        }
+        tri_offset = WriteGMshTris( file_id, node_offset_vec[i], tri_offset, trivec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
     }
     fprintf( file_id, "$EndElements\n" );
 
@@ -3942,7 +5987,7 @@ void Vehicle::WriteX3DFile( const string & file_name, int write_set, bool useMod
     }
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return;
     }
@@ -3959,7 +6004,7 @@ void Vehicle::WriteX3DFile( const string & file_name, int write_set, bool useMod
     //==== All Geometry ====//
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetType().m_Type != BLANK_GEOM_TYPE && geom_vec[i]->GetType().m_Type != HINGE_GEOM_TYPE )
+        if ( geom_vec[i]->GetSetFlag( write_set ) && geom_vec[i]->GetBehaviorType() != BLANK_GEOM_TYPE && geom_vec[i]->GetBehaviorType() != HINGE_GEOM_TYPE )
         {
             xmlNodePtr shape_node = xmlNewChild( scene_node, nullptr, BAD_CAST "Shape", nullptr );
 
@@ -4002,7 +6047,7 @@ void Vehicle::WriteX3DViewpoints( xmlNodePtr node )
         view_axis.normalize();
 
         vec3d rot_axis = cross( k, view_axis );
-        double angle = asin( rot_axis.mag() );
+        double angle = atan2( rot_axis.mag(), dot( k, view_axis ) );
         rot_axis.normalize();
 
         // if rotating view again combine rotations using quaternions //
@@ -4054,7 +6099,7 @@ void Vehicle::WriteX3DViewpointProps( xmlNodePtr node, const string &orients, co
     xmlSetProp( node, BAD_CAST "fieldOfView", BAD_CAST sfov.c_str() );
 }
 
-void Vehicle::WriteX3DMaterial( xmlNodePtr node, Material * material )
+void Vehicle::WriteX3DMaterial( xmlNodePtr node, const Material * material )
 {
     if ( !material ) return;
 
@@ -4121,7 +6166,7 @@ void Vehicle::WritePovRayFile( const string & file_name, int write_set, bool use
     int i;
 
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
-    if ( !geom_vec[0] )
+    if ( geom_vec.size() == 0 || !geom_vec[0] )
     {
         return;
     }
@@ -4201,10 +6246,143 @@ void Vehicle::WritePovRayFile( const string & file_name, int write_set, bool use
     fclose( pov_file );
 }
 
-void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs )
+// One surface of one Geom to hand over to a mesher, with everything asked of its Geom.
+struct XFerSurfTask
+{
+    const VspSurf* m_Surf = nullptr;
+    string m_GeomID;
+    string m_Name;
+    int m_MainSurfID = 0;
+    int m_Comp = 0;
+    int m_CopyIndx = 0;
+    int m_SurfNum = 0;
+    bool m_CapUMin = false;
+    bool m_CapUMax = false;
+    vector < double > m_UTess;
+    vector < double > m_WTess;
+};
+
+static XFerSurfTask MakeXFerSurfTask( Geom* geom, const VspSurf* surf, int j, int icomp, int n_ref )
+{
+    XFerSurfTask t;
+    t.m_Surf = surf;
+    t.m_GeomID = geom->GetID();
+    t.m_Name = geom->GetName();
+    t.m_MainSurfID = geom->GetMainSurfID( j );
+    t.m_Comp = icomp;
+    t.m_CopyIndx = geom->GetSurfCopyIndx( j );
+    t.m_SurfNum = j;
+    t.m_CapUMin = geom->GetCapUMinSuccess( t.m_MainSurfID );
+    t.m_CapUMax = geom->GetCapUMaxSuccess( t.m_MainSurfID );
+    geom->GetUWTessSurf( j, t.m_UTess, t.m_WTess, n_ref );
+    return t;
+}
+
+// Split each surface for the mesher, on nthread threads.  A surface is split only through its
+// own data, and each one's pieces are gathered in turn, so the list comes out as it would from
+// one thread.
+static void RunXFerSurfTasks( const vector < XFerSurfTask > &tasks, vector< XferSurf > &xfersurfs,
+                              bool splitjoin, bool symcut, bool cfdcaps, int nthread )
+{
+    int n = ( int )tasks.size();
+    vector < vector < XferSurf > > out( n );
+
+    std::function < void( int ) > body = [&]( int k )
+    {
+        const XFerSurfTask &t = tasks[k];
+        t.m_Surf->FetchXFerSurf( t.m_GeomID, t.m_Name, t.m_MainSurfID, t.m_Comp, t.m_CopyIndx, t.m_SurfNum, out[k],
+                                 std::vector< double >(), std::vector< double >(), t.m_UTess, t.m_WTess,
+                                 t.m_CapUMin, t.m_CapUMax, splitjoin, symcut, cfdcaps );
+    };
+
+    if ( nthread > n )
+    {
+        nthread = n;
+    }
+
+    if ( nthread > 1 )
+    {
+        std::atomic < int > next( 0 );
+        std::exception_ptr err;
+        std::mutex errmutex;
+        vector < std::thread > pool;
+
+        try
+        {
+            for ( int i = 0 ; i < nthread ; i++ )
+            {
+                pool.push_back( std::thread( [&]()
+                {
+                    while ( true )
+                    {
+                        int k = next++;
+                        if ( k >= n )
+                        {
+                            break;
+                        }
+
+                        try
+                        {
+                            body( k );
+                        }
+                        catch ( ... )
+                        {
+                            std::lock_guard < std::mutex > lock( errmutex );
+                            if ( !err )
+                            {
+                                err = std::current_exception();
+                            }
+                            next = n;
+                        }
+                    }
+                } ) );
+            }
+        }
+        catch ( ... )
+        {
+            next = n;
+            err = std::current_exception();
+        }
+
+        for ( int i = 0 ; i < ( int )pool.size() ; i++ )
+        {
+            pool[i].join();
+        }
+
+        if ( err )
+        {
+            std::rethrow_exception( err );
+        }
+    }
+    else
+    {
+        for ( int k = 0 ; k < n ; k++ )
+        {
+            body( k );
+        }
+    }
+
+    size_t ntotal = xfersurfs.size();
+    for ( int k = 0 ; k < n ; k++ )
+    {
+        ntotal += out[k].size();
+    }
+    xfersurfs.reserve( ntotal );
+    for ( int k = 0 ; k < n ; k++ )
+    {
+        for ( int i = 0 ; i < ( int )out[k].size() ; i++ )
+        {
+            xfersurfs.push_back( std::move( out[k][i] ) );
+        }
+    }
+}
+
+void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, bool symcut, bool cfdcaps,
+                              int nthread )
 {
     vector< Geom* > geom_vec = FindGeomVec( geomvec );
 
+    vector < XFerSurfTask > tasks;
     int icomp = 0;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
@@ -4214,16 +6392,23 @@ void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSur
 
         for ( int j = 0; j < num_surf; j++ )
         {
-            (*surf_vec_ptr)[j].FetchXFerSurf( geom_vec[i]->GetID(), geom_vec[i]->GetName(), geom_vec[i]->GetMainSurfID( j ), icomp, geom_vec[i]->GetSurfCopyIndx( j ), j, xfersurfs);
+            tasks.push_back( MakeXFerSurfTask( geom_vec[i], &( *surf_vec_ptr )[j], j, icomp, n_ref ) );
             icomp++;
         }
     }
+
+    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, symcut, cfdcaps, nthread );
 }
 
-void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs )
+void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, bool symcut, bool cfdcaps,
+                             int nthread )
 {
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
 
+    // The degenerate surfaces asked for are copies, kept here until they are split.
+    std::list < vector < VspSurf > > degen_surfs;
+
+    vector < XFerSurfTask > tasks;
     int icomp = 0;
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
@@ -4233,26 +6418,43 @@ void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &
         {
             int num_surf = geom_vec[i]->GetNumTotalSurfs();
 
-            vector<VspSurf> surf_vec;
-            const vector<VspSurf> *surf_vec_ptr = nullptr;
-
             if ( innormalset )
             {
-                surf_vec_ptr = geom_vec[i]->GetSurfVecPtr();
+                const vector<VspSurf> *surf_vec_ptr = geom_vec[i]->GetSurfVecPtr();
+
+                for ( int j = 0; j < num_surf; j++ )
+                {
+                    tasks.push_back( MakeXFerSurfTask( geom_vec[i], &( *surf_vec_ptr )[j], j, icomp, n_ref ) );
+                    icomp++;
+                }
             }
             else // indegenset
             {
-                surf_vec = geom_vec[i]->GetDegenSurfVec();
-                surf_vec_ptr = &surf_vec;
-            }
+                degen_surfs.push_back( geom_vec[i]->GetDegenSurfVec() );
+                const vector<VspSurf> &degen_vec = degen_surfs.back();
 
-            for ( int j = 0; j < num_surf; j++ )
-            {
-                (*surf_vec_ptr)[j].FetchXFerSurf( geom_vec[i]->GetID(), geom_vec[i]->GetName(), geom_vec[i]->GetMainSurfID( j ), icomp, geom_vec[i]->GetSurfCopyIndx( j ), j, xfersurfs);
-                icomp++;
+                // A wing surface gives one camber surface; any other surface gives two plates, in turn.
+                int idegen = 0;
+                for ( int j = 0; j < num_surf; j++ )
+                {
+                    int nplate = 2;
+                    if ( geom_vec[i]->GetSurfPtr( j )->GetSurfType() == vsp::WING_SURF )
+                    {
+                        nplate = 1;
+                    }
+
+                    for ( int k = 0; k < nplate; k++ )
+                    {
+                        tasks.push_back( MakeXFerSurfTask( geom_vec[i], &degen_vec[idegen], j, icomp, n_ref ) );
+                        idegen++;
+                        icomp++;
+                    }
+                }
             }
         }
     }
+
+    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, symcut, cfdcaps, nthread );
 }
 
 void Vehicle::WriteSTEPFile( const string & file_name, int write_set, bool useMode, const string &modeID )
@@ -4369,31 +6571,10 @@ void Vehicle::WriteStructureSTEPFile( const string & file_name )
         return;
     }
 
-    int len = UNIT_FOOT;
-    switch ( m_StructUnit() )
-    {
-        case vsp::SI_UNIT:
-            len = UNIT_METER;
-            break;
+    fea_struct->Update();
 
-        case vsp::CGS_UNIT:
-            len =  UNIT_CENTIMETER;
-            break;
-
-        case vsp::MPA_UNIT:
-            len =  UNIT_MM;
-            break;
-
-        case vsp::BFT_UNIT:
-            len = UNIT_FOOT;
-            break;
-
-        case vsp::BIN_UNIT:
-            len =  UNIT_IN;
-            break;
-    }
-
-    STEPutil step( len, m_STEPStructureTol() );
+    // The parts' surfaces are written as they are, unscaled.
+    STEPutil step( GetStructGeomLenUnit(), m_STEPStructureTol() );
 
     string delim = StringUtil::get_delim( m_STEPStructureLabelDelim() );
 
@@ -4571,9 +6752,12 @@ void Vehicle::WriteStructureIGESFile( const string & file_name, int feaMeshStruc
         return;
     }
 
+    fea_struct->Update();
+
     string delim = StringUtil::get_delim( delimType );
 
-    IGESutil iges( m_StructUnit() );
+    // The parts' surfaces are written as they are, unscaled.
+    IGESutil iges( GetStructGeomLenUnit() );
 
     vector < double > usplit;
     vector < double > wsplit;
@@ -4636,10 +6820,17 @@ void Vehicle::WriteBEMFile( const string &file_name, int write_set, bool useMode
 
     Geom* geom = FindGeom( m_BEMPropID );
 
-    PropGeom* pgeom = dynamic_cast < PropGeom* > ( geom );
-    if ( pgeom )
+    // A Clone shows the blade unchanged, so the BEM file comes from the Geom it copies.
+    Geom* behavior_geom = nullptr;
+    if ( geom )
     {
-        string rid = pgeom->BuildBEMResults();
+        behavior_geom = geom->GetBehaviorGeom();
+    }
+
+    PropGeom* behavior_prop = dynamic_cast < PropGeom* > ( behavior_geom );
+    if ( behavior_prop )
+    {
+        string rid = behavior_prop->BuildBEMResults();
 
         Results* resptr = ResultsMgr.FindResultsPtr( rid );
         if( resptr )
@@ -4678,7 +6869,7 @@ void Vehicle::WriteAirfoilFile( const string &file_name, int write_set, bool use
     }
     else
     {
-        m_AFFileDir = PathToCWD();
+        m_AFFileDir = PathToCWD() + "/";
     }
     fprintf( meta_fid, "Airfoil File Directory, %s\n\n", m_AFFileDir.c_str() );
 
@@ -4686,9 +6877,15 @@ void Vehicle::WriteAirfoilFile( const string &file_name, int write_set, bool use
 
     for ( int i = 0; i < (int)geom_vec.size(); i++ )
     {
-        if ( geom_vec[i]->GetSetFlag( write_set ) && ( geom_vec[i]->GetType().m_Type == MS_WING_GEOM_TYPE || geom_vec[i]->GetType().m_Type == PROP_GEOM_TYPE ) )
+        // Airfoils carry no placement, so a Clone's are its original's.  Written from the
+        // original under the Clone's name and ID.
+        if ( geom_vec[i]->GetSetFlag( write_set ) && ( geom_vec[i]->GetBehaviorType() == MS_WING_GEOM_TYPE || geom_vec[i]->GetBehaviorType() == PROP_GEOM_TYPE ) )
         {
-            geom_vec[i]->WriteAirfoilFiles( meta_fid );
+            Geom* behavior_geom = geom_vec[i]->GetBehaviorGeom();
+            if ( behavior_geom )
+            {
+                behavior_geom->WriteAirfoilFiles( meta_fid, geom_vec[i]->GetName(), geom_vec[i]->GetID() );
+            }
         }
     }
 
@@ -5464,6 +7661,51 @@ void Vehicle::WriteVehProjectionLinesSVG( xmlNodePtr root, const BndBox &svgbox 
     }
 }
 
+vector < vec3d > Vehicle::ControlSurfaceHingeLine( const string & id, int isurf )
+{
+    vector < vec3d > retvec;
+
+    SSControlSurf* cs = dynamic_cast< SSControlSurf* > ( SubSurfaceMgr.GetSubSurf( id ) );
+
+    Geom *h = FindGeom( id );
+    if ( h && !Geom::CastTo< JointRole >( h ) )
+    {
+        h = nullptr;
+    }
+
+    if ( cs )
+    {
+        string gid = cs->GetCompID();
+        Geom *g = FindGeom( gid );
+        if ( g )
+        {
+            double uscale = g->GetUMax( isurf );
+            double wscale = g->GetWMax( isurf );
+
+            int nhinge = cs->m_UWStart.size();
+
+            for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
+            {
+                vec3d xStart = g->CompPnt01( isurf, clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
+                vec3d xEnd = g->CompPnt01( isurf, clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
+
+                retvec.push_back( xStart );
+                retvec.push_back( xEnd );
+            }
+        }
+    }
+    else if ( h )
+    {
+        JointRole* joint = Geom::CastTo< JointRole >( h );
+        vec3d xStart = joint->GetRoleModelMatrix().xform( vec3d( 0.0, 0.0, 0.0 ) );
+        vec3d xEnd = xStart + joint->GetJointRotationAxis();
+
+        retvec.push_back( xStart );
+        retvec.push_back( xEnd );
+    }
+    return retvec;
+}
+
 void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < string > &gidvec, const vector < int > &partvec, const vector < int > &surfvec, vector < string > &all_fnames )
 {
     string base_name = GetBasename( file_name );
@@ -5499,7 +7741,40 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                 }
             }
         }
-        fprintf( csf_file, "%d Control Surfaces\n", ncsurf );
+
+
+        int nhinge = 0;
+        vector < string > hinges;
+        // vector < vector < int > > hingedescendantparts;
+
+        // Check all geoms, whether they are in mesh or not.
+        std::vector< std::string > comps = GetGeomVec();
+        for ( int icomp = 0; icomp < comps.size(); icomp++ )
+        {
+            Geom *h = FindGeom( comps[icomp] );
+            if ( Geom::CastTo< JointRole >( h ) )
+            {
+                nhinge++;
+
+                hinges.push_back( comps[icomp] );
+
+                // vector < string > descendants;
+                // h->BuildRigidAttachedDescendantList( descendants );
+                //
+                // vector < int > descpart;
+                // for ( int ides = 0; ides < descendants.size(); ides++ )
+                // {
+                //     vector < int > indvec;
+                //     vector_find_val_multiple( gidvec, descendants[ ides ], indvec );
+                //
+                //     descpart.insert( descpart.end(), indvec.begin(), indvec.end() );
+                // }
+                //
+                // hingedescendantparts.push_back( descpart );
+            }
+        }
+
+        fprintf( csf_file, "%d Control Surfaces\n", ncsurf + nhinge );
 
         for ( int ipart = 0; ipart < ( int )gidvec.size(); ipart++ ) // Loop over all geoms.
         {
@@ -5539,17 +7814,17 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                         string csname = cs->GetName();
                         StringUtil::change_space_to_underscore( csname );
 
-                        snprintf( str, sizeof( str ),  "%s%s_Surf%d_%s", base_fname.c_str(), gname.c_str(), isurf, csname.c_str() );
+                        snprintf( str, sizeof( str ),  "%s.%s_Surf%d_%s", base_fname.c_str(), gname.c_str(), isurf, csname.c_str() );
 
                         fprintf( csf_file, "Tagfile Name: %s\n", str );
                         fprintf( csf_file, "Surface #:    %d\n", isurf );
                         fprintf( csf_file, "Part #:       %d\n", part );
 
-                        if ( cs->m_SurfType() == SSControlSurf::UPPER_SURF )
+                        if ( cs->m_SurfType() == SS_CONTROL_UPPER_SURF )
                         {
                             fprintf( csf_file, "1 Upper\n" );
                         }
-                        else if ( cs->m_SurfType() == SSControlSurf::LOWER_SURF )
+                        else if ( cs->m_SurfType() == SS_CONTROL_LOWER_SURF )
                         {
                             fprintf( csf_file, "1 Lower\n" );
                         }
@@ -5561,15 +7836,18 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                         cs->UpdatePolygonPnts();
                         std::vector< std::vector< vec2d > > ppvec = cs->GetPolyPntsVec();
 
-                        int nhinge = cs->m_UWStart.size();
+                        // Hinge LINES on this one control surface -- not the count of
+                        // HingeGeoms in the model, which the enclosing function also calls
+                        // nhinge.  The two are unrelated.
+                        int nhingeline = cs->m_UWStart.size();
                         int nbound = ppvec.size();
 
-                        if ( nhinge != nbound )
+                        if ( nhingeline != nbound )
                         {
                             printf( "Mismatch number of control surfaces\n" );
                         }
 
-                        for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
+                        for ( int ihinge = 0; ihinge < nhingeline; ihinge++ )
                         {
                             fprintf( csf_file, "2 Hinge UV\n" );
                             fprintf( csf_file, "%16.10g %16.10g\n", clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
@@ -5584,7 +7862,7 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                             }
                         }
 
-                        for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
+                        for ( int ihinge = 0; ihinge < nhingeline; ihinge++ )
                         {
                             vec3d xStart = g->CompPnt01( isurf, clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
                             vec3d xEnd = g->CompPnt01( isurf, clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
@@ -5609,9 +7887,54 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
 
             }
         }
+
+        if ( nhinge > 0 )
+        {
+            for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
+            {
+                Geom *g = FindGeom( hinges[ ihinge ] );
+
+                if ( g )
+                {
+                    string tagfile_localname = base_fname + "." + g->GetName() + "_Hinge";
+
+                    char str[256];
+                    snprintf( str, sizeof( str ),  "%s_Hinge", g->GetName().c_str() );
+
+                    fprintf( csf_file, "CSurf ID:     NONE\n" );
+                    fprintf( csf_file, "CSurf Name:   NA\n" );
+                    fprintf( csf_file, "Geom ID:      %s\n", g->GetID().c_str() );
+                    fprintf( csf_file, "Geom Name:    %s\n", g->GetName().c_str() );
+                    fprintf( csf_file, "VSPAERO Name: %s\n", str );
+
+                    fprintf( csf_file, "Tagfile Name: %s\n", tagfile_localname.c_str() );
+                    fprintf( csf_file, "Surface #:    0\n" ); // indexes from 0
+                    fprintf( csf_file, "Part #:       0\n" ); // indexes from 1
+
+                    fprintf( csf_file, "1 Hinge\n" );
+
+                    fprintf( csf_file, "0 Hinge UV\n" );
+                    fprintf( csf_file, "0 Boundary UV\n" );
+
+                    JointRole* joint = Geom::CastTo< JointRole >( g );
+                    vec3d xStart = joint->GetRoleModelMatrix().xform( vec3d( 0.0, 0.0, 0.0 ) );
+                    vec3d xEnd = xStart + joint->GetJointRotationAxis();
+
+                    fprintf( csf_file, "2 Hinge XYZ\n" );
+                    fprintf( csf_file, "%16.10g %16.10g %16.10g\n", xStart.x(), xStart.y(), xStart.z() );
+                    fprintf( csf_file, "%16.10g %16.10g %16.10g\n", xEnd.x(), xEnd.y(), xEnd.z() );
+
+                    fprintf( csf_file, "0 Boundary XYZ\n" );
+                }
+            }
+        }
     }
 
-    fclose( csf_file );
+    // The open is guarded above, so the close has to be too -- fclose( NULL ) is undefined.
+    if ( csf_file )
+    {
+        fclose( csf_file );
+    }
 }
 
 vector< vector < vec3d > > Vehicle::GetVehProjectionLines( int view, const vec3d &offset )
@@ -5645,25 +7968,32 @@ vector< vector < vec3d > > Vehicle::GetVehProjectionLines( int view, const vec3d
     return PathVec;
 }
 
-void Vehicle::AddLinkableContainers( vector< string > & linkable_container_vec )
+void Vehicle::AddTopContainerIDs( vector< string > & container_ids )
 {
-    ParmContainer::AddLinkableContainers( linkable_container_vec );
+    ParmContainer::AddTopContainerIDs( container_ids );
 
     //==== Add Geom Containers ====//
     vector< string > geom_id_vec = GetGeomVec();
     vector< Geom* > geom_vec = FindGeomVec( geom_id_vec );
     for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
     {
-        geom_vec[i]->AddLinkableContainers( linkable_container_vec );
+        geom_vec[i]->AddTopContainerIDs( container_ids );
     }
 
-    m_ClippingMgr.AddLinkableContainers( linkable_container_vec );
-    StructureMgr.AddLinkableContainers( linkable_container_vec );
-    GeometryAnalysisMgr.AddLinkableContainers( linkable_container_vec );
+    m_ClippingMgr.AddTopContainerIDs( container_ids );
+    StructureMgr.AddTopContainerIDs( container_ids );
+    GeometryAnalysisMgr.AddTopContainerIDs( container_ids );
+    ResultsPlotMgr.AddTopContainerIDs( container_ids );
 }
 
 void Vehicle::UpdateBBox()
 {
+    // Suppress ParmChanged recursion while the bounding box report-out parms are assigned
+    // below.  Without this, the first Parm::Set re-enters UpdateBBox before the stored
+    // boxes are refreshed, causing a redundant second update pass every time the box moves.
+    bool was_updating = m_UpdatingBBox;
+    m_UpdatingBBox = true;
+
     BndBox new_box, scale_independent_box;
     int ngeom;
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
@@ -5689,29 +8019,48 @@ void Vehicle::UpdateBBox()
 
     if( ngeom > 0 && ( scale_independent_box != m_ScaleIndependentBBox ) )
     {
+        double xlen = scale_independent_box.GetMax( 0 ) - scale_independent_box.GetMin( 0 );
+        double ylen = scale_independent_box.GetMax( 1 ) - scale_independent_box.GetMin( 1 );
+        double zlen = scale_independent_box.GetMax( 2 ) - scale_independent_box.GetMin( 2 );
+
+        // Every scale-sensitive consumer (gear auto ground plane, auxiliary geom reference
+        // lengths, engine auto extension) depends only on the box size, which is invariant
+        // under pure translation.  Only re-update those Geoms when the size changes, so
+        // moving geometry around does not force a second full update pass.  The size is
+        // compared with the box last computed, not with the length Parms, which a file
+        // read restores before any box exists.
+        bool size_changed = ( xlen != m_ScaleIndependentBBox.GetMax( 0 ) - m_ScaleIndependentBBox.GetMin( 0 ) ) ||
+                            ( ylen != m_ScaleIndependentBBox.GetMax( 1 ) - m_ScaleIndependentBBox.GetMin( 1 ) ) ||
+                            ( zlen != m_ScaleIndependentBBox.GetMax( 2 ) - m_ScaleIndependentBBox.GetMin( 2 ) );
+
         m_ScaleIndependentBBox = scale_independent_box;
 
-        m_ScaleIndependentBbXLen = scale_independent_box.GetMax( 0 ) - scale_independent_box.GetMin( 0 );
-        m_ScaleIndependentBbYLen = scale_independent_box.GetMax( 1 ) - scale_independent_box.GetMin( 1 );
-        m_ScaleIndependentBbZLen = scale_independent_box.GetMax( 2 ) - scale_independent_box.GetMin( 2 );
+        m_ScaleIndependentBbXLen = xlen;
+        m_ScaleIndependentBbYLen = ylen;
+        m_ScaleIndependentBbZLen = zlen;
 
         m_ScaleIndependentBbXMin = scale_independent_box.GetMin( 0 );
         m_ScaleIndependentBbYMin = scale_independent_box.GetMin( 1 );
         m_ScaleIndependentBbZMin = scale_independent_box.GetMin( 2 );
 
-        for ( int i = 0 ; i < ngeom ; i++ )
+        if ( size_changed )
         {
-            // If so, loop through all Geoms, asking if they are sensitive to overall model scale.
-            if ( geom_vec[i]->IsModelScaleSensitive() )
+            for ( int i = 0 ; i < ngeom ; i++ )
             {
-                // If yes, then set dirty surface flag & trigger update.
-                geom_vec[i]->SetDirtyFlag( GeomBase::SURF );
-                geom_vec[i]->SetDirtyFlag( GeomBase::GLOBAL_SCALE );
+                // If so, loop through all Geoms, asking if they are sensitive to overall model scale.
+                if ( geom_vec[i]->IsModelScaleSensitive() )
+                {
+                    // If yes, then set dirty surface flag & trigger update.
+                    geom_vec[i]->SetDirtyFlag( GeomBase::SURF );
+                    geom_vec[i]->SetDirtyFlag( GeomBase::GLOBAL_SCALE );
 
-                geom_vec[i]->Update();
+                    geom_vec[i]->Update();
+                }
             }
         }
     }
+
+    m_UpdatingBBox = was_updating;
 }
 
 bool Vehicle::GetVisibleBndBox( BndBox &b )
@@ -5933,7 +8282,7 @@ void Vehicle::resetExportFileNames()
     }
 }
 
-string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec )
+string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID )
 {
     if ( useMode )
     {
@@ -5946,7 +8295,7 @@ string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, 
         }
     }
 
-    string id = AddMeshGeom( set, degenset, suppressdisks, false /* skipnegflipnormal */, n_ref, true /* checkFlat */ );
+    string id = AddMeshGeom( set, degenset, suppressdisks, false /* skipnegflipnormal */, n_ref, true /* checkFlat */, singleGeomID );
     if ( id.compare( "NONE" ) == 0 )
     {
         return id;
@@ -5970,7 +8319,7 @@ string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, 
     }
     else
     {
-        DeleteGeom( id );
+        DeleteGeomVec( { id } );
         ClearActiveGeom(); // AddMeshGeom() makes id Active.
         id = "NONE";
     }
@@ -5978,16 +8327,16 @@ string Vehicle::CompGeom( int set, int degenset, int halfFlag, int intSubsFlag, 
     return id;
 }
 
-string Vehicle::CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag, int degenset, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec )
+string Vehicle::CompGeomAndFlatten( int set, int halfFlag, int intSubsFlag, int degenset, bool hideset, bool suppressdisks, bool useMode, const string &modeID, int n_ref, const vector < string > & sub_vec, const string & singleGeomID )
 {
-    string id = CompGeom( set, degenset, halfFlag, intSubsFlag, hideset, suppressdisks, useMode, modeID, n_ref, sub_vec );
+    string id = CompGeom( set, degenset, halfFlag, intSubsFlag, hideset, suppressdisks, useMode, modeID, n_ref, sub_vec, singleGeomID );
     Geom* geom = FindGeom( id );
     if ( !geom )
     {
         return string( "NONE" );
     }
     MeshGeom* mesh_ptr = ( MeshGeom* )geom;
-    mesh_ptr->FlattenTMeshVec();
+    FlattenTMeshVec( mesh_ptr->m_TMeshVec );
     mesh_ptr->m_SurfDirty = true;
     mesh_ptr->Update();
     return id;
@@ -6018,70 +8367,14 @@ string Vehicle::MassProps( int set, int degen_set, int numSlices, int idir, bool
         return id;
     }
 
+    SubTagTris( false, mesh_ptr->m_TMeshVec );
+
     //==== Load Point Mass Properties From Blank Geom ====//
-    vector<string> geom_vec = GetGeomVec();
-
-    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
-    {
-        if ( geom_vec[i].compare( id ) != 0 )
-        {
-
-            Geom* geom_ptr = FindGeom( geom_vec[i] );
-            if ( geom_ptr )
-            {
-                if ( geom_ptr->GetSetFlag( set ) )
-                {
-                    if ( geom_ptr->m_PointMass() != 0.0 )
-                    {
-                        vector <Matrix4d> tmv = geom_ptr->GetTransMatVec();
-
-                        for ( int j = 0; j < tmv.size(); j++ )
-                        {
-                            TetraMassProp *pm = new TetraMassProp(); // Deleted by mesh_ptr
-
-                            pm->SetDistributedMass( geom_ptr->m_PointMass(),
-                                                    vec3d( geom_ptr->m_CGx(), geom_ptr->m_CGy(), geom_ptr->m_CGz()),
-                                                    geom_ptr->m_Ixx(), geom_ptr->m_Iyy(), geom_ptr->m_Izz(),
-                                                    geom_ptr->m_Ixy(), geom_ptr->m_Ixz(), geom_ptr->m_Iyz(), tmv[ j ] );
-                            pm->m_CompId = geom_ptr->GetID();
-                            pm->m_Name = geom_ptr->GetName() + "_pm";
-                            mesh_ptr->AddPointMass( pm );
-                        }
-
-                    }
-                }
-            }
-        }
-    }
-
     // Add RoutingGeoms as point masses.
-    // Keep separate from above loop so RG lines in mass breakdown are all after PM lines.
-    for ( int i = 0 ; i < ( int )geom_vec.size() ; i++ )
+    vector< TetraMassProp* > mpv = CreateTetraMassPropVec( set );
+    for ( int i = 0; i < mpv.size(); i++ )
     {
-        if ( geom_vec[i].compare( id ) != 0 )
-        {
-
-            Geom* geom_ptr = FindGeom( geom_vec[i] );
-            if ( geom_ptr )
-            {
-                if ( geom_ptr->GetSetFlag( set ) )
-                {
-                    RoutingGeom *rg = dynamic_cast< RoutingGeom* >( geom_ptr );
-                    if ( rg )
-                    {
-                        if ( rg->m_LinearDensity() != 0.0 )
-                        {
-                            vector < TetraMassProp* > rgm = rg->ComputeMassProp(); // Deleted by mesh_ptr
-
-                            for ( int j = 0; j < rgm.size(); j++ )
-                            {
-                                mesh_ptr->AddPointMass( rgm[ j ] );
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        mesh_ptr->AddPointMass( mpv[i] );
     }
 
     if( hidegeom )
@@ -6092,16 +8385,11 @@ string Vehicle::MassProps( int set, int degen_set, int numSlices, int idir, bool
     if ( mesh_ptr->m_TMeshVec.size() || mesh_ptr->m_PointMassVec.size() )
     {
         vector <DegenGeom> dg;
-        mesh_ptr->MassSlice( dg, false, numSlices, idir, writefile );
-        m_TotalMass = mesh_ptr->m_TotalMass;
-        m_IxxIyyIzz = vec3d( mesh_ptr->m_TotalIxx, mesh_ptr->m_TotalIyy, mesh_ptr->m_TotalIzz );
-        m_IxyIxzIyz = vec3d( mesh_ptr->m_TotalIxy, mesh_ptr->m_TotalIxz, mesh_ptr->m_TotalIyz );
-        m_CG = mesh_ptr->m_CenterOfGrav;
-
+        mesh_ptr->MassSlice( dg, false, numSlices, idir, writefile, m_TotalMass, m_CG, m_IxxIyyIzz, m_IxyIxzIyz );
     }
     else
     {
-        DeleteGeom( id );
+        DeleteGeomVec( { id } );
         ClearActiveGeom(); // AddMeshGeom() makes id Active.
         id = "NONE";
     }
@@ -6111,7 +8399,7 @@ string Vehicle::MassProps( int set, int degen_set, int numSlices, int idir, bool
 
 string Vehicle::MassPropsAndFlatten( int set, int degen_set, int numSlices, int idir, bool hidegeom, bool writefile, bool useMode, const string &modeID )
 {
-    DeleteGeom( m_LastMassMeshID );
+    DeleteGeomVec( { m_LastMassMeshID } );
     m_LastMassMeshID = MassProps( set, degen_set, numSlices, idir, hidegeom, writefile, useMode, modeID );
     Geom* geom = FindGeom( m_LastMassMeshID );
     if ( !geom )
@@ -6120,8 +8408,8 @@ string Vehicle::MassPropsAndFlatten( int set, int degen_set, int numSlices, int 
         return m_LastMassMeshID;
     }
     MeshGeom* mesh_ptr = ( MeshGeom* )geom;
-    mesh_ptr->FlattenTMeshVec();
-    mesh_ptr->FlattenSliceVec();
+    FlattenTMeshVec( mesh_ptr->m_TMeshVec );
+    FlattenTMeshVec( mesh_ptr->m_SliceVec );
     mesh_ptr->m_SurfDirty = true;
     mesh_ptr->Update();
     return m_LastMassMeshID;
@@ -6139,7 +8427,9 @@ string Vehicle::PSlice( int set, int numSlices, const vec3d &axis, bool autoBoun
         }
     }
 
-    string id = AddMeshGeom( set );
+    // Grab bounding box before MeshGeom is created -- which will hide the Shown Set, rendering it empty if used.
+    BndBox b;
+    string id = AddMeshGeom( b, set );
     if ( id.compare( "NONE" ) == 0 )
     {
         return id;
@@ -6153,13 +8443,16 @@ string Vehicle::PSlice( int set, int numSlices, const vec3d &axis, bool autoBoun
         return id;
     }
 
+    SubTagTris( false, mesh_ptr->m_TMeshVec );
+
     if ( mesh_ptr->m_TMeshVec.size() )
     {
+        mesh_ptr->SetBndBox( b );
         mesh_ptr->AreaSlice( numSlices, axis, autoBoundsFlag, start, end, measureduct );
     }
     else
     {
-        DeleteGeom( id );
+        DeleteGeomVec( { id } );
         ClearActiveGeom(); // AddMeshGeom() makes id Active.
         id = "NONE";
     }
@@ -6176,11 +8469,227 @@ string Vehicle::PSliceAndFlatten( int set, int numSlices, const vec3d &axis, boo
         return string( "NONE" );
     }
     MeshGeom* mesh_ptr = ( MeshGeom* )geom;
-    mesh_ptr->FlattenTMeshVec();
-    mesh_ptr->FlattenSliceVec();
+    FlattenTMeshVec( mesh_ptr->m_TMeshVec );
+    FlattenTMeshVec( mesh_ptr->m_SliceVec );
     mesh_ptr->m_SurfDirty = true;
     mesh_ptr->Update();
     return id;
+}
+
+//==== Read A Plot3D Multiple Grid Header ====//
+// The block count and the dimensions, as text.
+//
+// A Plot3D grid file gives no header notice of how many arrays each block carries -- two
+// for a planar grid, three for x, y and z, or four when an iblank tag follows them.
+// Reading three from a file that holds four leaves every block after the first starting an
+// array late, so the tags arrive as coordinates.  The file is nothing but numbers, so
+// counting them settles it: the count past the dimensions divides by the total number of
+// points.
+static bool ReadP3DGridHeaderFormatted( FILE *fp, vector < int > &ni, vector < int > &nj, vector < int > &nk,
+                                        int &nvar )
+{
+    int num_comps = 0;
+    if ( fscanf( fp, "%d\n", &num_comps ) != 1 || num_comps <= 0 )
+    {
+        return false;
+    }
+
+    ni.assign( num_comps, 0 );
+    nj.assign( num_comps, 0 );
+    nk.assign( num_comps, 0 );
+
+    for ( int c = 0 ; c < num_comps ; c++ )
+    {
+        if ( fscanf( fp, "%d %d %d\n", &ni[c], &nj[c], &nk[c] ) != 3 )
+        {
+            return false;
+        }
+    }
+
+    long ntot = 0;
+    for ( int c = 0 ; c < num_comps ; c++ )
+    {
+        ntot += ( long )ni[c] * nj[c] * nk[c];
+    }
+
+    nvar = 3;
+
+    long pos = ftell( fp );
+    long ndata = 0;
+    double val;
+    while ( fscanf( fp, "%lf", &val ) == 1 )
+    {
+        ndata++;
+    }
+    fseek( fp, pos, SEEK_SET );
+
+    if ( ntot > 0 && ndata % ntot == 0 )
+    {
+        long nv = ndata / ntot;
+
+        if ( nv >= 2 && nv <= 4 )
+        {
+            nvar = ( int )nv;
+        }
+    }
+
+    return true;
+}
+
+//==== Read A Plot3D Multiple Grid Header, Unformatted ====//
+// The same header, as the Fortran that reads these files sees it:
+//
+//     READ(IU) NBLOCK
+//     READ(IU) (NI(N),NJ(N),NK(N),N=1,NBLOCK)
+//     READ(IU) X,Y,Z[,IB]           one record per block
+//
+// nvar is not stated here either, and neither is how wide the reals are, but the length of
+// a block record says both.  Every array in a block holds one value per point, a real is
+// eight bytes or four, and an iblank tag is a four byte integer, which leaves six possible
+// lengths per point.  Only one pair of them collides: two doubles is as long as three
+// floats and an iblank.  Those are told apart by reading the trailing quarter of the record
+// as tags and seeing whether it looks like any -- tags are small, no larger than the number
+// of blocks they can point at, and a block with none of its points active is not a grid
+// anyone wrote on purpose.
+//
+// Nothing is read out of the block records here.  The file is opened again to read them,
+// which costs one record and keeps the two passes from having to agree about where the file
+// was left.
+static bool ReadP3DGridHeaderUnformatted( const string &fname, vector < int > &ni, vector < int > &nj,
+                                          vector < int > &nk, int &nvar, bool &single )
+{
+    UnformattedIn fp;
+
+    if ( !fp.Open( fname ) )
+    {
+        return false;
+    }
+
+    if ( !fp.BeginRecord() || fp.GetRecordBytes() != ( long )sizeof( int ) )
+    {
+        return false;
+    }
+
+    int num_comps = 0;
+    fp.Read( num_comps );
+
+    if ( !fp.EndRecord() || num_comps <= 0 )
+    {
+        return false;
+    }
+
+    // Three dimensions per block, or two where a planar grid leaves k out.
+    if ( !fp.BeginRecord() )
+    {
+        return false;
+    }
+
+    long ndim = fp.GetRecordBytes() / ( ( long )sizeof( int ) * num_comps );
+
+    if ( ( ndim != 2 && ndim != 3 ) ||
+         fp.GetRecordBytes() != ( long )sizeof( int ) * ndim * num_comps )
+    {
+        return false;
+    }
+
+    ni.assign( num_comps, 0 );
+    nj.assign( num_comps, 0 );
+    nk.assign( num_comps, 1 );
+
+    for ( int c = 0 ; c < num_comps ; c++ )
+    {
+        fp.Read( ni[c] );
+        fp.Read( nj[c] );
+        if ( ndim == 3 )
+        {
+            fp.Read( nk[c] );
+        }
+    }
+
+    if ( !fp.EndRecord() )
+    {
+        return false;
+    }
+
+    for ( int c = 0 ; c < num_comps ; c++ )
+    {
+        if ( ni[c] < 1 || nj[c] < 1 || nk[c] < 1 )
+        {
+            return false;
+        }
+    }
+
+    long npt = ( long )ni[0] * nj[0] * nk[0];
+
+    if ( !fp.BeginRecord() || fp.GetRecordBytes() % npt != 0 )
+    {
+        return false;
+    }
+
+    long nbyte = fp.GetRecordBytes() / npt;
+
+    if ( nbyte == 8 )
+    {
+        nvar = 2;
+        single = true;
+    }
+    else if ( nbyte == 12 )
+    {
+        nvar = 3;
+        single = true;
+    }
+    else if ( nbyte == 24 )
+    {
+        nvar = 3;
+        single = false;
+    }
+    else if ( nbyte == 28 )
+    {
+        nvar = 4;
+        single = false;
+    }
+    else if ( nbyte == 16 )
+    {
+        vector < int > raw( 4 * npt );
+        fp.Read( raw );
+
+        bool tags = false;
+        for ( long i = 3 * npt ; i < 4 * npt ; i++ )
+        {
+            if ( raw[i] < 0 || raw[i] > num_comps )
+            {
+                tags = false;
+                break;
+            }
+
+            if ( raw[i] > 0 )
+            {
+                tags = true;
+            }
+        }
+
+        if ( tags )
+        {
+            nvar = 4;
+            single = true;
+        }
+        else
+        {
+            nvar = 2;
+            single = false;
+        }
+    }
+    else
+    {
+        return false;
+    }
+
+    if ( !fp.EndRecord() || !fp.IsGood() )
+    {
+        return false;
+    }
+
+    return true;
 }
 
 //==== Import File Methods ====//
@@ -6204,7 +8713,7 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
 
             if ( !validFlag )
             {
-                DeleteGeom( id );
+                DeleteGeomVec( { id } );
                 id = "NONE";
             }
             else
@@ -6238,7 +8747,7 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
 
                 if ( !validFlag )
                 {
-                    DeleteGeom( id );
+                    DeleteGeomVec( { id } );
                     id = "NONE";
                 }
                 else
@@ -6262,17 +8771,14 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
         }
 
         //==== Read first Line of file and compare against expected header ====//
-        fscanf( fp, "%255s INPUT FILE\n\n", str );
-        if ( strcmp( "HERMITE", str ) != 0 )
+        if ( fscanf( fp, "%255s INPUT FILE\n\n", str ) != 1 || strcmp( "HERMITE", str ) != 0 )
         {
             fclose ( fp );
             return id;
         }
         //==== Read in number of components ====//
-        int num_comps;
-        fscanf( fp, " NUMBER OF COMPONENTS = %d\n", &num_comps );
-
-        if ( num_comps <= 0 )
+        int num_comps = 0;
+        if ( fscanf( fp, " NUMBER OF COMPONENTS = %d\n", &num_comps ) != 1 || num_comps <= 0 )
         {
             fclose ( fp );
             return id;
@@ -6315,32 +8821,51 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
     }
     else if ( file_type == IMPORT_P3D_WIRE )
     {
-        FILE *fp;
+        vector < int > ni;
+        vector < int > nj;
+        vector < int > nk;
+        int nvar = 3;
+        bool single = false;
 
-        //==== Make Sure File Exists ====//
-        if ( ( fp = fopen( file_name.c_str(), "r" ) ) == ( FILE * )nullptr )
+        // A file says nothing about which form it is in, so try it as unformatted -- where
+        // a wrong guess shows up straight away, in record markers that do not describe the
+        // counts they bracket -- and read it as text if that does not hold up.
+        bool unformatted = ReadP3DGridHeaderUnformatted( file_name, ni, nj, nk, nvar, single );
+
+        UnformattedIn ufp;
+        FILE *fp = nullptr;
+
+        if ( unformatted )
         {
-            return id;
+            if ( !ufp.Open( file_name ) )
+            {
+                return id;
+            }
+
+            ufp.SetSinglePrecision( single );
+
+            // Step past the two header records, which have already been read.
+            ufp.BeginRecord();
+            ufp.EndRecord();
+            ufp.BeginRecord();
+            ufp.EndRecord();
+        }
+        else
+        {
+            //==== Make Sure File Exists ====//
+            if ( ( fp = fopen( file_name.c_str(), "r" ) ) == ( FILE * )nullptr )
+            {
+                return id;
+            }
+
+            if ( !ReadP3DGridHeaderFormatted( fp, ni, nj, nk, nvar ) )
+            {
+                fclose( fp );
+                return id;
+            }
         }
 
-        //==== Read in number of blockks ====//
-        int num_comps;
-        fscanf( fp, "%d\n", &num_comps );
-
-        if ( num_comps <= 0 )
-        {
-            fclose ( fp );
-            return id;
-        }
-
-        vector <int> ni( num_comps, 0 );
-        vector <int> nj( num_comps, 0 );
-        vector <int> nk( num_comps, 0 );
-
-        for ( int c = 0 ; c < num_comps ; c++ )
-        {
-            fscanf( fp, "%d %d %d\n", &ni[c], &nj[c], &nk[c] );
-        }
+        int num_comps = ni.size();
 
         // Make sure blank gets added to top level.
         // Consider removing this to make blank added as child of active.
@@ -6350,7 +8875,10 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
         id = AddGeom( type );
         if ( !id.compare( "NONE" ) )
         {
-            fclose( fp );
+            if ( fp )
+            {
+                fclose( fp );
+            }
             return id;
         }
 
@@ -6363,17 +8891,32 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
             string cid = AddGeom( type );
             if ( !cid.compare( "NONE" ) )
             {
+                if ( fp )
+                {
+                    fclose( fp );
+                }
                 return id;
             }
 
             WireGeom* new_geom = ( WireGeom* )FindGeom( cid );
             if ( new_geom )
             {
-                new_geom->ReadP3D( fp, ni[c], nj[c], nk[c] );
+                if ( unformatted )
+                {
+                    new_geom->ReadP3D( ufp, ni[c], nj[c], nk[c], nvar );
+                }
+                else
+                {
+                    new_geom->ReadP3D( fp, ni[c], nj[c], nk[c], nvar );
+                }
                 new_geom->SetDirtyFlag( GeomBase::SURF );
             }
         }
-        fclose( fp );
+
+        if ( fp )
+        {
+            fclose( fp );
+        }
 
         return id;
     }
@@ -6413,7 +8956,7 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
 
             if ( !validFlag )
             {
-                DeleteGeom( id );
+                DeleteGeomVec( { id } );
                 id = "NONE";
             }
             else
@@ -6429,7 +8972,7 @@ string Vehicle::ImportFile( const string & file_name, int file_type )
 
 string Vehicle::ImportV2File( const string & file_name )
 {
-    string lastreset = ParmMgr.ResetRemapID();
+    string lastreset = IDMgr.ResetRemapID();
 
     //==== Read Xml File ====//
     xmlDocPtr doc;
@@ -6440,7 +8983,7 @@ string Vehicle::ImportV2File( const string & file_name )
 
     //==== Build an XML tree from a the file ====//
     doc = xmlReadFile( file_name.c_str(), nullptr, XML_PARSE_HUGE );
-    if ( doc == nullptr ) return 0;
+    if ( doc == nullptr ) return string();
 
     xmlNodePtr root = xmlDocGetRootElement( doc );
     if ( root == nullptr )
@@ -6474,11 +9017,12 @@ string Vehicle::ImportV2File( const string & file_name )
     {
 
         xmlNodePtr comp_list_node = node;
-        int num_comps = XmlUtil::GetNumNames( comp_list_node, "Component" );
+        vector< xmlNodePtr > comp_nodes = XmlUtil::GetNodes( comp_list_node, "Component" );
+        int num_comps = ( int )comp_nodes.size();
 
         for ( int i = 0 ; i < num_comps ; i++ )
         {
-            xmlNodePtr comp_node = XmlUtil::GetNode( comp_list_node, "Component", i );
+            xmlNodePtr comp_node = comp_nodes[i];
 
             node = XmlUtil::GetNode( comp_node, "Type", 0 );
 
@@ -6579,7 +9123,7 @@ string Vehicle::ImportV2File( const string & file_name )
     //===== Free Doc =====//
     xmlFreeDoc( doc );
 
-    ParmMgr.ResetRemapID( lastreset );
+    IDMgr.ResetRemapID( lastreset );
 
     // The import routine has set the appropriate coordinate system values and
     // rel/abs flags. Therefore, the ignore absolute coordinate flag should
@@ -6630,7 +9174,7 @@ string Vehicle::ExportFile( const string & file_name, int write_set, int degen_s
 
         if ( !m_STLMultiSolid() )
         {
-            mesh_id = WriteSTLFile( file_name, write_set, useMode, modeID );
+            mesh_id = WriteSTLFile( file_name, write_set, subsFlag, useMode, modeID );
         }
         else
         {
@@ -6760,9 +9304,10 @@ void Vehicle::CreateDegenGeom( int set, bool useMode, const string &modeID )
     {
         if ( geom_vec[i]->GetSetFlag( set ) )
         {
-            if( geom_vec[i]->GetType().m_Type == BLANK_GEOM_TYPE )
+            if( geom_vec[i]->GetBehaviorType() == BLANK_GEOM_TYPE )
             {
-                BlankGeom *g = (BlankGeom*) geom_vec[i];
+                // Geom members only, so a Clone of a blank uses its own mass and position.
+                Geom *g = geom_vec[i];
                 if( g->m_PointMass() != 0.0 )
                 {
                     DegenPtMass pm;
@@ -6792,7 +9337,7 @@ void Vehicle::CreateDegenGeom( int set, bool useMode, const string &modeID )
         if ( mesh_ptr != nullptr )
         {
             mesh_ptr->IntersectTrim( m_DegenGeomVec, true, 0, false );
-            DeleteGeom( id );
+            DeleteGeomVec( { id } );
         }
     }
 
@@ -6803,8 +9348,10 @@ void Vehicle::CreateDegenGeom( int set, bool useMode, const string &modeID )
         MeshGeom* mesh_ptr = dynamic_cast<MeshGeom*> ( FindGeom( id ) );
         if ( mesh_ptr != nullptr )
         {
-            mesh_ptr->MassSlice( m_DegenGeomVec, true, 25, vsp::X_DIR, false );
-            DeleteGeom( id );
+            double totalMass;
+            vec3d centerOfGrav, IxxIyyIzz, IxyIxzIyz;
+            mesh_ptr->MassSlice( m_DegenGeomVec, true, 25, vsp::X_DIR, false, totalMass, centerOfGrav, IxxIyyIzz, IxyIxzIyz );
+            DeleteGeomVec( { id } );
         }
     }
 
@@ -6961,7 +9508,7 @@ string Vehicle::CreateDegenGeomMesh( int set )
         if ( geom_ptr )
         {
             MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-            mg->SubTagTris( true );
+            SubTagTris( true, mg->m_TMeshVec );
 
             if ( m_DegenGeomMeshType() == vsp::NGON_MESH_TYPE )
             {
@@ -7022,35 +9569,46 @@ double Vehicle::ComputeStructuresScaleFactor()
         return 1.0;
     }
 
-    int to_unit = -1;
-    switch ( m_StructUnit() )
+    int to_unit = GetStructLenUnit();
+    if ( to_unit < 0 )
     {
-        case vsp::SI_UNIT:
-            to_unit = vsp::LEN_M;
-            break;
-
-        case vsp::CGS_UNIT:
-            to_unit = vsp::LEN_CM;
-            break;
-
-        case vsp::MPA_UNIT:
-            to_unit = vsp::LEN_MM;
-            break;
-
-        case vsp::BFT_UNIT:
-            to_unit = vsp::LEN_FT;
-            break;
-
-        case vsp::BIN_UNIT:
-            to_unit = vsp::LEN_IN;
-            break;
-
-        default:
-            return 1.0;
-            break;
+        return 1.0;
     }
 
     return ConvertLength( 1.0, m_StructModelUnit(), to_unit );
+}
+
+int Vehicle::GetStructLenUnit()
+{
+    switch ( m_StructUnit() )
+    {
+        case vsp::SI_UNIT:
+            return vsp::LEN_M;
+
+        case vsp::CGS_UNIT:
+            return vsp::LEN_CM;
+
+        case vsp::MPA_UNIT:
+            return vsp::LEN_MM;
+
+        case vsp::BFT_UNIT:
+            return vsp::LEN_FT;
+
+        case vsp::BIN_UNIT:
+            return vsp::LEN_IN;
+    }
+
+    return -1;
+}
+
+int Vehicle::GetStructGeomLenUnit()
+{
+    if ( m_StructModelUnit() != vsp::LEN_UNITLESS )
+    {
+        return m_StructModelUnit();
+    }
+
+    return GetStructLenUnit();
 }
 
 void Vehicle::SetExportPropMainSurf( bool b )
@@ -7058,10 +9616,10 @@ void Vehicle::SetExportPropMainSurf( bool b )
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
     for ( int i = 0; i < (int) geom_vec.size(); i++ )
     {
-        PropGeom *pg = dynamic_cast< PropGeom * > ( geom_vec[i] );
-        if ( pg )
+        // By behaviour, so a Clone of a propeller is included; it holds its own flag.
+        if ( geom_vec[i]->GetBehaviorType() == PROP_GEOM_TYPE )
         {
-            pg->SetExportMainSurf( b );
+            geom_vec[i]->SetExportMainSurf( b );
         }
     }
 }

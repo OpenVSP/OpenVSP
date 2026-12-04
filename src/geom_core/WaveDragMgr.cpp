@@ -7,19 +7,22 @@
 // Michael Waddington
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "Vehicle.h"
 #include "MeshGeom.h"
 #include "WingGeom.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "wavedragEL.h"
 #include "ModeMgr.h"
+#include "StlHelper.h"
+#include "SubSurfaceMgr.h"
 
 WaveDragSingleton::WaveDragSingleton() : ParmContainer()
 {
     m_Name = "WaveDragSettings";
+    SetReadsIntoSelf( true );
 
     //==== Run Tab ====//
     m_NumSlices.Init( "NumSlices", "WaveDrag", this, 20, 3, 100 );
@@ -59,8 +62,11 @@ WaveDragSingleton::WaveDragSingleton() : ParmContainer()
     m_AreaPlotType.SetDescript( "Area distribution plot type" );
 
     m_PointFlag.Init( "PointPlotFlag", "WaveDrag", this, true, 0, 1 );
+    m_Legend.Init( "Legend", "WaveDrag", this, vsp::RESULTS_LEGEND_BEST, vsp::RESULTS_LEGEND_BEST, vsp::RESULTS_LEGEND_OFF );
+    m_Legend.SetDescript( "Legend placement in the area plot" );
 
     m_lastmeshgeomID = string();
+    m_Symm = true;
     m_NumPtsFit = 100;
 
     m_XNormFit.resize( m_NumPtsFit );
@@ -97,25 +103,76 @@ xmlNodePtr WaveDragSingleton::DecodeXml( xmlNodePtr & node )
     if ( WaveDragnode )
     {
         ParmContainer::DecodeXml( WaveDragnode );
-        m_RefGeomID   = ParmMgr.RemapID( XmlUtil::FindString( WaveDragnode, "ReferenceGeomID", m_RefGeomID ) );
-        m_ModeID   = ParmMgr.RemapID( XmlUtil::FindString( WaveDragnode, "ModeID", m_ModeID ) );
+        m_RefGeomID   = IDMgr.RemapRefID( XmlUtil::FindString( WaveDragnode, "ReferenceGeomID", m_RefGeomID ) );
+        m_ModeID   = IDMgr.RemapRefID( XmlUtil::FindString( WaveDragnode, "ModeID", m_ModeID ) );
 
         //==== Flow-Through Subsurfaces ====//
         xmlNodePtr flowSS_list_node = XmlUtil::GetNode( WaveDragnode, "FlowSS_List", 0 );
 
         if ( flowSS_list_node )
         {
-            int num_flowSS =  XmlUtil::GetNumNames( flowSS_list_node, "FlowSS" );
-            for ( int i = 0 ; i < num_flowSS ; i++ )
+            // Each sub-surface is kept once, and only if it is in the model.
+            for ( xmlNodePtr flowSS_node = flowSS_list_node->xmlChildrenNode; flowSS_node; flowSS_node = flowSS_node->next )
             {
-                xmlNodePtr flowSS_node = XmlUtil::GetNode( flowSS_list_node, "FlowSS", i );
-                string new_flowSS = ParmMgr.RemapID( XmlUtil::FindString( flowSS_node, "flowSS_ID", string() ) );
-                m_SSFlow_vec.push_back( new_flowSS );
+                if ( xmlStrcmp( flowSS_node->name, ( const xmlChar * )"FlowSS" ) )
+                {
+                    continue;
+                }
+                string new_flowSS = IDMgr.RemapRefID( XmlUtil::FindString( flowSS_node, "flowSS_ID", string() ) );
+                if ( SubSurfaceMgr.GetSubSurf( new_flowSS ) && !vector_contains_val( m_SSFlow_vec, new_flowSS ) )
+                {
+                    m_SSFlow_vec.push_back( new_flowSS );
+                }
             }
         }
     }
 
     return WaveDragnode;
+}
+
+void WaveDragSingleton::Renew()
+{
+    ResetToInitVals();
+
+    // Named a Geom, and sub-surfaces, that Renew deletes.
+    m_lastmeshgeomID = string();
+    m_RefGeomID = string();
+    m_SSFlow_vec.clear();
+    m_CompIDVec.clear();
+
+    // Named a Mode that Renew deletes.
+    m_ModeID = string();
+
+    // What the last slice left behind.  Setup sizes most of this again on the next run,
+    // but until then the plot screen is drawing the model that is gone.
+    m_NTheta = 0;
+    m_NComp = 0;
+    m_NSlice = 0;
+    m_AmbigSubSurf = false;
+
+    m_CompSliceAreaDist.clear();
+    m_SliceAreaDist.clear();
+    m_SliceAreaDistFlow.clear();
+
+    m_InletArea = 0.0;
+    m_ExitArea = 0.0;
+
+    m_StartX.clear();
+    m_EndX.clear();
+    m_ThetaRad.clear();
+    m_XNorm.clear();
+
+    m_Volume.clear();
+    m_MaxArea.clear();
+    m_Length.clear();
+    m_MaxMaxArea = 0.0;
+
+    m_CompFitAreaDist.clear();
+    m_BuildupFitAreaDist.clear();
+    m_FitAreaDist.clear();
+    m_FitAreaDistFlow.clear();
+    m_BuildupAreaDist.clear();
+    m_XMaxDrag.clear();
 }
 
 void WaveDragSingleton::Update()
@@ -130,10 +187,11 @@ void WaveDragSingleton::Update()
 
         if( refgeom )
         {
-            if( refgeom->GetType().m_Type == MS_WING_GEOM_TYPE )
+            // The reference area is the wing's, so cast the Geom whose shape it is.
+            WingGeom* behavior_wing = dynamic_cast< WingGeom* >( refgeom->GetBehaviorGeom() );
+            if( behavior_wing )
             {
-                WingGeom* refwing = (WingGeom*) refgeom;
-                m_Sref.Set( refwing->m_TotalArea() );
+                m_Sref.Set( behavior_wing->m_TotalArea() );
 
                 m_Sref.Deactivate();
             }
@@ -162,92 +220,96 @@ void WaveDragSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
     m_ShadeMeshViewPlane.m_GeomChanged = true;
     m_ViewPlaneLine.m_GeomChanged = true;
 
-    // Get bounding box size for cutting plane visualizer dimensions
-    veh->UpdateBBox();
-    BndBox BBox;
-    BBox = veh->GetBndBox();
-
-    double maxdel = 1.02 * BBox.GetLargestDist();
-    // Get y, z length of bounding box
-    double ydel = BBox.GetMax( 1 ) - BBox.GetMin( 1 );
-    double ycenter = BBox.GetMin( 1 ) + ydel/2;
-    double zdel = BBox.GetMax( 2 ) - BBox.GetMin( 2 );
-    double zcenter = BBox.GetMin( 2 ) + zdel/2;
-
-    // Establish four basic corners of cutting plane visuaizer, with norm in positive x-direction
-    int nq = 4;
-    vector< vec3d > quads(nq);
-    quads[0].set_xyz( 0,  maxdel,  maxdel );
-    quads[1].set_xyz( 0, -maxdel,  maxdel );
-    quads[2].set_xyz( 0, -maxdel, -maxdel );
-    quads[3].set_xyz( 0,  maxdel, -maxdel );
-
-    // Get Mach angle and theta values
-    double MAngle = asin( 1 / m_MachNumber.Get() );
-
     int itheta = m_ThetaIndex() - 1;
-    double theta = m_ThetaRad[ itheta ];
-
-    for ( int i = 0; i < nq; i++ )
+    if ( itheta >= 0 && itheta < m_ThetaRad.size() )
     {
-        // Rotate cutting plane visualizer to Mach angle
-        quads[i].rotate_y( -( 0.5 * M_PI - MAngle ) );
-        // Rotate cutting plane visualizer to current theta
-        quads[i].rotate_x( theta );
-        // Move cutting plane visualizer to current slice section location
-        quads[i].offset_x( m_SlicingLoc.Get() );
-        quads[i].offset_y( ycenter );
-        quads[i].offset_z( zcenter );
+
+        // Get bounding box size for cutting plane visualizer dimensions
+        veh->UpdateBBox();
+        BndBox BBox;
+        BBox = veh->GetBndBox();
+
+        double maxdel = 1.02 * BBox.GetLargestDist();
+        // Get y, z length of bounding box
+        double ydel = BBox.GetMax( 1 ) - BBox.GetMin( 1 );
+        double ycenter = BBox.GetMin( 1 ) + ydel/2;
+        double zdel = BBox.GetMax( 2 ) - BBox.GetMin( 2 );
+        double zcenter = BBox.GetMin( 2 ) + zdel/2;
+
+        // Establish four basic corners of cutting plane visuaizer, with norm in positive x-direction
+        int nq = 4;
+        vector< vec3d > quads(nq);
+        quads[0].set_xyz( 0,  maxdel,  maxdel );
+        quads[1].set_xyz( 0, -maxdel,  maxdel );
+        quads[2].set_xyz( 0, -maxdel, -maxdel );
+        quads[3].set_xyz( 0,  maxdel, -maxdel );
+
+        // Get Mach angle and theta values
+        double MAngle = asin( 1 / m_MachNumber.Get() );
+
+        double theta = m_ThetaRad[ itheta ];
+
+        for ( int i = 0; i < nq; i++ )
+        {
+            // Rotate cutting plane visualizer to Mach angle
+            quads[i].rotate_y( -( 0.5 * M_PI - MAngle ) );
+            // Rotate cutting plane visualizer to current theta
+            quads[i].rotate_x( theta );
+            // Move cutting plane visualizer to current slice section location
+            quads[i].offset_x( m_SlicingLoc.Get() );
+            quads[i].offset_y( ycenter );
+            quads[i].offset_z( zcenter );
+        }
+
+        // Get new normal
+        vec3d quadnorm = cross( quads[3] - quads[2], quads[1] - quads[2] );
+        quadnorm.normalize();
+
+        // Establish OpenGL shaded plane
+        m_ShadeMeshViewPlane.m_GeomID = "IDFORVIEWPLANE";
+        m_ShadeMeshViewPlane.m_Type = DrawObj::VSP_SHADED_TRIS;
+
+        // Create the triangles
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[0]);
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[1]);
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[3]);
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[1]);
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[2]);
+        m_ShadeMeshViewPlane.m_PntVec.push_back(quads[3]);
+
+        for ( int i = 0; i < 6; i++ )
+        {
+            m_ShadeMeshViewPlane.m_NormVec.push_back(quadnorm);
+        }
+
+        // Set plane color to medium glass
+        for ( int i = 0; i < 4; i++ )
+        {
+            m_ShadeMeshViewPlane.m_MaterialInfo.Ambient[i] = 0.2f;
+            m_ShadeMeshViewPlane.m_MaterialInfo.Diffuse[i] = 0.1f;
+            m_ShadeMeshViewPlane.m_MaterialInfo.Specular[i] = 0.7f;
+            m_ShadeMeshViewPlane.m_MaterialInfo.Emission[i] = 0.0f;
+        }
+        m_ShadeMeshViewPlane.m_MaterialInfo.Diffuse[3] = 0.5f;
+        m_ShadeMeshViewPlane.m_MaterialInfo.Shininess = 5.0f;
+
+        // Push draw object for cutting plane visualizer
+        draw_obj_vec.push_back( &m_ShadeMeshViewPlane );
+
+        // Establish OpenGL line loop for cutting plane visuaizer edge
+        m_ViewPlaneLine.m_GeomID = "IDFORVIEWPLANELINE";
+        m_ViewPlaneLine.m_Type = DrawObj::VSP_LINE_LOOP;
+        m_ViewPlaneLine.m_LineColor = vec3d( 0, 0, 0 );
+        m_ViewPlaneLine.m_LineWidth = 2.0;
+
+        for ( int i = 0; i < nq; i++ )
+        {
+            m_ViewPlaneLine.m_PntVec.push_back(quads[i]);
+        }
+
+        // Push draw object for line loop
+        draw_obj_vec.push_back( &m_ViewPlaneLine );
     }
-
-    // Get new normal
-    vec3d quadnorm = cross( quads[3] - quads[2], quads[1] - quads[2] );
-    quadnorm.normalize();
-
-    // Establish OpenGL shaded plane
-    m_ShadeMeshViewPlane.m_GeomID = "IDFORVIEWPLANE";
-    m_ShadeMeshViewPlane.m_Type = DrawObj::VSP_SHADED_TRIS;
-
-    // Create the triangles
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[0]);
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[1]);
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[3]);
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[1]);
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[2]);
-    m_ShadeMeshViewPlane.m_PntVec.push_back(quads[3]);
-
-    for ( int i = 0; i < 6; i++ )
-    {
-        m_ShadeMeshViewPlane.m_NormVec.push_back(quadnorm);
-    }
-
-    // Set plane color to medium glass
-    for ( int i = 0; i < 4; i++ )
-    {
-        m_ShadeMeshViewPlane.m_MaterialInfo.Ambient[i] = 0.2f;
-        m_ShadeMeshViewPlane.m_MaterialInfo.Diffuse[i] = 0.1f;
-        m_ShadeMeshViewPlane.m_MaterialInfo.Specular[i] = 0.7f;
-        m_ShadeMeshViewPlane.m_MaterialInfo.Emission[i] = 0.0f;
-    }
-    m_ShadeMeshViewPlane.m_MaterialInfo.Diffuse[3] = 0.5f;
-    m_ShadeMeshViewPlane.m_MaterialInfo.Shininess = 5.0f;
-
-    // Push draw object for cutting plane visualizer
-    draw_obj_vec.push_back( &m_ShadeMeshViewPlane );
-
-    // Establish OpenGL line loop for cutting plane visuaizer edge
-    m_ViewPlaneLine.m_GeomID = "IDFORVIEWPLANELINE";
-    m_ViewPlaneLine.m_Type = DrawObj::VSP_LINE_LOOP;
-    m_ViewPlaneLine.m_LineColor = vec3d( 0, 0, 0 );
-    m_ViewPlaneLine.m_LineWidth = 2.0;
-
-    for ( int i = 0; i < nq; i++ )
-    {
-        m_ViewPlaneLine.m_PntVec.push_back(quads[i]);
-    }
-
-    // Push draw object for line loop
-    draw_obj_vec.push_back( &m_ViewPlaneLine );
 }
 
 string WaveDragSingleton::SliceAndAnalyze()
@@ -277,6 +339,9 @@ string WaveDragSingleton::SliceAndAnalyze( int set, int numSlices, int numRots, 
         }
     }
 
+    // Delete MeshGeom from previous wave drag tool run
+    veh->DeleteGeomVec( { m_lastmeshgeomID } );
+
     // Terminates slicing routine if no Geoms in desired set
     vector<string> geomlist = veh->GetGeomSet( set );
     if ( geomlist.empty() )
@@ -284,11 +349,14 @@ string WaveDragSingleton::SliceAndAnalyze( int set, int numSlices, int numRots, 
         return string();
     }
 
-    // Delete MeshGeom from previous wave drag tool run
-    veh->DeleteGeom( m_lastmeshgeomID );
-
     // Run slicing routine
     m_lastmeshgeomID = WaveDragSlice( set, numSlices, numRots, Mach, Flow_vec, Symm );
+
+    // Terminates if the set has no surface to slice, as an engine representing none does
+    if ( m_lastmeshgeomID == "NONE" )
+    {
+        return string();
+    }
 
     // Send ambiguous flow face message if necessary
     if ( m_AmbigSubSurf )
@@ -317,6 +385,8 @@ string WaveDragSingleton::SliceAndAnalyze( int set, int numSlices, int numRots, 
 
     FitBuildup();
 
+    PushPartResults( res );
+
     string filename = veh->getExportFileName( vsp::WAVE_DRAG_TXT_TYPE );
 
     string str_mach;
@@ -339,9 +409,10 @@ string WaveDragSingleton::SliceAndAnalyze( int set, int numSlices, int numRots, 
     return res->GetID();
 }
 
-void WaveDragSingleton::SetupTheta( int ntheta )
+void WaveDragSingleton::SetupTheta( int ntheta, bool symm )
 {
     m_NTheta = ntheta;
+    m_Symm = symm;
 
     m_ThetaIndex.SetUpperLimit( m_NTheta );
 
@@ -352,7 +423,7 @@ void WaveDragSingleton::SetupTheta( int ntheta )
     for ( int i = 0; i < m_NTheta; i++ )
     {
         m_ThetaRad[i] = ( 2.0 * M_PI * (double)i ) / ( m_NTheta );
-        if ( m_SymmFlag() )
+        if ( m_Symm )
         {
             m_ThetaRad[i] = ( M_PI * (double)i ) / ( m_NTheta - 1 );
         }
@@ -395,7 +466,11 @@ string WaveDragSingleton::WaveDragSlice( int set, int numSlices, int numRots, do
         return id;
     }
 
-    veh->HideAllExcept( id );
+    // The Shown set keeps its components, so a later run finds them.
+    if ( set != vsp::SET_SHOWN )
+    {
+        veh->HideAllExcept( id );
+    }
 
     MeshGeom* mesh_ptr = ( MeshGeom* ) veh->FindGeom( id );
     if ( !mesh_ptr )
@@ -411,14 +486,14 @@ string WaveDragSingleton::WaveDragSlice( int set, int numSlices, int numRots, do
         // Execute slicing routine in MeshGeom
         mesh_ptr->WaveDragSlice( numSlices, MachAngle, numRots, SSFlow_vec, Symm );
 
-        mesh_ptr->FlattenTMeshVec();
-        mesh_ptr->FlattenSliceVec();
+        FlattenTMeshVec( mesh_ptr->m_TMeshVec );
+        FlattenTMeshVec( mesh_ptr->m_SliceVec );
         mesh_ptr->m_SurfDirty = true;
         mesh_ptr->Update();
     }
     else
     {
-        veh->DeleteGeom( id );
+        veh->DeleteGeomVec( { id } );
         veh->ClearActiveGeom(); // AddMeshGeom() makes id Active.
         id = "NONE";
     }
@@ -468,7 +543,7 @@ void WaveDragSingleton::CalcDrag( )
     // Calculate drag around control cylinder and integrate.
     double D = 0;
     double dtheta = 1.0 / m_NTheta;
-    if ( m_SymmFlag() )
+    if ( m_Symm )
     {
         dtheta = 1.0 / ( m_NTheta - 1 );
     }
@@ -499,7 +574,7 @@ void WaveDragSingleton::CalcDrag( )
     for ( int i = 0; i < m_NTheta; i++ )
     {
         double k = 1.0;
-        if ( m_SymmFlag() && ( i == 0 || i == m_NTheta - 1 ) )
+        if ( m_Symm && ( i == 0 || i == m_NTheta - 1 ) )
         {
             k = 0.5;
         }
@@ -609,6 +684,54 @@ void WaveDragSingleton::PushSliceResults( Results* res )
     res->Add( new NameValData( "X_Norm", m_XNorm, "Slice normal vector." ) );
     res->Add( new NameValData( "Start_X", m_StartX, "Slice starting coordinate." ) );
     res->Add( new NameValData( "End_X", m_EndX, "Slice ending coordinate." ) );
+}
+
+// Fitted totals and each part's area, so a run can be drawn again from its Result.
+void WaveDragSingleton::PushPartResults( Results* res )
+{
+    Vehicle *veh = VehicleMgr.GetVehicle();
+
+    vector < string > names;
+    for ( int icomp = 0; icomp < m_NComp; icomp++ )
+    {
+        string name = m_CompIDVec[icomp];
+        Geom* g = nullptr;
+        if ( veh )
+        {
+            g = veh->FindGeom( m_CompIDVec[icomp] );
+        }
+        if ( g )
+        {
+            name = g->GetName();
+        }
+        names.push_back( name );
+    }
+
+    res->Add( new NameValData( "Num_Comps", m_NComp, "Number of components." ) );
+    res->Add( new NameValData( "Comp_ID", m_CompIDVec, "Component GeomIDs." ) );
+    res->Add( new NameValData( "Comp_Name", names, "Component names." ) );
+
+    res->Add( new NameValData( "X_Norm_Fit", m_XNormFit, "Normalized coordinates of the fitted areas." ) );
+    res->Add( new NameValData( "X_Max_Drag", m_XMaxDrag, "Normalized coordinate of the largest drag contribution for each theta." ) );
+
+    for ( int itheta = 0; itheta < m_NTheta; itheta++ )
+    {
+        res->Add( new NameValData( "Slice_Area_Flow", m_SliceAreaDistFlow[itheta], "Slice area less inflow and outflow for given theta." ) );
+        res->Add( new NameValData( "Fit_Area", m_FitAreaDist[itheta], "Fitted area distribution for given theta." ) );
+        res->Add( new NameValData( "Fit_Area_Flow", m_FitAreaDistFlow[itheta], "Fitted area less inflow and outflow for given theta." ) );
+    }
+
+    // Indexed by theta, then component.
+    for ( int itheta = 0; itheta < m_NTheta; itheta++ )
+    {
+        for ( int icomp = 0; icomp < m_NComp; icomp++ )
+        {
+            res->Add( new NameValData( "Comp_Slice_Area", m_CompSliceAreaDist[itheta][icomp], "Component slice area for given theta and component." ) );
+            res->Add( new NameValData( "Comp_Fit_Area", m_CompFitAreaDist[itheta][icomp], "Component fitted area for given theta and component." ) );
+            res->Add( new NameValData( "Buildup_Area", m_BuildupAreaDist[itheta][icomp], "Slice area of this and later components for given theta and component." ) );
+            res->Add( new NameValData( "Buildup_Fit_Area", m_BuildupFitAreaDist[itheta][icomp], "Fitted area of this and later components for given theta and component." ) );
+        }
+    }
 }
 
 void WaveDragSingleton::EvalELCurve( const vector < double > &Spts, const vector < double > &x, vector < double > &S, double &xMaxDrag, int itheta )

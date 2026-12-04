@@ -21,10 +21,10 @@ void TMeshToIGL( TMesh * tm, Eigen::MatrixXi &F, Eigen::MatrixXd &V )
     vector< TTri* > trivec;
     vector< TNode* > nodevec;
 
-    MeshGeom::BuildTriVec( tm, trivec );
-    MeshGeom::IndexTriVec( trivec, nodevec );
+    BuildTriVec( tm, trivec );
+    IndexTriVec( trivec, nodevec );
 
-    MeshGeom::IgnoreDegenTris( trivec );
+    IgnoreDegenTris( trivec );
 
     V.resize( nodevec.size(), 3 );
     for ( int i = 0; i < nodevec.size(); ++i )
@@ -48,10 +48,10 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, PGMesh *pgm, const vector 
 {
     vector< TNode* > nodevec;
 
-    MeshGeom::BuildTriVec( tm, trivec );
-    MeshGeom::IndexTriVec( trivec, nodevec );
+    BuildTriVec( tm, trivec );
+    IndexTriVec( trivec, nodevec );
 
-    MeshGeom::IgnoreDegenTris( trivec );
+    IgnoreDegenTris( trivec );
 
     vector< PGNode* > pgmnVec( pgm->m_NodeList.begin(), pgm->m_NodeList.end() );
     int pgmnodes = pgmnVec.size();
@@ -127,10 +127,10 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, Eigen::MatrixXi &F, Eigen:
 {
     vector< TNode* > nodevec;
 
-    MeshGeom::BuildTriVec( tm, trivec );
-    MeshGeom::IndexTriVec( trivec, nodevec );
+    BuildTriVec( tm, trivec );
+    IndexTriVec( trivec, nodevec );
 
-    MeshGeom::IgnoreDegenTris( trivec );
+    IgnoreDegenTris( trivec );
 
     V.resize( nodevec.size(), 3 );
     for ( int i = 0; i < nodevec.size(); ++i )
@@ -385,12 +385,11 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < v
         }
 
         // The shadowed side of the original mesh and the non-shadowed side of the end-point
-        // mesh each result in unused points / nodes.
-        pgmulti.CleanUnused();
+        // mesh each result in unused points / nodes.  Points only -- pgm is used below even if
+        // it is now empty.
+        pgmulti.CleanUnusedPoints();
         pgmulti.DumpGarbage();
     }
-
-    pgm->WriteSTL( "beforeremove.stl" );
 
     // Convert pgm to TMesh for intersection
     TMesh *tm_sv = new TMesh();
@@ -405,8 +404,6 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < v
 
     // Flatten mesh data structure
     tm_sv->FlattenInPlace();
-
-    tm_sv->WriteSTL( "AfterIntersectSplit.stl" );
 
     // Create IGL triangulation
     Eigen::MatrixXi F;
@@ -427,8 +424,6 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < v
             trivec[i]->m_IgnoreTriFlag = true;
         }
     }
-
-    tm_sv->WriteTRI( "winding.tri" );
 
     // Flatten mesh data structure
     tm_sv->FlattenInPlace();

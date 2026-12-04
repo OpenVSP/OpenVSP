@@ -41,6 +41,8 @@ public:
 
 protected:
 
+    virtual void PrepareDump();
+
     SliderAdjRangeInput m_LinearDensitySlider;
 
     GroupLayout m_DesignLayout;
@@ -50,6 +52,9 @@ protected:
 
 
     ColResizeBrowser* m_RoutingPointBrowser;
+    vector < int > m_RoutingPointSelVec;
+    // The routing geom the point selection was made on
+    string m_RoutingPointSelGeomID;
     int m_LiveIndex;
 
 

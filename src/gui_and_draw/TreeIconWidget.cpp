@@ -869,6 +869,11 @@ void TreeWithIcons::HidePopupInput()
 
 void TreeWithIcons::GetItemDims( int &X, int &Y, int &W, int &H, const string & tree_item_id )
 {
+    X = 0;
+    Y = 0;
+    W = 0;
+    H = 0;
+
     TreeIconItem* tree_item = GetItemByRefId( tree_item_id );
     if ( tree_item )
     {
@@ -972,6 +977,9 @@ int TreeWithIcons::handle( int e )
             }
             break;
         }
+        case FL_SHORTCUT:
+            // A shortcut the tree does not use goes on to the window's other widgets, such as the main menu
+            break;
         default:
             ret = 1;
             break;

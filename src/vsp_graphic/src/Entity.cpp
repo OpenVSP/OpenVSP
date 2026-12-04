@@ -8,6 +8,7 @@
 #include "VertexBuffer.h"
 #include "ColorBuffer.h"
 #include "ElementBuffer.h"
+#include "gl2ps.h"
 
 #include "Display.h"
 
@@ -58,6 +59,30 @@ void Entity::setMaterial( float ambi[], float diff[], float spec[], float emis[]
 bool Entity::isTransparent()
 {
     return _material.diffuse[3] < 1.0;
+}
+
+void Entity::drawFilled( float r, float g, float b )
+{
+    if ( !getVisibility() )
+    {
+        return;
+    }
+
+    // These styles never show their back faces, so nothing behind them is hidden there.
+    bool cull = ( getRenderStyle() == Common::VSP_DRAW_WIRE_FRAME_TRANSPARENT_BACK ||
+                  getRenderStyle() == Common::VSP_DRAW_TEXTURED_TRANSPARENT_BACK );
+    if ( cull )
+    {
+        glEnable( GL_CULL_FACE );
+        glCullFace( GL_BACK );
+    }
+
+    _draw_Mesh( r, g, b, 1.f );
+
+    if ( cull )
+    {
+        glDisable( GL_CULL_FACE );
+    }
 }
 
 void Entity::_predraw()
@@ -184,6 +209,14 @@ void Entity::_draw_Shaded()
 
 void Entity::_draw_Textured()
 {
+    // A vector file cannot hold a texture's image: there a lit surface is drawn with its
+    // material alone, and an unlit one, which shows nothing but its image, is left out.
+    bool image = gl2psGetFileFormat() == GL2PS_UNINITIALIZED;
+    if( !image && !_lighting )
+    {
+        return;
+    }
+
     if( _lighting )
     {
         glEnable( GL_LIGHTING );
@@ -193,9 +226,15 @@ void Entity::_draw_Textured()
     glEnable( GL_POLYGON_OFFSET_FILL );
     glPolygonOffset( 1.f, 1.f );
 
-    _textureMgr.bind();
+    if( image )
+    {
+        _textureMgr.bind();
+    }
     _draw_Mesh();
-    _textureMgr.unbind();
+    if( image )
+    {
+        _textureMgr.unbind();
+    }
 
     glDisable( GL_POLYGON_OFFSET_FILL );
 
@@ -204,6 +243,14 @@ void Entity::_draw_Textured()
 
 void Entity::_draw_Textured_Transparent_Back()
 {
+    // A vector file cannot hold a texture's image: there a lit surface is drawn with its
+    // material alone, and an unlit one, which shows nothing but its image, is left out.
+    bool image = gl2psGetFileFormat() == GL2PS_UNINITIALIZED;
+    if( !image && !_lighting )
+    {
+        return;
+    }
+
     if( _lighting )
     {
         glEnable( GL_LIGHTING );
@@ -214,9 +261,15 @@ void Entity::_draw_Textured_Transparent_Back()
     glEnable( GL_POLYGON_OFFSET_FILL );
     glPolygonOffset( 1.f, 1.f );
 
-    _textureMgr.bind();
+    if( image )
+    {
+        _textureMgr.bind();
+    }
     _draw_Mesh();
-    _textureMgr.unbind();
+    if( image )
+    {
+        _textureMgr.unbind();
+    }
 
     glDisable( GL_POLYGON_OFFSET_FILL );
     glDisable( GL_CULL_FACE );
@@ -236,11 +289,13 @@ void Entity::_draw_Wire_Frame()
 void Entity::_draw_Wire_Frame_Solid()
 {
     glEnable( GL_POLYGON_OFFSET_FILL );
+    gl2psEnable( GL2PS_POLYGON_OFFSET_FILL );
     glPolygonOffset( 1.f, 1.f );
 
     _draw_Mesh( 1.f, 1.f, 1.f, 1.f );
 
     glDisable( GL_POLYGON_OFFSET_FILL );
+    gl2psDisable( GL2PS_POLYGON_OFFSET_FILL );
 
     _draw_Wire();
 }
@@ -313,8 +368,22 @@ void Entity::_draw_Mesh()
 {
     bool meshCBufferEnabled = _getMeshCBufferFlag();
 
+    // Only when the object says the array is its colour.  With lighting on, the material is
+    // where the colour comes from and the array is ignored; colour material makes the array
+    // feed ambient and diffuse instead.  That is wanted for a colour mapped mesh and wrong
+    // for anything that carries an array but means to draw in its material -- FEA parts send
+    // reason colours while drawing in their tag material, and turning this on for them would make
+    // Color By Tag draw the reason colours.
+    bool useVertexColor = ( meshCBufferEnabled && getVertexColorFlag() );
+
     if( meshCBufferEnabled )
     {
+        if( useVertexColor )
+        {
+            glEnable( GL_COLOR_MATERIAL );
+            glColorMaterial( GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE );
+        }
+
         _meshColorBuffer->bind();
     }
 
@@ -324,6 +393,11 @@ void Entity::_draw_Mesh()
     if( meshCBufferEnabled )
     {
         _meshColorBuffer->unbind();
+
+        if( useVertexColor )
+        {
+            glDisable( GL_COLOR_MATERIAL );
+        }
     }
 }
 
@@ -372,10 +446,12 @@ void Entity::_draw_Wire( float r, float g, float b, float a, float lineWidth )
     if( lineWidth == 0.f )
     {
         glLineWidth( _getLineWidth() * Display::getScreenSizeDiffRatio() );
+        gl2psLineWidth( _getLineWidth() * Display::getScreenSizeDiffRatio() );
     }
     else
     {
         glLineWidth( lineWidth * Display::getScreenSizeDiffRatio() );
+        gl2psLineWidth( lineWidth * Display::getScreenSizeDiffRatio() );
     }
 
     if( eBufferEnabled )

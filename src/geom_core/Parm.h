@@ -46,6 +46,11 @@ public:
     virtual string GetGroupAlias()                   { return m_GroupAlias; }
     virtual void SetGroupAlias( const string & alias );
     virtual void SetGroupDisplaySuffix( int num );
+    int GetGroupDisplaySuffix() const                 { return m_GroupDisplaySuffix; }
+
+    // Put in front of the group name in the display group name, to tell apart groups of the same name held by
+    // different kinds of container.
+    void SetGroupDisplayPrefix( const string & prefix );
 
     static string GetDisplayGroupName( const string & group_name, const string & group_tag = string(), const int & group_suffix = -1 );
     virtual string GetDisplayGroupName( bool include_alias = true );
@@ -99,6 +104,16 @@ public:
     {
         return m_LastVal;
     }
+
+    // The value the Parm was set up with, which is what a new one holds.  Kept so a Parm --
+    // and through ParmContainer, everything in a container -- can be put back that way
+    // without each container having to keep a list of its own defaults.  Such a list has to
+    // be extended by hand every time a Parm is added, and is not.
+    double GetInitVal() const
+    {
+        return m_InitVal;
+    }
+    virtual void ResetToInitVal();
     double operator () () const
     {
         return Get();
@@ -150,19 +165,18 @@ public:
         return m_LinkUpdateFlag;
     }
 
-    virtual void SetLinkContainerID( const string & id )
-    {
-        m_LinkContainerID = id;
-    }
-    virtual void ReSetLinkContainerID();
-    virtual string GetLinkContainerID() const
-    {
-        return m_LinkContainerID;
-    }
-    virtual ParmContainer* GetLinkContainer() const;
+    // The container at the top of this Parm's container's parents, which it is listed and found under.
+    virtual string GetTopContainerID() const;
+    virtual ParmContainer* GetTopContainer() const;
 
     virtual void EncodeXml( xmlNodePtr & node, bool detailed = false );
     virtual void DecodeXml( xmlNodePtr & node, bool detailed = false );
+
+    // Decodes from n, this Parm's own node, or keeps the value where n is nullptr.
+    virtual void DecodeXmlNode( xmlNodePtr n, bool detailed = false );
+
+    // Decodes from its own node in nodes, a group node's children by name from XmlUtil::GetNodeMap.
+    void DecodeXmlNodeMap( const std::unordered_map< string, xmlNodePtr > & nodes );
 
     AttributeCollection* GetAttrCollection()
     {
@@ -178,6 +192,7 @@ protected:
     string m_GroupName;
     string m_GroupAlias;
     int m_GroupDisplaySuffix;
+    string m_GroupDisplayPrefix;
     ParmContainer* m_Container;
     int m_ChangeCnt;
 
@@ -187,12 +202,12 @@ protected:
 
     double m_Val;
     double m_LastVal;
+    double m_InitVal;
     double m_LowerLimit;
     double m_UpperLimit;
 
     bool m_ActiveFlag;
     bool m_LinkUpdateFlag;  // Used to identify actively updating Parms to prevent circular updates.
-    string m_LinkContainerID;
 
     virtual string GenerateID();
     virtual bool SetValCheckLimits( double val );
@@ -219,7 +234,7 @@ public:
 
     virtual double SetResult( double val );
     virtual double SetResultFromLink( double val );
-    virtual double SetResultFromDevice( double val );
+    virtual double SetResultFromDevice( double val, bool drag_flag = false );
 
     virtual void SetDisplayResultFlag( bool flag )  { m_DisplayResultFlag = flag; }
     virtual bool GetDisplayResultsFlag()            { return m_DisplayResultFlag; }
@@ -297,6 +312,30 @@ protected:
     int m_Shift;
 };
 
+//==== List Integer Parm ====//
+// IntParm restricted to a list of allowed values.  A value not in the list is refused, leaving the Parm
+// as it was.  With no list it is a plain IntParm.
+class ListIntParm : public IntParm
+{
+public:
+    ListIntParm();
+
+    virtual int operator= ( int val )
+    {
+        return IntParm::operator=( val );
+    }
+
+    virtual bool SetValCheckLimits( double val );
+
+    // Also sets the limits to the smallest and largest allowed values.
+    virtual void SetAllowedVals( const vector < int > &vals );
+
+    bool IsAllowed( int val ) const;
+
+protected:
+    vector < int > m_AllowedVals;
+};
+
 //==== Power Integer Parm ====//
 // IntParm restricted to values of pow(m_Base, n) + m_Shift, where n is an integer
 class PowIntParm : public IntParm
@@ -331,7 +370,7 @@ public:
         m_Tol = tol;
     }
 
-    virtual void DecodeXml( xmlNodePtr & node, bool detailed = false );
+    virtual void DecodeXmlNode( xmlNodePtr n, bool detailed = false );
 
 protected:
     string m_OtherParmID;

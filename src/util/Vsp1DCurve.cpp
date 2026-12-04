@@ -12,6 +12,7 @@
 
 #include "Vsp1DCurve.h"
 #include "StlHelper.h"
+#include "RepeatedPointSpline.h"
 
 #include "eli/geom/curve/length.hpp"
 #include "eli/geom/curve/piecewise_creator.hpp"
@@ -32,11 +33,6 @@ typedef eli::geom::curve::piecewise_binary_cubic_creator<double, 1, oned_curve_t
 
 //===== Constructor  =====//
 Vsp1DCurve::Vsp1DCurve()
-{
-}
-
-//===== Destructor  =====//
-Vsp1DCurve::~Vsp1DCurve()
 {
 }
 
@@ -111,14 +107,19 @@ void Vsp1DCurve::InterpolateLinear( const vector< double > & input_pnt_vec, cons
         pts.push_back( pts[0] );
     }
 
+    // A repeated point adds no segment.
+    vector< double > t( param );
+    SeparateSharedParameters( pts, t );
+    DropRepeatedPoints( pts, t );
+
     int nseg( pts.size() - 1 );
     oned_piecewise_linear_creator_type plc( nseg );
 
     // set the delta t for each curve segment
-    plc.set_t0( param[0] );
+    plc.set_t0( t[0] );
     for ( oned_curve_index_type i = 0; i < plc.get_number_segments(); ++i )
     {
-        plc.set_segment_dt( param[i + 1] - param[i], i );
+        plc.set_segment_dt( t[i + 1] - t[i], i );
     }
 
     // set the polygon corners
@@ -163,6 +164,19 @@ void Vsp1DCurve::InterpolatePCHIP( const vector< double > & input_pnt_vec, const
         pts[i] << input_pnt_vec[i];
     }
 
+    // A step, two points at one parameter, gets a segment of its own.
+    vector< double > t( param );
+    SeparateSharedParameters( pts, t );
+
+    if ( HasRepeatedPoint( pts, t, closed_flag ) )
+    {
+        if ( !InterpolatePCHIPCorners< oned_piecewise_cubic_spline_creator_type >( pts, t, closed_flag, m_Curve ) )
+        {
+            std::cerr << "Failed to create PCHIP. " << __LINE__ << std::endl;
+        }
+        return;
+    }
+
     // create creator for known number of segments
     int nseg( pts.size() - 1 );
     if ( closed_flag )
@@ -172,10 +186,10 @@ void Vsp1DCurve::InterpolatePCHIP( const vector< double > & input_pnt_vec, const
     oned_piecewise_cubic_spline_creator_type pcsc( nseg );
 
     // set the delta t for each curve segment
-    pcsc.set_t0( param[0] );
-    for ( size_t i = 0; i < ( param.size() - 1 ); ++i )
+    pcsc.set_t0( t[0] );
+    for ( size_t i = 0; i < ( t.size() - 1 ); ++i )
     {
-        pcsc.set_segment_dt( param[i + 1] - param[i], i );
+        pcsc.set_segment_dt( t[i + 1] - t[i], i );
     }
 
     if ( closed_flag )
@@ -548,6 +562,12 @@ double Vsp1DCurve::CompPnt( double u ) const
         return 0.0;
     }
 
+    if ( u < m_Curve.get_parameter_min() ||
+         u > m_Curve.get_parameter_max() )
+    {
+        return 0.0;
+    }
+
     oned_curve_point_type v( m_Curve.f( u ) );
 
     return v.x();
@@ -674,7 +694,8 @@ void Vsp1DCurve::Roll( double u )
 
     vector < double > pmap;
     m_Curve.get_pmap( pmap );
-    int iu = vector_find_val( pmap, u );
+    // Within tolerance of a joint, the split makes none; the roll is to the nearest joint.
+    int iu = vector_find_nearest( pmap, u );
 
     m_Curve.roll( iu );
 }
@@ -1045,3 +1066,17 @@ double Vsp1DCurve::GetSegLastPoint( int i ) const
     p = c.get_control_point( c.degree() );
     return p[0];
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that containers rely on to avoid deep copies.
+// MSVC's std::map move operations are not noexcept (sentinel node allocation), so the
+// nothrow guarantee cannot hold for types holding Code-Eli piecewise members there --
+// vector reallocation copies these types on MSVC and moves them elsewhere.
+#if defined(_MSC_VER)
+static_assert( std::is_move_constructible< Vsp1DCurve >::value, "Vsp1DCurve must be move constructible" );
+static_assert( std::is_move_assignable< Vsp1DCurve >::value, "Vsp1DCurve must be move assignable" );
+#else
+static_assert( std::is_nothrow_move_constructible< Vsp1DCurve >::value, "Vsp1DCurve must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< Vsp1DCurve >::value, "Vsp1DCurve must be nothrow move assignable" );
+#endif

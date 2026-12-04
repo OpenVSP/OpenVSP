@@ -22,7 +22,7 @@ PodGeom::PodGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Length.Init( "Length", "Design", this, 10.0, 1.0e-8, 1.0e12 );
     m_Length.SetDescript( "Length of pod" );
     m_FineRatio.Init( "FineRatio", "Design", this, 15.0, 1.0, 1000.0 );
-    m_FineRatio.SetDescript( "The ratio of the length to diameter" );
+    m_FineRatio.SetDescript( "The ratio of the length to the greatest radius" );
 
     m_Xoff = 0.0;
 
@@ -79,11 +79,9 @@ void PodGeom::ComputeCenter()
 }
 
 //==== Scale ====//
-void PodGeom::Scale()
+void PodGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_Length *= currentScale;
-    m_LastScale = m_Scale();
 }
 
 void PodGeom::AddDefaultSources( double base_len )

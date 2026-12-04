@@ -34,7 +34,6 @@ static const int        MINOR_SEPARATION = 18;
 static const int        MAJOR_STEP = 5;
 static const int        LABEL_STEP = 10;
 static const int        LABEL_SIZE = CA_DEFAULT_LABEL_SIZE;
-static const Fl_Font    LABEL_FONT = FL_HELVETICA;
 
 
 static const int MAX_LABEL_FORMAT = 16;
@@ -450,19 +449,15 @@ int Ca_X_Axis::max_pos(){
 void Ca_X_Axis::draw(){
   if(min_==max_) return;
   int BD = 0;
-  Fl_Widget * W_ = this;
   if(canvas_){
     BD = canvas_->border();
-    W_ = canvas_;
-  }else if(widget_){
-    W_ = widget_;
   }
   int tick_index=-1;
   double tick_value;
   int tick_order;//, tick_number;
   double _interval=0;
   const char * label_format=label_format_;
-  if(damage()|FL_DAMAGE_ALL)
+  if(damage()&FL_DAMAGE_ALL)
     draw_label();
   if (damage()&(FL_DAMAGE_ALL|CA_DAMAGE_ALL)){
     update();
@@ -780,12 +775,8 @@ int Ca_Y_Axis::max_pos(){
 void Ca_Y_Axis::draw(){
   if(min_==max_) return;
   int BD = 0;
-  Fl_Widget * W_ = this;
   if(canvas_){
     BD = canvas_->border();
-    W_ = canvas_;
-  }else if(widget_){
-    W_ = widget_;
   }
   int tick_index=-1;
   double tick_value;
@@ -805,7 +796,7 @@ void Ca_Y_Axis::draw(){
     fl_font(label_font_face_,label_font_size_);
     int l1=0; int l2=0; int m1=0; int m2=0; int l=0; int _x=0; int _w,_h; //temporary coordinates for ticks
     double _pos,_y;
-    fl_clip(x()+Fl::box_dx(box()),y()+Fl::box_dy(box()),w()-Fl::box_dw(box()),h()-Fl::box_dh(box()));
+    fl_push_clip(x()+Fl::box_dx(box()),y()+Fl::box_dy(box()),w()-Fl::box_dw(box()),h()-Fl::box_dh(box()));
     fl_color(axis_color_);
     int a=x()+Fl::box_dx(box())+border_;
     int b=a+w()-Fl::box_dw(box())-2*border_;
@@ -1093,7 +1084,7 @@ void Ca_Canvas::draw(){
     }
   }
 
-  fl_clip(x()+Fl::box_dx(box())+dx_, y()+Fl::box_dy(box())+border_+dy_, w()-Fl::box_dw(box()) - dw_, h()-Fl::box_dh(box()) - dh_);
+  fl_push_clip(x()+Fl::box_dx(box())+dx_, y()+Fl::box_dy(box())+border_+dy_, w()-Fl::box_dw(box()) - dw_, h()-Fl::box_dh(box()) - dh_);
   if (last_plotted_)
     last_plotted_=last_plotted_->next;
   else
@@ -1329,7 +1320,7 @@ line_style(_line_style)
   canvas_->damage(CA_DAMAGE_ALL);
 };
 
-Ca_PolyLine::Ca_PolyLine(Ca_PolyLine *_previous, double _x, double _y):Ca_LinePoint(_previous,x,y){
+Ca_PolyLine::Ca_PolyLine(Ca_PolyLine *_previous, double _x, double _y):Ca_LinePoint(_previous,_x,_y){
   next=0;
   if(_previous){
     line_style=_previous->line_style;
@@ -1342,7 +1333,7 @@ void Ca_PolyLine::draw(){
   Ca_Point::draw();
   if(next) return;
   Ca_PolyLine * temp;
-  int c=color;
+  Fl_Color c=color;
   int style=line_style;
   int size=line_width;
   fl_color(c);

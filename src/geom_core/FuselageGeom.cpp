@@ -18,6 +18,7 @@ FuselageGeom::FuselageGeom( Vehicle* vehicle_ptr ) : GeomEngine( vehicle_ptr )
     m_Type.m_Type = FUSELAGE_GEOM_TYPE;
 
     m_XSecSurf.SetBasicOrientation( X_DIR, Y_DIR, XS_SHIFT_MID, false );
+    m_XSecSurf.SetCutMinNumXSecs( 1 );
 
     m_XSecSurf.SetParentContainer( GetID() );
 
@@ -32,12 +33,21 @@ FuselageGeom::FuselageGeom( Vehicle* vehicle_ptr ) : GeomEngine( vehicle_ptr )
     m_OrderPolicy.Init( "OrderPolicy", "Design", this, FUSE_MONOTONIC, FUSE_MONOTONIC, NUM_FUSE_POLICY - 1 );
     m_OrderPolicy.SetDescript( "XSec ordering policy for fuselage" );
 
+    m_NoseOriginXFlag.Init( "NoseOriginXFlag", "Design", this, false, false, true );
+    m_NoseOriginXFlag.SetDescript( "Flag to place the fuselage's nose tip at the origin in X" );
+    m_NoseOriginYFlag.Init( "NoseOriginYFlag", "Design", this, false, false, true );
+    m_NoseOriginYFlag.SetDescript( "Flag to place the fuselage's nose tip at the origin in Y" );
+    m_NoseOriginZFlag.Init( "NoseOriginZFlag", "Design", this, false, false, true );
+    m_NoseOriginZFlag.SetDescript( "Flag to place the fuselage's nose tip at the origin in Z" );
+
     //==== rename capping controls for fuselage specific terminology ====//
     m_CapUMinOption.SetDescript("Type of End Cap on Fuselage Nose");
     m_CapUMinOption.Parm::Set(NO_END_CAP);
+    m_CapUMinOption.SetAllowedVals( BodyCapTypes() );
     m_CapUMinTess.SetDescript("Number of tessellated curves on Fuselage Nose and Tail");
     m_CapUMaxOption.SetDescript("Type of End Cap on Fuselage Tail");
     m_CapUMaxOption.Parm::Set(NO_END_CAP);
+    m_CapUMaxOption.SetAllowedVals( BodyCapTypes() );
 
     m_ActiveXSec = 0;
 
@@ -110,18 +120,37 @@ void FuselageGeom::UpdatePreTess()
 
     unsigned int nxsec = m_XSecSurf.NumXSec();
 
+    // One section is a surface of no length, tessellated with no points between its ends.
+    if ( nxsec == 1 )
+    {
+        m_TessUVec.assign( 1, 2 );
+        m_FwdClusterVec.assign( 1, 1.0 );
+        m_AftClusterVec.assign( 1, 1.0 );
+        return;
+    }
+
+    m_TessUVec.resize( nxsec - 1 );
+    m_FwdClusterVec.resize( nxsec - 1 );
+    m_AftClusterVec.resize( nxsec - 1 );
+
     //==== Update XSec Location/Rotation ====//
     for ( int i = 0 ; i < nxsec ; i++ )
     {
-        FuseXSec* xs = ( FuseXSec* ) m_XSecSurf.FindXSec( i );
-
-        if ( xs )
+        if ( i > 0 )
         {
-            if ( i > 0 )
+            FuseXSec* xs = ( FuseXSec* ) m_XSecSurf.FindXSec( i );
+
+            if ( xs )
             {
-                m_TessUVec.push_back( xs->m_SectTessU() );
-                m_FwdClusterVec.push_back( xs->m_FwdCluster() );
-                m_AftClusterVec.push_back( xs->m_AftCluster() );
+                m_TessUVec[ i - 1 ] = xs->m_SectTessU();
+                m_FwdClusterVec[ i - 1 ] = xs->m_FwdCluster();
+                m_AftClusterVec[ i - 1 ] = xs->m_AftCluster();
+            }
+            else
+            {
+                m_TessUVec[ i - 1 ] = 0;
+                m_FwdClusterVec[ i - 1 ] = 1;
+                m_AftClusterVec[ i - 1 ] = 1;
             }
         }
     }
@@ -130,6 +159,11 @@ void FuselageGeom::UpdatePreTess()
 //==== Update Fuselage And Cross Section Placement ====//
 void FuselageGeom::UpdateSurf()
 {
+    // One surface is skinned here.  UpdateEngine replaces it with as many as the engine
+    // representation needs -- none, one, or several -- so the count from the last update
+    // says nothing about this one.
+    m_MainSurfVec.resize( 1 );
+
     unsigned int nxsec = m_XSecSurf.NumXSec();
 
     if ( m_OrderPolicy() == FUSE_LOOP )
@@ -154,8 +188,16 @@ void FuselageGeom::UpdateSurf()
     }
 
     //==== Cross Section Curves & joint info ====//
-    vector< rib_data_type > rib_vec;
-    rib_vec.resize( nxsec );
+    // One rib set per group of stations enforcing the same conditions.  When every station
+    // enforces the same thing there is a single group and one skin is enough.
+    vector< vector< rib_data_type > > rib_sets;
+    vector< double > station_w;
+    vector< vector< bool > > insets;
+    // Validation cascades the Set flags, and the grouping below keys on them.
+    PrepSkinRibs( nxsec );
+
+    vector< int > stationmap;
+    bool blend = BuildSkinRibSets( nxsec, rib_sets, station_w, insets, stationmap );
 
     //==== Update XSec Location/Rotation ====//
     for ( int i = 0 ; i < nxsec ; i++ )
@@ -172,18 +214,37 @@ void FuselageGeom::UpdateSurf()
 
             xs->SetRefLength( m_Length() );
 
-            bool first = false;
-            bool last = false;
-
-            if( i == 0 ) first = true;
-            else if( i == (nxsec-1) ) last = true;
-
-            rib_vec[i] = xs->GetRib( first, last );
         }
     }
 
-    m_MainSurfVec[0].SkinRibs( rib_vec, false );
+    // Values a pass does not own now come from a pass that left them free, so the ribs
+    // cannot be filled until every XSec is placed.
+    StageSkinRibSets( nxsec, rib_sets, insets, stationmap, false );
+
+    // BuildSkinRibSets gives up without a station, which cannot happen for these Geoms -- but
+    // both branches below index the first set.
+    if ( rib_sets.empty() )
+    {
+        return;
+    }
+
+    if ( !blend )
+    {
+        // One group means every station enforces the same thing, which is the uniform
+        // structure this creator is built for -- and GetGroupRib leaves the regions off in
+        // that case, so there is nothing for it to be blind to.  It solves the whole quilt
+        // in one factored pass instead of one curve creator call per strip.
+        m_MainSurfVec[0].SkinRibsUniform( rib_sets[0], false );
+    }
+    else
+    {
+        m_MainSurfVec[0].SkinRibsBlended( rib_sets, station_w, insets, false );
+    }
     m_MainSurfVec[0].SetMagicVParm( false );
+
+    vec3d axis, up;
+    m_XSecSurf.GetBasicFrame( axis, up );
+    m_MainSurfVec[0].SetCapFrame( axis, up );
 
     for ( int i = 0 ; i < nxsec ; i++ )
     {
@@ -198,6 +259,18 @@ void FuselageGeom::UpdateSurf()
     {
         m_MainSurfVec[0].FlipNormal();
     }
+}
+
+void FuselageGeom::UpdateEndCaps()
+{
+    if ( m_CappingDone )
+    {
+        return;
+    }
+
+    GeomEngine::UpdateEndCaps();
+
+    ShiftNoseToOrigin( m_NoseOriginXFlag(), m_NoseOriginYFlag(), m_NoseOriginZFlag() );
 }
 
 void FuselageGeom::GetUWTess( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< double > &utess, vector< double > &vtess, const int & n_ref ) const
@@ -328,107 +401,72 @@ xmlNodePtr FuselageGeom::DecodeXml( xmlNodePtr & node )
     return fuselage_node;
 }
 
-//==== Override Geom Cut/Copy/Insert/Paste ====//
-void FuselageGeom::CutXSec( int index )
-{
-    m_XSecSurf.CutXSec( index );
-    // Set up flag so Update() knows to regenerate surface.
-    // Insert / split cases don't need this because Parms are added,
-    // which implicitly triggers this flag.
-    // However, cut deletes Parms - requiring an explicit flag.
-    m_SurfDirty = true;
-    Update();
-}
-void FuselageGeom::CopyXSec( int index )
-{
-    m_XSecSurf.CopyXSec( index );
-}
-void FuselageGeom::PasteXSec( int index )
-{
-    m_XSecSurf.PasteXSec( index );
-    Update();
-}
+//==== Insert A Section After Index ====//
 void FuselageGeom::InsertXSec( int index, int type )
 {
-    m_ActiveXSec = index;
-    InsertXSec( type );
+    // A lone section past the middle of the fuselage has its new one ahead of it.
+    FuseXSec* xs = ( FuseXSec* ) GetXSec( index );
+    if ( NumXSec() == 1 && xs && xs->m_XLocPercent() > 0.5 )
+    {
+        m_XSecSurf.InsertXSec( type, -1 );
+        m_ActiveXSec.SetUpperLimit( NumXSec() - 1 );
+        m_ActiveXSec = 0;
+
+        InitInsertedXSec( 0 );
+        XSecChanged( 0 );
+        Update();
+        return;
+    }
+
+    GeomXSec::InsertXSec( index, type );
 }
 
-//==== Cut Active XSec ====//
-void FuselageGeom::CutActiveXSec()
+//==== A Lone Section Can Have One Inserted After It ====//
+int FuselageGeom::LastInsertAfterXSec()
 {
-    CutXSec( m_ActiveXSec() );
+    if ( NumXSec() == 1 )
+    {
+        return 0;
+    }
+    return NumXSec() - 2;
 }
 
-//==== Copy Active XSec ====//
-void FuselageGeom::CopyActiveXSec()
+//==== A New Section Starts As Its Neighbor, Halfway To The Next Section Or End ====//
+void FuselageGeom::InitInsertedXSec( int index )
 {
-    CopyXSec( m_ActiveXSec() );
-}
+    FuseXSec* prev_xs = ( FuseXSec* ) GetXSec( index - 1 );
+    FuseXSec* next_xs = ( FuseXSec* ) GetXSec( index + 1 );
+    FuseXSec* xs = ( FuseXSec* ) GetXSec( index );
 
-//==== Paste Cut/Copied XSec To Active XSec ====//
-void FuselageGeom::PasteActiveXSec()
-{
-    PasteXSec( m_ActiveXSec() );
-}
-
-//==== Insert XSec ====//
-void FuselageGeom::InsertXSec( )
-{
-    if ( m_ActiveXSec() >= NumXSec() - 1 || m_ActiveXSec() < 0 )
+    if ( !xs )
     {
         return;
     }
 
-    XSec* xs = GetXSec( m_ActiveXSec() );
-    if ( xs )
+    // Beside a lone section, the new one goes midway to the end of the fuselage it faces.
+    if ( prev_xs )
     {
-        InsertXSec( xs->GetXSecCurve()->GetType() );
+        double x_loc_1 = 1.0;
+        if ( next_xs )
+        {
+            x_loc_1 = next_xs->m_XLocPercent();
+        }
+        xs->SetRefLength( m_Length() );
+        xs->CopyFrom( prev_xs );
+        xs->m_XLocPercent = 0.5 * ( prev_xs->m_XLocPercent() + x_loc_1 );
+    }
+    else if ( next_xs )
+    {
+        xs->SetRefLength( m_Length() );
+        xs->CopyFrom( next_xs );
+        xs->m_XLocPercent = 0.5 * next_xs->m_XLocPercent();
     }
 }
 
-//==== Insert XSec ====//
-void FuselageGeom::InsertXSec( int type )
-{
-    if ( m_ActiveXSec() >= NumXSec() - 1 || m_ActiveXSec() < 0 )
-    {
-        return;
-    }
-
-    FuseXSec* xs = ( FuseXSec* ) GetXSec( m_ActiveXSec() );
-    FuseXSec* xs_1 = ( FuseXSec* ) GetXSec( m_ActiveXSec() + 1 );
-
-    double x_loc_0 = xs->m_XLocPercent();
-    double x_loc_1 = xs_1->m_XLocPercent();
-
-    m_XSecSurf.InsertXSec( type, m_ActiveXSec() );
-    m_ActiveXSec = m_ActiveXSec() + 1;
-
-    FuseXSec* inserted_xs = ( FuseXSec* ) GetXSec( m_ActiveXSec() );
-
-    if ( inserted_xs )
-    {
-        inserted_xs->SetRefLength( m_Length() );
-        inserted_xs->CopyFrom( xs );
-        inserted_xs->m_XLocPercent = ( x_loc_0 + x_loc_1 ) * 0.5;
-    }
-
-    Update();
-}
-
-
-//==== Look Though All Parms and Load Linkable Ones ===//
-void FuselageGeom::AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id )
-{
-    Geom::AddLinkableParms( linkable_parm_vec );
-
-    m_XSecSurf.AddLinkableParms( linkable_parm_vec, m_ID  );
-}
 
 //==== Scale ====//
-void FuselageGeom::Scale()
+void FuselageGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_Length *= currentScale;
     for ( int i = 0 ; i < m_XSecSurf.NumXSec() ; i++ )
     {
@@ -444,7 +482,6 @@ void FuselageGeom::Scale()
         m_ExtensionDistance.Set( m_ExtensionDistance() * currentScale );
     }
 
-    m_LastScale = m_Scale();
 }
 
 void FuselageGeom::AddDefaultSources( double base_len )

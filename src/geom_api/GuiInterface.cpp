@@ -8,6 +8,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "GuiInterface.h"
+#include "APIDefines.h"
 
 #ifdef WIN32
 #include <windows.h>
@@ -28,8 +29,6 @@ GuiInterface::GuiInterface()
 {
     // Set up MainThreadID if this is entry point.
     MainThreadIDMgr.getInstance();
-
-    m_EventLoopRunning = false;
 
     m_ScreenMgr = nullptr;
 }
@@ -62,12 +61,32 @@ void GuiInterface::StartGUI()
     if ( m_ScreenMgr )
     {
         m_ScreenMgr->FirstShow();
+        m_ScreenMgr->SetEventLoopRunning( true );
     }
-    m_EventLoopRunning = true;
     Fl::run();
-    m_EventLoopRunning = false;
+    if ( m_ScreenMgr )
+    {
+        m_ScreenMgr->SetEventLoopRunning( false );
+    }
     Fl::unlock();  // We wont' ever get here.
 #endif
+}
+
+// In a multi-threaded environment, this must be called from the main thread only.
+int GuiInterface::DumpScreens( int screen, int geom_screen, const std::string &dir, double scale )
+{
+    int nfailed = -1;
+#ifdef VSP_USE_FLTK
+    Fl::lock();
+    if ( m_ScreenMgr )
+    {
+        m_ScreenMgr->FirstShow();
+        Fl::wait( 0.1 );
+        nfailed = m_ScreenMgr->DumpScreens( screen, geom_screen, dir, scale );
+    }
+    Fl::unlock();
+#endif
+    return nfailed;
 }
 
 // In a multi-threaded environment, this must be called from the main thread only.
@@ -91,13 +110,13 @@ void GuiInterface::StartGUIAPI( )
         m_ScreenMgr->ShowScreen( vsp::VSP_MAIN_SCREEN );
         m_ScreenMgr->APIShowScreensImplementation();
         Fl::lock();
-        m_EventLoopRunning = true;
+        m_ScreenMgr->SetEventLoopRunning( true );
         while( m_ScreenMgr->CheckRunGui() )
         {
             Fl::wait( 1e20 );
         }
         Fl::wait( 0.01 );
-        m_EventLoopRunning = false;
+        m_ScreenMgr->SetEventLoopRunning( false );
         Fl::unlock();
     }
 #endif
@@ -112,6 +131,8 @@ void GuiInterface::StopGUI()
     {
         m_ScreenMgr->APIHideScreens();     // Runs in main thread, is blocking.
         m_ScreenMgr->SetRunGui( false ); // Safe from secondary thread.
+        // The loop ends at its next wake; console text sent from here on has nothing to show it.
+        m_ScreenMgr->SetEventLoopRunning( false );
     }
 #endif
 }
@@ -134,7 +155,7 @@ void GuiInterface::UpdateGUI()
 #ifdef VSP_USE_FLTK
     if ( m_ScreenMgr )
     {
-        if ( m_EventLoopRunning )
+        if ( m_ScreenMgr->IsEventLoopRunning() )
         {
             m_ScreenMgr->APIUpdateGUI();
         }
@@ -160,7 +181,13 @@ void GuiInterface::Unlock()
 
 bool GuiInterface::IsEventLoopRunning() const
 {
-    return m_EventLoopRunning;
+#ifdef VSP_USE_FLTK
+    if ( m_ScreenMgr )
+    {
+        return m_ScreenMgr->IsEventLoopRunning();
+    }
+#endif
+    return false;
 }
 
 void GuiInterface::ScreenGrab( const std::string &fname, int w, int h, bool transparentBG, bool autocrop )
@@ -171,6 +198,17 @@ void GuiInterface::ScreenGrab( const std::string &fname, int w, int h, bool tran
         m_ScreenMgr->APIScreenGrab( fname, w, h, transparentBG, autocrop );
     }
 #endif
+}
+
+bool GuiInterface::VectorScreenGrab( const std::string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth, double pageheight, int pageunits )
+{
+#ifdef VSP_USE_FLTK
+    if ( m_ScreenMgr )
+    {
+        return m_ScreenMgr->APIVectorScreenGrab( fname, filetype, autocrop, scaletopage, pagewidth, pageheight, pageunits );
+    }
+#endif
+    return true;
 }
 
 // In a multi-threaded environment, this is safe to run from a secondary thread.
@@ -361,4 +399,25 @@ void GuiInterface::ShowScreen( int s )
         m_ScreenMgr->APIShowScreen( s );
     }
 #endif
+}
+
+void GuiInterface::SetWindowMode( int mode )
+{
+#ifdef VSP_USE_FLTK
+    if ( m_ScreenMgr )
+    {
+        m_ScreenMgr->APISetWindowMode( mode );
+    }
+#endif
+}
+
+int GuiInterface::GetWindowMode()
+{
+#ifdef VSP_USE_FLTK
+    if ( m_ScreenMgr )
+    {
+        return m_ScreenMgr->GetWindowMode();
+    }
+#endif
+    return vsp::WINDOW_MODE_FREE;
 }

@@ -36,11 +36,6 @@ Bezier_curve::Bezier_curve( const piecewise_curve_type &crv )
     m_Curve = crv;
 }
 
-//===== Destructor  =====//
-Bezier_curve::~Bezier_curve()
-{
-}
-
 //===== Compute Point  =====//
 vec3d Bezier_curve::CompPnt( double u ) const
 {
@@ -218,42 +213,6 @@ void Bezier_curve::XYZCurveToUWCurve( const Surf *srf )
     m_Curve = newcurve;
 }
 
-int Bezier_curve::CountMatch( const Bezier_curve &ocrv, double tol ) const
-{
-    int num_match = 0;
-
-    int nsect = m_Curve.number_segments();
-
-    if ( nsect != ocrv.m_Curve.number_segments() )
-    {
-        return -1;
-    }
-
-    for ( int i = 0; i < nsect; i++ )
-    {
-        curve_segment_type cA, cB;
-        m_Curve.get( cA, i );
-        ocrv.m_Curve.get( cB, i );
-
-        if ( cA.degree() != cB.degree() )
-        {
-            return -1;
-        }
-
-        for ( int j = 0; j <= cA.degree(); j++ )
-        {
-            curve_point_type cpA = cA.get_control_point( j );
-            curve_point_type cpB = cB.get_control_point( j );
-
-            if ( eli::geom::point::distance( cpA, cpB ) < tol )
-            {
-                num_match++;
-            }
-        }
-    }
-    return num_match;
-}
-
 bool Bezier_curve::Match( const Bezier_curve &ocrv, double tol ) const
 {
     if ( MatchFwd( ocrv, tol ) )
@@ -303,28 +262,6 @@ bool Bezier_curve::MatchBkwd( const Bezier_curve &ocrv, double tol ) const
     Bezier_curve revcrv = ocrv;
     revcrv.FlipCurve();
     return MatchFwd( revcrv, tol );
-}
-
-bool Bezier_curve::SingleLinear()
-{
-    int nsect = m_Curve.number_segments();
-
-    if ( nsect != 1 )
-    {
-        return false;
-    }
-
-    for ( int i = 0; i < nsect; i++ )
-    {
-        curve_segment_type cA;
-        m_Curve.get( cA, i );
-
-        if ( cA.degree() != 1 )
-        {
-            return false;
-        }
-    }
-    return true;
 }
 
 void Bezier_curve::GetBBox( BndBox &box )
@@ -386,6 +323,79 @@ void Bezier_curve::TessAdaptXYZ( const Surf &srf, double umin, double umax, cons
     }
 }
 
+// TessAdaptXYZ reports where a curve lands, and where the surface it runs on collapses it
+// lands in the same place more than once -- a run of parameter that maps nowhere.  The
+// points join up as straight segments, so a point that repeats the one before it adds no
+// shape and can go.
+//
+// The ends stay.  They are where the curve starts and finishes, and the topology is stated
+// against them, so where a repeated run reaches an end it is the end that is kept and the
+// interior of the run that goes.  uvec is the parameter of each point, kept in step, and
+// may be empty.  A point within tol of the one kept before it repeats it.
+void RemoveRepeatedPnts( vector< vec3d > &pnts, vector< double > &uvec, double tol )
+{
+    int npnt = ( int )pnts.size();
+
+    if ( npnt < 2 )
+    {
+        return;
+    }
+
+    vector < int > keep;
+    keep.reserve( npnt );
+    keep.push_back( 0 );
+
+    for ( int i = 1; i < npnt; i++ )
+    {
+        if ( dist( pnts[i], pnts[ keep.back() ] ) > tol )
+        {
+            keep.push_back( i );
+        }
+    }
+
+    // A repeated run reaching the end of the curve kept the point it started at.  Take the
+    // end of the curve instead -- the same place, but the point the curve is meant to finish
+    // on, and the parameter that goes with it.
+    if ( keep.back() != npnt - 1 )
+    {
+        keep.back() = npnt - 1;
+    }
+
+    // Both ends stay, even when they are the same place.  A curve whose every point repeats
+    // the first has nothing to tell them apart, and taking it down to the one point they
+    // share would leave something that is no longer a curve at all -- the callers go on to
+    // measure its length, join segments along it, and write it out as a run of points.  Keep
+    // the start and the end, and let whoever wants to reject a curve of no length do so on
+    // its length.
+    if ( keep.size() == 1 && npnt > 1 )
+    {
+        keep[0] = 0;
+        keep.push_back( npnt - 1 );
+    }
+
+    if ( ( int )keep.size() == npnt )
+    {
+        return;
+    }
+
+    for ( int i = 0; i < ( int )keep.size(); i++ )
+    {
+        pnts[i] = pnts[ keep[i] ];
+
+        if ( !uvec.empty() )
+        {
+            uvec[i] = uvec[ keep[i] ];
+        }
+    }
+
+    pnts.resize( keep.size() );
+
+    if ( !uvec.empty() )
+    {
+        uvec.resize( keep.size() );
+    }
+}
+
 //===== Interpolate Creates piecewise linear curves ===//
 void Bezier_curve::InterpolateLinear( const vector< vec3d > & input_pnt_vec )
 {
@@ -415,3 +425,17 @@ void Bezier_curve::PromoteTo( int deg )
 {
     m_Curve.degree_promote_to( deg );
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that vector<Bezier_curve> relies on to avoid deep copies.
+// MSVC's std::map move operations are not noexcept (sentinel node allocation), so the
+// nothrow guarantee cannot hold for types holding Code-Eli piecewise members there --
+// vector reallocation copies these types on MSVC and moves them elsewhere.
+#if defined(_MSC_VER)
+static_assert( std::is_move_constructible< Bezier_curve >::value, "Bezier_curve must be move constructible" );
+static_assert( std::is_move_assignable< Bezier_curve >::value, "Bezier_curve must be move assignable" );
+#else
+static_assert( std::is_nothrow_move_constructible< Bezier_curve >::value, "Bezier_curve must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< Bezier_curve >::value, "Bezier_curve must be nothrow move assignable" );
+#endif

@@ -11,7 +11,6 @@
 #if !defined(GRIDDENSITY_GRIDDENSITY__INCLUDED_)
 #define GRIDDENSITY_GRIDDENSITY__INCLUDED_
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include <stdio.h>
@@ -77,6 +76,9 @@ public:
 
     virtual void ReadV2File( xmlNodePtr &root ) = 0;
 
+    // Scale this source's dimensional influence controls (length and radius) by currentScale.
+    virtual void Scale( double currentScale );
+
     Parm m_Len;
     Parm m_Rad;
 
@@ -123,6 +125,8 @@ public:
 
     Parm m_ULoc2;
     Parm m_WLoc2;
+
+    virtual void Scale( double currentScale );
 
     Parm m_Len2;
     Parm m_Rad2;
@@ -199,6 +203,10 @@ public:
     virtual void Show( bool flag ) = 0;
     virtual void Highlight( bool flag ) = 0;
 
+    // Name the draw objects after id.  The same source rebuilt keeps the same name, so the
+    // renderer updates its objects instead of making new ones.
+    void SetDrawObjID( const string & id );
+
     double m_Len;
     double m_Rad;
 
@@ -206,6 +214,9 @@ public:
     string m_OrigSourceID;
 
 protected:
+
+    // Name each draw object from m_DrawObjID
+    virtual void NameDrawObjs() = 0;
 
     BndBox m_Box;
 
@@ -233,6 +244,8 @@ public:
     double m_WLoc;
 
 protected:
+
+    virtual void NameDrawObjs();
 
     vec3d m_Loc;
 
@@ -271,6 +284,8 @@ public:
     double m_Rad2;
 
 protected:
+
+    virtual void NameDrawObjs();
 
     vec3d m_Pnt1;
     vec3d m_Pnt2;
@@ -315,6 +330,8 @@ public:
 
 protected:
 
+    virtual void NameDrawObjs();
+
     vec3d m_MinPnt;
     vec3d m_MaxPnt;
 
@@ -349,6 +366,8 @@ public:
     double m_Val;
 
 protected:
+
+    virtual void NameDrawObjs();
 
     Geom * m_GeomPtr;
 
@@ -460,7 +479,12 @@ public:
     virtual double GetModelLen() { return 1.0; };
     virtual double GetDomainLen() { return 1.0; };
 
+    // Holds sources belonging to Geoms, which Renew deletes.
+    virtual void ResetToInitVals();
+
     BoolParm m_RigorLimit;
+    BoolParm m_WidthLimit;
+    Parm m_NWidthSeg;
     Parm m_BaseLen;
     Parm m_BaseFrac;
     IntParm m_BaseAbsRel;

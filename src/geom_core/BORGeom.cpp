@@ -5,7 +5,6 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "BORGeom.h"
@@ -53,15 +52,30 @@ BORGeom::BORGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_Xoff = 0.0;
 
-    m_XSCurve = nullptr;
-    SetXSecCurveType( vsp::XS_CIRCLE );
+    // Not SetXSecCurveType, which updates the Geom; it is updated once it is added.
+    m_XSCurve = XSecSurf::CreateXSecCurve( vsp::XS_CIRCLE );
+    if ( m_XSCurve )
+    {
+        m_XSCurve->SetParentContainer( m_ID );
+        m_XSCurve->SetWidthHeight( 1, 1 );
+    }
 
 }
 
 //==== Destructor ====//
 BORGeom::~BORGeom()
 {
+    delete m_XSCurve;
+}
 
+// One section is revolved, so the chord is constant: the section's width
+double BORGeom::ComputeMAC()
+{
+    if ( !m_XSCurve )
+    {
+        return 0.0;
+    }
+    return m_XSCurve->GetWidth();
 }
 
 void BORGeom::UpdateSurf()
@@ -88,7 +102,7 @@ void BORGeom::UpdateSurf()
     crv_vec[1] = crv_vec[0];
 
     m_FoilSurf = VspSurf();
-    m_FoilSurf.SkinC0( crv_vec, false );
+    m_FoilSurf.SkinC0Uniform( crv_vec, false );
 
     if ( m_Mode() == vsp::BOR_FLOWTHROUGH )
     {
@@ -171,7 +185,7 @@ void BORGeom::UpdateSurf()
 }
 
 //==== Change IDs =====//
-void BORGeom::ChangeID( string id )
+void BORGeom::ChangeID( const string &id )
 {
     Geom::ChangeID( id );
     if ( m_XSCurve )
@@ -213,7 +227,22 @@ void BORGeom::NormalizeFlaps()
             double fac2 = 1000;
             arclen = round( arclen * fac2 ) / fac2;
 
-            m_XSCurve->m_TEFlapFlag = true;
+            // The flap and its arc fit within a side's parameter span.
+            if ( flapxchord > 0.95 )
+            {
+                flapxchord = 0.95;
+            }
+            double arcmax = 0.95 - flapxchord;
+            if ( arcmax < 0 )
+            {
+                arcmax = 0;
+            }
+            if ( arclen > arcmax )
+            {
+                arclen = arcmax;
+            }
+
+            m_XSCurve->m_TEFlapFlag = flapxchord > 0;
             m_XSCurve->m_TEFlapT = flapxchord;
             m_XSCurve->m_TEFlapDT = arclen;
         }
@@ -233,15 +262,13 @@ void BORGeom::ComputeCenter()
 }
 
 //==== Scale ====//
-void BORGeom::Scale()
+void BORGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
 
     m_Diameter *= currentScale;
 
     m_XSCurve->SetScale( currentScale );
 
-    m_LastScale = m_Scale();
 }
 
 void BORGeom::AddDefaultSources( double base_len )
@@ -282,6 +309,8 @@ void BORGeom::SetXSecCurveType( int type )
         if ( oldXSCurve )
         {
             m_XSCurve->CopyFrom( oldXSCurve );
+            m_XSCurve->DeleteAttributes();
+            m_XSCurve->TakeIdentityOf( oldXSCurve );
             delete oldXSCurve;
         }
 
@@ -298,6 +327,40 @@ void BORGeom::SetXSecCurveType( int type )
 int BORGeom::GetXSecCurveType()
 {
     return m_XSCurve->GetType();
+}
+
+void BORGeom::CopyXSecCurve()
+{
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !veh)
+    {
+        return;
+    }
+
+    veh->SaveXSecCurve( m_XSCurve );
+}
+
+void BORGeom::PasteXSecCurve()
+{
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !veh )
+    {
+        return;
+    }
+
+    XSecCurve* source = veh->GetXSecCurveToPaste();
+    if ( source )
+    {
+        if ( source->GetType() != m_XSCurve->GetType() )
+        {
+            SetXSecCurveType( source->GetType() );
+        }
+        m_XSCurve->CopyFrom( source );
+    }
+
+    Update();
 }
 
 //==== Encode XML ====//
@@ -349,23 +412,14 @@ xmlNodePtr BORGeom::DecodeXml(  xmlNodePtr & node  )
     return xscrv_node;
 }
 
-//==== Look Though All Parms and Load Linkable Ones ===//
-void BORGeom::AddLinkableParms( vector< string > & parm_vec, const string & link_container_id )
-{
-    Geom::AddLinkableParms( parm_vec );
-
-    if ( m_XSCurve  )
-    {
-        m_XSCurve->AddLinkableParms( parm_vec, m_ID );
-    }
-}
-
 EditCurveXSec* BORGeom::ConvertToEdit()
 {
     EditCurveXSec* xscrv_ptr = m_XSCurve->ConvertToEdit();
 
     if ( xscrv_ptr && xscrv_ptr != m_XSCurve )
     {
+        xscrv_ptr->DeleteAttributes();
+        xscrv_ptr->TakeIdentityOf( m_XSCurve );
         delete m_XSCurve;
 
         m_XSCurve = xscrv_ptr;

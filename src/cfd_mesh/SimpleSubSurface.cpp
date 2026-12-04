@@ -33,10 +33,6 @@ SimpleSubSurface::SimpleSubSurface()
     m_FeaOrientationType = vsp::FEA_ORIENT_PART_U;
 }
 
-SimpleSubSurface::~SimpleSubSurface()
-{
-}
-
 void SimpleSubSurface::CopyFrom( SubSurface *ss, const vector < string > & prop_id_vec )
 {
     if ( ss )
@@ -51,9 +47,8 @@ void SimpleSubSurface::CopyFrom( SubSurface *ss, const vector < string > & prop_
         m_CreateBeamElements = ss->m_CreateBeamElements.Get();
         m_KeepDelShellElements = ss->m_KeepDelShellElements.Get();
         m_FeaPropertyID = ss->m_FeaPropertyID;
-        m_FeaPropertyIndex = vector_find_val( prop_id_vec, ss->m_FeaPropertyID );
         m_CapFeaPropertyID = ss->m_CapFeaPropertyID;
-        m_CapFeaPropertyIndex = vector_find_val( prop_id_vec, ss->m_CapFeaPropertyID );
+        IndexFeaProperties( prop_id_vec );
         m_FeaOrientationType = ss->m_FeaOrientationType();
         m_FeaOrientationVec = ss->m_FeaOrientationVec;
 
@@ -67,6 +62,42 @@ void SimpleSubSurface::CopyFrom( SubSurface *ss, const vector < string > & prop_
         m_PolyPntsReadyFlag = true;
         m_PolyFlag = ss->GetPolyFlag();
     }
+}
+
+void SimpleSubSurface::IndexFeaProperties( const vector < string > & prop_id_vec )
+{
+    m_FeaPropertyIndex = vector_find_val( prop_id_vec, m_FeaPropertyID );
+    m_CapFeaPropertyIndex = vector_find_val( prop_id_vec, m_CapFeaPropertyID );
+}
+
+void SimpleSubSurface::SetAsFiniteLine( const string &compid, int mainsurfindx,
+                                       const string &name, const vec3d &uw0, const vec3d &uw1 )
+{
+    m_CompID = compid;
+    m_MainSurfIndx = mainsurfindx;
+    m_Name = name;
+    m_SSID = string();
+    m_Type = vsp::SS_FINITE_LINE;
+
+    m_TestType = vsp::SS_LINE_TEST_NONE;         // Tags nothing on either side of itself.
+    m_PolyFlag = false;                 // A line, not a closed boundary.
+    m_CreateBeamElements = false;       // No FEA beam is built along it.
+    m_Tag = 0;
+
+    SSLineSeg seg;
+    seg.SetP0( uw0 );
+    seg.SetP1( uw1 );
+    seg.m_TestType = vsp::SS_LINE_TEST_NONE;
+
+    m_LVec.clear();
+    m_LVec.push_back( seg );
+
+    m_SplitLVec.clear();
+    m_SplitLVec.push_back( m_LVec );
+
+    m_FirstSplit = true;
+    m_PolyPntsVec.clear();
+    m_PolyPntsReadyFlag = true;
 }
 
 void SimpleSubSurface::SplitSegsU( const double & u )
@@ -237,3 +268,9 @@ bool SimpleSubSurface::Subtag( const vec3d & center )
         return false;
     }
 }
+
+#include <type_traits>
+// Guard the rule-of-zero cleanup: a user-declared destructor or copy operation would silently
+// suppress the implicit move operations that vector<SimpleSubSurface> relies on to avoid deep copies.
+static_assert( std::is_nothrow_move_constructible< SimpleSubSurface >::value, "SimpleSubSurface must be nothrow move constructible" );
+static_assert( std::is_nothrow_move_assignable< SimpleSubSurface >::value, "SimpleSubSurface must be nothrow move assignable" );

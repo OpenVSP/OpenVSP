@@ -10,6 +10,7 @@
 #include "IntersectPatch.h"
 #include "Surf.h"
 #include "CfdMeshMgr.h"
+#include "SurfPatchPool.h"
 #include "tri_tri_intersect.h"
 
 #include "eli/geom/intersect/intersect_surface.hpp"
@@ -20,6 +21,11 @@ void intersect( const SurfPatch& bp1, const SurfPatch& bp2, SurfaceIntersectionS
     int MIN_SUB = 3;
 
     if ( !Compare( *bp1.get_bbox(), *bp2.get_bbox() ) )
+    {
+        return;
+    }
+
+    if ( bp1.test_separated( bp2 ) || bp2.test_separated( bp1 ) )
     {
         return;
     }
@@ -64,17 +70,18 @@ void intersect( const SurfPatch& bp1, const SurfPatch& bp2, SurfaceIntersectionS
             int m = bp1.degree_v();
             int d = bp1.GetSubDepth() + 1;
 
-            SurfPatch bps0( n, m, d );
-            SurfPatch bps1( n, m, d );
-            SurfPatch bps2( n, m, d );
-            SurfPatch bps3( n, m, d );
+            SurfPatchPool &pool = SurfPatchPool::instance();
+            SurfPatch *bps0, *bps1, *bps2, *bps3;
+            int mark = pool.acquire4( n, m, d, bps0, bps1, bps2, bps3 );
 
-            bp1.split_patch( bps0, bps1, bps2, bps3 );      // Split Patch1 and Keep Subdividing
+            bp1.split_patch( *bps0, *bps1, *bps2, *bps3 );  // Split Patch1 and Keep Subdividing
 
-            intersect( bps0, bp2, MeshMgr );
-            intersect( bps1, bp2, MeshMgr );
-            intersect( bps2, bp2, MeshMgr );
-            intersect( bps3, bp2, MeshMgr );
+            intersect( *bps0, bp2, MeshMgr );
+            intersect( *bps1, bp2, MeshMgr );
+            intersect( *bps2, bp2, MeshMgr );
+            intersect( *bps3, bp2, MeshMgr );
+
+            pool.release( mark );
         }
         else
         {
@@ -82,17 +89,18 @@ void intersect( const SurfPatch& bp1, const SurfPatch& bp2, SurfaceIntersectionS
             int m = bp2.degree_v();
             int d = bp2.GetSubDepth() + 1;
 
-            SurfPatch bps0( n, m, d );
-            SurfPatch bps1( n, m, d );
-            SurfPatch bps2( n, m, d );
-            SurfPatch bps3( n, m, d );
+            SurfPatchPool &pool = SurfPatchPool::instance();
+            SurfPatch *bps0, *bps1, *bps2, *bps3;
+            int mark = pool.acquire4( n, m, d, bps0, bps1, bps2, bps3 );
 
-            bp2.split_patch( bps0, bps1, bps2, bps3 );      // Split Patch2 and Keep Subdividing
+            bp2.split_patch( *bps0, *bps1, *bps2, *bps3 );  // Split Patch2 and Keep Subdividing
 
-            intersect( bp1, bps0, MeshMgr );
-            intersect( bp1, bps1, MeshMgr );
-            intersect( bp1, bps2, MeshMgr );
-            intersect( bp1, bps3, MeshMgr );
+            intersect( bp1, *bps0, MeshMgr );
+            intersect( bp1, *bps1, MeshMgr );
+            intersect( bp1, *bps2, MeshMgr );
+            intersect( bp1, *bps3, MeshMgr );
+
+            pool.release( mark );
         }
     }
 }
@@ -134,11 +142,17 @@ void intersect_quads( const SurfPatch& pa, const SurfPatch& pb, SurfaceIntersect
         if ( std::abs( b3[i] ) < zero_tol ) b3[i] = 0;
     }
 
+    // Tri 1 of a quad is corners 0 2 3, tri 2 is corners 0 1 2
+    const vec3d qa[4] = { a0, a1, a2, a3 };
+    const vec3d qb[4] = { b0, b1, b2, b3 };
+
+    QuadPairPnts pnts;
+
     //==== Tri A1 and B1 ====//
     iflag = tri_tri_intersection_test_3d( a0.v, a2.v, a3.v, b0.v, b2.v, b3.v, &coplanar, ip0.v, ip1.v );
     if ( iflag && !coplanar )
     {
-        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1 );
+        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1, qa, qb, 1, 1, pnts );
     }
 
     //==== Tri A1 and B2 ====//
@@ -146,7 +160,7 @@ void intersect_quads( const SurfPatch& pa, const SurfPatch& pb, SurfaceIntersect
     iflag = tri_tri_intersection_test_3d( a0.v, a2.v, a3.v, b0.v, b1.v, b2.v, &coplanar, ip0.v, ip1.v );
     if ( iflag && !coplanar )
     {
-        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1 );
+        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1, qa, qb, 1, 2, pnts );
     }
 
     //==== Tri A2 and B1 ====//
@@ -154,7 +168,7 @@ void intersect_quads( const SurfPatch& pa, const SurfPatch& pb, SurfaceIntersect
     iflag = tri_tri_intersection_test_3d( a0.v, a1.v, a2.v, b0.v, b2.v, b3.v, &coplanar, ip0.v, ip1.v );
     if ( iflag && !coplanar )
     {
-        MeshMgr->AddIntersectionSeg( pa, pb,  ip0, ip1 );
+        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1, qa, qb, 2, 1, pnts );
     }
 
     //==== Tri A2 and B2 ====//
@@ -162,7 +176,7 @@ void intersect_quads( const SurfPatch& pa, const SurfPatch& pb, SurfaceIntersect
     iflag = tri_tri_intersection_test_3d( a0.v, a1.v, a2.v, b0.v, b1.v, b2.v, &coplanar, ip0.v, ip1.v );
     if ( iflag && !coplanar )
     {
-        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1 );
+        MeshMgr->AddIntersectionSeg( pa, pb, ip0, ip1, qa, qb, 2, 2, pnts );
     }
 }
 
@@ -216,7 +230,7 @@ void refine_intersect_pt( const vec3d& pt, const SurfPatch &pA, double uwA[2], c
     }
 }
 
-double refine_intersect_pt( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec2d &uwB )
+bool refine_intersect_pt( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec2d &uwB )
 {
     surface_point_type p;
     p << pt.x(), pt.y(), pt.z();
@@ -232,6 +246,24 @@ double refine_intersect_pt( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec
     uwB[0] = u2;
     uwB[1] = w2;
 
-    return d;
+    return ret == 0;
 }
 
+bool refine_intersect_pt_held( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec2d &uwB, int held )
+{
+    surface_point_type p;
+    p << pt.x(), pt.y(), pt.z();
+
+    double u1, w1, u2, w2, d;
+
+    int ret = eli::geom::intersect::intersect( u1, w1, u2, w2, d, *( sA->GetSurfCore()->GetSurf() ),
+                                     *( sB->GetSurfCore()->GetSurf() ),
+                                     p, uwA.x(), uwA.y(), uwB.x(), uwB.y(), held );
+
+    uwA[0] = u1;
+    uwA[1] = w1;
+    uwB[0] = u2;
+    uwB[1] = w2;
+
+    return ret == 0;
+}

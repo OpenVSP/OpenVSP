@@ -30,6 +30,7 @@
 #include "eli/geom/surface/piecewise.hpp"
 #include "eli/geom/curve/piecewise_creator.hpp"
 #include "eli/geom/surface/piecewise_general_skinning_surface_creator.hpp"
+#include "eli/geom/surface/piecewise_uniform_skinning_surface_creator.hpp"
 #include "eli/geom/surface/piecewise_cubic_spline_skinning_surface_creator.hpp"
 
 typedef eli::geom::surface::bezier<double, 3> surface_patch_type;
@@ -46,11 +47,29 @@ using std::vector;
 void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < double > &USplit );
 void SplitSurfsW( vector< piecewise_surface_type > &surfvec, const vector < double > &WSplit );
 
+// As above, but carrying each surface's record of where it came from and cutting that to
+// match.  regionvec runs parallel to surfvec throughout.
+void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < double > &USplit,
+                  vector< vector< UWRegion > > &regionvec );
+void SplitSurfsW( vector< piecewise_surface_type > &surfvec, const vector < double > &WSplit,
+                  vector< vector< UWRegion > > &regionvec );
+
+// The lines CFDMesh cuts a surface into patches along, and the feature lines it holds as
+// creases inside the patches instead, all in the surface's own parameters.
+struct CFDMeshLines
+{
+    vector < double > m_UCut;
+    vector < double > m_WCut;
+    vector < double > m_UJoin;
+    vector < double > m_WJoin;
+};
+
 class VspSurf
 {
 public:
     VspSurf();
-    virtual ~VspSurf();
+    // Destructor and copy/move operations are intentionally left implicit so vector<VspSurf>
+    // can move elements instead of deep-copying them.
 
     void CopyNonSurfaceData( const VspSurf & s );
 
@@ -59,6 +78,7 @@ public:
 
     void CreateDisk( double dia, int ix = vsp::X_DIR, int iy = vsp::Y_DIR );
     void CreatePlane( double xmin, double xmax, double ymin, double ymax );
+    void CreateBicubic( const vector < vector < vec3d > > &cpts );
 
     void BuildCubic( const vector<rib_data_type> &ribs, const vector < double > &param );
 
@@ -66,6 +86,28 @@ public:
     void SkinRibs( const vector<rib_data_type> &ribs, const vector < double > & param, bool closed_flag );
     void SkinRibs( const vector<rib_data_type> &ribs, const vector < int > &degree, bool closed_flag );
     void SkinRibs( const vector<rib_data_type> &ribs, bool closed_flag );
+
+    // Skin once per condition set and blend, so different parts of a cross section can
+    // enforce different conditions without tearing the surface.
+    // ws gives the station parameters around the cross section; insets[k] says which of
+    // those stations the k'th rib set covers.  Stations sharing a set share its skin.
+    // Let go of a previous blend's rib sets, station parameters and group membership.
+    void ClearBlendData();
+
+    void SkinRibsBlended( const vector< vector<rib_data_type> > &ribsets, const vector < double > &ws,
+                          const vector < vector < bool > > &insets, const vector < double > & param, bool closed_flag );
+    void SkinRibsBlended( const vector< vector<rib_data_type> > &ribsets, const vector < double > &ws,
+                          const vector < vector < bool > > &insets, bool closed_flag );
+
+    // As SkinRibs, but solved with the uniform structure skinning creator -- valid when
+    // every control point strip shares one constraint structure, which holds for all ribs
+    // built through the current rib API.  Substantially faster; falls short only if ribs
+    // ever gain per-sector (top/bottom/left/right) constraint structure, which SkinRibs
+    // retains support for growing into.
+    void SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < int > &degree, const vector < double > & param, bool closed_flag );
+    void SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < double > & param, bool closed_flag );
+    void SkinRibsUniform( const vector<rib_data_type> &ribs, const vector < int > &degree, bool closed_flag );
+    void SkinRibsUniform( const vector<rib_data_type> &ribs, bool closed_flag );
 
     void SkinCubicSpline( const vector<rib_data_type> &ribs, const vector<double> &param, const vector <double> &tdisc, const vector < int > &degree, bool closed_flag );
     void SkinCubicSpline( const vector<rib_data_type> &ribs, const vector<double> &param, const vector <double> &tdisc, bool closed_flag );
@@ -79,6 +121,12 @@ public:
     void SkinCX( const vector< VspCurve > &input_crv_vec, int cx, bool closed_flag );
 
     void SkinC0( const vector< VspCurve > &input_crv_vec, const vector<double> &param, bool closed_flag );
+
+    // As SkinCX/SkinC0, but solved with the uniform structure skinning creator.  See
+    // SkinRibsUniform for the applicability discussion.
+    void SkinCXUniform( const vector< VspCurve > &input_crv_vec, const vector< int > &cx, const vector < int > &degree, const vector<double> &param, bool closed_flag );
+    void SkinC0Uniform( const vector< VspCurve > &input_crv_vec, const vector<double> &param, bool closed_flag );
+    void SkinC0Uniform( const vector< VspCurve > &input_crv_vec, bool closed_flag );
     void SkinC0( const vector< VspCurve > &input_crv_vec, bool closed_flag );
     void SkinC1( const vector< VspCurve > &input_crv_vec, bool closed_flag );
     void SkinC2( const vector< VspCurve > &input_crv_vec, bool closed_flag );
@@ -87,13 +135,24 @@ public:
 
     double GetUMax() const;
     double GetUMapMax() const { return m_UMapMax; };
+
+    // Whether GeomEngine trimmed the surface, so that each piece of a section takes the rows of the whole section
+    // nearest its ends, in place of rows spaced along the section.
+    void SetTrimmedUTess( bool trimmed )    { m_TrimmedUTess = trimmed; }
+
     double GetWMax() const;
 
     void ReverseUDirection();
     void ReverseWDirection();
     void SwapUWDirections();
-    void Transform( Matrix4d & mat );
+    void Transform( const Matrix4d & mat );
     void GetBoundingBox( BndBox &bb ) const;
+
+    // Whether this surface and another share one structure -- the same patches, at the same
+    // parameters, of the same degrees -- and in bound, a bound on the distance between them at
+    // the same parameters.  Surfaces over different parameter ranges cannot be compared; they
+    // answer false, with a negative bound.
+    bool Compare( const VspSurf & other, double & bound ) const;
     void GetLimitedBoundingBox( BndBox &bb, const double &U0, const double &Uf, const double &W0, const double &Wf );
     bool IsClosedU() const;
     bool IsClosedW() const;
@@ -131,6 +190,10 @@ public:
 
     double FindNearest01( double &u, double &w, const vec3d &pt ) const;
     double FindNearest01( double &u, double &w, const vec3d &pt, const double &u0, const double &w0 ) const;
+
+    // Step away from a parameter where the normal degenerates, in the direction given, until the
+    // surface has one.  False if it never does.
+    bool FindNearbyNorm( double u, double v, double du, double dv, vec3d &norm ) const;
 
     void FindDistanceAngle( double &u, double &w, const vec3d &pt, const vec3d &dir, const double &d, const double &theta, const double &u0, const double &w0 ) const;
     void GuessDistanceAngle( double &du, double &dw, const vec3d &udir, const vec3d & wdir, const double &d, const double &theta ) const;
@@ -213,11 +276,14 @@ public:
     {
         return m_WFeature;
     }
-    bool CapUMin(int capType, double len, double str, double offset, const vec3d &ptoff, bool swflag);
-    bool CapUMax(int capType, double len, double str, double offset, const vec3d &ptoff, bool swflag);
-    bool CapUHandler(int whichCap, int CapType, double len, double str, double offset, const vec3d &pt, bool swflag);
+    bool CapUMin(int capType, double len, double str, double offset, const vec3d &ptoff, bool swflag, double rad = 0.0, double ogang = 0.0, double pexp = 1.0, double haack = 0.0, bool trunc = false, bool shear = false, bool scaled = false);
+    bool CapUMax(int capType, double len, double str, double offset, const vec3d &ptoff, bool swflag, double rad = 0.0, double ogang = 0.0, double pexp = 1.0, double haack = 0.0, bool trunc = false, bool shear = false, bool scaled = false);
+    bool CapUHandler(int whichCap, int CapType, double len, double str, double offset, const vec3d &pt, bool swflag, double rad, double ogang, double pexp, double haack, bool trunc, bool shear, bool scaled);
 
-    void FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress = std::vector< double >(), const vector < double > &wsuppress = std::vector< double >() ) const;
+    bool CapScales( bool umax, int capType, double len, double str, bool swflag, double &lenscale, double &offscale ) const;
+    bool CapTipPnt( bool umax, int capType, double len, double str, double offset, bool swflag, vec3d &pnt ) const;
+
+    void FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress = std::vector< double >(), const vector < double > &wsuppress = std::vector< double >(), const vector < double > &utess = std::vector< double >(), const vector < double > &wtess = std::vector< double >(), bool capumin = false, bool capumax = false, bool splitjoin = true, bool symcut = false, bool cfdcaps = false ) const;
 
     void ResetUSkip() const;
     void FlagDuplicate( const VspSurf &othersurf ) const;
@@ -241,14 +307,15 @@ public:
     void SplitTesselate( int num_u, int num_v, std::vector< vector< vector< vec3d > > > & pnts,  std::vector< vector< vector< vec3d > > > & norms, const int &n_cap, const int &n_default ) const;
     void SplitTesselate( const vector<int> &num_u, int num_v, std::vector< vector< vector< vec3d > > > & pnts,  std::vector< vector< vector< vec3d > > > & norms, const int &n_cap, const int &n_default, const std::vector<int> & umerge = std::vector<int>() ) const;
 
-    void TessULine( double u, std::vector< vec3d > & pnts, double tol ) const;
-    void TessUFeatureLine( int iu, std::vector< vec3d > & pnts, double tol ) const;
-    void TessWFeatureLine( int iw, std::vector< vec3d > & pnts, double tol ) const;
+    int TessULine( double u, std::vector < vec3d > &pnts, double tol ) const;
+    int TessUFeatureLine( int iu, std::vector < vec3d > &pnts, double tol ) const;
+    int TessWFeatureLine( int iw, std::vector < vec3d > &pnts, double tol ) const;
 
-    void TessAdaptLine( double umin, double umax, double wmin, double wmax, std::vector< vec3d > & pts, double tol, int Nlimit ) const;
-    void TessAdaptLine( double umin, double umax, double wmin, double wmax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pts, double tol, int Nlimit, int Nadapt = 0 ) const;
+    // void TessAdaptLine( double umin, double umax, double wmin, double wmax, std::vector< vec3d > & pts, double tol, int Nlimit ) const;
+    // void TessAdaptLine( double umin, double umax, double wmin, double wmax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pts, double tol, int Nlimit, int Nadapt = 0 ) const;
 
     void SplitSurfs( vector< piecewise_surface_type > &surfvec, const vector < double > &usuppress, const vector < double > &wsuppress ) const;
+    void SplitSurfs( vector< piecewise_surface_type > &surfvec, const vector < double > &usuppress, const vector < double > &wsuppress, vector< vector< UWRegion > > &regionvec ) const;
     void SplitSurfs( vector< piecewise_surface_type > &surfvec ) const;
 
     void TrimU( double u, bool before );
@@ -281,6 +348,13 @@ public:
     void GetBodyRevCurve( VspCurve & crv )                 const { crv = m_BodyRevCurve; }
     int  GetSkinClosedFlag()                               const { return m_SkinClosedFlag; }
     void GetSkinRibVec( vector< rib_data_type > & ribvec ) const { ribvec = m_SkinRibVec; }
+
+    // A blended skin is one solve per group of stations enforcing alike, summed with weights.
+    // One rib set cannot describe it, so anything meaning to rebuild the surface -- Conformal,
+    // for one -- needs all of them and the weights they were combined with.
+    bool GetSkinBlendedFlag()                              const { return m_SkinBlendedFlag; }
+    void GetSkinRibSets( vector< vector< rib_data_type > > & sets ) const { sets = m_SkinRibSets; }
+    void ReSkinBlended( const vector< vector< rib_data_type > > & sets );
     void GetSkinDegreeVec( vector< int > & degvec )        const { degvec = m_SkinDegreeVec; }
     void GetSkinParmVec( vector< double > & parmvec )      const { parmvec = m_SkinParmVec; }
 
@@ -298,6 +372,7 @@ public:
 
     int GetNumSectU() const;
     int GetNumSectW() const;
+    bool Empty() const;
 
     void Offset( const vec3d &offvec );
     void OffsetX( double x );
@@ -316,6 +391,25 @@ public:
     void MakePlaneSurf( const vec3d &ptA, const vec3d &ptB, const vec3d &ptC, const vec3d &ptD, double expand = 1.0 );
 
     void MakePolyPlaneSurf( const vector < vec3d > &up_pts, const vector < vec3d > &low_pts );
+
+    // The frame the surface is built in, which a cap that closes on a point is measured in: its length along
+    // axis and its offset along up.  Without one, the cap finds its direction from the end.
+    void SetCapFrame( const vec3d &axis, const vec3d &up )
+    {
+        m_CapFrameFlag = true;
+        m_CapAxis = axis;
+        m_CapUp = up;
+    }
+
+    // DATCOM style camber, applied once the surface is capped: at each of stations x along the cap
+    // frame's axis from origin, the surface is moved along its up direction by z, linearly between stations
+    // and as at the first or last beyond them.
+    void SetCamber( const vec3d &origin, const vector < double > &x, const vector < double > &z );
+    void ClearCamber()                                       { m_CamberFlag = false; }
+    void ApplyCamber();
+
+    // The value of vals at d, linear between stations xs, which increase, and as at the first or last beyond them.
+    static double CamberInterp( const vector < double > &xs, const vector < double > &vals, double d );
 
     void SetFeaOrientation( int otype, const vec3d &orient )
     {
@@ -362,10 +456,19 @@ public:
     void BuildMCurve( const double &r, Vsp1DCurve &c ) const;
     double GetLMax() const { return m_Lmax; };
 
+    // CapUMin and CapUMax record the ends they close.  Where cut is set, the CFD mesh alone cuts
+    // those caps apart as surfaces of their own.
+    void ClearCFDCaps() { m_CFDCapUMin = false; m_CFDCapUMax = false; m_CFDCutCaps = false; };
+    void SetCFDCutCaps( bool cut ) { m_CFDCutCaps = cut; };
+
     void SetPlanarUWAspect( double uwAspect ) { m_PlanarUWAspect = uwAspect; };
     double GetPlanarUWAspect() const { return m_PlanarUWAspect; };
 
 protected:
+
+    // Skins the one rib of ribs as a surface of degree zero across it, so of no length: the end caps give it its
+    // shape.
+    void SkinOneRib( const vector<rib_data_type> &ribs, const vector < int > &degree, const vector < double > & param, bool closed_flag );
 
     void Tesselate( const vector<double> &utess, const vector<double> &vtess, std::vector< vector< vec3d > > & pnts,  std::vector< vector< vec3d > > & norms,  std::vector< vector< vec3d > > & uw_pnts ) const;
     void SplitTesselate( const vector<double> &usplit, const vector<double> &vsplit, const vector<double> &u, const vector<double> &v, std::vector< vector< vector< vec3d > > > & pnts,  std::vector< vector< vector< vec3d > > > & norms ) const;
@@ -383,6 +486,15 @@ protected:
     vec3d m_FeaOrientation;
     int m_FeaSymmIndex;
 
+    bool m_CapFrameFlag;
+    vec3d m_CapAxis;
+    vec3d m_CapUp;
+
+    bool m_CamberFlag;
+    vec3d m_CamberOrigin;
+    vector < double > m_CamberX;
+    vector < double > m_CamberZ;
+
     bool m_ThickSurf;
     int m_PlateNum;
     piecewise_surface_type m_Surface;
@@ -392,6 +504,7 @@ protected:
 
     Vsp1DCurve m_UMapping;
     double m_UMapMax;
+    bool m_TrimmedUTess;
 
     double m_Lmax;
     Vsp1DCurve m_LCurve;
@@ -403,6 +516,10 @@ protected:
     int m_SkinType;
     VspCurve m_BodyRevCurve;
     vector< rib_data_type > m_SkinRibVec;
+    bool m_SkinBlendedFlag;
+    vector< vector< rib_data_type > > m_SkinRibSets;
+    vector< double > m_SkinWs;
+    vector< vector< bool > > m_SkinInsets;
     vector< int > m_SkinDegreeVec;
     vector< double > m_SkinParmVec;
     int m_SkinClosedFlag;
@@ -414,7 +531,16 @@ protected:
 
     double m_PlanarUWAspect;
 
+    bool m_CFDCapUMin;
+    bool m_CFDCapUMax;
+    bool m_CFDCutCaps;
+
 private:
+
+    void BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const vector < double > &usuppress,
+                            const vector < double > &wsuppress, CFDMeshLines &lines ) const;
+    void AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts ) const;
+    bool LineInSymPlane( bool uline, double t, double tol ) const;
     mutable vector < bool > m_USkip;
 
     mutable vector < double > m_RootCluster;

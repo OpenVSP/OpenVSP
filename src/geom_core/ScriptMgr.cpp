@@ -140,6 +140,10 @@ void ScriptMgrSingleton::Init( )
     m_Vec3dArrayType  = se->GetTypeInfoById( se->GetTypeIdByDecl( "array<vec3d>" ) );
     assert( m_Vec3dArrayType );
 
+    RegisterVec2d( m_ScriptEngine );
+    m_Vec2dArrayType  = se->GetTypeInfoById( se->GetTypeIdByDecl( "array<vec2d>" ) );
+    assert( m_Vec2dArrayType );
+
     RegisterMatrix4d( m_ScriptEngine );
     RegisterCustomGeomMgr( m_ScriptEngine );
     RegisterAdvLinkMgr( m_ScriptEngine );
@@ -335,8 +339,13 @@ int ScriptMgrSingleton::ExecuteScript( const char* module_name, const char* func
         return 1;
     }
 
-    asDWORD ret = ctx->GetReturnDWord();
-    int32_t rval = ret;
+    // A function returning void leaves nothing to read; it ran to its end.
+    int32_t rval = 0;
+    if ( func->GetReturnTypeId() != asTYPEID_VOID )
+    {
+        asDWORD ret = ctx->GetReturnDWord();
+        rval = ret;
+    }
 
     ctx->Release();
     return rval;
@@ -484,11 +493,45 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "ALIGN_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_LEFT", ALIGN_LEFT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_CENTER", ALIGN_CENTER );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_RIGHT", ALIGN_RIGHT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_PIXEL", ALIGN_PIXEL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_TOP", ALIGN_TOP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_MIDDLE", ALIGN_MIDDLE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "ALIGN_BOTTOM", ALIGN_BOTTOM );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ALIGN_TYPE", "NUM_ALIGN_TYPE", NUM_ALIGN_TYPE );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "ANG_UNITS" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ANG_UNITS", "ANG_RAD", ANG_RAD );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ANG_UNITS", "ANG_DEG", ANG_DEG );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "ANGLE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ANGLE", "ANG_0", ANG_0 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ANGLE", "ANG_90", ANG_90 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ANGLE", "ANG_180", ANG_180 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ANGLE", "ANG_270", ANG_270 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ANGLE", "NUM_ANG", NUM_ANG );
     assert( r >= 0 );
 
 
@@ -563,6 +606,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_COLLECTION", ATTROBJ_COLLECTION );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_XSEC", ATTROBJ_XSEC );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_SEC", ATTROBJ_SEC );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_MODE", ATTROBJ_MODE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_SET", ATTROBJ_SET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_VARGROUP", ATTROBJ_VARGROUP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_VARSETTING", ATTROBJ_VARSETTING );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "ATTRIBUTABLE_TYPE", "ATTROBJ_FREE", ATTROBJ_FREE );
     assert( r >= 0 );
 
@@ -571,6 +626,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "ATTRIBUTE_EVENT_GROUP", "ATTR_GROUP_NONE", ATTR_GROUP_NONE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ATTRIBUTE_EVENT_GROUP", "ATTR_GROUP_WATERMARK", ATTR_GROUP_WATERMARK );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ATTRIBUTE_EVENT_GROUP", "NUM_ATTR_EVENT_GROUPS", NUM_ATTR_EVENT_GROUPS );
     assert( r >= 0 );
 
 
@@ -589,6 +646,16 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_THREE_PT_CCE", AUX_GEOM_THREE_PT_CCE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_SUPER_CONE", AUX_GEOM_SUPER_CONE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_SINGLE_GEAR", AUX_GEOM_SINGLE_GEAR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_TIRE_SPRAY", AUX_GEOM_TIRE_SPRAY );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_WHEEL_TIRE_FAILURE", AUX_GEOM_WHEEL_TIRE_FAILURE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_ROTOR_FRAGMENT", AUX_GEOM_ROTOR_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "AUX_GEOM_MODE", "AUX_GEOM_THROWN_BLADE", AUX_GEOM_THROWN_BLADE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "AUX_GEOM_MODE", "NUM_AUX_GEOM_MODES", NUM_AUX_GEOM_MODES );
     assert( r >= 0 );
@@ -664,6 +731,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CAP_TYPE", "SHARP_END_CAP", vsp::SHARP_END_CAP );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "POINT_END_CAP", vsp::POINT_END_CAP );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "CAP_TYPE", "ROUND_EXT_END_CAP_NONE", vsp::ROUND_EXT_END_CAP_NONE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CAP_TYPE", "ROUND_EXT_END_CAP_LE", vsp::ROUND_EXT_END_CAP_LE );
@@ -671,6 +740,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "CAP_TYPE", "ROUND_EXT_END_CAP_TE", vsp::ROUND_EXT_END_CAP_TE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CAP_TYPE", "ROUND_EXT_END_CAP_BOTH", vsp::ROUND_EXT_END_CAP_BOTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "CONE_END_CAP", vsp::CONE_END_CAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "OGIVE_END_CAP", vsp::OGIVE_END_CAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "OGIVE_SURF_END_CAP", vsp::OGIVE_SURF_END_CAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "POWER_LAW_END_CAP", vsp::POWER_LAW_END_CAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "VON_KARMAN_END_CAP", vsp::VON_KARMAN_END_CAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CAP_TYPE", "SEARS_HAACK_END_CAP", vsp::SEARS_HAACK_END_CAP );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CAP_TYPE", "NUM_END_CAP_OPTIONS", vsp::NUM_END_CAP_OPTIONS );
     assert( r >= 0 );
@@ -724,7 +805,13 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_FAR_LOC_Z", CFD_FAR_LOC_Z );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_SRF_XYZ_FLAG", CFD_SRF_XYZ_FLAG );
+    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_SPLIT_JOIN_SURFS_FLAG", CFD_SPLIT_JOIN_SURFS_FLAG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_PARALLEL_MESH_FLAG", CFD_PARALLEL_MESH_FLAG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_POGS_NUM_REFINE", CFD_POGS_NUM_REFINE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_TOPO_INTERIOR_FLAG", CFD_TOPO_INTERIOR_FLAG );
     assert( r >= 0 );
 
 
@@ -750,6 +837,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_MESH_EXPORT_TYPE", "CFD_VSPGEOM_FILE_NAME", CFD_VSPGEOM_FILE_NAME );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_MESH_EXPORT_TYPE", "CFD_POGS_FILE_NAME", CFD_POGS_FILE_NAME );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_MESH_EXPORT_TYPE", "CFD_NUM_FILE_NAMES", CFD_NUM_FILE_NAMES );
     assert( r >= 0 );
 
@@ -767,6 +856,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "CFD_MESH_SOURCE_TYPE", "WLINE_SOURCE", WLINE_SOURCE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_MESH_SOURCE_TYPE", "NUM_SOURCE_TYPES", NUM_SOURCE_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "CFD_VIS_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_VIS_TYPE", "TAG", TAG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_VIS_TYPE", "REASON", REASON );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_VIS_TYPE", "QUALITY_ANGLE", QUALITY_ANGLE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_VIS_TYPE", "QUALITY_LENGTH", QUALITY_LENGTH );
     assert( r >= 0 );
 
 
@@ -820,7 +921,7 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CF_TURB_EQN", "CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION", CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "CF_TURB_EQN", "CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH", CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
+    r = se->RegisterEnumValue( "CF_TURB_EQN", "DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH", DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     assert( r >= 0 );
 
 
@@ -846,6 +947,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "CLONE_DELETE_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CLONE_DELETE_TYPE", "CLONE_DELETE_LEAVE_EMPTY", CLONE_DELETE_LEAVE_EMPTY );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CLONE_DELETE_TYPE", "CLONE_DELETE_WITH_ORIGINAL", CLONE_DELETE_WITH_ORIGINAL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CLONE_DELETE_TYPE", "CLONE_DELETE_REPLACE", CLONE_DELETE_REPLACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "CLONE_DELETE_TYPE", "CLONE_DELETE_NUM_TYPES", CLONE_DELETE_NUM_TYPES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "COLLISION_ERRORS" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COLLISION_ERRORS", "COLLISION_OK", COLLISION_OK );
@@ -863,6 +976,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "COMP_GEOM_TXT_TYPE", COMP_GEOM_TXT_TYPE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "COMP_GEOM_CSV_TYPE", COMP_GEOM_CSV_TYPE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "DRAG_BUILD_TSV_TYPE_DEPRECATED", DRAG_BUILD_TSV_TYPE_DEPRECATED );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "SLICE_TXT_TYPE", SLICE_TXT_TYPE );
     assert( r >= 0 );
@@ -886,6 +1001,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_GMSH_TYPE", CFD_GMSH_TYPE );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_SRF_TYPE_DEPRECATED", CFD_SRF_TYPE_DEPRECATED );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_TKEY_TYPE", CFD_TKEY_TYPE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "PROJ_AREA_CSV_TYPE", PROJ_AREA_CSV_TYPE );
@@ -898,9 +1015,15 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_FACET_TYPE", CFD_FACET_TYPE );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_CURV_TYPE_DEPRECATED", CFD_CURV_TYPE_DEPRECATED );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_PLOT3D_TYPE_DEPRECATED", CFD_PLOT3D_TYPE_DEPRECATED );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_VSPGEOM_TYPE", CFD_VSPGEOM_TYPE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "VSPAERO_VSPGEOM_TYPE", VSPAERO_VSPGEOM_TYPE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "COMPUTATION_FILE_TYPE", "CFD_POGS_TYPE", CFD_POGS_TYPE );
     assert( r >= 0 );
 
 
@@ -927,6 +1050,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "DELIM_TYPE", "DELIM_NONE", DELIM_NONE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "DELIM_TYPE", "DELIM_NUM_TYPES", DELIM_NUM_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "DEPTH_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "DEPTH_TYPE", "DEPTH_FRONT", DEPTH_FRONT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "DEPTH_TYPE", "DEPTH_REAR", DEPTH_REAR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "DEPTH_TYPE", "DEPTH_FREE", DEPTH_FREE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "DEPTH_TYPE", "NUM_DEPTH_TYPE", NUM_DEPTH_TYPE );
     assert( r >= 0 );
 
 
@@ -976,7 +1111,81 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "ENGINE_GEOM_IO_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_IO_TYPE", "ENGINE_GEOM_NONE", ENGINE_GEOM_NONE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_IO_TYPE", "ENGINE_GEOM_INLET", ENGINE_GEOM_INLET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_IO_TYPE", "ENGINE_GEOM_INLET_OUTLET", ENGINE_GEOM_INLET_OUTLET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_IO_TYPE", "ENGINE_GEOM_OUTLET", ENGINE_GEOM_OUTLET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_IO_TYPE", "ENGINE_GEOM_IO_NUM_TYPES", ENGINE_GEOM_IO_NUM_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "ENGINE_GEOM_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_TYPE", "ENGINE_GEOM_FLOWTHROUGH", ENGINE_GEOM_FLOWTHROUGH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_TYPE", "ENGINE_GEOM_TO_LIP", ENGINE_GEOM_TO_LIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_TYPE", "ENGINE_GEOM_FLOWPATH", ENGINE_GEOM_FLOWPATH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_TYPE", "ENGINE_GEOM_TO_FACE", ENGINE_GEOM_TO_FACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_GEOM_TYPE", "ENGINE_GEOM_NUM_TYPES", ENGINE_GEOM_NUM_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "ENGINE_LOC_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_MODE", "ENGINE_LOC_INDEX", ENGINE_LOC_INDEX );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_MODE", "ENGINE_LOC_U", ENGINE_LOC_U );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "ENGINE_LOC_INDEX_TYPES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_INDEX_TYPES", "ENGINE_LOC_INLET_LIP", ENGINE_LOC_INLET_LIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_INDEX_TYPES", "ENGINE_LOC_INLET_FACE", ENGINE_LOC_INLET_FACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_INDEX_TYPES", "ENGINE_LOC_OUTLET_LIP", ENGINE_LOC_OUTLET_LIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_INDEX_TYPES", "ENGINE_LOC_OUTLET_FACE", ENGINE_LOC_OUTLET_FACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_LOC_INDEX_TYPES", "ENGINE_LOC_NUM", ENGINE_LOC_NUM );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "ENGINE_MODE_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_FLOWTHROUGH", ENGINE_MODE_FLOWTHROUGH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_FLOWTHROUGH_NEG", ENGINE_MODE_FLOWTHROUGH_NEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_FLOWTHROUGH_NEG_ONLY", ENGINE_MODE_FLOWTHROUGH_NEG_ONLY );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_TO_LIP", ENGINE_MODE_TO_LIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_TO_FACE", ENGINE_MODE_TO_FACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_TO_FACE_NEG", ENGINE_MODE_TO_FACE_NEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_TO_FACE_NEG_ONLY", ENGINE_MODE_TO_FACE_NEG_ONLY );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_EXTEND", ENGINE_MODE_EXTEND );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ENGINE_MODE_TYPE", "ENGINE_MODE_NUM_TYPES", ENGINE_MODE_NUM_TYPES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "ERROR_CODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_UNKNOWN", vsp::VSP_UNKNOWN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ERROR_CODE", "VSP_OK", vsp::VSP_OK );
     assert( r >= 0 );
@@ -1039,6 +1248,16 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "ERROR_CODE", "VSP_DUPLICATE_NAME", vsp::VSP_DUPLICATE_NAME );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ERROR_CODE", "VSP_GUI_DEVICE_DEACTIVATED", vsp::VSP_GUI_DEVICE_DEACTIVATED );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_COULD_NOT_CREATE_BACKGROUND3D", vsp::VSP_COULD_NOT_CREATE_BACKGROUND3D );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_CLONE_ORIGINAL_LOST", vsp::VSP_CLONE_ORIGINAL_LOST );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_GEOM_IN_BOTH_SETS", vsp::VSP_GEOM_IN_BOTH_SETS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_NON_C_NUMERIC_LOCALE", vsp::VSP_NON_C_NUMERIC_LOCALE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "ERROR_CODE", "VSP_UNDEFINED_ANALYSIS_INPUT", vsp::VSP_UNDEFINED_ANALYSIS_INPUT );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "ERROR_CODE", "VSP_NUM_ERROR_CODE", vsp::VSP_NUM_ERROR_CODE );
     assert( r >= 0 );
@@ -1110,6 +1329,10 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "EXPORT_TYPE", "EXPORT_STEP_STRUCTURE", EXPORT_STEP_STRUCTURE );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "EXPORT_TYPE", "EXPORT_STEP_STITCH", EXPORT_STEP_STITCH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "EXPORT_TYPE", "EXPORT_IGES_STITCH", EXPORT_IGES_STITCH );
+    assert( r >= 0 );
 
     r = se->RegisterEnum( "FEA_BC_MODE" );
     assert( r >= 0 );
@@ -1167,12 +1390,6 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_GMSH_FILE_NAME", FEA_GMSH_FILE_NAME );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_SRF_FILE_NAME", FEA_SRF_FILE_NAME );
-    assert( r >= 0 );
-    r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_CURV_FILE_NAME", FEA_CURV_FILE_NAME );
-    assert( r >= 0 );
-    r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_PLOT3D_FILE_NAME", FEA_PLOT3D_FILE_NAME );
-    assert( r >= 0 );
     r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_IGES_FILE_NAME", FEA_IGES_FILE_NAME );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FEA_EXPORT_TYPE", "FEA_STEP_FILE_NAME", FEA_STEP_FILE_NAME );
@@ -1190,6 +1407,10 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "FEA_FIX_PT_TYPE", "FEA_FIX_PT_DELTA_XYZ", FEA_FIX_PT_DELTA_XYZ );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FEA_FIX_PT_TYPE", "FEA_FIX_PT_DELTA_UVN", FEA_FIX_PT_DELTA_UVN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FEA_FIX_PT_TYPE", "FEA_FIX_PT_GEOM_ORIGIN", FEA_FIX_PT_GEOM_ORIGIN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FEA_FIX_PT_TYPE", "FEA_FIX_PT_GEOM_CG", FEA_FIX_PT_GEOM_CG );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FEA_FIX_PT_TYPE", "FEA_NUM_FIX_PT_TYPES", FEA_NUM_FIX_PT_TYPES );
     assert( r >= 0 );
@@ -1348,10 +1569,20 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "FIT_MODEL_TARGET_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FIT_MODEL_TARGET_TYPE", "FIT_MODEL_FIXED", FIT_MODEL_FIXED );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FIT_MODEL_TARGET_TYPE", "FIT_MODEL_FREE", FIT_MODEL_FREE );
+    assert( r >= 0 );
+
     r = se->RegisterEnum( "FF_B_EQN" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FF_B_EQN", "FF_B_MANUAL", FF_B_MANUAL );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "FF_B_EQN", "FF_B_SCHEMENSKY_FUSE", FF_B_SCHEMENSKY_FUSE );
+    assert( r >= 0 );
+    // The name FF_B_SCHEMENSKY_FUSE was first registered under, kept for older scripts
     r = se->RegisterEnumValue( "FF_B_EQN", "FF_B_SCHEMENSKY_BODY", FF_B_SCHEMENSKY_FUSE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FF_B_EQN", "FF_B_SCHEMENSKY_NACELLE", FF_B_SCHEMENSKY_NACELLE );
@@ -1384,6 +1615,9 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_COVERT", FF_W_COVERT );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_SHEVELL", FF_W_SHEVELL );
+    assert( r >= 0 );
+    // The name FF_W_SHEVELL was first registered under, kept for older scripts
     r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_WILLIAMS", FF_W_SHEVELL );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_KROO", FF_W_KROO );
@@ -1401,6 +1635,24 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_JENKINSON_TAIL", FF_W_JENKINSON_TAIL );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "FF_W_EQN", "FF_W_SCHEMENSKY_SUPERCRITICAL_AF", FF_W_SCHEMENSKY_SUPERCRITICAL_AF );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "FRAGMENT_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "ONE_THIRD_ROTOR_FRAGMENT", ONE_THIRD_ROTOR_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "INTERMEDIATE_FRAGMENT", INTERMEDIATE_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "ALTERNATE_FRAGMENT", ALTERNATE_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "FAN_FRAGMENT", FAN_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "SMALL_FRAGMENT", SMALL_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "GENERIC_FRAGMENT", GENERIC_FRAGMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FRAGMENT_MODE", "NUM_FRAGMENT_MODES", NUM_FRAGMENT_MODES );
     assert( r >= 0 );
 
 
@@ -1432,6 +1684,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "FUSE_ORDER_POLICY" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FUSE_ORDER_POLICY", "FUSE_MONOTONIC", FUSE_MONOTONIC );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FUSE_ORDER_POLICY", "FUSE_LOOP", FUSE_LOOP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FUSE_ORDER_POLICY", "FUSE_FREE", FUSE_FREE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "FUSE_ORDER_POLICY", "NUM_FUSE_POLICY", NUM_FUSE_POLICY );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "GDEV" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_TAB", GDEV_TAB );
@@ -1452,11 +1716,15 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_CHECK_BUTTON", GDEV_CHECK_BUTTON );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "GDEV", "GDEV_CHECK_BUTTON_BIT", GDEV_CHECK_BUTTON_BIT );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_RADIO_BUTTON", GDEV_RADIO_BUTTON );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_TOGGLE_BUTTON", GDEV_TOGGLE_BUTTON );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "GDEV", "GDEV_TOGGLE_RADIO_GROUP", GDEV_TOGGLE_RADIO_GROUP ); // TODO: Implement or remove
+    r = se->RegisterEnumValue( "GDEV", "GDEV_TOGGLE_BUTTON_FREE", GDEV_TOGGLE_BUTTON_FREE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GDEV", "GDEV_TOGGLE_RADIO_GROUP", GDEV_TOGGLE_RADIO_GROUP );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_TRIGGER_BUTTON", GDEV_TRIGGER_BUTTON );
     assert( r >= 0 );
@@ -1470,7 +1738,7 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_SLIDER_ADJ_RANGE_INPUT", GDEV_SLIDER_ADJ_RANGE_INPUT );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "GDEV", "GDEV_SLIDER_ADJ_RANGE_TWO_INPUT", GDEV_SLIDER_ADJ_RANGE_TWO_INPUT ); // TODO: Implement or remove
+    r = se->RegisterEnumValue( "GDEV", "GDEV_SLIDER_ADJ_RANGE_TWO_INPUT", GDEV_SLIDER_ADJ_RANGE_TWO_INPUT );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_FRACT_PARM_SLIDER", GDEV_FRACT_PARM_SLIDER );
     assert( r >= 0 );
@@ -1492,9 +1760,53 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "GDEV_SET_FORMAT", GDEV_SET_FORMAT );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "GDEV", "GDEV_ADD_X", GDEV_ADD_X );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GDEV", "GDEV_SET_BUTTON_WIDTH", GDEV_SET_BUTTON_WIDTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GDEV", "GDEV_SET_CHOICE_BUTTON_WIDTH", GDEV_SET_CHOICE_BUTTON_WIDTH );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "NUM_GDEV_TYPES", NUM_GDEV_TYPES );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GDEV", "ALL_GDEV_TYPES", ALL_GDEV_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "GEAR_CONFIGURATION_MODES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "GEAR_CONFIGURATION_DOWN", GEAR_CONFIGURATION_DOWN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "GEAR_CONFIGURATION_UP", GEAR_CONFIGURATION_UP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "GEAR_CONFIGURATION_UP_AND_DOWN", GEAR_CONFIGURATION_UP_AND_DOWN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "GEAR_CONFIGURATION_INTERMEDIATE", GEAR_CONFIGURATION_INTERMEDIATE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "GEAR_CONFIGURATION_ALL", GEAR_CONFIGURATION_ALL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_CONFIGURATION_MODES", "NUM_GEAR_CONFIGURATION_MODES", NUM_GEAR_CONFIGURATION_MODES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "GEAR_RETRACT_MODES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_RETRACT_MODES", "GEAR_STOWED_POSITION", GEAR_STOWED_POSITION );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_RETRACT_MODES", "GEAR_MECHANISM", GEAR_MECHANISM );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_RETRACT_MODES", "NUM_GEAR_RETRACT_MODES", NUM_GEAR_RETRACT_MODES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "GEAR_SUSPENSION_MODES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_SUSPENSION_MODES", "GEAR_SUSPENSION_NOMINAL", GEAR_SUSPENSION_NOMINAL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_SUSPENSION_MODES", "GEAR_SUSPENSION_COMPRESSED", GEAR_SUSPENSION_COMPRESSED );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_SUSPENSION_MODES", "GEAR_SUSPENSION_EXTENDED", GEAR_SUSPENSION_EXTENDED );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEAR_SUSPENSION_MODES", "NUM_GEAR_SUSPENSION_MODES", NUM_GEAR_SUSPENSION_MODES );
     assert( r >= 0 );
 
 
@@ -1503,6 +1815,61 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "GENDER", "MALE", MALE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GENDER", "FEMALE", FEMALE );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "HUMAN_REP" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_REP", "HUMAN_REP_MESH", HUMAN_REP_MESH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_REP", "HUMAN_REP_SURF", HUMAN_REP_SURF );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "HUMAN_PRESET_POSE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_STANDING", HUMAN_PRESET_STANDING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_SITTING", HUMAN_PRESET_SITTING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_SEATED_ERECT", HUMAN_PRESET_SEATED_ERECT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_PASSENGER", HUMAN_PRESET_PASSENGER );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_DRIVER", HUMAN_PRESET_DRIVER );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_PILOT", HUMAN_PRESET_PILOT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_RECUMBENT", HUMAN_PRESET_RECUMBENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_NBP_SKYLAB", HUMAN_PRESET_NBP_SKYLAB );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_NBP_ISS", HUMAN_PRESET_NBP_ISS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_KNEELING", HUMAN_PRESET_KNEELING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_KNEELING_ONE_KNEE", HUMAN_PRESET_KNEELING_ONE_KNEE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_SQUATTING", HUMAN_PRESET_SQUATTING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_CRAWLING", HUMAN_PRESET_CRAWLING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_FORWARD_REACH", HUMAN_PRESET_FORWARD_REACH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_OVERHEAD_REACH", HUMAN_PRESET_OVERHEAD_REACH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_SPAN", HUMAN_PRESET_SPAN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_PRESET_WALKING", HUMAN_PRESET_WALKING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_PRESET_POSE", "HUMAN_NUM_PRESET_POSE", HUMAN_NUM_PRESET_POSE );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "HUMAN_POSE_METHOD" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_POSE_METHOD", "HUMAN_POSE_ARAP", HUMAN_POSE_ARAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HUMAN_POSE_METHOD", "HUMAN_POSE_FAST", HUMAN_POSE_FAST );
     assert( r >= 0 );
 
 
@@ -1535,6 +1902,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "LINEAR_SWEPT_VOLUME_ANALYSIS", LINEAR_SWEPT_VOLUME_ANALYSIS );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "VISIBLE_AT_SURF_ANALYSIS", VISIBLE_AT_SURF_ANALYSIS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "RISK_ANGLE", RISK_ANGLE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "COMP_GEOM", COMP_GEOM );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "PLANAR_SLICE", PLANAR_SLICE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "PROJ_AREA", PROJ_AREA );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "MASS_PROP", MASS_PROP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "AERO_CENTER", AERO_CENTER );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GEOMETRY_ANALYSIS_TYPE", "NUM_INTERFERENCE_TYPES", NUM_INTERFERENCE_TYPES );
     assert( r >= 0 );
@@ -1577,6 +1956,22 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "AUXILIARY_GEOM_SCREEN", AUXILIARY_GEOM_SCREEN );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "GEAR_GEOM_SCREEN", GEAR_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "COBRA_GEOM_SCREEN", COBRA_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "NGON_MESH_GEOM_SCREEN", NGON_MESH_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "CLONE_GEOM_SCREEN", CLONE_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "MDC_BOD_GEOM_SCREEN", MDC_BOD_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "MDC_PROTUB_GEOM_SCREEN", MDC_PROTUB_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "MDC_INLET_GEOM_SCREEN", MDC_INLET_GEOM_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "MDC_FIN_GEOM_SCREEN", MDC_FIN_GEOM_SCREEN );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "NUM_GEOM_SCREENS", NUM_GEOM_SCREENS );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_GEOM_SCREEN", "ALL_GEOM_SCREENS", ALL_GEOM_SCREENS );
@@ -1606,6 +2001,9 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_CFD_MESH_SCREEN", VSP_CFD_MESH_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_CLIPPING_SCREEN", VSP_CLIPPING_SCREEN );
+    assert( r >= 0 );
+
+    r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_CLONE_NAME_SUFFIX_SCREEN", VSP_CLONE_NAME_SUFFIX_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_COMP_GEOM_SCREEN", VSP_COMP_GEOM_SCREEN );
     assert( r >= 0 );
@@ -1651,6 +2049,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_MODE_EDITOR_SCREEN", VSP_MODE_EDITOR_SCREEN );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_NERF_MANAGE_GEOM_SCREEN", VSP_NERF_MANAGE_GEOM_SCREEN );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_SNAP_TO_SCREEN", VSP_SNAP_TO_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_PARASITE_DRAG_SCREEN", VSP_PARASITE_DRAG_SCREEN );
@@ -1668,6 +2068,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_PROJECTION_SCREEN", VSP_PROJECTION_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_PSLICE_SCREEN", VSP_PSLICE_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_RESULTS_CHOOSER_SCREEN", VSP_RESULTS_CHOOSER_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_RESULTS_VIEWER_SCREEN", VSP_RESULTS_VIEWER_SCREEN );
     assert( r >= 0 );
@@ -1711,11 +2113,50 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_WAVEDRAG_SCREEN", VSP_WAVEDRAG_SCREEN );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_SPLIT_STITCH_OPTIONS_SCREEN", VSP_SPLIT_STITCH_OPTIONS_SCREEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_VECTOR_SCREENSHOT_SCREEN", VSP_VECTOR_SCREENSHOT_SCREEN );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_MAIN_SCREEN", VSP_MAIN_SCREEN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_NUM_SCREENS", VSP_NUM_SCREENS );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "GUI_VSP_SCREEN", "VSP_ALL_SCREENS", VSP_ALL_SCREENS );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "WINDOW_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WINDOW_MODE", "WINDOW_MODE_FREE", WINDOW_MODE_FREE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WINDOW_MODE", "WINDOW_MODE_CAPTIVE", WINDOW_MODE_CAPTIVE );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "HINGE_ORIENT_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_ORIENT_TYPE", "HINGE_ORIENT_ROT", HINGE_ORIENT_ROT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_ORIENT_TYPE", "HINGE_ORIENT_VEC", HINGE_ORIENT_VEC );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_ORIENT_TYPE", "NUM_HINGE_ORIENT_TYPES", NUM_HINGE_ORIENT_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "HINGE_PRIM_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_VECTOR3D", HINGE_PRIM_VECTOR3D );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_POINT3D", HINGE_PRIM_POINT3D );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_SURFPT", HINGE_PRIM_SURFPT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_UDIR", HINGE_PRIM_UDIR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_WDIR", HINGE_PRIM_WDIR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "HINGE_PRIM_NDIR", HINGE_PRIM_NDIR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "HINGE_PRIM_TYPE", "NUM_HINGE_PRIM_TYPES", NUM_HINGE_PRIM_TYPES );
     assert( r >= 0 );
 
 
@@ -1755,12 +2196,6 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
 
     r = se->RegisterEnum( "INTERSECT_EXPORT_TYPE" );
     assert( r >= 0 );
-    r = se->RegisterEnumValue( "INTERSECT_EXPORT_TYPE", "INTERSECT_SRF_FILE_NAME", INTERSECT_SRF_FILE_NAME );
-    assert( r >= 0 );
-    r = se->RegisterEnumValue( "INTERSECT_EXPORT_TYPE", "INTERSECT_CURV_FILE_NAME", INTERSECT_CURV_FILE_NAME );
-    assert( r >= 0 );
-    r = se->RegisterEnumValue( "INTERSECT_EXPORT_TYPE", "INTERSECT_PLOT3D_FILE_NAME", INTERSECT_PLOT3D_FILE_NAME );
-    assert( r >= 0 );
     r = se->RegisterEnumValue( "INTERSECT_EXPORT_TYPE", "INTERSECT_IGES_FILE_NAME", INTERSECT_IGES_FILE_NAME );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "INTERSECT_EXPORT_TYPE", "INTERSECT_STEP_FILE_NAME", INTERSECT_STEP_FILE_NAME );
@@ -1789,6 +2224,16 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "LE_RADIUS_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "LE_RADIUS_TYPE", "LE_RADIUS_KEEP_CREST", LE_RADIUS_KEEP_CREST );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "LE_RADIUS_TYPE", "LE_RADIUS_KEEP_ANGLE", LE_RADIUS_KEEP_ANGLE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "LE_RADIUS_TYPE", "NUM_LE_RADIUS_TYPE", NUM_LE_RADIUS_TYPE );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "MASS_UNIT" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "MASS_UNIT", "MASS_UNIT_G", MASS_UNIT_G );
@@ -1804,6 +2249,60 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "MASS_UNIT", "MASS_LBFSEC2IN", MASS_LBFSEC2IN );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "MASS_UNIT", "NUM_MASS_UNIT", NUM_MASS_UNIT );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "MESH_REASON" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "NO_REASON", NO_REASON );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MAX_LEN_CONSTRAINT", MAX_LEN_CONSTRAINT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "CURV_GAP", CURV_GAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "CURV_NCIRCSEG", CURV_NCIRCSEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "SOURCES", SOURCES );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "SURF_WIDTH", SURF_WIDTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_CONSTRAINT", MIN_LEN_CONSTRAINT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_CONSTRAINT_CURV_GAP", MIN_LEN_CONSTRAINT_CURV_GAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_CONSTRAINT_CURV_NCIRCSEG", MIN_LEN_CONSTRAINT_CURV_NCIRCSEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_CONSTRAINT_SOURCES", MIN_LEN_CONSTRAINT_SOURCES );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_CONSTRAINT_SURF_WIDTH", MIN_LEN_CONSTRAINT_SURF_WIDTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MAX_LEN_CONSTRAINT", GROW_LIMIT_MAX_LEN_CONSTRAINT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_CURV_GAP", GROW_LIMIT_CURV_GAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_CURV_NCIRCSEG", GROW_LIMIT_CURV_NCIRCSEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_SOURCES", GROW_LIMIT_SOURCES );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_SURF_WIDTH", GROW_LIMIT_SURF_WIDTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MIN_LEN_CONSTRAINT", GROW_LIMIT_MIN_LEN_CONSTRAINT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MIN_LEN_CONSTRAINT_CURV_GAP", GROW_LIMIT_MIN_LEN_CONSTRAINT_CURV_GAP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MIN_LEN_CONSTRAINT_CURV_NCIRCSEG", GROW_LIMIT_MIN_LEN_CONSTRAINT_CURV_NCIRCSEG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MIN_LEN_CONSTRAINT_SOURCES", GROW_LIMIT_MIN_LEN_CONSTRAINT_SOURCES );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_MIN_LEN_CONSTRAINT_SURF_WIDTH", GROW_LIMIT_MIN_LEN_CONSTRAINT_SURF_WIDTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "NUM_MESH_REASON", NUM_MESH_REASON );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_LEN_INCREMENT", MIN_LEN_INCREMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "GROW_LIMIT_INCREMENT", GROW_LIMIT_INCREMENT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MESH_REASON", "MIN_GROW_LIMIT", MIN_GROW_LIMIT );
     assert( r >= 0 );
 
 
@@ -1841,6 +2340,10 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
 
     r = se->RegisterEnum( "OBJ_ID_LENGTH" );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "OBJ_ID_LENGTH", "ID_LENGTH_PRESET_GROUP", ID_LENGTH_PRESET_GROUP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "OBJ_ID_LENGTH", "ID_LENGTH_PRESET_SETTING", ID_LENGTH_PRESET_SETTING );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "OBJ_ID_LENGTH", "ID_LENGTH_ATTR", ID_LENGTH_ATTR );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "OBJ_ID_LENGTH", "ID_LENGTH_ATTRCOLL", ID_LENGTH_ATTRCOLL );
@@ -1864,6 +2367,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "PARM_TYPE", "PARM_LIMITED_INT_TYPE", PARM_LIMITED_INT_TYPE );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "PARM_TYPE", "PARM_NOTEQ_TYPE", PARM_NOTEQ_TYPE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PARM_TYPE", "PARM_POWER_INT_TYPE", PARM_POWER_INT_TYPE );
     assert( r >= 0 );
 
 
@@ -1981,6 +2486,28 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "PROP_BLADE_MOTION_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MOTION_MODE", "PROP_BLADE_COLLECTIVE", PROP_BLADE_COLLECTIVE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MOTION_MODE", "PROP_BLADE_INDIVIDUAL", PROP_BLADE_INDIVIDUAL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MOTION_MODE", "PROP_BLADE_HARMONIC", PROP_BLADE_HARMONIC );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MOTION_MODE", "NUM_PROP_BLADE_MOTION", NUM_PROP_BLADE_MOTION );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "PROP_BLADE_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MODE", "PROP_BLADE_TRADITIONAL", PROP_BLADE_TRADITIONAL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MODE", "PROP_BLADE_NONTRADITIONAL", PROP_BLADE_NONTRADITIONAL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_BLADE_MODE", "NUM_PROP_BLADE_MODES", NUM_PROP_BLADE_MODES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "PROP_DRIVERS" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "PROP_DRIVERS", "RPM_PROP_DRIVER", RPM_PROP_DRIVER );
@@ -2036,6 +2563,14 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "PROP_PCURVE", "PROP_TANGENTIAL", PROP_TANGENTIAL );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "PROP_PCURVE", "NUM_PROP_PCURVE", NUM_PROP_PCURVE );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "PROP_PRESETS" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_PRESETS", "PROP_PRESET_PROPELLER", PROP_PRESET_PROPELLER );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "PROP_PRESETS", "PROP_PRESET_HELICOPTER", PROP_PRESET_HELICOPTER );
     assert( r >= 0 );
 
 
@@ -2099,6 +2634,48 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "RESULTS_PLOT_ELEMENT" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_ELEMENT", "RESULTS_PLOT_FIRST", RESULTS_PLOT_FIRST );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_ELEMENT", "RESULTS_PLOT_LAST", RESULTS_PLOT_LAST );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "RESULTS_PLOT_LEGEND" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_BEST", RESULTS_LEGEND_BEST );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_UPPER_RIGHT", RESULTS_LEGEND_UPPER_RIGHT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_UPPER_LEFT", RESULTS_LEGEND_UPPER_LEFT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_LOWER_LEFT", RESULTS_LEGEND_LOWER_LEFT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_LOWER_RIGHT", RESULTS_LEGEND_LOWER_RIGHT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_LEGEND", "RESULTS_LEGEND_OFF", RESULTS_LEGEND_OFF );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "RESULTS_PLOT_MODE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_MODE", "RESULTS_PLOT_VECTORS", RESULTS_PLOT_VECTORS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_MODE", "RESULTS_PLOT_ACROSS_RESULTS", RESULTS_PLOT_ACROSS_RESULTS );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "RESULTS_PLOT_RUN" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_RUN", "RESULTS_RUN_CHOSEN", RESULTS_RUN_CHOSEN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_RUN", "RESULTS_RUN_ALL", RESULTS_RUN_ALL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "RESULTS_PLOT_RUN", "RESULTS_RUN_NEWEST", RESULTS_RUN_NEWEST );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "RHO_UNITS" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "RHO_UNITS", "RHO_UNIT_SLUG_FT3", RHO_UNIT_SLUG_FT3 );
@@ -2157,6 +2734,10 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "SCALE_TYPE", "SCALE_RESOLUTION", SCALE_RESOLUTION );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "SCALE_TYPE", "SCALE_WIDTH_AR", SCALE_WIDTH_AR );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SCALE_TYPE", "SCALE_HEIGHT_AR", SCALE_HEIGHT_AR );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "SCALE_TYPE", "NUM_SCALE_TYPES", NUM_SCALE_TYPES );
     assert( r >= 0 );
 
@@ -2176,6 +2757,150 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "SET_TYPE", "MIN_NUM_USER", MIN_NUM_USER );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "SET_TYPE", "MAX_NUM_SETS", MAX_NUM_SETS );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "SIX_SERIES_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_63", SIX_SERIES_63 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_64", SIX_SERIES_64 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_65", SIX_SERIES_65 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_66", SIX_SERIES_66 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_67", SIX_SERIES_67 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_63A", SIX_SERIES_63A );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_64A", SIX_SERIES_64A );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "SIX_SERIES_65A", SIX_SERIES_65A );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SIX_SERIES_TYPE", "NUM_SIX_SERIES", NUM_SIX_SERIES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "SS_CONTROL_SURF_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_CONTROL_SURF_TYPE", "SS_CONTROL_UPPER_SURF", SS_CONTROL_UPPER_SURF );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_CONTROL_SURF_TYPE", "SS_CONTROL_LOWER_SURF", SS_CONTROL_LOWER_SURF );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_CONTROL_SURF_TYPE", "SS_CONTROL_BOTH_SURF", SS_CONTROL_BOTH_SURF );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "SS_LINE_TEST_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_LINE_TEST_TYPE", "SS_LINE_TEST_GREATER", SS_LINE_TEST_GREATER );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_LINE_TEST_TYPE", "SS_LINE_TEST_LESS", SS_LINE_TEST_LESS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SS_LINE_TEST_TYPE", "SS_LINE_TEST_NONE", SS_LINE_TEST_NONE );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "STACK_ORDER_POLICY" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_ORDER_POLICY", "STACK_FREE", STACK_FREE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_ORDER_POLICY", "STACK_LOOP", STACK_LOOP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_ORDER_POLICY", "NUM_STACK_POLICY", NUM_STACK_POLICY );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "MDC_BOD_PRESET" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_BOD_PRESET", "MDC_BOD_PRESET_DEFAULT", MDC_BOD_PRESET_DEFAULT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_BOD_PRESET", "MDC_BOD_PRESET_GENERIC_ROCKET", MDC_BOD_PRESET_GENERIC_ROCKET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_BOD_PRESET", "NUM_MDC_BOD_PRESET", NUM_MDC_BOD_PRESET );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "MDC_FIN_PRESET" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_FIN_PRESET", "MDC_FIN_PRESET_DEFAULT", MDC_FIN_PRESET_DEFAULT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_FIN_PRESET", "MDC_FIN_PRESET_GENERIC_ROCKET_FINS", MDC_FIN_PRESET_GENERIC_ROCKET_FINS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_FIN_PRESET", "MDC_FIN_PRESET_GENERIC_ROCKET_STRAKES", MDC_FIN_PRESET_GENERIC_ROCKET_STRAKES );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_FIN_PRESET", "NUM_MDC_FIN_PRESET", NUM_MDC_FIN_PRESET );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "MDC_INLET_PRESET" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_INLET_PRESET", "MDC_INLET_PRESET_DEFAULT", MDC_INLET_PRESET_DEFAULT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_INLET_PRESET", "MDC_INLET_PRESET_GENERIC_ROCKET", MDC_INLET_PRESET_GENERIC_ROCKET );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_INLET_PRESET", "NUM_MDC_INLET_PRESET", NUM_MDC_INLET_PRESET );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "MDC_PROTUB_PRESET" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_DEFAULT", MDC_PROTUB_PRESET_DEFAULT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_VCYL", MDC_PROTUB_PRESET_VCYL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_HCYL", MDC_PROTUB_PRESET_HCYL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_LUG", MDC_PROTUB_PRESET_LUG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_SHOE", MDC_PROTUB_PRESET_SHOE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_BLOCK", MDC_PROTUB_PRESET_BLOCK );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_FAIRING", MDC_PROTUB_PRESET_FAIRING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_SMALL_LUG", MDC_PROTUB_PRESET_SMALL_LUG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_MEDIUM_LUG", MDC_PROTUB_PRESET_MEDIUM_LUG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "MDC_PROTUB_PRESET_LARGE_LUG", MDC_PROTUB_PRESET_LARGE_LUG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "MDC_PROTUB_PRESET", "NUM_MDC_PROTUB_PRESET", NUM_MDC_PROTUB_PRESET );
+    assert( r >= 0 );
+
+    r = se->RegisterEnum( "STACK_PRESETS" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_DEFAULT", STACK_PRESET_DEFAULT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_CYLINDER_ENDPTS", STACK_PRESET_CYLINDER_ENDPTS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_CYLINDER_ENDCAPS", STACK_PRESET_CYLINDER_ENDCAPS );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWTHRU_OUTLIP_ORIG", STACK_PRESET_FLOWTHRU_OUTLIP_ORIG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWTHRU_INLIP_ORIG", STACK_PRESET_FLOWTHRU_INLIP_ORIG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWTHRU_MID_ORIG", STACK_PRESET_FLOWTHRU_MID_ORIG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_BOTHFACEFACE", STACK_PRESET_BOTHFACEFACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_BOTHLIPFACE", STACK_PRESET_BOTHLIPFACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_BOTHFACELIP", STACK_PRESET_BOTHFACELIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_BOTHLIPLIP", STACK_PRESET_BOTHLIPLIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_OUTFACE", STACK_PRESET_OUTFACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_OUTLIP", STACK_PRESET_OUTLIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_INFACE", STACK_PRESET_INFACE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_INLIP", STACK_PRESET_INLIP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWPATH_BOTH", STACK_PRESET_FLOWPATH_BOTH );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWPATH_IN", STACK_PRESET_FLOWPATH_IN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "STACK_PRESETS", "STACK_PRESET_FLOWPATH_OUT", STACK_PRESET_FLOWPATH_OUT );
     assert( r >= 0 );
 
 
@@ -2282,6 +3007,32 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "TIRE_CLEARANCE_MODES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CLEARANCE_MODES", "TIRE_NOMINAL_CLEARANCE", TIRE_NOMINAL_CLEARANCE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CLEARANCE_MODES", "TIRE_GROWTH_CLEARANCE", TIRE_GROWTH_CLEARANCE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CLEARANCE_MODES", "TIRE_CLEARANCE", TIRE_CLEARANCE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CLEARANCE_MODES", "NUM_TIRE_CLEARANCE_MODES", NUM_TIRE_CLEARANCE_MODES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "TIRE_CONTACT_MODES" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CONTACT_MODES", "TIRE_STATIC_LODED_CONTACT", TIRE_STATIC_LODED_CONTACT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CONTACT_MODES", "TIRE_NOMINAL_CONTACT", TIRE_NOMINAL_CONTACT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CONTACT_MODES", "TIRE_GROWTH_CONTACT", TIRE_GROWTH_CONTACT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CONTACT_MODES", "TIRE_FLAT_CONTACT", TIRE_FLAT_CONTACT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "TIRE_CONTACT_MODES", "NUM_TIRE_CONTACT_MODES", NUM_TIRE_CONTACT_MODES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "TIRE_DIM_MODES" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "TIRE_DIM_MODES", "TIRE_DIM_IN", TIRE_DIM_IN );
@@ -2311,6 +3062,15 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "TIRE_MODES", "NUM_TIRE_MODES", NUM_TIRE_MODES );
     assert( r >= 0 );
 
+
+    r = se->RegisterEnum( "VEC_SCREENSHOT_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "VEC_SCREENSHOT_TYPE", "VEC_SVG", VEC_SVG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "VEC_SCREENSHOT_TYPE", "VEC_PDF", VEC_PDF );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "VEC_SCREENSHOT_TYPE", "VEC_NUM_TYPES", VEC_NUM_TYPES );
+    assert( r >= 0 );
 
     r = se->RegisterEnum( "VEL_UNITS" );
     assert( r >= 0 );
@@ -2369,6 +3129,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "VIEW_TYPE", "VIEW_REAR", VIEW_REAR );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "VIEW_TYPE", "VIEW_NONE", VIEW_NONE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "VIEW_TYPE", "VIEW_NUM_TYPES", VIEW_NUM_TYPES );
     assert( r >= 0 );
 
 
@@ -2442,6 +3204,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "VSP_SURF_CFD_TYPE", "CFD_STIFFENER", CFD_STIFFENER );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "VSP_SURF_CFD_TYPE", "CFD_MEASURE_DUCT", CFD_MEASURE_DUCT );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "VSP_SURF_CFD_TYPE", "CFD_NUM_TYPES", CFD_NUM_TYPES );
     assert( r >= 0 );
 
@@ -2455,6 +3219,40 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     r = se->RegisterEnumValue( "VSP_SURF_TYPE", "DISK_SURF", DISK_SURF );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "VSP_SURF_TYPE", "NUM_SURF_TYPES", NUM_SURF_TYPES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "WHEEL_TIRE_FAILURE_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_1LG", WHEEL_TIRE_1LG );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_1SM", WHEEL_TIRE_1SM );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_2", WHEEL_TIRE_2 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_3E", WHEEL_TIRE_3E );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_3R", WHEEL_TIRE_3R );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "WHEEL_TIRE_4", WHEEL_TIRE_4 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WHEEL_TIRE_FAILURE_TYPE", "NUM_WHEEL_TIRE_FAILURE_MODES", NUM_WHEEL_TIRE_FAILURE_MODES );
+    assert( r >= 0 );
+
+
+    r = se->RegisterEnum( "W_HINT" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_RIGHT_0", W_RIGHT_0 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_BOTTOM", W_BOTTOM );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_LEFT", W_LEFT );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_TOP", W_TOP );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_RIGHT_1", W_RIGHT_1 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "W_HINT", "W_FREE", W_FREE );
     assert( r >= 0 );
 
 
@@ -2640,6 +3438,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "XSEC_TYPE", "XSEC_PROP", XSEC_PROP );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "XSEC_TYPE", "XSEC_BARE", XSEC_BARE );
+    assert( r >= 0 );
     r = se->RegisterEnumValue( "XSEC_TYPE", "XSEC_NUM_TYPES", XSEC_NUM_TYPES );
     assert( r >= 0 );
 
@@ -2669,12 +3469,27 @@ static void Vec3dInitConstructor( double x, double y, double z, vec3d *self )
     new( self ) vec3d( x, y, z );
 }
 
+// Taking the address of the free operator== is ambiguous against the ones the
+// standard library declares, so wrap it.
+static bool Vec3dEquals( const vec3d &a, const vec3d &b )
+{
+    return a == b;
+}
+
 //==== Register Vec3d Object ====//
 void ScriptMgrSingleton::RegisterVec3d( asIScriptEngine* se )
 {
 
     //==== Register vec3d Object =====//
-    int r = se->RegisterObjectType( "vec3d", sizeof( vec3d ), asOBJ_VALUE | asOBJ_POD | asOBJ_APP_CLASS_CA );
+    // The trait flags must describe vec3d exactly as the C++ compiler sees it -- they tell AngelScript
+    // which native calling convention to use.  vec3d is trivially copyable (it relies on the implicit
+    // copy constructor, copy assignment operator, and destructor), so ARM64 hands it back in the
+    // floating point registers d0-d2 rather than through a hidden return pointer.  AngelScript only
+    // knows to expect that when asOBJ_APP_CLASS_ALLFLOATS (all members are floating point) and
+    // asOBJ_APP_CLASS_ALIGN8 (those members are double, not float) are both set.  Without them every
+    // script level 'vec3d a = f();' picks up garbage.  asGetTypeTraits supplies the remaining flags so
+    // they track any future change to vec3d's copy semantics automatically.
+    int r = se->RegisterObjectType( "vec3d", sizeof( vec3d ), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits< vec3d >() | asOBJ_APP_CLASS_ALLFLOATS | asOBJ_APP_CLASS_ALIGN8 );
     assert( r >= 0 );
 
     //==== Register the vec3d Constructors  ====//
@@ -2766,6 +3581,13 @@ void ScriptMgrSingleton::RegisterVec3d( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    // vec3d has had == and != in C++ all along but neither was exposed, so
+    // scripts could not compare two vec3d, and array<vec3d> could not be
+    // compared either since the array add-on needs the subtype to provide this.
+    r = se->RegisterObjectMethod( "vec3d", "bool opEquals(const vec3d &in) const", asFUNCTION( Vec3dEquals ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+
     r = se->RegisterObjectMethod( "vec3d", "double mag() const", asMETHOD( vec3d, mag ), asCALL_THISCALL );
     assert( r >= 0 );
 
@@ -2808,6 +3630,146 @@ void ScriptMgrSingleton::RegisterVec3d( asIScriptEngine* se )
 
 }
 
+//==== vec2d Constructors ====//
+static void Vec2dDefaultConstructor( vec2d *self )
+{
+    new( self ) vec2d();
+}
+static void Vec2dCopyConstructor( const vec2d &other, vec2d *self )
+{
+    new( self ) vec2d( other );
+}
+static void Vec2dInitConstructor( double x, double y, vec2d *self )
+{
+    new( self ) vec2d( x, y );
+}
+
+// vec2d has no operator== in C++, and comparing component by component is what a script means by
+// it.  The array add-on also needs the subtype to provide opEquals before array<vec2d> can be
+// compared, which is why this is registered rather than left out.
+static bool Vec2dEquals( const vec2d &a, const vec2d &b )
+{
+    return a.x() == b.x() && a.y() == b.y();
+}
+
+//==== Register Vec2d Object ====//
+void ScriptMgrSingleton::RegisterVec2d( asIScriptEngine* se )
+{
+    // Same trait flags as vec3d, and for the same reason: vec2d is trivially copyable and all of
+    // its members are double, so ARM64 returns it in the floating point registers.  AngelScript
+    // only knows to expect that when ALLFLOATS and ALIGN8 are both set.
+    int r = se->RegisterObjectType( "vec2d", sizeof( vec2d ), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits< vec2d >() | asOBJ_APP_CLASS_ALLFLOATS | asOBJ_APP_CLASS_ALIGN8 );
+    assert( r >= 0 );
+
+    //==== Register the vec2d Constructors  ====//
+    r = se->RegisterObjectBehaviour( "vec2d", asBEHAVE_CONSTRUCT, "void f()", asFUNCTION( Vec2dDefaultConstructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectBehaviour( "vec2d", asBEHAVE_CONSTRUCT, "void f(double, double)", asFUNCTION( Vec2dInitConstructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectBehaviour( "vec2d", asBEHAVE_CONSTRUCT, "void f(const vec2d &in)", asFUNCTION( Vec2dCopyConstructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    //==== Register the vec2d Methods  ====//
+    r = se->RegisterObjectMethod( "vec2d", "double& opIndex(int) const", asMETHODPR( vec2d, operator[], ( int ), double& ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "double x() const", asMETHOD( vec2d, x ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "double y() const", asMETHOD( vec2d, y ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d& set_xy(double x, double y)", asMETHOD( vec2d, set_xy ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d& set_x(double x)", asMETHOD( vec2d, set_x ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d& set_y(double y)", asMETHOD( vec2d, set_y ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "double mag() const", asMETHOD( vec2d, mag ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "void normalize()", asMETHOD( vec2d, normalize ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d opAdd(const vec2d &in) const", asFUNCTIONPR( operator+, ( const vec2d&, const vec2d& ), vec2d ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d opSub(const vec2d &in) const", asFUNCTIONPR( operator-, ( const vec2d&, const vec2d& ), vec2d ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d opMul(double b) const", asFUNCTIONPR( operator*, ( const vec2d & a, double b ), vec2d ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d opMul_r(const vec2d &in) const", asFUNCTIONPR( operator*, ( const vec2d&, const vec2d& ), vec2d ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "vec2d opDiv(double b) const", asFUNCTIONPR( operator/, ( const vec2d&, double b ), vec2d ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "vec2d", "bool opEquals(const vec2d &in) const", asFUNCTION( Vec2dEquals ), asCALL_CDECL_OBJFIRST );
+    assert( r >= 0 );
+
+    //==== Register the vec2d free functions ====//
+    r = se->RegisterGlobalFunction( "double dist(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( dist, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double dist_squared(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( dist_squared, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double dot(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( dot, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    // In two dimensions the cross product is a single scalar, not a vector.
+    r = se->RegisterGlobalFunction( "double cross(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( cross, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double angle(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( angle, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double cos_angle(const vec2d& in a, const vec2d& in b)", asFUNCTIONPR( cos_angle, ( const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "vec2d proj_pnt_on_line_seg(const vec2d& in line_A, const vec2d& in line_B, const vec2d& in pnt)", asFUNCTIONPR( proj_pnt_on_line_seg, ( const vec2d&, const vec2d&, const vec2d& ), vec2d ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double proj_pnt_on_line_u(const vec2d& in line_A, const vec2d& in line_B, const vec2d& in pnt)", asFUNCTIONPR( proj_pnt_on_line_u, ( const vec2d&, const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double det(const vec2d& in p0, const vec2d& in p1, const vec2d& in offset)", asFUNCTIONPR( det, ( const vec2d&, const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double orient2d(const vec2d& in p0, const vec2d& in p1, const vec2d& in p)", asFUNCTIONPR( orient2d, ( const vec2d&, const vec2d&, const vec2d& ), double ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    // AngelScript passes these back through &out parameters, so unlike the Python bindings they
+    // need no typemap of their own.
+    r = se->RegisterGlobalFunction( "int seg_seg_intersect(const vec2d& in pnt_A, const vec2d& in pnt_B, const vec2d& in pnt_C, const vec2d& in pnt_D, vec2d& out int_pnt, double& out t1, double& out t2)", asFUNCTIONPR( seg_seg_intersect, ( const vec2d&, const vec2d&, const vec2d&, const vec2d&, vec2d&, double&, double& ), int ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void bi_lin_interp(const vec2d& in p0, const vec2d& in p1, const vec2d& in p2, const vec2d& in p3, double s, double t, vec2d& out p_out)", asFUNCTIONPR( bi_lin_interp, ( const vec2d&, const vec2d&, const vec2d&, const vec2d&, double, double, vec2d& ), void ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int inverse_bi_lin_interp(const vec2d& in p0, const vec2d& in p1, const vec2d& in p2, const vec2d& in p3, const vec2d& in p, double& out s, double& out t, double& out s2, double& out t2)", asFUNCTIONPR( inverse_bi_lin_interp, ( const vec2d&, const vec2d&, const vec2d&, const vec2d&, const vec2d&, double&, double&, double&, double& ), int ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    // The polygon functions take a vector<vec2d>, so they go through a thin wrapper that turns the
+    // script array into one.  PolyArea2d and PolyCentroid2d are named apart from the vec3d
+    // poly_area and poly_centroid on the C++ side only; the script sees the usual names.
+    r = se->RegisterGlobalFunction( "bool PointInPolygon(const vec2d& in R, array<vec2d>@+ pnts)", asMETHOD( ScriptMgrSingleton, PointInPolygon ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double poly_area(array<vec2d>@+ pnt_vec)", asMETHOD( ScriptMgrSingleton, PolyArea2d ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "vec2d poly_centroid(array<vec2d>@+ pnt_vec)", asMETHOD( ScriptMgrSingleton, PolyCentroid2d ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+}
+
 //==== Matrix4d Constructors ====//
 static void Matrix4dDefaultConstructor( Matrix4d *self )
 {
@@ -2820,7 +3782,15 @@ void ScriptMgrSingleton::RegisterMatrix4d( asIScriptEngine* se )
     //==== Register Matrix4d Object =====//
 
 
-    int r = se->RegisterObjectType( "Matrix4d", sizeof( Matrix4d ), asOBJ_VALUE | asOBJ_POD | asOBJ_APP_CLASS_CA );
+    // Matrix4d relies on the implicit copy constructor, copy assignment operator
+    // and destructor, so asOBJ_APP_CLASS_CA claimed an assignment operator that
+    // does not exist.  That flag happens to sit outside COMPLEX_MASK on every
+    // platform OpenVSP targets, so nothing was broken by it, but letting
+    // asGetTypeTraits report the flags keeps them honest if the copy semantics
+    // ever change.  Unlike vec3d this needs no ALLFLOATS or ALIGN8: at sixteen
+    // members Matrix4d is far past the four member limit for a homogeneous
+    // floating point aggregate, so it is always returned through memory.
+    int r = se->RegisterObjectType( "Matrix4d", sizeof( Matrix4d ), asOBJ_VALUE | asOBJ_POD | asGetTypeTraits< Matrix4d >() );
     assert( r >= 0 );
 
     //===== Register the Matrix4d constructor =====//
@@ -2851,6 +3821,10 @@ void ScriptMgrSingleton::RegisterMatrix4d( asIScriptEngine* se )
 
 
     r = se->RegisterObjectMethod( "Matrix4d", "void rotate( const double & in ang, const vec3d & in axis )", asMETHOD( Matrix4d, rotate ), asCALL_THISCALL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterObjectMethod( "Matrix4d", "void rotateAbout( const double & in ang, const vec3d & in axis, const vec3d & in pnt )", asMETHOD( Matrix4d, rotateAbout ), asCALL_THISCALL );
     assert( r >= 0 );
 
 
@@ -2896,92 +3870,99 @@ void ScriptMgrSingleton::RegisterCustomGeomMgr( asIScriptEngine* se )
     int r;
     r = se->RegisterGlobalFunction( "string AddParm( int type, const string & in name, const string & in group )",
                                     asMETHOD( CustomGeomMgrSingleton, AddParm ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "string GetCurrCustomGeom()",
                                     asMETHOD( CustomGeomMgrSingleton, GetCurrCustomGeom ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "string GetCustomParm( int index )",
                                     asMETHOD( CustomGeomMgrSingleton, GetCustomParm ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
-    r = se->RegisterGlobalFunction( "int AddGui( int type, const string & in label = string(), const string & in parm_name = string(), const string & in group_name = string(), double range = 10.0 )",
+    r = se->RegisterGlobalFunction( "int AddGui( int type, const string & in arg1 = string(), const string & in arg2 = string(), const string & in arg3 = string(), double arg4 = 10.0, const string & in arg5 = string() )",
                                     asMETHOD( CustomGeomMgrSingleton, AddGui ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void UpdateGui( int gui_id, const string & in parm_id )",
-                                    asMETHOD( CustomGeomMgrSingleton, AddUpdateGui ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+                                    asMETHODPR( CustomGeomMgrSingleton, AddUpdateGui, ( int, const string &), void ),
+                                    asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void UpdateGui( int gui_id, const string & in parm_id, const string & in parm_id2, int input )",
+                                    asMETHODPR( CustomGeomMgrSingleton, AddUpdateGui,
+                                                ( int, const string &, const string &, int ), void ),
+                                    asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "string AddXSecSurf()",
                                     asMETHOD( CustomGeomMgrSingleton, AddXSecSurf ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void RemoveXSecSurf(const string & in xsec_id)",
                                     asMETHOD( CustomGeomMgrSingleton, RemoveXSecSurf ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void ClearXSecSurfs()",
                                     asMETHOD( CustomGeomMgrSingleton, ClearXSecSurfs ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SkinXSecSurf( bool closed_flag = false )",
                                     asMETHOD( CustomGeomMgrSingleton, SkinXSecSurf ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void CloneSurf(int index, Matrix4d & in mat)",
                                     asMETHOD( CustomGeomMgrSingleton, CloneSurf ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void TransformSurf(int index, Matrix4d & in mat)",
                                     asMETHOD( CustomGeomMgrSingleton, TransformSurf ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
     r = se->RegisterGlobalFunction( "void SetVspSurfType( int type, int surf_index = -1 )",
                                     asMETHOD( CustomGeomMgrSingleton, SetVspSurfType ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetVspSurfCfdType( int type, int surf_index = -1 )",
                                     asMETHOD( CustomGeomMgrSingleton, SetVspSurfCfdType ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetCustomXSecLoc( const string & in xsec_id, const vec3d & in loc )",
                                     asMETHOD( CustomGeomMgrSingleton, SetCustomXSecLoc ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "vec3d GetCustomXSecLoc( const string & in xsec_id )",
                                     asMETHOD( CustomGeomMgrSingleton, GetCustomXSecLoc ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetCustomXSecRot( const string & in xsec_id, const vec3d & in rot )",
                                     asMETHOD( CustomGeomMgrSingleton, SetCustomXSecRot ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "vec3d GetCustomXSecRot( const string & in xsec_id )",
                                     asMETHOD( CustomGeomMgrSingleton, GetCustomXSecRot ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "bool CheckClearTriggerEvent( int gui_id )",
                                     asMETHOD( CustomGeomMgrSingleton, CheckClearTriggerEvent ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
     r = se->RegisterGlobalFunction(
@@ -2992,44 +3973,44 @@ void ScriptMgrSingleton::RegisterCustomGeomMgr( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction( "void ClearAllCustomDefaultSources()",
                                     asMETHOD( CustomGeomMgrSingleton, ClearAllCustomDefaultSources ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetCustomCenter( double x, double y, double z )",
                                     asMETHOD( CustomGeomMgrSingleton, SetCustomCenter ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "string AppendXSec( const string & in xsec_surf_id, int type )",
                                     asMETHOD( CustomGeomMgrSingleton, AppendCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
     // WARNING: Both versions of the AppendCustomXSec must be available to avoid breaking existing CustomGeom scripts
 
 
     r = se->RegisterGlobalFunction( "string AppendCustomXSec( const string & in xsec_surf_id, int type )",
                                     asMETHOD( CustomGeomMgrSingleton, AppendCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void CutCustomXSec( const string & in xsec_surf_id, int index )",
                                     asMETHOD( CustomGeomMgrSingleton, CutCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
     r = se->RegisterGlobalFunction( "void CopyCustomXSec( const string & in xsec_surf_id, int index )",
                                     asMETHOD( CustomGeomMgrSingleton, CopyCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
     r = se->RegisterGlobalFunction( "void PasteCustomXSec( const string & in xsec_surf_id, int index )",
                                     asMETHOD( CustomGeomMgrSingleton, PasteCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
     r = se->RegisterGlobalFunction( "string InsertCustomXSec( const string & in xsec_surf_id, int type, int index )",
                                     asMETHOD( CustomGeomMgrSingleton, InsertCustomXSec ), asCALL_THISCALL_ASGLOBAL, &CustomGeomMgr );
-    assert( r ); // TODO: Example
+    assert( r >= 0 ); // TODO: Example
 
 
 }
@@ -3049,6 +4030,12 @@ void ScriptMgrSingleton::RegisterAdvLinkMgr( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "string GetAdvLinkName( int index )", asFUNCTION( vsp::GetAdvLinkName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetAdvLinkName( int index, const string & in name )", asFUNCTION( vsp::SetAdvLinkName ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void DelAdvLink( int index )", asFUNCTION( vsp::DelAdvLink ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -3056,6 +4043,111 @@ void ScriptMgrSingleton::RegisterAdvLinkMgr( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void DelAllAdvLinks()", asFUNCTION( vsp::DelAllAdvLinks ), asCALL_CDECL );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "void CopyAirfoil( const string & in geom_id, int index )", asFUNCTION( vsp::CopyAirfoil ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void CopyAirfoilByID( const string & in xsec_id )", asFUNCTION( vsp::CopyAirfoilByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void PasteAirfoil( const string & in geom_id, int index )", asFUNCTION( vsp::PasteAirfoil ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void PasteAirfoilByID( const string & in xsec_id )", asFUNCTION( vsp::PasteAirfoilByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ClearSkinning( const string & in geom_id, int index = -1 )", asFUNCTION( vsp::ClearSkinning ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ClearSkinningByID( const string & in xsec_id )", asFUNCTION( vsp::ClearSkinningByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ResetGeomScale( const string & in geom_id )", asFUNCTION( vsp::ResetGeomScale ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AcceptGeomScale( const string & in geom_id )", asFUNCTION( vsp::AcceptGeomScale ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ GetPtCloudPnts( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetPtCloudPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string CreatePtCloudGeom( const string & in geom_id )", asFUNCTION( vsp::CreatePtCloudGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string CreateNGonMeshGeom( const string & in geom_id )", asFUNCTION( vsp::CreateNGonMeshGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string CreateConvexHull( const string & in geom_id )", asFUNCTION( vsp::CreateConvexHull ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ShowSet( int set_index )", asFUNCTION( vsp::ShowSet ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void NoShowSet( int set_index )", asFUNCTION( vsp::NoShowSet ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ShowOnlySet( int set_index )", asFUNCTION( vsp::ShowOnlySet ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddParmLink( const string & in parm_a_id, const string & in parm_b_id )", asFUNCTION( vsp::AddParmLink ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumParmLinks()", asFUNCTION( vsp::GetNumParmLinks ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetParmLinkID( int index )", asFUNCTION( vsp::GetParmLinkID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllParmLinks()", asMETHOD( ScriptMgrSingleton, GetAllParmLinks ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetParmLinkAParm( const string & in link_id )", asFUNCTION( vsp::GetParmLinkAParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetParmLinkBParm( const string & in link_id )", asFUNCTION( vsp::GetParmLinkBParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkAParm( const string & in link_id, const string & in parm_id )", asFUNCTION( vsp::SetParmLinkAParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkBParm( const string & in link_id, const string & in parm_id )", asFUNCTION( vsp::SetParmLinkBParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelParmLink( const string & in link_id )", asFUNCTION( vsp::DelParmLink ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelAllParmLinks()", asFUNCTION( vsp::DelAllParmLinks ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool LinkAllComp( const string & in parm_a_id, const string & in parm_b_id )", asFUNCTION( vsp::LinkAllComp ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool LinkAllGroup( const string & in parm_a_id, const string & in parm_b_id )", asFUNCTION( vsp::LinkAllGroup ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool GetParmLinkOffsetFlag( const string & in link_id )", asFUNCTION( vsp::GetParmLinkOffsetFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkOffsetFlag( const string & in link_id, bool flag )", asFUNCTION( vsp::SetParmLinkOffsetFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool GetParmLinkScaleFlag( const string & in link_id )", asFUNCTION( vsp::GetParmLinkScaleFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkScaleFlag( const string & in link_id, bool flag )", asFUNCTION( vsp::SetParmLinkScaleFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool GetParmLinkLowerLimitFlag( const string & in link_id )", asFUNCTION( vsp::GetParmLinkLowerLimitFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkLowerLimitFlag( const string & in link_id, bool flag )", asFUNCTION( vsp::SetParmLinkLowerLimitFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool GetParmLinkUpperLimitFlag( const string & in link_id )", asFUNCTION( vsp::GetParmLinkUpperLimitFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParmLinkUpperLimitFlag( const string & in link_id, bool flag )", asFUNCTION( vsp::SetParmLinkUpperLimitFlag ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void AddAdvLink( const string & in name )", asFUNCTION( vsp::AddAdvLink ), asCALL_CDECL );
     assert( r >= 0 );
@@ -3068,6 +4160,12 @@ void ScriptMgrSingleton::RegisterAdvLinkMgr( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void AddAdvLinkOutput( int index, const string & in parm_id, const string & in var_name )", asFUNCTION( vsp::AddAdvLinkOutput ), asCALL_CDECL );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "void DelAllAdvLinkInputs( int index )", asFUNCTION( vsp::DelAllAdvLinkInputs ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelAllAdvLinkOutputs( int index )", asFUNCTION( vsp::DelAllAdvLinkOutputs ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void DelAdvLinkInput( int index, const string & in var_name )", asFUNCTION( vsp::DelAdvLinkInput ), asCALL_CDECL );
     assert( r >= 0 );
@@ -3113,26 +4211,117 @@ void ScriptMgrSingleton::RegisterAdvLinkMgr( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "bool BuildAdvLinkScript( int index )", asFUNCTION( vsp::BuildAdvLinkScript ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void WriteAdvLinkCodeFile( int index, const string & in file_name )", asFUNCTION( vsp::WriteAdvLinkCodeFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderAdvLinkInput( int index, const string & in var_name, int reorder_type )", asFUNCTION( vsp::ReorderAdvLinkInput ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderAdvLinkOutput( int index, const string & in var_name, int reorder_type )", asFUNCTION( vsp::ReorderAdvLinkOutput ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderGeom( const string & in geom_id, int reorder_type )", asFUNCTION( vsp::ReorderGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AttachGeomTexture( const string & in geom_id, const string & in file_name )", asFUNCTION( vsp::AttachGeomTexture ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void RemoveGeomTexture( const string & in geom_id, const string & in texture_id )", asFUNCTION( vsp::RemoveGeomTexture ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetGeomTextureIDVec( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetGeomTextureIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeomTextureFileName( const string & in geom_id, const string & in texture_id )", asFUNCTION( vsp::GetGeomTextureFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderSubSurf( const string & in geom_id, const string & in sub_id, int reorder_type )", asFUNCTION( vsp::ReorderSubSurf ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderFeaPart( const string & in geom_id, int fea_struct_ind, const string & in part_id, int reorder_type )", asFUNCTION( vsp::ReorderFeaPart ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderFeaPartByID( const string & in part_id, int reorder_type )", asFUNCTION( vsp::ReorderFeaPartByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReorderFeaLayer( const string & in material_id, const string & in layer_id, int reorder_type )", asFUNCTION( vsp::ReorderFeaLayer ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void IndividualizeFeaPart( const string & in geom_id, int fea_struct_ind, const string & in part_id )", asFUNCTION( vsp::IndividualizeFeaPart ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void IndividualizeFeaPartByID( const string & in part_id )", asFUNCTION( vsp::IndividualizeFeaPartByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ProjectPtCloudPts( const string & in geom_id, const string & in target_geom_id, int surf_index, int dir_index )", asFUNCTION( vsp::ProjectPtCloudPts ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortParmLinksByA()", asFUNCTION( vsp::SortParmLinksByA ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortParmLinksByB()", asFUNCTION( vsp::SortParmLinksByB ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ResetPropellerThickness( const string & in geom_id )", asFUNCTION( vsp::ResetPropellerThickness ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void InitPropPreset( const string & in geom_id, int preset )", asFUNCTION( vsp::InitPropPreset ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReadAdvLinkCodeFile( int index, const string & in file_name )", asFUNCTION( vsp::ReadAdvLinkCodeFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortAdvLinkInputsVar( int index )", asFUNCTION( vsp::SortAdvLinkInputsVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortAdvLinkInputsCGP( int index )", asFUNCTION( vsp::SortAdvLinkInputsCGP ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortAdvLinkOutputsVar( int index )", asFUNCTION( vsp::SortAdvLinkOutputsVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortAdvLinkOutputsCGP( int index )", asFUNCTION( vsp::SortAdvLinkOutputsCGP ), asCALL_CDECL );
+    assert( r >= 0 );
+
 //
 // These methods appear to have been mistakenly exposed to the API.
 //
 //
 //    r = se->RegisterGlobalFunction( "void AddInput( const string & in parm_id, const string & in var_name )",
 //                                    asMETHOD( AdvLinkMgrSingleton, AddInput ), asCALL_THISCALL_ASGLOBAL, &AdvLinkMgr );
-//    assert( r );
+//    assert( r >= 0 );
 //
 //
 //    r = se->RegisterGlobalFunction( "void AddOutput( const string & in parm_id, const string & in var_name )",
 //                                    asMETHOD( AdvLinkMgrSingleton, AddOutput ), asCALL_THISCALL_ASGLOBAL, &AdvLinkMgr );
-//    assert( r );
+//    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetVar( const string & in var_name, double val )", asMETHOD( AdvLinkMgrSingleton, SetVar ), asCALL_THISCALL_ASGLOBAL, &AdvLinkMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "double GetVar( const string & in var_name )", asMETHOD( AdvLinkMgrSingleton, GetVar ), asCALL_THISCALL_ASGLOBAL, &AdvLinkMgr );
-    assert( r );
+    assert( r >= 0 );
+}
+
+//==== ErrorObj Constructors and Destructor ====//
+static void ErrorObjDefaultConstructor( vsp::ErrorObj *self )
+{
+    new( self ) vsp::ErrorObj();
+}
+static void ErrorObjCopyConstructor( const vsp::ErrorObj &other, vsp::ErrorObj *self )
+{
+    new( self ) vsp::ErrorObj( other );
+}
+static void ErrorObjDestructor( vsp::ErrorObj *self )
+{
+    self->~ErrorObj();
+}
+static vsp::ErrorObj & ErrorObjAssign( const vsp::ErrorObj &other, vsp::ErrorObj *self )
+{
+    *self = other;
+    return *self;
 }
 
 //==== Register API E Functions ====//
@@ -3140,7 +4329,26 @@ void ScriptMgrSingleton::RegisterAPIErrorObj( asIScriptEngine* se )
 {
 
     //==== Register ErrorObj Object =====//
-    int r = se->RegisterObjectType( "ErrorObj", sizeof( vsp::ErrorObj ), asOBJ_VALUE | asOBJ_POD | asOBJ_APP_CLASS_CDA );
+    // ErrorObj holds a std::string, so it is neither POD nor trivially copyable.
+    // It was previously registered asOBJ_POD with no construct or destruct
+    // behaviour, which left 'ErrorObj e;' reading uninitialized memory as a
+    // std::string and leaked the string of every ErrorObj a script touched,
+    // because the destructor was never run.  asGetTypeTraits reports the real
+    // constructor, destructor, assignment and copy constructor flags, and the
+    // behaviours below give AngelScript something to call for each of them.
+    int r = se->RegisterObjectType( "ErrorObj", sizeof( vsp::ErrorObj ), asOBJ_VALUE | asGetTypeTraits< vsp::ErrorObj >() );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectBehaviour( "ErrorObj", asBEHAVE_CONSTRUCT, "void f()", asFUNCTION( ErrorObjDefaultConstructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectBehaviour( "ErrorObj", asBEHAVE_CONSTRUCT, "void f(const ErrorObj &in)", asFUNCTION( ErrorObjCopyConstructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectBehaviour( "ErrorObj", asBEHAVE_DESTRUCT, "void f()", asFUNCTION( ErrorObjDestructor ), asCALL_CDECL_OBJLAST );
+    assert( r >= 0 );
+
+    r = se->RegisterObjectMethod( "ErrorObj", "ErrorObj &opAssign(const ErrorObj &in)", asFUNCTION( ErrorObjAssign ), asCALL_CDECL_OBJLAST );
     assert( r >= 0 );
 
 
@@ -3165,27 +4373,27 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     // TODO: Move to ErrorObj group
 
     r = se->RegisterGlobalFunction( "bool GetErrorLastCallFlag()", asMETHOD( vsp::ErrorMgrSingleton, GetErrorLastCallFlag ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "int GetNumTotalErrors()", asMETHOD( vsp::ErrorMgrSingleton, GetNumTotalErrors ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "ErrorObj PopLastError()", asMETHOD( vsp::ErrorMgrSingleton, PopLastError ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "ErrorObj GetLastError()", asMETHOD( vsp::ErrorMgrSingleton, GetLastError ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SilenceErrors()", asMETHOD( vsp::ErrorMgrSingleton, SilenceErrors ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void PrintOnErrors()", asMETHOD( vsp::ErrorMgrSingleton, PrintOnErrors ), asCALL_THISCALL_ASGLOBAL, &vsp::ErrorMgr );
-    assert( r );
+    assert( r >= 0 );
 
     //==== Visualization Functions ====//
 
@@ -3235,6 +4443,8 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction( "void ScreenGrab( const string & in file_name, int w, int h, bool transparentBG, bool autocrop = false )", asFUNCTION( vsp::ScreenGrab ), asCALL_CDECL );
     assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "void VectorScreenGrab( const string & in file_name, int filetype = VEC_SVG, bool autocrop = false, bool scaletopage = false, double pagewidth = 4.0, double pageheight = 3.0, int pageunits = LEN_IN )", asFUNCTION( vsp::VectorScreenGrab ), asCALL_CDECL );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void SetViewAxis( bool vaxis )", asFUNCTION( vsp::SetViewAxis ), asCALL_CDECL );
@@ -3245,17 +4455,31 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction("int GetGeomDrawType( const string & in geom_id )", asFUNCTION(vsp::GetGeomDrawType), asCALL_CDECL);
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction("void SetGeomDrawType( const string & in geom_id, int type )", asFUNCTION(vsp::SetGeomDrawType), asCALL_CDECL);
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction("vec3d GetGeomWireColor( const string & in geom_id )", asFUNCTION(vsp::GetGeomWireColor), asCALL_CDECL);
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction("void SetGeomWireColor( const string & in geom_id, int r, int g, int b )", asFUNCTION(vsp::SetGeomWireColor), asCALL_CDECL);
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction("int GetGeomDisplayType( const string & in geom_id )", asFUNCTION(vsp::GetGeomDisplayType), asCALL_CDECL);
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ GetGeomDisplayTessPnts( const string & in geom_id, int surf_index )", asMETHOD( ScriptMgrSingleton, GetGeomDisplayTessPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction("void SetGeomDisplayType( const string & in geom_id, int type )", asFUNCTION(vsp::SetGeomDisplayType), asCALL_CDECL);
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "string GetGeomMaterialName( const string & in geom_id )", asFUNCTION( vsp::GetGeomMaterialName ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetGeomMaterialName( const string & in geom_id, const string & in name )", asFUNCTION( vsp::SetGeomMaterialName ), asCALL_CDECL );
     assert( r >= 0 );
@@ -3312,7 +4536,18 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void ShowScreen( int s )", asFUNCTION( vsp::ShowScreen ), asCALL_CDECL );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "void SetWindowMode( int mode )", asFUNCTION( vsp::SetWindowMode ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "int GetWindowMode()", asFUNCTION( vsp::GetWindowMode ), asCALL_CDECL );
+    assert( r >= 0 );
+
     //==== Vehicle Functions ====//
+
+    r = se->RegisterGlobalFunction( "int GetAndResetUpdateCount()", asFUNCTION( vsp::GetAndResetUpdateCount ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void Update( bool update_managers = true)", asFUNCTION( vsp::Update ), asCALL_CDECL );
     assert( r >= 0 );
@@ -3360,6 +4595,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 ); // TODO: Example
 
 
+    r = se->RegisterGlobalFunction( "string GetBEMPropID()", asFUNCTION( vsp::GetBEMPropID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetBEMPropID( const string & in prop_id )", asFUNCTION( vsp::SetBEMPropID ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -3389,6 +4627,10 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 ); // TODO: Example
 
 
+    r = se->RegisterGlobalFunction( "void AddDesignVarLimits( const string & in parm_id, int type, double lowerlimit, double upperlimit )", asFUNCTION( vsp::AddDesignVarLimits ), asCALL_CDECL );
+    assert( r >= 0 ); // TODO: Example
+
+
     r = se->RegisterGlobalFunction( "void DeleteAllDesignVars()", asFUNCTION( vsp::DeleteAllDesignVars ), asCALL_CDECL );
     assert( r >= 0 ); // TODO: Example
 
@@ -3399,6 +4641,15 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction( "int GetDesignVarType( int index )", asFUNCTION( vsp::GetDesignVarType ), asCALL_CDECL );
     assert( r >= 0 ); // TODO: Example
+
+    r = se->RegisterGlobalFunction( "int GetDesignVarTypeByID( const string & in parm_id )", asFUNCTION( vsp::GetDesignVarTypeByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteDesignVar( const string & in parm_id )", asFUNCTION( vsp::DeleteDesignVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetDesignVarVec()", asMETHOD( ScriptMgrSingleton, GetDesignVarVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
 
     //==== Computations ====//
 
@@ -3419,6 +4670,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     //==== CFD Mesh ====//
 
+    r = se->RegisterGlobalFunction( "string GetComputationFileName( int file_type )", asFUNCTION( vsp::GetComputationFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetComputationFileName( int file_type, const string & in file_name )", asFUNCTION( vsp::SetComputationFileName ), asCALL_CDECL );
     assert( r >= 0 ); // TODO: FIXME for FEA Mesh
 
@@ -3426,16 +4680,98 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void ComputeCFDMesh( int set, int degenset, int file_type )", asFUNCTION( vsp::ComputeCFDMesh ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetCFDMeshModeID( const string & in mode_id )", asFUNCTION( vsp::SetCFDMeshModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCFDMeshModeID()", asFUNCTION( vsp::GetCFDMeshModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetIntersectModeID( const string & in mode_id )", asFUNCTION( vsp::SetIntersectModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetIntersectModeID()", asFUNCTION( vsp::GetIntersectModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetSTEPStructureExportID( const string & in struct_id )", asFUNCTION( vsp::SetSTEPStructureExportID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetSTEPStructureExportID()", asFUNCTION( vsp::GetSTEPStructureExportID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetIGESStructureExportID( const string & in struct_id )", asFUNCTION( vsp::SetIGESStructureExportID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetIGESStructureExportID()", asFUNCTION( vsp::GetIGESStructureExportID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetAeroStructTargetID( const string & in id )", asFUNCTION( vsp::SetAeroStructTargetID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetAeroStructTargetID()", asFUNCTION( vsp::GetAeroStructTargetID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "double GetCFDMeshVal( int type )", asFUNCTION( vsp::GetCFDMeshVal ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetCFDMeshVal( int type, double val )", asFUNCTION( vsp::SetCFDMeshVal ), asCALL_CDECL );
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "bool GetCFDWakeFlag( const string & in geom_id )", asFUNCTION( vsp::GetCFDWakeFlag ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetCFDWakeFlag( const string & in geom_id, bool flag )", asFUNCTION( vsp::SetCFDWakeFlag ), asCALL_CDECL );
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "int GetNumCFDSources( const string & in geom_id )", asFUNCTION( vsp::GetNumCFDSources ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCFDSourceName( const string & in geom_id, int source_index )", asFUNCTION( vsp::GetCFDSourceName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCFDSourceNameByID( const string & in source_id )", asFUNCTION( vsp::GetCFDSourceNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetCFDSourceName( const string & in geom_id, int source_index, const string & in name )", asFUNCTION( vsp::SetCFDSourceName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetCFDSourceNameByID( const string & in source_id, const string & in name )", asFUNCTION( vsp::SetCFDSourceNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetCFDSourceType( const string & in geom_id, int source_index )", asFUNCTION( vsp::GetCFDSourceType ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetCFDSourceTypeByID( const string & in source_id )", asFUNCTION( vsp::GetCFDSourceTypeByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteCFDSource( const string & in geom_id, int source_index )", asFUNCTION( vsp::DeleteCFDSource ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteCFDSourceByID( const string & in source_id )", asFUNCTION( vsp::DeleteCFDSourceByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetCFDFarFieldGeomID( const string & in geom_id )", asFUNCTION( vsp::SetCFDFarFieldGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCFDFarFieldGeomID()", asFUNCTION( vsp::GetCFDFarFieldGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
     r = se->RegisterGlobalFunction( "void DeleteAllCFDSources()", asFUNCTION( vsp::DeleteAllCFDSources ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCFDSourceID( const string & in geom_id, int source_index )", asFUNCTION( vsp::GetCFDSourceID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetCFDSourceIDVec( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetCFDSourceIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AdjustAllCFDSourceLen( double mult )", asFUNCTION( vsp::AdjustAllCFDSourceLen ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AdjustAllCFDSourceRad( double mult )", asFUNCTION( vsp::AdjustAllCFDSourceRad ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -3444,7 +4780,7 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction(
-        "void AddCFDSource( int type, const string & in geom_id, int surf_index, double l1, double r1, double u1, double w1, double l2 = 0, double r2 = 0, double u2 = 0, double w2 = 0 )",
+        "string AddCFDSource( int type, const string & in geom_id, int surf_index, double l1, double r1, double u1, double w1, double l2 = 0, double r2 = 0, double u2 = 0, double w2 = 0 )",
         asFUNCTION( vsp::AddCFDSource ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -3467,7 +4803,7 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
-    r = se->RegisterGlobalFunction( "string GetAnalysisInputDoc( const string & in analysis, const string & in name )", asFUNCTION( vsp::GetNumAnalysisInputData ), asCALL_CDECL );
+    r = se->RegisterGlobalFunction( "string GetAnalysisInputDoc( const string & in analysis, const string & in name )", asFUNCTION( vsp::GetAnalysisInputDoc ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -3527,6 +4863,146 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "string AddGeometryAnalysis( )", asFUNCTION( vsp::AddGeometryAnalysis ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "string AddGeometryAnalysisAzEl( const string & in geom_analysis_id, double azimuth, double elevation )", asFUNCTION( vsp::AddGeometryAnalysisAzEl ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteGeometryAnalysisAzEl( const string & in geom_analysis_id, int index )", asFUNCTION( vsp::DeleteGeometryAnalysisAzEl ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteGeometryAnalysisAzElByID( const string & in geom_analysis_id, const string & in azimuth_parm_id )", asFUNCTION( vsp::DeleteGeometryAnalysisAzElByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllGeometryAnalysisAzEl( const string & in geom_analysis_id )", asFUNCTION( vsp::DeleteAllGeometryAnalysisAzEl ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumGeometryAnalysisAzEl( const string & in geom_analysis_id )", asFUNCTION( vsp::GetNumGeometryAnalysisAzEl ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisAzimuthParm( const string & in geom_analysis_id, int index )", asFUNCTION( vsp::GetGeometryAnalysisAzimuthParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisElevationParm( const string & in geom_analysis_id, int index )", asFUNCTION( vsp::GetGeometryAnalysisElevationParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetGeometryAnalysisAzimuthParmVec( const string & in geom_analysis_id )", asMETHOD( ScriptMgrSingleton, GetGeometryAnalysisAzimuthParmVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetGeometryAnalysisElevationParmVec( const string & in geom_analysis_id )", asMETHOD( ScriptMgrSingleton, GetGeometryAnalysisElevationParmVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeometryAnalysisPrimaryModeID( const string & in geom_analysis_id, const string & in mode_id )", asFUNCTION( vsp::SetGeometryAnalysisPrimaryModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisPrimaryModeID( const string & in geom_analysis_id )", asFUNCTION( vsp::GetGeometryAnalysisPrimaryModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeometryAnalysisPrimaryGeomID( const string & in geom_analysis_id, const string & in geom_id )", asFUNCTION( vsp::SetGeometryAnalysisPrimaryGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisPrimaryGeomID( const string & in geom_analysis_id )", asFUNCTION( vsp::GetGeometryAnalysisPrimaryGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeometryAnalysisSecondaryGeomID( const string & in geom_analysis_id, const string & in geom_id )", asFUNCTION( vsp::SetGeometryAnalysisSecondaryGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisSecondaryGeomID( const string & in geom_analysis_id )", asFUNCTION( vsp::GetGeometryAnalysisSecondaryGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeometryAnalysisDirectionGeomID( const string & in geom_analysis_id, const string & in geom_id )", asFUNCTION( vsp::SetGeometryAnalysisDirectionGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisDirectionGeomID( const string & in geom_analysis_id )", asFUNCTION( vsp::GetGeometryAnalysisDirectionGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddGeometryAnalysisCutout( const string & in geom_analysis_id, const string & in ss_id )", asFUNCTION( vsp::AddGeometryAnalysisCutout ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteGeometryAnalysisCutout( const string & in geom_analysis_id, const string & in ss_id )", asFUNCTION( vsp::DeleteGeometryAnalysisCutout ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetGeometryAnalysisCutoutVec( const string & in geom_analysis_id )", asMETHOD( ScriptMgrSingleton, GetGeometryAnalysisCutoutVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeometryAnalysisFileName( const string & in geom_analysis_id, int file_type, const string & in file_name )", asFUNCTION( vsp::SetGeometryAnalysisFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeometryAnalysisFileName( const string & in geom_analysis_id, int file_type )", asFUNCTION( vsp::GetGeometryAnalysisFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+
+    r = se->RegisterGlobalFunction( "void DeleteGeometryAnalysis( const string & in id )", asFUNCTION( vsp::DeleteGeometryAnalysis ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void DeleteAllGeometryAnalyses()", asFUNCTION( vsp::DeleteAllGeometryAnalyses ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void SetActiveGeometryAnalysis( const string & in id )", asFUNCTION( vsp::SetActiveGeometryAnalysis ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string GetActiveGeometryAnalysis()", asFUNCTION( vsp::GetActiveGeometryAnalysis ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string MakeMeshGeom( const string & in ga_id )", asFUNCTION( vsp::MakeMeshGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string CreateAndAddBogie( const string & in gear_id )", asFUNCTION( vsp::CreateAndAddBogie ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "int GetNumBogies( const string & in gear_id )", asFUNCTION( vsp::GetNumBogies ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllBogies( const string & in gear_id )", asMETHOD( ScriptMgrSingleton, GetAllBogies ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void DelBogie( const string & in gear_id, const string & in bogie_id )", asFUNCTION( vsp::DelBogie ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void DelAllBogies( const string & in gear_id )", asFUNCTION( vsp::DelAllBogies ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetBogieStowParentID( const string & in bogie_id, const string & in geom_id )", asFUNCTION( vsp::SetBogieStowParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetBogieStowParentID( const string & in bogie_id )", asFUNCTION( vsp::GetBogieStowParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetBogieMechParentID( const string & in bogie_id, const string & in geom_id )", asFUNCTION( vsp::SetBogieMechParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetBogieMechParentID( const string & in bogie_id )", asFUNCTION( vsp::GetBogieMechParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetAuxiliaryGeomContactPtID( const string & in geom_id, int index, const string & in bogie_id )", asFUNCTION( vsp::SetAuxiliaryGeomContactPtID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetAuxiliaryGeomContactPtID( const string & in geom_id, int index )", asFUNCTION( vsp::GetAuxiliaryGeomContactPtID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ReadAuxiliaryGeomCCEFile( const string & in geom_id, const string & in file_name )", asFUNCTION( vsp::ReadAuxiliaryGeomCCEFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetHumanPresetPose( const string & in geom_id, int preset )", asFUNCTION( vsp::SetHumanPresetPose ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void InitStackPreset( const string & in geom_id, int preset )", asFUNCTION( vsp::InitStackPreset ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllGeometryAnalysesIDVec()", asMETHOD( ScriptMgrSingleton, GetAllGeometryAnalysesIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
     //==== Results Functions ====//
 
     r = se->RegisterGlobalFunction( "int GetNumResults( const string & in name )", asFUNCTION( vsp::GetNumResults ), asCALL_CDECL );
@@ -3544,11 +5020,17 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction(
             "string GetResultsEntryDoc( const string & in results_id, const string & in data_name )",
-            asFUNCTION( vsp::GetResultsSetDoc ), asCALL_CDECL );
+            asFUNCTION( vsp::GetResultsEntryDoc ), asCALL_CDECL );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "string FindResultsID( const string & in name, int index = 0 )", asFUNCTION( vsp::FindResultsID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ FindResultsIDs( const string & in name )", asMETHOD( ScriptMgrSingleton, FindResultsIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllResultsIDs()", asMETHOD( ScriptMgrSingleton, GetAllResultsIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -3595,6 +5077,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "array<string>@+ FindAttributesInCollection( const string & in collID )", asMETHOD( ScriptMgrSingleton, FindAttributesInCollection ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "array<string>@+ FindAttributesInCollectionByName( const string & in obj_id, const string & in search_str )", asMETHOD( ScriptMgrSingleton, FindAttributesInCollectionByName ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ FindAttributedObjects()", asMETHOD( ScriptMgrSingleton, FindAttributedObjects ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
     assert( r >= 0 );
@@ -3629,6 +5114,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "string GetAttributeID( const string & in collID, const string & in attributeName, int index )", asFUNCTION( vsp::GetAttributeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAttributeIDVec( const string & in collID, const string & in attributeName )", asMETHOD( ScriptMgrSingleton, GetAttributeIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -3815,6 +5303,12 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void DeleteResult( const string & in id )", asFUNCTION( vsp::DeleteResult ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetResultsNickname( const string & in results_id, const string & in nickname )", asFUNCTION( vsp::SetResultsNickname ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetResultsNickname( const string & in results_id )", asFUNCTION( vsp::GetResultsNickname ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void WriteResultsCSVFile( const string & in id, const string & in file_name )", asFUNCTION( vsp::WriteResultsCSVFile ), asCALL_CDECL );
     assert( r >= 0 );
@@ -3824,11 +5318,93 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    // The API and the Python binding both call this PrintResultsDocs.  Register
+    // that name so the documentation examples agree across languages, and keep
+    // the original singular spelling as an alias so existing scripts still run.
+    r = se->RegisterGlobalFunction( "void PrintResultsDocs( const string & in id )", asFUNCTION( vsp::PrintResultsDocs ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
     r = se->RegisterGlobalFunction( "void PrintResultsDoc( const string & in id )", asFUNCTION( vsp::PrintResultsDocs ), asCALL_CDECL );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void WriteTestResults()", asMETHOD( ResultsMgrSingleton, WriteTestResults ), asCALL_THISCALL_ASGLOBAL, &ResultsMgr );
+    assert( r >= 0 );
+
+
+    //==== Results Plot Functions ====//
+
+    r = se->RegisterGlobalFunction( "string AddResultsPlot()", asFUNCTION( vsp::AddResultsPlot ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string CopyResultsPlot( const string & in plot_id )", asFUNCTION( vsp::CopyResultsPlot ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteResultsPlot( const string & in plot_id )", asFUNCTION( vsp::DeleteResultsPlot ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllResultsPlots()", asFUNCTION( vsp::DeleteAllResultsPlots ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void WriteResultsPlotFile( const string & in plot_id, const string & in file_name )", asFUNCTION( vsp::WriteResultsPlotFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string ReadResultsPlotFile( const string & in file_name )", asFUNCTION( vsp::ReadResultsPlotFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllResultsPlotIDs()", asMETHOD( ScriptMgrSingleton, GetAllResultsPlotIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetActiveResultsPlot( const string & in plot_id )", asFUNCTION( vsp::SetActiveResultsPlot ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetActiveResultsPlot()", asFUNCTION( vsp::GetActiveResultsPlot ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddResultsCurve( const string & in plot_id )", asFUNCTION( vsp::AddResultsCurve ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteResultsCurve( const string & in curve_id )", asFUNCTION( vsp::DeleteResultsCurve ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveIDs( const string & in plot_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetResultsCurveSources( const string & in curve_id, array<string>@+ names, array<string>@+ case_names )", asMETHOD( ScriptMgrSingleton, SetResultsCurveSources ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveSourceNames( const string & in curve_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveSourceNames ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveSourceCaseNames( const string & in curve_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveSourceCaseNames ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetResultsCurveXVar( const string & in curve_id, const string & in label )", asFUNCTION( vsp::SetResultsCurveXVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetResultsCurveXVar( const string & in curve_id )", asFUNCTION( vsp::GetResultsCurveXVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetResultsCurveYVars( const string & in curve_id, array<string>@+ labels )", asMETHOD( ScriptMgrSingleton, SetResultsCurveYVars ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveYVars( const string & in curve_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveYVars ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveResultIDs( const string & in curve_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveResultIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetResultsCurveChosenIDs( const string & in curve_id, array<string>@+ results_ids )", asMETHOD( ScriptMgrSingleton, SetResultsCurveChosenIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsCurveChosenIDs( const string & in curve_id )", asMETHOD( ScriptMgrSingleton, GetResultsCurveChosenIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetResultsPlotVarLabels( const string & in results_id, bool matrix_rows = false )", asMETHOD( ScriptMgrSingleton, GetResultsPlotVarLabels ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<double>@+ GetResultsPlotVarData( const string & in results_id, const string & in label, bool matrix_rows = false )", asMETHOD( ScriptMgrSingleton, GetResultsPlotVarData ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -3846,15 +5422,15 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
-    r = se->RegisterGlobalFunction( "void DeleteGeom(const string & in geom_id)", asFUNCTION( vsp::DeleteGeom ), asCALL_CDECL );
+    r = se->RegisterGlobalFunction( "void DeleteGeom(const string & in geom_id, int clone_delete = CLONE_DELETE_LEAVE_EMPTY)", asFUNCTION( vsp::DeleteGeom ), asCALL_CDECL );
     assert( r >= 0 );
 
 
-    r = se->RegisterGlobalFunction( "void DeleteGeomVec( array<string>@+ del_arr )", asMETHOD( ScriptMgrSingleton, DeleteGeomVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    r = se->RegisterGlobalFunction( "void DeleteGeomVec( array<string>@+ del_arr, int clone_delete = CLONE_DELETE_LEAVE_EMPTY )", asMETHOD( ScriptMgrSingleton, DeleteGeomVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
-    r = se->RegisterGlobalFunction( "void CutGeomToClipboard(const string & in geom_id)", asFUNCTION( vsp::CutGeomToClipboard ), asCALL_CDECL );
+    r = se->RegisterGlobalFunction( "void CutGeomToClipboard(const string & in geom_id, int clone_delete = CLONE_DELETE_LEAVE_EMPTY)", asFUNCTION( vsp::CutGeomToClipboard ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -3863,6 +5439,15 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "array<string>@+ PasteGeomClipboard( const string & in parent_id = \"\" )", asMETHOD( ScriptMgrSingleton, PasteGeomClipboard ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string ConvertFuselageToStack( const string & in geom_id )", asFUNCTION( vsp::ConvertFuselageToStack ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "void SetMdcPreset( const string & in geom_id, int preset )", asFUNCTION( vsp::SetMdcPreset ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "string ConvertMdcBodToStack( const string & in geom_id, bool replace_flag )", asFUNCTION( vsp::ConvertMdcBodToStack ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "array<string>@+ ConvertMdcFinToWing( const string & in geom_id, bool replace_flag )", asMETHOD( ScriptMgrSingleton, ConvertMdcFinToWing ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -3878,6 +5463,23 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "void SetGeomCloneOriginal( const string & in clone_id, const string & in original_id )", asFUNCTION( vsp::SetGeomCloneOriginal ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "string GetGeomCloneOriginal( const string & in clone_id )", asFUNCTION( vsp::GetGeomCloneOriginal ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeomCloneNameSuffix( const string & in clone_id, const string & in name_suffix )", asFUNCTION( vsp::SetGeomCloneNameSuffix ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeomCloneNameSuffix( const string & in clone_id )", asFUNCTION( vsp::GetGeomCloneNameSuffix ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string ReplaceCloneGeom( const string & in clone_id )", asFUNCTION( vsp::ReplaceCloneGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "array<string>@+ CloneGeomVec( array<string>@+ geom_arr, const string & in name_suffix = \"_Clone\" )", asMETHOD( ScriptMgrSingleton, CloneGeomVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "array<string>@+ FindGeomClones( array<string>@+ geom_arr )", asMETHOD( ScriptMgrSingleton, FindGeomClones ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
     r = se->RegisterGlobalFunction( "void SetGeomName( const string & in geom_id, const string & in name )", asFUNCTION( vsp::SetGeomName ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -3925,6 +5527,18 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetGeomParent( const string & in geom_id )", asFUNCTION( vsp::GetGeomParent ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string GetGeomSymAncestorID( const string & in geom_id )", asFUNCTION( vsp::GetGeomSymAncestorID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetGeomIncorporatedAncestorID( const string & in geom_id )", asFUNCTION( vsp::GetGeomIncorporatedAncestorID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeomSymAncestorID( const string & in geom_id, const string & in ancestor_id )", asFUNCTION( vsp::SetGeomSymAncestorID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetGeomIncorporatedAncestorID( const string & in geom_id, const string & in ancestor_id )", asFUNCTION( vsp::SetGeomIncorporatedAncestorID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetGeomChildren( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetGeomChildren ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
@@ -3933,8 +5547,20 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void SplitWingXSec( const string & in wing_id, int section_index )", asFUNCTION( vsp::SplitWingXSec ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string SplitWingXSecByID( const string & in xsec_id )", asFUNCTION( vsp::SplitWingXSecByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "array<int>@+ GetDriverGroup( const string & in geom_id, int section_index )", asMETHOD( ScriptMgrSingleton, GetDriverGroup ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetDriverGroup( const string & in geom_id, int section_index, int driver_0, int driver_1 = -1, int driver_2 = -1)", asFUNCTION( vsp::SetDriverGroup ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetDriverGroupByID( const string & in xsec_id, int driver_0, int driver_1 = -1, int driver_2 = -1 )", asFUNCTION( vsp::SetDriverGroupByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<int>@+ GetDriverGroupByID( const string & in xsec_id )", asMETHOD( ScriptMgrSingleton, GetDriverGroupByID ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
     //==== SubSurface Functions ====//
@@ -4003,6 +5629,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "string GetIntersectSubSurfGeomID( const string & in sub_id )", asFUNCTION( vsp::GetIntersectSubSurfGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetIntersectSubSurfGeomID( const string & in sub_id, const string & in geom_id )", asFUNCTION( vsp::SetIntersectSubSurfGeomID ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -4017,6 +5646,33 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "string AddCpSlice( int cut_type, double location )", asFUNCTION( vsp::AddCpSlice ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumCpSlices()", asFUNCTION( vsp::GetNumCpSlices ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetCpSliceID( int slice_index )", asFUNCTION( vsp::GetCpSliceID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetCpSliceIDVec()", asMETHOD( ScriptMgrSingleton, GetCpSliceIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelCpSlice( int slice_index )", asFUNCTION( vsp::DelCpSlice ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelCpSliceByID( const string & in slice_id )", asFUNCTION( vsp::DelCpSliceByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllCpSlices()", asFUNCTION( vsp::DeleteAllCpSlices ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction("void DeleteVSPAEROControlSurfaceGroup( int CSGroupIndex )", asFUNCTION(vsp::DeleteVSPAEROControlSurfaceGroup), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteVSPAEROControlSurfaceGroupByID( const string & in group_id )", asFUNCTION( vsp::DeleteVSPAEROControlSurfaceGroupByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction("int CreateVSPAEROControlSurfaceGroup()", asFUNCTION(vsp::CreateVSPAEROControlSurfaceGroup), asCALL_CDECL );
     assert(r >= 0);
 
@@ -4024,28 +5680,73 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction("void AddAllToVSPAEROControlSurfaceGroup( int CSGroupIndex )", asFUNCTION(vsp::AddAllToVSPAEROControlSurfaceGroup ), asCALL_CDECL );
     assert(r >= 0);
 
+    r = se->RegisterGlobalFunction( "string AddVSPAEROControlSurfaceGroup()", asFUNCTION( vsp::AddVSPAEROControlSurfaceGroup ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddAllToVSPAEROControlSurfaceGroupByID( const string & in group_id )", asFUNCTION( vsp::AddAllToVSPAEROControlSurfaceGroupByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction("void RemoveAllFromVSPAEROControlSurfaceGroup( int CSGroupIndex )", asFUNCTION(vsp::RemoveAllFromVSPAEROControlSurfaceGroup ), asCALL_CDECL );
     assert(r >= 0);
 
+    r = se->RegisterGlobalFunction( "void RemoveAllFromVSPAEROControlSurfaceGroupByID( const string & in group_id )", asFUNCTION( vsp::RemoveAllFromVSPAEROControlSurfaceGroupByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetActiveCSNameVec( int CSGroupIndex )", asMETHOD( ScriptMgrSingleton, GetActiveCSNameVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetActiveCSNameVecByID( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetActiveCSNameVecByID ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetActiveCSSubSurfIDVec( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetActiveCSSubSurfIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<int>@+ GetActiveCSReflectVec( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetActiveCSReflectVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetCompleteCSNameVec( )", asMETHOD( ScriptMgrSingleton, GetCompleteCSNameVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "array<string>@+ GetCompleteCSSubSurfIDVec()", asMETHOD( ScriptMgrSingleton, GetCompleteCSSubSurfIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<int>@+ GetCompleteCSReflectVec()", asMETHOD( ScriptMgrSingleton, GetCompleteCSReflectVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetAvailableCSNameVec( int CSGroupIndex )", asMETHOD( ScriptMgrSingleton, GetAvailableCSNameVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAvailableCSNameVecByID( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetAvailableCSNameVecByID ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAvailableCSSubSurfIDVec( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetAvailableCSSubSurfIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<int>@+ GetAvailableCSReflectVec( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetAvailableCSReflectVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction("void SetVSPAEROControlGroupName( const string & in name, int CSGroupIndex )", asFUNCTION(vsp::SetVSPAEROControlGroupName), asCALL_CDECL );
     assert(r >= 0);
 
+    r = se->RegisterGlobalFunction( "void SetVSPAEROControlGroupNameByID( const string & in name, const string & in group_id )", asFUNCTION( vsp::SetVSPAEROControlGroupNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "string GetVSPAEROControlGroupName( int CSGroupIndex )", asFUNCTION( vsp::GetVSPAEROControlGroupName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetVSPAEROControlGroupNameByID( const string & in group_id )", asFUNCTION( vsp::GetVSPAEROControlGroupNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddSubSurfToCSGroup( const string & in group_id, const string & in ss_id, int reflect_index )", asFUNCTION( vsp::AddSubSurfToCSGroup ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void RemoveSubSurfFromCSGroup( const string & in group_id, const string & in ss_id, int reflect_index )", asFUNCTION( vsp::RemoveSubSurfFromCSGroup ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4070,8 +5771,47 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string FindActuatorDisk( int disk_index )", asFUNCTION( vsp::FindActuatorDisk ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string FindActuatorDiskByGeom( const string & in geom_id, int surf_index )", asFUNCTION( vsp::FindActuatorDiskByGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetActuatorDiskGeomID( const string & in disk_id )", asFUNCTION( vsp::GetActuatorDiskGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumLights()", asFUNCTION( vsp::GetNumLights ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string FindLight( int index )", asFUNCTION( vsp::FindLight ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetLightIDVec()", asMETHOD( ScriptMgrSingleton, GetLightIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string FindControlSurfaceGroup( int group_index )", asFUNCTION( vsp::FindControlSurfaceGroup ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetControlSurfaceGroupIDVec()", asMETHOD( ScriptMgrSingleton, GetControlSurfaceGroupIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaAssemblyConnectionID( const string & in assembly_id, int connection_index )", asFUNCTION( vsp::GetFeaAssemblyConnectionID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaConnectionStartFixPtID( const string & in connection_id )", asFUNCTION( vsp::GetFeaConnectionStartFixPtID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaConnectionStartStructID( const string & in connection_id )", asFUNCTION( vsp::GetFeaConnectionStartStructID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaConnectionEndFixPtID( const string & in connection_id )", asFUNCTION( vsp::GetFeaConnectionEndFixPtID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaConnectionEndStructID( const string & in connection_id )", asFUNCTION( vsp::GetFeaConnectionEndStructID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "int GetNumActuatorDisks()", asFUNCTION( vsp::GetNumActuatorDisks ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetActuatorDiskIDVec()", asMETHOD( ScriptMgrSingleton, GetActuatorDiskIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -4082,16 +5822,28 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetUnsteadyGroupName( int group_index )", asFUNCTION( vsp::GetUnsteadyGroupName ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string GetUnsteadyGroupNameByID( const string & in group_id )", asFUNCTION( vsp::GetUnsteadyGroupNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetUnsteadyGroupCompIDs( int group_index )", asMETHOD( ScriptMgrSingleton, GetUnsteadyGroupCompIDs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetUnsteadyGroupCompIDsByID( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetUnsteadyGroupCompIDsByID ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "array<int>@+ GetUnsteadyGroupSurfIndexes( int group_index )", asMETHOD( ScriptMgrSingleton, GetUnsteadyGroupSurfIndexes ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "array<int>@+ GetUnsteadyGroupSurfIndexesByID( const string & in group_id )", asMETHOD( ScriptMgrSingleton, GetUnsteadyGroupSurfIndexesByID ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "int GetNumUnsteadyGroups()", asFUNCTION( vsp::GetNumUnsteadyGroups ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetUnsteadyGroupIDVec()", asMETHOD( ScriptMgrSingleton, GetUnsteadyGroupIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -4107,6 +5859,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetXSecSurf( const string & in geom_id, int index )", asFUNCTION( vsp::GetXSecSurf ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "array<string>@+ GetXSecSurfIDVec( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetXSecSurfIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "int GetNumXSec( const string & in xsec_surf_id )", asFUNCTION( vsp::GetNumXSec ), asCALL_CDECL );
     assert( r >= 0 );
@@ -4115,8 +5870,44 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetXSec( const string & in xsec_surf_id, int xsec_index )", asFUNCTION( vsp::GetXSec ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "array<string>@+ GetXSecIDVec( const string & in xsec_surf_id )", asMETHOD( ScriptMgrSingleton, GetXSecIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetEngineInletFaceXSecID( const string & in geom_id, const string & in xsec_id )", asFUNCTION( vsp::SetEngineInletFaceXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetEngineInletFaceXSecID( const string & in geom_id )", asFUNCTION( vsp::GetEngineInletFaceXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetEngineInletLipXSecID( const string & in geom_id, const string & in xsec_id )", asFUNCTION( vsp::SetEngineInletLipXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetEngineInletLipXSecID( const string & in geom_id )", asFUNCTION( vsp::GetEngineInletLipXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetEngineOutletFaceXSecID( const string & in geom_id, const string & in xsec_id )", asFUNCTION( vsp::SetEngineOutletFaceXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetEngineOutletFaceXSecID( const string & in geom_id )", asFUNCTION( vsp::GetEngineOutletFaceXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetEngineOutletLipXSecID( const string & in geom_id, const string & in xsec_id )", asFUNCTION( vsp::SetEngineOutletLipXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetEngineOutletLipXSecID( const string & in geom_id )", asFUNCTION( vsp::GetEngineOutletLipXSecID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void ChangeXSecShape( const string & in xsec_surf_id, int xsec_index, int type )", asFUNCTION( vsp::ChangeXSecShape ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ChangeXSecShapeByID( const string & in xsec_id, int type )", asFUNCTION( vsp::ChangeXSecShapeByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void FitCSTAirfoil( const string & in xsec_surf_id, int xsec_index, int deg )", asFUNCTION( vsp::FitCSTAirfoil ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void FitCSTAirfoilByID( const string & in xsec_id, int deg )", asFUNCTION( vsp::FitCSTAirfoilByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4148,16 +5939,28 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void CutXSec( const string & in geom_id, int index )", asFUNCTION( vsp::CutXSec ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void CutXSecByID( const string & in xsec_id )", asFUNCTION( vsp::CutXSecByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void CopyXSec( const string & in geom_id, int index )", asFUNCTION( vsp::CopyXSec ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void CopyXSecByID( const string & in xsec_id )", asFUNCTION( vsp::CopyXSecByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void PasteXSec( const string & in geom_id, int index )", asFUNCTION( vsp::PasteXSec ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void PasteXSecByID( const string & in xsec_id )", asFUNCTION( vsp::PasteXSecByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void InsertXSec( const string & in geom_id, int index, int type )", asFUNCTION( vsp::InsertXSec ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string InsertXSecByID( const string & in xsec_id, int type )", asFUNCTION( vsp::InsertXSecByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4197,6 +6000,21 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ GetXSecPnts( const string& in xsec_id )", asMETHOD( ScriptMgrSingleton, GetXSecPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void CopyXSecCurve( const string & in geom_id, int index )", asFUNCTION( vsp::CopyXSecCurve ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void CopyXSecCurveByID( const string & in xsec_id )", asFUNCTION( vsp::CopyXSecCurveByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void PasteXSecCurve( const string & in geom_id, int index )", asFUNCTION( vsp::PasteXSecCurve ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void PasteXSecCurveByID( const string & in xsec_id )", asFUNCTION( vsp::PasteXSecCurveByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetXSecPnts( const string& in xsec_id, array<vec3d>@+ pnt_arr )", asMETHOD( ScriptMgrSingleton, SetXSecPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
@@ -4213,9 +6031,62 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "int GetXSecContinuity( const string& in xsec_id )", asFUNCTION( vsp::GetXSecContinuity ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetXSecContinuity( const string& in xsec_id, int cx )", asFUNCTION( vsp::SetXSecContinuity ), asCALL_CDECL );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "int AddSkinSpine( const string& in geom_id, double w01 )", asFUNCTION( vsp::AddSkinSpine ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelSkinSpine( const string& in geom_id, int index )", asFUNCTION( vsp::DelSkinSpine ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelSkinSpineByID( const string & in spine_id )", asFUNCTION( vsp::DelSkinSpineByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelAllSkinSpines( const string& in geom_id )", asFUNCTION( vsp::DelAllSkinSpines ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumSkinSpines( const string& in geom_id )", asFUNCTION( vsp::GetNumSkinSpines ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetSkinSpineName( const string& in geom_id, int index )", asFUNCTION( vsp::GetSkinSpineName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetSkinSpineNameByID( const string & in spine_id )", asFUNCTION( vsp::GetSkinSpineNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetSkinSpineName( const string& in geom_id, int index, const string& in name )", asFUNCTION( vsp::SetSkinSpineName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetSkinSpineNameByID( const string & in spine_id, const string & in name )", asFUNCTION( vsp::SetSkinSpineNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string GetSkinSpineID( const string& in xsec_id, int index )", asFUNCTION( vsp::GetSkinSpineID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetSkinSpineIDVec( const string & in xsec_id )", asMETHOD( ScriptMgrSingleton, GetSkinSpineIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetSkinSpineParm( const string& in spine_id, const string& in name )", asFUNCTION( vsp::GetSkinSpineParm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "array<double>@+ GetXSecTanAngles( const string& in xsec_id, int side )", asMETHOD( ScriptMgrSingleton, GetXSecTanAngles ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<double>@+ GetXSecTanSlews( const string& in xsec_id, int side )", asMETHOD( ScriptMgrSingleton, GetXSecTanSlews ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<double>@+ GetXSecTanStrengths( const string& in xsec_id, int side )", asMETHOD( ScriptMgrSingleton, GetXSecTanStrengths ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<double>@+ GetXSecCurvatures( const string& in xsec_id, int side )", asMETHOD( ScriptMgrSingleton, GetXSecCurvatures ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetXSecTanAngles( const string& in xsec_id, int side, double top, double right = -1.0e12, double bottom = -1.0e12, double left = -1.0e12 )", asFUNCTION( vsp::SetXSecTanAngles ), asCALL_CDECL );
     assert( r >= 0 );
@@ -4234,6 +6105,8 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "void ReadFileAirfoil( const string& in xsec_id, const string& in file_name )", asFUNCTION( vsp::ReadFileAirfoil ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "string GetMdcFinUserXSec( const string& in geom_id )", asFUNCTION( vsp::GetMdcFinUserXSec ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4264,6 +6137,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "array<double>@+ GetVKTAirfoilCpDist( const double& in alpha, const double& in epsilon, const double& in kappa, const double& in tau, array<vec3d>@+ xydata )", asMETHOD( ScriptMgrSingleton, GetVKTAirfoilCpDist ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "double IntegrateEllipsoidFlow( const vec3d & in abc_rad, const int & in abc_index )", asFUNCTION( vsp::IntegrateEllipsoidFlow ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "array<vec3d>@+ GetEllipsoidSurfPnts( const vec3d& in center, const vec3d& in abc_rad, int u_npts = 20, int w_npts = 20 )", asMETHOD( ScriptMgrSingleton, GetEllipsoidSurfPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );  // TODO: Example
@@ -4328,6 +6204,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void FitAfCST( const string& in xsec_surf_id, int xsec_index, int deg )", asFUNCTION( vsp::FitAfCST ), asCALL_CDECL );
     assert( r >= 0 );  // TODO: Example
 
+    r = se->RegisterGlobalFunction( "void FitAfCSTByID( const string & in xsec_id, int deg )", asFUNCTION( vsp::FitAfCSTByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void WriteBezierAirfoil( const string& in file_name, const string& in geom_id, const double& in foilsurf_u )", asFUNCTION( vsp::WriteBezierAirfoil ), asCALL_CDECL );
     assert( r >= 0 );
@@ -4374,6 +6253,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "void ConvertXSecToEdit( const string& in geom_id, const int& in indx = 0 )", asFUNCTION( vsp::ConvertXSecToEdit ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ConvertXSecToEditByID( const string & in xsec_id )", asFUNCTION( vsp::ConvertXSecToEditByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4440,13 +6322,22 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string InsertRoutingPt( const string & in routing_id, int index, const string & in geom_id, int surf_index )", asFUNCTION( vsp::InsertRoutingPt ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string InsertRoutingPtByID( const string & in routing_id, const string & in before_pt_id, const string & in geom_id, int surf_index )", asFUNCTION( vsp::InsertRoutingPtByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void DelRoutingPt( const string & in routing_id, int index  )", asFUNCTION( vsp::DelRoutingPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelRoutingPtByID( const string & in routing_id, const string & in pt_id )", asFUNCTION( vsp::DelRoutingPtByID ), asCALL_CDECL );
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void DelAllRoutingPt( const string & in routing_id )", asFUNCTION( vsp::DelAllRoutingPt ), asCALL_CDECL );
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "int MoveRoutingPt( const string & in routing_id, int index, int reorder_type )", asFUNCTION( vsp::MoveRoutingPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int MoveRoutingPtByID( const string & in routing_id, const string & in pt_id, int reorder_type )", asFUNCTION( vsp::MoveRoutingPtByID ), asCALL_CDECL );
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "string GetRoutingPtID( const string & in routing_id, int index )", asFUNCTION( vsp::GetRoutingPtID ), asCALL_CDECL );
@@ -4465,6 +6356,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "vec3d GetRoutingPtCoord( const string & in routing_id, int index, int symm_index )", asFUNCTION( vsp::GetRoutingPtCoord ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "vec3d GetRoutingPtCoordByID( const string & in routing_id, const string & in pt_id, int symm_index )", asFUNCTION( vsp::GetRoutingPtCoordByID ), asCALL_CDECL );
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "array<vec3d>@+ GetAllRoutingPtCoords( const string & in routing_id, int symm_index )", asMETHOD( ScriptMgrSingleton, GetAllRoutingPtCoords ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
@@ -4486,6 +6380,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "array<vec3d>@+ ReadBORFileXSec(const string& in bor_id, const string& in file_name )", asMETHOD( ScriptMgrSingleton, ReadBORFileXSec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ GetBORXSecPnts( const string& in bor_id )", asMETHOD( ScriptMgrSingleton, GetBORXSecPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetBORXSecPnts( const string& in bor_id, array<vec3d>@+ pnt_arr )", asMETHOD( ScriptMgrSingleton, SetBORXSecPnts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
@@ -4660,6 +6557,10 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "array<double>@ SetParmVals( array<string>@+ parm_ids, array<double>@+ vals )", asMETHOD( ScriptMgrSingleton, SetParmVals ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+
     r = se->RegisterGlobalFunction( "double GetParmVal(const string & in parm_id )", asFUNCTIONPR( vsp::GetParmVal, ( const string & ), double ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -4694,6 +6595,8 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "int GetParmType( const string & in parm_id )", asFUNCTION( vsp::GetParmType ), asCALL_CDECL );
+    assert( r >= 0 );
+    r = se->RegisterGlobalFunction( "bool GetParmActiveFlag( const string & in parm_id )", asFUNCTION( vsp::GetParmActiveFlag ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -4742,6 +6645,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "void SetContainerName( const string & in parm_container_id, const string & in name )", asFUNCTION( vsp::SetContainerName ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "string GetContainerName( const string & in parm_container_id )", asFUNCTION( vsp::GetContainerName ), asCALL_CDECL);
     assert( r >= 0 );
 
@@ -4778,7 +6684,7 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction( "string AddUserParm( int type, const string & in name, const string & in group )",
                                     asFUNCTION( vsp::AddUserParm ), asCALL_CDECL );
-    assert( r );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void DeleteUserParm( const string & in parm_id)", asFUNCTION( vsp::DeleteUserParm ), asCALL_CDECL);
@@ -4797,6 +6703,199 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "double SnapParm( const string & in parm_id, double target_min_dist, bool inc_flag, int set, bool useMode = false, const string & in modeID = string() )", asFUNCTION( vsp::SnapParm ), asCALL_CDECL );
     assert( r >= 0 );
 
+    //=== Register Point Cloud Functions ====//
+
+    r = se->RegisterGlobalFunction( "string CreatePtCloudGeomFromPts( array<vec3d>@+ pt_arr, const string & in name )", asMETHOD( ScriptMgrSingleton, CreatePtCloudGeomFromPts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsInBBox( array<vec3d>@+ pt_arr, const vec3d & in min_pt, const vec3d & in max_pt )", asMETHOD( ScriptMgrSingleton, KeepPtsInBBox ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ RemovePtsInBBox( array<vec3d>@+ pt_arr, const vec3d & in min_pt, const vec3d & in max_pt )", asMETHOD( ScriptMgrSingleton, RemovePtsInBBox ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsInRange( array<vec3d>@+ pt_arr, int dir_index, double low, double high )", asMETHOD( ScriptMgrSingleton, KeepPtsInRange ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ RemovePtsInRange( array<vec3d>@+ pt_arr, int dir_index, double low, double high )", asMETHOD( ScriptMgrSingleton, RemovePtsInRange ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsAbove( array<vec3d>@+ pt_arr, int dir_index, double val )", asMETHOD( ScriptMgrSingleton, KeepPtsAbove ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsBelow( array<vec3d>@+ pt_arr, int dir_index, double val )", asMETHOD( ScriptMgrSingleton, KeepPtsBelow ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsNearPt( array<vec3d>@+ pt_arr, const vec3d & in center, double radius )", asMETHOD( ScriptMgrSingleton, KeepPtsNearPt ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ RemovePtsNearPt( array<vec3d>@+ pt_arr, const vec3d & in center, double radius )", asMETHOD( ScriptMgrSingleton, RemovePtsNearPt ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ KeepPtsNearGeom( array<vec3d>@+ pt_arr, const string & in geom_id, int surf_indx, double tol )", asMETHOD( ScriptMgrSingleton, KeepPtsNearGeom ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ RemovePtsNearGeom( array<vec3d>@+ pt_arr, const string & in geom_id, int surf_indx, double tol )", asMETHOD( ScriptMgrSingleton, RemovePtsNearGeom ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ UniquePts( array<vec3d>@+ pt_arr, double tol )", asMETHOD( ScriptMgrSingleton, UniquePts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ UnionPts( array<vec3d>@+ pt_arr_a, array<vec3d>@+ pt_arr_b, double tol )", asMETHOD( ScriptMgrSingleton, UnionPts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ IntersectPts( array<vec3d>@+ pt_arr_a, array<vec3d>@+ pt_arr_b, double tol )", asMETHOD( ScriptMgrSingleton, IntersectPts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ SubtractPts( array<vec3d>@+ pt_arr_a, array<vec3d>@+ pt_arr_b, double tol )", asMETHOD( ScriptMgrSingleton, SubtractPts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    //=== Register Fit Model Functions ====//
+
+    r = se->RegisterGlobalFunction( "void ResetFitModel()", asFUNCTION( vsp::ResetFitModel ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int AddFitModelTargetPt( const string & in geom_id, int surf_indx, const vec3d & in pt, int u_type = FIT_MODEL_FREE, int w_type = FIT_MODEL_FREE, double u = 0.0, double w = 0.0 )", asFUNCTION( vsp::AddFitModelTargetPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int AddFitModelTargetPtFixedU( const string & in geom_id, int surf_indx, const vec3d & in pt, double u )", asFUNCTION( vsp::AddFitModelTargetPtFixedU ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int AddFitModelTargetPtFixedW( const string & in geom_id, int surf_indx, const vec3d & in pt, double w )", asFUNCTION( vsp::AddFitModelTargetPtFixedW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int AddFitModelTargetPtFixedUW( const string & in geom_id, int surf_indx, const vec3d & in pt, double u, double w )", asFUNCTION( vsp::AddFitModelTargetPtFixedUW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPts( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPts ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedU( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, double u )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedU ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedUs( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, array<double>@+ u_arr )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedUs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedW( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, double w )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedW ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedWs( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, array<double>@+ w_arr )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedWs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedUW( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, double u, double w )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedUW ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelTargetPtsFixedUWs( const string & in geom_id, int surf_indx, array<vec3d>@+ pt_arr, array<double>@+ u_arr, array<double>@+ w_arr )", asMETHOD( ScriptMgrSingleton, AddFitModelTargetPtsFixedUWs ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelFitModelTargetPt( int index )", asFUNCTION( vsp::DelFitModelTargetPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelAllFitModelTargetPts()", asFUNCTION( vsp::DelAllFitModelTargetPts ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SortFitModelTargetPtsByDist()", asFUNCTION( vsp::SortFitModelTargetPtsByDist ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int MoveFitModelTargetPt( int index, int reorder_type )", asFUNCTION( vsp::MoveFitModelTargetPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumFitModelTargetPts()", asFUNCTION( vsp::GetNumFitModelTargetPts ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "vec3d GetFitModelTargetPt( int index )", asFUNCTION( vsp::GetFitModelTargetPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPt( int index, const vec3d & in pt )", asFUNCTION( vsp::SetFitModelTargetPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFitModelTargetPtGeom( int index )", asFUNCTION( vsp::GetFitModelTargetPtGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPtGeom( int index, const string & in geom_id )", asFUNCTION( vsp::SetFitModelTargetPtGeom ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetFitModelTargetPtSurfIndx( int index )", asFUNCTION( vsp::GetFitModelTargetPtSurfIndx ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPtSurfIndx( int index, int surf_indx )", asFUNCTION( vsp::SetFitModelTargetPtSurfIndx ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double GetFitModelTargetPtU( int index )", asFUNCTION( vsp::GetFitModelTargetPtU ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double GetFitModelTargetPtDist( int index )", asFUNCTION( vsp::GetFitModelTargetPtDist ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double GetFitModelTargetPtW( int index )", asFUNCTION( vsp::GetFitModelTargetPtW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPtUW( int index, double u, double w )", asFUNCTION( vsp::SetFitModelTargetPtUW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetFitModelTargetPtUType( int index )", asFUNCTION( vsp::GetFitModelTargetPtUType ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPtUType( int index, int u_type )", asFUNCTION( vsp::SetFitModelTargetPtUType ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetFitModelTargetPtWType( int index )", asFUNCTION( vsp::GetFitModelTargetPtWType ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFitModelTargetPtWType( int index, int w_type )", asFUNCTION( vsp::SetFitModelTargetPtWType ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "vec3d GetFitModelTargetPtSurfPt( int index )", asFUNCTION( vsp::GetFitModelTargetPtSurfPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFitModelVar( const string & in parm_id )", asFUNCTION( vsp::AddFitModelVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelFitModelVar( const string & in parm_id )", asFUNCTION( vsp::DelFitModelVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelAllFitModelVars()", asFUNCTION( vsp::DelAllFitModelVars ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumFitModelVars()", asFUNCTION( vsp::GetNumFitModelVars ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFitModelVar( int index )", asFUNCTION( vsp::GetFitModelVar ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFitModelVarVec()", asMETHOD( ScriptMgrSingleton, GetFitModelVarVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SearchFitModelTargetUW()", asFUNCTION( vsp::SearchFitModelTargetUW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void RefineFitModelTargetUW()", asFUNCTION( vsp::RefineFitModelTargetUW ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double UpdateFitModelDist()", asFUNCTION( vsp::UpdateFitModelDist ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double GetFitModelDist()", asFUNCTION( vsp::GetFitModelDist ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetNumFitModelOptVars()", asFUNCTION( vsp::GetNumFitModelOptVars ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int OptimizeFitModel()", asFUNCTION( vsp::OptimizeFitModel ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool CanUndoFitModel()", asFUNCTION( vsp::CanUndoFitModel ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "bool UndoFitModel()", asFUNCTION( vsp::UndoFitModel ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SaveFitModelFile( const string & in file_name )", asFUNCTION( vsp::SaveFitModelFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int LoadFitModelFile( const string & in file_name )", asFUNCTION( vsp::LoadFitModelFile ), asCALL_CDECL );
+    assert( r >= 0 );
+
     //=== Register Var Preset Functions ====//
 
     r = se->RegisterGlobalFunction( "string AddVarPresetGroup( const string & in group_name )", asFUNCTION( vsp::AddVarPresetGroup ), asCALL_CDECL);
@@ -4810,6 +6909,12 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void AddVarPresetParm( const string & in group_id, const string & in parm_ID )", asFUNCTION( vsp::AddVarPresetParm ), asCALL_CDECL);
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "void DeleteAllVarPresetGroups()", asFUNCTION( vsp::DeleteAllVarPresetGroups ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllVarPresetSettings( const string & in group_id )", asFUNCTION( vsp::DeleteAllVarPresetSettings ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void DeleteVarPresetGroup( const string & in group_id )", asFUNCTION( vsp::DeleteVarPresetGroup ), asCALL_CDECL);
     assert( r >= 0 );
@@ -4892,6 +6997,12 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void DelAllModes()", asFUNCTION( vsp::DelAllModes ), asCALL_CDECL);
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string GetModeName( const string & in mid )", asFUNCTION( vsp::GetModeName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetModeName( const string & in mid, const string & in name )", asFUNCTION( vsp::SetModeName ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void ApplyModeSettings( const string & in mode_id )", asFUNCTION( vsp::ApplyModeSettings ), asCALL_CDECL);
     assert( r >= 0 );
 
@@ -4907,6 +7018,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string ModeGetSetting( const string & in mode_id, int indx )", asFUNCTION( vsp::ModeGetSetting ), asCALL_CDECL);
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string ModeGetGroupSetting( const string & in mode_id, const string & in gid )", asFUNCTION( vsp::ModeGetGroupSetting ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "array<string>@+ ModeGetAllGroups( const string & in mode_id )", asMETHOD( ScriptMgrSingleton, ModeGetAllGroups ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
@@ -4914,6 +7028,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void RemoveGroupSetting( const string & in mode_id, int indx )", asFUNCTION( vsp::RemoveGroupSetting ), asCALL_CDECL);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void RemoveGroupSettingByID( const string & in mode_id, const string & in gid )", asFUNCTION( vsp::RemoveGroupSettingByID ), asCALL_CDECL );
     assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void RemoveAllGroupSettings( const string & in mode_id )", asFUNCTION( vsp::RemoveAllGroupSettings ), asCALL_CDECL);
@@ -4956,11 +7073,23 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void ResetPropellerThicknessCurve( const string & in geom_id )", asFUNCTION( vsp::ResetPropellerThicknessCurve ), asCALL_CDECL);
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "Matrix4d GetPropBladeXForm( const string & in geom_id, int blade_index, int symm_index, double rotate )", asFUNCTION( vsp::GetPropBladeXForm ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "Matrix4d GetPropBladeMotionXForm( const string & in geom_id, int blade_index, int symm_index, double rotate )", asFUNCTION( vsp::GetPropBladeMotionXForm ), asCALL_CDECL );
+    assert( r >= 0 );
+
     //=== Register ParasiteDragTool Functions ====//
 
     r = se->RegisterGlobalFunction( "void AddExcrescence(const string & in excresName, const int & in excresType, const double & in excresVal)", asFUNCTION( vsp::AddExcrescence ), asCALL_CDECL );
     assert( r >= 0 );
 
+
+    r = se->RegisterGlobalFunction( "int GetNumExcrescences()", asFUNCTION( vsp::GetNumExcrescences ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllExcrescences()", asFUNCTION( vsp::DeleteAllExcrescences ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void DeleteExcrescence(const int & in excresName)", asFUNCTION( vsp::DeleteExcrescence ), asCALL_CDECL );
     assert( r >= 0 );
@@ -4968,6 +7097,54 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     r = se->RegisterGlobalFunction( "void UpdateParasiteDrag()", asFUNCTION( vsp::UpdateParasiteDrag ), asCALL_CDECL );
     assert( r >= 0 ); // TODO: Example
+
+    r = se->RegisterGlobalFunction( "string ExportParasiteDragToCSV( const string & in file_name )", asFUNCTION( vsp::ExportParasiteDragToCSV ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParasiteDragRefWingID( const string & in geom_id )", asFUNCTION( vsp::SetParasiteDragRefWingID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetParasiteDragRefWingID()", asFUNCTION( vsp::GetParasiteDragRefWingID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetParasiteDragModeID( const string & in mode_id )", asFUNCTION( vsp::SetParasiteDragModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetParasiteDragModeID()", asFUNCTION( vsp::GetParasiteDragModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetWaveDragRefWingID( const string & in geom_id )", asFUNCTION( vsp::SetWaveDragRefWingID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetWaveDragRefWingID()", asFUNCTION( vsp::GetWaveDragRefWingID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetWaveDragModeID( const string & in mode_id )", asFUNCTION( vsp::SetWaveDragModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetWaveDragModeID()", asFUNCTION( vsp::GetWaveDragModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetVSPAEROModeID( const string & in mode_id )", asFUNCTION( vsp::SetVSPAEROModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetVSPAEROModeID()", asFUNCTION( vsp::GetVSPAEROModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetVSPAEROCGModeID( const string & in mode_id )", asFUNCTION( vsp::SetVSPAEROCGModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetVSPAEROCGModeID()", asFUNCTION( vsp::GetVSPAEROCGModeID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddWaveDragFlowSubSurf( const string & in ss_id )", asFUNCTION( vsp::AddWaveDragFlowSubSurf ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteWaveDragFlowSubSurf( const string & in ss_id )", asFUNCTION( vsp::DeleteWaveDragFlowSubSurf ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetWaveDragFlowSubSurfVec()", asMETHOD( ScriptMgrSingleton, GetWaveDragFlowSubSurfVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
 
 
     r = se->RegisterGlobalFunction( "void WriteAtmosphereCSVFile( const string & in file_name, const int & in atmos_type )", asFUNCTION( vsp::WriteAtmosphereCSVFile ), asCALL_CDECL );
@@ -4994,6 +7171,9 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
     //=== Register Surface Query Functions ===//
+
+    r = se->RegisterGlobalFunction( "double CompareGeomSurfaces( const string & in geom_a, const string & in geom_b )", asFUNCTION( vsp::CompareGeomSurfaces ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "vec3d CompPnt01( const string & in geom_id, const int & in surf_indx, const double & in u, const double & in w )", asFUNCTION(vsp::CompPnt01), asCALL_CDECL );
     assert( r >= 0 );
@@ -5095,6 +7275,10 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "array<vec3d>@+ ControlSurfaceHingeLine( const string & in id, const int & in surf_indx )", asMETHOD( ScriptMgrSingleton, ControlSurfaceHingeLine ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+
     r = se->RegisterGlobalFunction( "array<vec3d>@+ CompVecPnt01(const string & in geom_id, const int & in surf_indx, array<double>@+ us, array<double>@+ ws )", asMETHOD( ScriptMgrSingleton, CompVecPnt01 ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
@@ -5136,6 +7320,72 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
     //=== Register Measure Functions ===//
 
+    r = se->RegisterGlobalFunction( "void ShowAllRulers()", asFUNCTION( vsp::ShowAllRulers ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void HideAllRulers()", asFUNCTION( vsp::HideAllRulers ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ShowAllProbes()", asFUNCTION( vsp::ShowAllProbes ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void HideAllProbes()", asFUNCTION( vsp::HideAllProbes ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ShowAllProtractors()", asFUNCTION( vsp::ShowAllProtractors ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void HideAllProtractors()", asFUNCTION( vsp::HideAllProtractors ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ShowAllRSTProbes()", asFUNCTION( vsp::ShowAllRSTProbes ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void HideAllRSTProbes()", asFUNCTION( vsp::HideAllRSTProbes ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddProtractor( const string & in startgeomid, int startsurfindx, double startu, double startw, const string & in midgeomid, int midsurfindx, double midu, double midw, const string & in endgeomid, int endsurfindx, double endu, double endw, const string & in name )", asFUNCTION( vsp::AddProtractor ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllProtractors()", asMETHOD( ScriptMgrSingleton, GetAllProtractors ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelProtractor( const string & in id )", asFUNCTION( vsp::DelProtractor ), asCALL_CDECL);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllProtractors()", asFUNCTION( vsp::DeleteAllProtractors ), asCALL_CDECL);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetMeasureOriginGeomID( const string & in measure_id, const string & in geom_id )", asFUNCTION( vsp::SetMeasureOriginGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetMeasureOriginGeomID( const string & in measure_id )", asFUNCTION( vsp::GetMeasureOriginGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetMeasureMidGeomID( const string & in measure_id, const string & in geom_id )", asFUNCTION( vsp::SetMeasureMidGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetMeasureMidGeomID( const string & in measure_id )", asFUNCTION( vsp::GetMeasureMidGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetMeasureEndGeomID( const string & in measure_id, const string & in geom_id )", asFUNCTION( vsp::SetMeasureEndGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetMeasureEndGeomID( const string & in measure_id )", asFUNCTION( vsp::GetMeasureEndGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddRSTProbe( const string & in geomid, int surfindx, double r, double s, double t, const string & in name )", asFUNCTION( vsp::AddRSTProbe ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllRSTProbes()", asMETHOD( ScriptMgrSingleton, GetAllRSTProbes ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelRSTProbe( const string & in id )", asFUNCTION( vsp::DelRSTProbe ), asCALL_CDECL);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteAllRSTProbes()", asFUNCTION( vsp::DeleteAllRSTProbes ), asCALL_CDECL);
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "string AddRuler( const string & in startgeomid, int startsurfindx, double startu, double startw, const string & in endgeomid, int endsurfindx, double endu, double endw, const string & in name )", asFUNCTION( vsp::AddRuler ), asCALL_CDECL );
     assert( r >= 0 );
 
@@ -5176,8 +7426,23 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "void DeleteFeaStruct( const string & in geom_id, int fea_struct_ind )", asFUNCTION( vsp::DeleteFeaStruct ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string AddFeaStructure( const string & in geom_id, bool init_skin = true, int surfindex = 0 )", asFUNCTION( vsp::AddFeaStructure ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaStructByID( const string & in struct_id )", asFUNCTION( vsp::DeleteFeaStructByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "int GetFeaMeshStructIndex()", asFUNCTION( vsp::GetFeaMeshStructIndex ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetFeaMeshStructIndex( int struct_index )", asFUNCTION( vsp::SetFeaMeshStructIndex ), asCALL_CDECL);
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaMeshStructID()", asFUNCTION( vsp::GetFeaMeshStructID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaMeshStructID( const string & in struct_id )", asFUNCTION( vsp::SetFeaMeshStructID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -5196,12 +7461,21 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetFeaStructName( const string & in geom_id, int fea_struct_ind )", asFUNCTION( vsp::GetFeaStructName ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string GetFeaStructNameByID( const string & in struct_id )", asFUNCTION( vsp::GetFeaStructNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void SetFeaStructName( const string & in geom_id, int fea_struct_ind, const string & in name )", asFUNCTION( vsp::SetFeaStructName ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetFeaStructNameByID( const string & in struct_id, const string & in name )", asFUNCTION( vsp::SetFeaStructNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "array<string>@+ GetFeaStructIDVec()", asMETHOD( ScriptMgrSingleton, GetFeaStructIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaStructIDVecByGeom( const string & in geom_id )", asMETHOD( ScriptMgrSingleton, GetFeaStructIDVecByGeom ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -5209,11 +7483,29 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "double GetFeaMeshVal( const string & in geom_id, int fea_struct_ind, int type )", asFUNCTION( vsp::GetFeaMeshVal ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "double GetFeaMeshValByID( const string & in struct_id, int type )", asFUNCTION( vsp::GetFeaMeshValByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "void SetFeaMeshVal( const string & in geom_id, int fea_struct_ind, int type, double val )", asFUNCTION( vsp::SetFeaMeshVal ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetFeaMeshValByID( const string & in struct_id, int type, double val )", asFUNCTION( vsp::SetFeaMeshValByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string GetFeaMeshFileName( const string & in geom_id, int fea_struct_ind, int file_type )", asFUNCTION( vsp::GetFeaMeshFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaMeshFileNameByID( const string & in struct_id, int file_type )", asFUNCTION( vsp::GetFeaMeshFileNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "void SetFeaMeshFileName( const string & in geom_id, int fea_struct_ind, int file_type, const string & in file_name )", asFUNCTION( vsp::SetFeaMeshFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaMeshFileNameByID( const string & in struct_id, int file_type, const string & in file_name )", asFUNCTION( vsp::SetFeaMeshFileNameByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -5228,8 +7520,14 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string AddFeaPart( const string & in geom_id, int fea_struct_ind, int type )", asFUNCTION( vsp::AddFeaPart ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string AddFeaPartByID( const string & in struct_id, int type )", asFUNCTION( vsp::AddFeaPartByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void DeleteFeaPart( const string & in geom_id, int fea_struct_ind, const string & in part_id )", asFUNCTION( vsp::DeleteFeaPart ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaPartByID( const string & in part_id )", asFUNCTION( vsp::DeleteFeaPartByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -5246,6 +7544,60 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
 
 
     r = se->RegisterGlobalFunction( "int GetFeaSubSurfIndex( const string & in ss_id )", asFUNCTION( vsp::GetFeaSubSurfIndex ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int GetFeaPolySparNumPt( const string & in pspar_id )", asFUNCTION( vsp::GetFeaPolySparNumPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string AddFeaPolySparPt( const string & in pspar_id )", asFUNCTION( vsp::AddFeaPolySparPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string InsertFeaPolySparPt( const string & in pspar_id, int index )", asFUNCTION( vsp::InsertFeaPolySparPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string InsertFeaPolySparPtByID( const string & in pspar_id, const string & in before_pt_id )", asFUNCTION( vsp::InsertFeaPolySparPtByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void DelFeaPolySparPt( const string & in pspar_id, int index )", asFUNCTION( vsp::DelFeaPolySparPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DelFeaPolySparPtByID( const string & in pspar_id, const string & in pt_id )", asFUNCTION( vsp::DelFeaPolySparPtByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void DelAllFeaPolySparPt( const string & in pspar_id )", asFUNCTION( vsp::DelAllFeaPolySparPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "int MoveFeaPolySparPt( const string & in pspar_id, int index, int reorder_type )", asFUNCTION( vsp::MoveFeaPolySparPt ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int MoveFeaPolySparPtByID( const string & in pspar_id, const string & in pt_id, int reorder_type )", asFUNCTION( vsp::MoveFeaPolySparPtByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void SetFeaPolySparPtName( const string & in pspar_id, int index, const string & in name )", asFUNCTION( vsp::SetFeaPolySparPtName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaPolySparPtNameByID( const string & in pspar_id, const string & in pt_id, const string & in name )", asFUNCTION( vsp::SetFeaPolySparPtNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string GetFeaPolySparPtName( const string & in pspar_id, int index )", asFUNCTION( vsp::GetFeaPolySparPtName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPolySparPtNameByID( const string & in pspar_id, const string & in pt_id )", asFUNCTION( vsp::GetFeaPolySparPtNameByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "string GetFeaPolySparPtID( const string & in pspar_id, int index )", asFUNCTION( vsp::GetFeaPolySparPtID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetAllFeaPolySparPtIDVec( const string & in pspar_id )", asMETHOD( ScriptMgrSingleton, GetAllFeaPolySparPtIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
     assert( r >= 0 );
 
 
@@ -5276,6 +7628,42 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string GetFeaPartPerpendicularSparID( const string & in part_id )", asFUNCTION( vsp::GetFeaPartPerpendicularSparID ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetFeaPartStartWingSectionID( const string & in part_id, const string & in xsec_id )", asFUNCTION( vsp::SetFeaPartStartWingSectionID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPartStartWingSectionID( const string & in part_id )", asFUNCTION( vsp::GetFeaPartStartWingSectionID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaPartEndWingSectionID( const string & in part_id, const string & in xsec_id )", asFUNCTION( vsp::SetFeaPartEndWingSectionID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPartEndWingSectionID( const string & in part_id )", asFUNCTION( vsp::GetFeaPartEndWingSectionID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaPartPropertyID( const string & in part_id, const string & in property_id )", asFUNCTION( vsp::SetFeaPartPropertyID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPartPropertyID( const string & in part_id )", asFUNCTION( vsp::GetFeaPartPropertyID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaPartCapPropertyID( const string & in part_id, const string & in property_id )", asFUNCTION( vsp::SetFeaPartCapPropertyID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPartCapPropertyID( const string & in part_id )", asFUNCTION( vsp::GetFeaPartCapPropertyID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaFixPointParentID( const string & in fixpt_id, const string & in part_id )", asFUNCTION( vsp::SetFeaFixPointParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaFixPointParentID( const string & in fixpt_id )", asFUNCTION( vsp::GetFeaFixPointParentID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaFixPointOtherGeomID( const string & in fixpt_id, const string & in geom_id )", asFUNCTION( vsp::SetFeaFixPointOtherGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaFixPointOtherGeomID( const string & in fixpt_id )", asFUNCTION( vsp::GetFeaFixPointOtherGeomID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void SetFeaSubSurfName( const string & in subsurf_id, const string & in name )", asFUNCTION( vsp::SetFeaSubSurfName ), asCALL_CDECL );
     assert( r >= 0 );
@@ -5288,8 +7676,14 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "string AddFeaSubSurf( const string & in geom_id, int fea_struct_ind, int type )", asFUNCTION( vsp::AddFeaSubSurf ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "string AddFeaSubSurfByID( const string & in struct_id, int type )", asFUNCTION( vsp::AddFeaSubSurfByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
 
     r = se->RegisterGlobalFunction( "void DeleteFeaSubSurf( const string & in geom_id, int fea_struct_ind, const string & in ss_id )", asFUNCTION( vsp::DeleteFeaSubSurf ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaSubSurfByID( const string & in ss_id )", asFUNCTION( vsp::DeleteFeaSubSurfByID ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -5308,12 +7702,129 @@ void ScriptMgrSingleton::RegisterAPI( asIScriptEngine* se )
     r = se->RegisterGlobalFunction( "int NumFeaBCs( const string & in fea_struct_id )", asFUNCTION( vsp::NumFeaBCs ), asCALL_CDECL );
     assert( r >= 0 );
 
+    r = se->RegisterGlobalFunction( "void SetFeaBCPartID( const string & in bc_id, const string & in part_id )", asFUNCTION( vsp::SetFeaBCPartID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaBCPartID( const string & in bc_id )", asFUNCTION( vsp::GetFeaBCPartID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaBCSubSurfID( const string & in bc_id, const string & in ss_id )", asFUNCTION( vsp::SetFeaBCSubSurfID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaBCSubSurfID( const string & in bc_id )", asFUNCTION( vsp::GetFeaBCSubSurfID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
+    r = se->RegisterGlobalFunction( "void AddFeaTrimPart( const string & in trim_id, const string & in part_id )", asFUNCTION( vsp::AddFeaTrimPart ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaTrimPart( const string & in trim_id, int index )", asFUNCTION( vsp::DeleteFeaTrimPart ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaTrimPartByID( const string & in trim_id, const string & in part_id )", asFUNCTION( vsp::DeleteFeaTrimPartByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaTrimPartIDVec( const string & in trim_id )", asMETHOD( ScriptMgrSingleton, GetFeaTrimPartIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddFeaAssembly()", asFUNCTION( vsp::AddFeaAssembly ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaAssembly( const string & in assembly_id )", asFUNCTION( vsp::DeleteFeaAssembly ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int NumFeaAssemblies()", asFUNCTION( vsp::NumFeaAssemblies ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaAssemblyIDVec()", asMETHOD( ScriptMgrSingleton, GetFeaAssemblyIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaAssemblyName( const string & in assembly_id )", asFUNCTION( vsp::GetFeaAssemblyName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaAssemblyName( const string & in assembly_id, const string & in name )", asFUNCTION( vsp::SetFeaAssemblyName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFeaStructureToAssembly( const string & in assembly_id, const string & in struct_id )", asFUNCTION( vsp::AddFeaStructureToAssembly ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaStructureFromAssembly( const string & in assembly_id, const string & in struct_id )", asFUNCTION( vsp::DeleteFeaStructureFromAssembly ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void AddFeaAssemblyStructure( const string & in assembly_id, const string & in struct_id )", asFUNCTION( vsp::AddFeaAssemblyStructure ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaAssemblyStructure( const string & in assembly_id, const string & in struct_id )", asFUNCTION( vsp::DeleteFeaAssemblyStructure ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaAssemblyStructureIDVec( const string & in assembly_id )", asMETHOD( ScriptMgrSingleton, GetFeaAssemblyStructureIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddFeaAssemblyConnection( const string & in assembly_id, const string & in start_fix_pt_id, const string & in start_struct_id, int start_index, const string & in end_fix_pt_id, const string & in end_struct_id, int end_index )", asFUNCTION( vsp::AddFeaAssemblyConnection ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaAssemblyConnection( const string & in assembly_id, int connection_index )", asFUNCTION( vsp::DeleteFeaAssemblyConnection ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaAssemblyConnectionByID( const string & in assembly_id, const string & in connection_id )", asFUNCTION( vsp::DeleteFeaAssemblyConnectionByID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int NumFeaAssemblyConnections( const string & in assembly_id )", asFUNCTION( vsp::NumFeaAssemblyConnections ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaAssemblyConnectionIDVec( const string & in assembly_id )", asMETHOD( ScriptMgrSingleton, GetFeaAssemblyConnectionIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaAssemblyFileName( const string & in assembly_id, int file_type )", asFUNCTION( vsp::GetFeaAssemblyFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaAssemblyFileName( const string & in assembly_id, int file_type, const string & in file_name )", asFUNCTION( vsp::SetFeaAssemblyFileName ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void ComputeFeaAssemblyMesh( const string & in assembly_id )", asFUNCTION( vsp::ComputeFeaAssemblyMesh ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string AddFeaLayer( const string & in material_id )", asFUNCTION( vsp::AddFeaLayer ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaLayer( const string & in material_id, const string & in layer_id )", asFUNCTION( vsp::DeleteFeaLayer ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "int NumFeaLayers( const string & in material_id )", asFUNCTION( vsp::NumFeaLayers ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaLayerIDVec( const string & in material_id )", asMETHOD( ScriptMgrSingleton, GetFeaLayerIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaLayerMaterialID( const string & in layer_id, const string & in material_id )", asFUNCTION( vsp::SetFeaLayerMaterialID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaLayerMaterialID( const string & in layer_id )", asFUNCTION( vsp::GetFeaLayerMaterialID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaMaterialIDVec()", asMETHOD( ScriptMgrSingleton, GetFeaMaterialIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaMaterial( const string & in id )", asFUNCTION( vsp::DeleteFeaMaterial ), asCALL_CDECL );
+    assert( r >= 0 );
 
     r = se->RegisterGlobalFunction( "string AddFeaMaterial()", asFUNCTION( vsp::AddFeaMaterial ), asCALL_CDECL );
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "array<string>@+ GetFeaPropertyIDVec()", asMETHOD( ScriptMgrSingleton, GetFeaPropertyIDVec ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void DeleteFeaProperty( const string & in id )", asFUNCTION( vsp::DeleteFeaProperty ), asCALL_CDECL );
+    assert( r >= 0 );
+
     r = se->RegisterGlobalFunction( "string AddFeaProperty( int property_type = 0 )", asFUNCTION( vsp::AddFeaProperty ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "void SetFeaPropertyMaterialID( const string & in property_id, const string & in material_id )", asFUNCTION( vsp::SetFeaPropertyMaterialID ), asCALL_CDECL );
+    assert( r >= 0 );
+
+    r = se->RegisterGlobalFunction( "string GetFeaPropertyMaterialID( const string & in property_id )", asFUNCTION( vsp::GetFeaPropertyMaterialID ), asCALL_CDECL );
     assert( r >= 0 );
 }
 
@@ -5322,35 +7833,30 @@ void ScriptMgrSingleton::RegisterUtility( asIScriptEngine* se )
     int r;
     //==== Register Utility Functions ====//
 
-    r = se->RegisterGlobalFunction( "void Print(const string & in data, bool new_line = true )", asMETHODPR( ScriptMgrSingleton, Print, (const string &, bool), void ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    // Registered straight onto the API functions.  These used to be ScriptMgrSingleton methods, so
+    // they existed for AngelScript alone -- undocumented, and unavailable to C++ or Python callers.
+    r = se->RegisterGlobalFunction( "void Print(const string & in data, bool new_line = true )", asFUNCTIONPR( vsp::Print, ( const string &, bool ), void ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "void Print(const vec3d & in data, bool new_line = true )", asMETHODPR( ScriptMgrSingleton, Print, (const vec3d &, bool), void ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    r = se->RegisterGlobalFunction( "void Print(const vec3d & in data, bool new_line = true )", asFUNCTIONPR( vsp::Print, ( const vec3d &, bool ), void ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "void Print(double data, bool new_line = true )", asMETHODPR( ScriptMgrSingleton, Print, (double, bool), void ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    r = se->RegisterGlobalFunction( "void Print(double data, bool new_line = true )", asFUNCTIONPR( vsp::Print, ( double, bool ), void ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "void Print(int data, bool new_line = true )", asMETHODPR( ScriptMgrSingleton, Print, (int, bool), void ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
+    r = se->RegisterGlobalFunction( "void Print(int data, bool new_line = true )", asFUNCTIONPR( vsp::Print, ( int, bool ), void ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "double Min( double x, double y)", asMETHOD( ScriptMgrSingleton, Min ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    r = se->RegisterGlobalFunction( "double Min( double x, double y)", asFUNCTIONPR( vsp::Min, ( double, double ), double ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "double Max( double x, double y)", asMETHOD( ScriptMgrSingleton, Max ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    r = se->RegisterGlobalFunction( "double Max( double x, double y)", asFUNCTIONPR( vsp::Max, ( double, double ), double ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "double Rad2Deg( double r )", asMETHOD( ScriptMgrSingleton, Rad2Deg ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    r = se->RegisterGlobalFunction( "double Rad2Deg( double r )", asFUNCTIONPR( vsp::Rad2Deg, ( double ), double ), asCALL_CDECL );
     assert( r >= 0 );
 
-
-    r = se->RegisterGlobalFunction( "double Deg2Rad( double d )", asMETHOD( ScriptMgrSingleton, Deg2Rad ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr);
+    r = se->RegisterGlobalFunction( "double Deg2Rad( double d )", asFUNCTIONPR( vsp::Deg2Rad, ( double ), double ), asCALL_CDECL );
     assert( r >= 0 );
 
 
@@ -5407,8 +7913,10 @@ void ScriptMgrSingleton::RegisterUtility( asIScriptEngine* se )
 
     //====  Register Proxy Utility Functions ====//
 
-    r = se->RegisterGlobalFunction( "array<vec3d>@+ GetProxyVec3dArray()", asMETHOD( ScriptMgrSingleton, GetProxyVec3dArray ), asCALL_THISCALL_ASGLOBAL, &ScriptMgr );
-    assert( r >= 0 );
+    // GetProxyVec3dArray is deliberately not registered.  The 39 wrappers that return an array of
+    // points fill m_ProxyVec3dArray and then call it to convert; called from a script it handed
+    // back whatever the last of them left in the buffer, which has no meaning.  It stays as
+    // internal plumbing.
 
 }
 
@@ -5538,6 +8046,12 @@ CScriptArray* ScriptMgrSingleton::PasteGeomClipboard( const string & parent )
     return GetProxyStringArray();
 }
 
+CScriptArray* ScriptMgrSingleton::ConvertMdcFinToWing( const string & geom_id, bool replace_flag )
+{
+    m_ProxyStringArray = vsp::ConvertMdcFinToWing( geom_id, replace_flag );
+    return GetProxyStringArray();
+}
+
 CScriptArray* ScriptMgrSingleton::FindGeoms()
 {
     m_ProxyStringArray = vsp::FindGeoms();
@@ -5592,9 +8106,204 @@ CScriptArray* ScriptMgrSingleton::GetActiveCSNameVec( int CSGroupIndex )
     return GetProxyStringArray();
 }
 
+CScriptArray* ScriptMgrSingleton::GetActiveCSNameVecByID( const string & group_id )
+{
+    m_ProxyStringArray = vsp::GetActiveCSNameVecByID( group_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetActiveCSSubSurfIDVec( const string & group_id )
+{
+    m_ProxyStringArray = vsp::GetActiveCSSubSurfIDVec( group_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetActiveCSReflectVec( const string & group_id )
+{
+    m_ProxyIntArray = vsp::GetActiveCSReflectVec( group_id );
+    return GetProxyIntArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetCompleteCSNameVec( )
 {
     m_ProxyStringArray = vsp::GetCompleteCSNameVec( );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetCompleteCSSubSurfIDVec()
+{
+    m_ProxyStringArray = vsp::GetCompleteCSSubSurfIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetCompleteCSReflectVec()
+{
+    m_ProxyIntArray = vsp::GetCompleteCSReflectVec();
+    return GetProxyIntArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetControlSurfaceGroupIDVec()
+{
+    m_ProxyStringArray = vsp::GetControlSurfaceGroupIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetActuatorDiskIDVec()
+{
+    m_ProxyStringArray = vsp::GetActuatorDiskIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetUnsteadyGroupIDVec()
+{
+    m_ProxyStringArray = vsp::GetUnsteadyGroupIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetCpSliceIDVec()
+{
+    m_ProxyStringArray = vsp::GetCpSliceIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetDesignVarVec()
+{
+    m_ProxyStringArray = vsp::GetDesignVarVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetGeometryAnalysisAzimuthParmVec( const string & geom_analysis_id )
+{
+    m_ProxyStringArray = vsp::GetGeometryAnalysisAzimuthParmVec( geom_analysis_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetGeometryAnalysisElevationParmVec( const string & geom_analysis_id )
+{
+    m_ProxyStringArray = vsp::GetGeometryAnalysisElevationParmVec( geom_analysis_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetGeometryAnalysisCutoutVec( const string & geom_analysis_id )
+{
+    m_ProxyStringArray = vsp::GetGeometryAnalysisCutoutVec( geom_analysis_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetWaveDragFlowSubSurfVec()
+{
+    m_ProxyStringArray = vsp::GetWaveDragFlowSubSurfVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetLightIDVec()
+{
+    m_ProxyStringArray = vsp::GetLightIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAllParmLinks()
+{
+    m_ProxyStringArray = vsp::GetAllParmLinks();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::FindResultsIDs( const string & name )
+{
+    m_ProxyStringArray = vsp::FindResultsIDs( name );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAllResultsIDs()
+{
+    m_ProxyStringArray = vsp::GetAllResultsIDs();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAllResultsPlotIDs()
+{
+    m_ProxyStringArray = vsp::GetAllResultsPlotIDs();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveIDs( const string & plot_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveIDs( plot_id );
+    return GetProxyStringArray();
+}
+
+void ScriptMgrSingleton::SetResultsCurveSources( const string & curve_id, CScriptArray* names, CScriptArray* case_names )
+{
+    vector < string > names_vec;
+    FillSTLVector( names, names_vec );
+
+    vector < string > case_names_vec;
+    FillSTLVector( case_names, case_names_vec );
+
+    vsp::SetResultsCurveSources( curve_id, names_vec, case_names_vec );
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveSourceNames( const string & curve_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveSourceNames( curve_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveSourceCaseNames( const string & curve_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveSourceCaseNames( curve_id );
+    return GetProxyStringArray();
+}
+
+void ScriptMgrSingleton::SetResultsCurveYVars( const string & curve_id, CScriptArray* labels )
+{
+    vector < string > labels_vec;
+    FillSTLVector( labels, labels_vec );
+
+    vsp::SetResultsCurveYVars( curve_id, labels_vec );
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveYVars( const string & curve_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveYVars( curve_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveResultIDs( const string & curve_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveResultIDs( curve_id );
+    return GetProxyStringArray();
+}
+
+void ScriptMgrSingleton::SetResultsCurveChosenIDs( const string & curve_id, CScriptArray* results_ids )
+{
+    vector < string > ids_vec;
+    FillSTLVector( results_ids, ids_vec );
+
+    vsp::SetResultsCurveChosenIDs( curve_id, ids_vec );
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsCurveChosenIDs( const string & curve_id )
+{
+    m_ProxyStringArray = vsp::GetResultsCurveChosenIDs( curve_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsPlotVarLabels( const string & results_id, bool matrix_rows )
+{
+    m_ProxyStringArray = vsp::GetResultsPlotVarLabels( results_id, matrix_rows );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetResultsPlotVarData( const string & results_id, const string & label, bool matrix_rows )
+{
+    m_ProxyDoubleArray = vsp::GetResultsPlotVarData( results_id, label, matrix_rows );
+    return GetProxyDoubleArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAttributeIDVec( const string & collID, const string & attributeName )
+{
+    m_ProxyStringArray = vsp::GetAttributeIDVec( collID, attributeName );
     return GetProxyStringArray();
 }
 
@@ -5602,6 +8311,24 @@ CScriptArray* ScriptMgrSingleton::GetAvailableCSNameVec( int CSGroupIndex )
 {
     m_ProxyStringArray = vsp::GetAvailableCSNameVec( CSGroupIndex );
     return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAvailableCSNameVecByID( const string & group_id )
+{
+    m_ProxyStringArray = vsp::GetAvailableCSNameVecByID( group_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAvailableCSSubSurfIDVec( const string & group_id )
+{
+    m_ProxyStringArray = vsp::GetAvailableCSSubSurfIDVec( group_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAvailableCSReflectVec( const string & group_id )
+{
+    m_ProxyIntArray = vsp::GetAvailableCSReflectVec( group_id );
+    return GetProxyIntArray();
 }
 
 void ScriptMgrSingleton::AddSelectedToCSGroup( CScriptArray* selected, int CSGroupIndex )
@@ -5626,9 +8353,81 @@ CScriptArray* ScriptMgrSingleton::GetUnsteadyGroupCompIDs( int group_index )
     return GetProxyStringArray();
 }
 
+CScriptArray* ScriptMgrSingleton::GetUnsteadyGroupCompIDsByID( const string & group_id )
+{
+    m_ProxyStringArray = vsp::GetUnsteadyGroupCompIDsByID( group_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecTanAngles( const string& xsec_id, int side )
+{
+    m_ProxyDoubleArray = vsp::GetXSecTanAngles( xsec_id, side );
+    return GetProxyDoubleArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecTanSlews( const string& xsec_id, int side )
+{
+    m_ProxyDoubleArray = vsp::GetXSecTanSlews( xsec_id, side );
+    return GetProxyDoubleArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecTanStrengths( const string& xsec_id, int side )
+{
+    m_ProxyDoubleArray = vsp::GetXSecTanStrengths( xsec_id, side );
+    return GetProxyDoubleArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecCurvatures( const string& xsec_id, int side )
+{
+    m_ProxyDoubleArray = vsp::GetXSecCurvatures( xsec_id, side );
+    return GetProxyDoubleArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetDriverGroup( const string & geom_id, int section_index )
+{
+    m_ProxyIntArray = vsp::GetDriverGroup( geom_id, section_index );
+    return GetProxyIntArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetCFDSourceIDVec( const string & geom_id )
+{
+    m_ProxyStringArray = vsp::GetCFDSourceIDVec( geom_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetSkinSpineIDVec( const string & xsec_id )
+{
+    m_ProxyStringArray = vsp::GetSkinSpineIDVec( xsec_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecIDVec( const string & xsec_surf_id )
+{
+    m_ProxyStringArray = vsp::GetXSecIDVec( xsec_surf_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecSurfIDVec( const string & geom_id )
+{
+    m_ProxyStringArray = vsp::GetXSecSurfIDVec( geom_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetDriverGroupByID( const string & xsec_id )
+{
+    m_ProxyIntArray = vsp::GetDriverGroupByID( xsec_id );
+    return GetProxyIntArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetUnsteadyGroupSurfIndexes( int group_index )
 {
     m_ProxyIntArray = vsp::GetUnsteadyGroupSurfIndexes( group_index );
+    return GetProxyIntArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetUnsteadyGroupSurfIndexesByID( const string & group_id )
+{
+    m_ProxyIntArray = vsp::GetUnsteadyGroupSurfIndexesByID( group_id );
     return GetProxyIntArray();
 }
 
@@ -5636,6 +8435,12 @@ CScriptArray* ScriptMgrSingleton::GetXSecParmIDs( const string & xsec_id )
 {
     m_ProxyStringArray = vsp::GetXSecParmIDs( xsec_id );
     return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetXSecPnts( const string& xsec_id )
+{
+    m_ProxyVec3dArray = vsp::GetXSecPnts( xsec_id );
+    return GetProxyVec3dArray();
 }
 
 CScriptArray* ScriptMgrSingleton::ReadFileXSec( const string& xsec_id, const string& file_name )
@@ -5746,6 +8551,12 @@ CScriptArray* ScriptMgrSingleton::GetVec3dAnalysisInput( const string & analysis
     return GetProxyVec3dArray();
 }
 
+CScriptArray* ScriptMgrSingleton::GetAllGeometryAnalysesIDVec()
+{
+    m_ProxyStringArray = vsp::GetAllGeometryAnalysesIDVec();
+    return GetProxyStringArray();
+}
+
 CScriptArray* ScriptMgrSingleton::FindAllAttributes()
 {
     m_ProxyStringArray = vsp::FindAllAttributes();
@@ -5767,6 +8578,12 @@ CScriptArray* ScriptMgrSingleton::FindAttributedObjects()
 CScriptArray* ScriptMgrSingleton::FindAttributesInCollection( const string &collID )
 {
     m_ProxyStringArray = vsp::FindAttributesInCollection( collID );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::FindAttributesInCollectionByName( const string & obj_id, const string & search_str )
+{
+    m_ProxyStringArray = vsp::FindAttributesInCollectionByName( obj_id, search_str );
     return GetProxyStringArray();
 }
 
@@ -5841,6 +8658,28 @@ void ScriptMgrSingleton::SetAttributeVec3d( const string & attrID, CScriptArray*
     vector < vec3d > vec3d_vec;
     FillSTLVector( vec3dVector, vec3d_vec );
     vsp::SetAttributeVec3d( attrID, vec3d_vec );
+}
+
+//===== vec2d polygon functions, bridged from a script array =====//
+bool ScriptMgrSingleton::PointInPolygon( const vec2d & R, CScriptArray* pnts )
+{
+    vector < vec2d > pnt_vec;
+    FillSTLVector( pnts, pnt_vec );
+    return ::PointInPolygon( R, pnt_vec );
+}
+
+double ScriptMgrSingleton::PolyArea2d( CScriptArray* pnts )
+{
+    vector < vec2d > pnt_vec;
+    FillSTLVector( pnts, pnt_vec );
+    return ::poly_area( pnt_vec );
+}
+
+vec2d ScriptMgrSingleton::PolyCentroid2d( CScriptArray* pnts )
+{
+    vector < vec2d > pnt_vec;
+    FillSTLVector( pnts, pnt_vec );
+    return ::poly_centroid( pnt_vec );
 }
 
 void ScriptMgrSingleton::SetAttributeIntMatrix( const string & attrID, CScriptArray* intMatrix )
@@ -5953,6 +8792,17 @@ CScriptArray* ScriptMgrSingleton::FindContainerParmIDs( const string & parm_cont
     return GetProxyStringArray();
 }
 
+CScriptArray* ScriptMgrSingleton::SetParmVals( CScriptArray* parm_ids, CScriptArray* vals )
+{
+    vector < string > id_vec;
+    FillSTLVector( parm_ids, id_vec );
+    vector < double > val_vec;
+    FillSTLVector( vals, val_vec );
+
+    m_ProxyDoubleArray = vsp::SetParmVals( id_vec, val_vec );
+    return GetProxyDoubleArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetAllUserParms()
 {
     m_ProxyStringArray = vsp::GetAllUserParms();
@@ -6001,12 +8851,30 @@ CScriptArray* ScriptMgrSingleton::GetBORLowerCSTCoefs( const string & bor_id )
     return GetProxyDoubleArray();
 }
 
-void ScriptMgrSingleton::DeleteGeomVec( CScriptArray* del_arr )
+void ScriptMgrSingleton::DeleteGeomVec( CScriptArray* del_arr, int clone_delete )
 {
     vector < string > del_vec;
     FillSTLVector( del_arr, del_vec );
 
-    vsp::DeleteGeomVec( del_vec );
+    vsp::DeleteGeomVec( del_vec, clone_delete );
+}
+
+CScriptArray* ScriptMgrSingleton::CloneGeomVec( CScriptArray* geom_arr, const string & name_suffix )
+{
+    vector < string > geom_vec;
+    FillSTLVector( geom_arr, geom_vec );
+
+    m_ProxyStringArray = vsp::CloneGeomVec( geom_vec, name_suffix );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::FindGeomClones( CScriptArray* geom_arr )
+{
+    vector < string > geom_vec;
+    FillSTLVector( geom_arr, geom_vec );
+
+    m_ProxyStringArray = vsp::FindGeomClones( geom_vec );
+    return GetProxyStringArray();
 }
 
 void ScriptMgrSingleton::SetXSecPnts( const string& xsec_id, CScriptArray* pnt_arr )
@@ -6050,6 +8918,12 @@ void ScriptMgrSingleton::SetAirfoilPnts( const string& xsec_id, CScriptArray* up
     FillSTLVector( low_pnt_arr, low_pnt_vec );
 
     vsp::SetAirfoilPnts( xsec_id, up_pnt_vec, low_pnt_vec );
+}
+
+CScriptArray* ScriptMgrSingleton::GetBORXSecPnts( const string& bor_id )
+{
+    m_ProxyVec3dArray = vsp::GetBORXSecPnts( bor_id );
+    return GetProxyVec3dArray();
 }
 
 void ScriptMgrSingleton::SetBORXSecPnts( const string& bor_id, CScriptArray* pnt_arr )
@@ -6143,6 +9017,13 @@ CScriptArray* ScriptMgrSingleton::GetEllipsoidSurfPnts( const vec3d& center, con
 CScriptArray* ScriptMgrSingleton::GetFeatureLinePnts( const string & geom_id )
 {
     m_ProxyVec3dArray = vsp::GetFeatureLinePnts( geom_id );
+
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetGeomDisplayTessPnts( const string & geom_id, int surf_index )
+{
+    m_ProxyVec3dArray = vsp::GetGeomDisplayTessPnts( geom_id, surf_index );
 
     return GetProxyVec3dArray();
 }
@@ -6328,15 +9209,299 @@ void ScriptMgrSingleton::DeleteExcrescence(int index)
     vsp::DeleteExcrescence(index);
 }
 
+CScriptArray* ScriptMgrSingleton::GetFeaLayerIDVec( const string & material_id )
+{
+    m_ProxyStringArray = vsp::GetFeaLayerIDVec( material_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetGeomTextureIDVec( const string & geom_id )
+{
+    m_ProxyStringArray = vsp::GetGeomTextureIDVec( geom_id );
+    return GetProxyStringArray();
+}
+
+
+CScriptArray* ScriptMgrSingleton::GetFeaTrimPartIDVec( const string & trim_id )
+{
+    m_ProxyStringArray = vsp::GetFeaTrimPartIDVec( trim_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFeaAssemblyConnectionIDVec( const string & assembly_id )
+{
+    m_ProxyStringArray = vsp::GetFeaAssemblyConnectionIDVec( assembly_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFitModelVarVec()
+{
+    m_ProxyStringArray = vsp::GetFitModelVarVec();
+    return GetProxyStringArray();
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPts( const string & geom_id, int surf_indx, CScriptArray* pt_arr )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vsp::AddFitModelTargetPts( geom_id, surf_indx, pt_vec );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedU( const string & geom_id, int surf_indx, CScriptArray* pt_arr, double u )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vsp::AddFitModelTargetPtsFixedU( geom_id, surf_indx, pt_vec, u );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedUs( const string & geom_id, int surf_indx, CScriptArray* pt_arr, CScriptArray* u_arr )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vector < double > u_vec;
+    FillSTLVector( u_arr, u_vec );
+
+    vsp::AddFitModelTargetPtsFixedUs( geom_id, surf_indx, pt_vec, u_vec );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedW( const string & geom_id, int surf_indx, CScriptArray* pt_arr, double w )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vsp::AddFitModelTargetPtsFixedW( geom_id, surf_indx, pt_vec, w );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedWs( const string & geom_id, int surf_indx, CScriptArray* pt_arr, CScriptArray* w_arr )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vector < double > w_vec;
+    FillSTLVector( w_arr, w_vec );
+
+    vsp::AddFitModelTargetPtsFixedWs( geom_id, surf_indx, pt_vec, w_vec );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedUW( const string & geom_id, int surf_indx, CScriptArray* pt_arr, double u, double w )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vsp::AddFitModelTargetPtsFixedUW( geom_id, surf_indx, pt_vec, u, w );
+}
+
+void ScriptMgrSingleton::AddFitModelTargetPtsFixedUWs( const string & geom_id, int surf_indx, CScriptArray* pt_arr, CScriptArray* u_arr, CScriptArray* w_arr )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    vector < double > u_vec;
+    FillSTLVector( u_arr, u_vec );
+
+    vector < double > w_vec;
+    FillSTLVector( w_arr, w_vec );
+
+    vsp::AddFitModelTargetPtsFixedUWs( geom_id, surf_indx, pt_vec, u_vec, w_vec );
+}
+
+string ScriptMgrSingleton::CreatePtCloudGeomFromPts( CScriptArray* pt_arr, const string & name )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    return vsp::CreatePtCloudGeomFromPts( pt_vec, name );
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsInBBox( CScriptArray* pt_arr, const vec3d & min_pt, const vec3d & max_pt )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsInBBox( pt_vec, min_pt, max_pt );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::RemovePtsInBBox( CScriptArray* pt_arr, const vec3d & min_pt, const vec3d & max_pt )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::RemovePtsInBBox( pt_vec, min_pt, max_pt );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsInRange( CScriptArray* pt_arr, int dir_index, double low, double high )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsInRange( pt_vec, dir_index, low, high );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::RemovePtsInRange( CScriptArray* pt_arr, int dir_index, double low, double high )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::RemovePtsInRange( pt_vec, dir_index, low, high );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsAbove( CScriptArray* pt_arr, int dir_index, double val )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsAbove( pt_vec, dir_index, val );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsBelow( CScriptArray* pt_arr, int dir_index, double val )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsBelow( pt_vec, dir_index, val );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsNearPt( CScriptArray* pt_arr, const vec3d & center, double radius )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsNearPt( pt_vec, center, radius );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::RemovePtsNearPt( CScriptArray* pt_arr, const vec3d & center, double radius )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::RemovePtsNearPt( pt_vec, center, radius );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::KeepPtsNearGeom( CScriptArray* pt_arr, const string & geom_id, int surf_indx, double tol )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::KeepPtsNearGeom( pt_vec, geom_id, surf_indx, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::RemovePtsNearGeom( CScriptArray* pt_arr, const string & geom_id, int surf_indx, double tol )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::RemovePtsNearGeom( pt_vec, geom_id, surf_indx, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::UniquePts( CScriptArray* pt_arr, double tol )
+{
+    vector < vec3d > pt_vec;
+    FillSTLVector( pt_arr, pt_vec );
+
+    m_ProxyVec3dArray = vsp::UniquePts( pt_vec, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::UnionPts( CScriptArray* pt_arr_a, CScriptArray* pt_arr_b, double tol )
+{
+    vector < vec3d > pt_vec_a;
+    FillSTLVector( pt_arr_a, pt_vec_a );
+
+    vector < vec3d > pt_vec_b;
+    FillSTLVector( pt_arr_b, pt_vec_b );
+
+    m_ProxyVec3dArray = vsp::UnionPts( pt_vec_a, pt_vec_b, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::IntersectPts( CScriptArray* pt_arr_a, CScriptArray* pt_arr_b, double tol )
+{
+    vector < vec3d > pt_vec_a;
+    FillSTLVector( pt_arr_a, pt_vec_a );
+
+    vector < vec3d > pt_vec_b;
+    FillSTLVector( pt_arr_b, pt_vec_b );
+
+    m_ProxyVec3dArray = vsp::IntersectPts( pt_vec_a, pt_vec_b, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::SubtractPts( CScriptArray* pt_arr_a, CScriptArray* pt_arr_b, double tol )
+{
+    vector < vec3d > pt_vec_a;
+    FillSTLVector( pt_arr_a, pt_vec_a );
+
+    vector < vec3d > pt_vec_b;
+    FillSTLVector( pt_arr_b, pt_vec_b );
+
+    m_ProxyVec3dArray = vsp::SubtractPts( pt_vec_a, pt_vec_b, tol );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetPtCloudPnts( const string & geom_id )
+{
+    m_ProxyVec3dArray = vsp::GetPtCloudPnts( geom_id );
+    return GetProxyVec3dArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFeaAssemblyIDVec()
+{
+    m_ProxyStringArray = vsp::GetFeaAssemblyIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFeaAssemblyStructureIDVec( const string & assembly_id )
+{
+    m_ProxyStringArray = vsp::GetFeaAssemblyStructureIDVec( assembly_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFeaMaterialIDVec()
+{
+    m_ProxyStringArray = vsp::GetFeaMaterialIDVec();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetFeaPropertyIDVec()
+{
+    m_ProxyStringArray = vsp::GetFeaPropertyIDVec();
+    return GetProxyStringArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetFeaStructIDVec()
 {
     m_ProxyStringArray = vsp::GetFeaStructIDVec( );
     return GetProxyStringArray();
 }
 
+CScriptArray* ScriptMgrSingleton::GetFeaStructIDVecByGeom( const string & geom_id )
+{
+    m_ProxyStringArray = vsp::GetFeaStructIDVecByGeom( geom_id );
+    return GetProxyStringArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetFeaSubSurfIDVec( const string & fea_struct_id )
 {
     m_ProxyStringArray = vsp::GetFeaSubSurfIDVec( fea_struct_id );
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAllFeaPolySparPtIDVec( const string & pspar_id )
+{
+    m_ProxyStringArray = vsp::GetAllFeaPolySparPtIDVec( pspar_id );
     return GetProxyStringArray();
 }
 
@@ -6648,11 +9813,35 @@ void ScriptMgrSingleton::GetUWTess01(const string &geom_id, const int &surf_indx
     FillASArray( out_ws, ws );
 }
 
+CScriptArray* ScriptMgrSingleton::ControlSurfaceHingeLine( const std::string & id, const int & surf_indx )
+{
+    m_ProxyVec3dArray = vsp::ControlSurfaceHingeLine( id, surf_indx );
+    return GetProxyVec3dArray();
+}
+
 //=== Register Measure Functions ===//
+CScriptArray* ScriptMgrSingleton::GetAllProtractors()
+{
+    m_ProxyStringArray = vsp::GetAllProtractors();
+    return GetProxyStringArray();
+}
+
+CScriptArray* ScriptMgrSingleton::GetAllRSTProbes()
+{
+    m_ProxyStringArray = vsp::GetAllRSTProbes();
+    return GetProxyStringArray();
+}
+
 CScriptArray* ScriptMgrSingleton::GetAllRulers()
 {
     m_ProxyStringArray = vsp::GetAllRulers();
     return GetProxyStringArray();}
+
+CScriptArray* ScriptMgrSingleton::GetAllBogies( const string &gear_id )
+{
+    m_ProxyStringArray = vsp::GetAllBogies( gear_id );
+    return GetProxyStringArray();
+}
 
 CScriptArray* ScriptMgrSingleton::GetAllProbes()
 {
@@ -6661,32 +9850,12 @@ CScriptArray* ScriptMgrSingleton::GetAllProbes()
 }
 
 //==== Console Print String Data ====//
-void ScriptMgrSingleton::Print( const string & data, bool new_line )
-{
-    printf( " %s ", data.c_str() );
-    if ( new_line ) printf( "\n" );
-}
 
 //==== Console Print Vec3d Data ====//
-void ScriptMgrSingleton::Print( const vec3d & data, bool new_line )
-{
-    printf( " %f, %f, %f ", data.x(), data.y(), data.z() );
-    if ( new_line ) printf( "\n" );
-}
 
 //==== Console Print Double Data ====//
-void ScriptMgrSingleton::Print( double data, bool new_line )
-{
-    printf( " %f ", data );
-    if ( new_line ) printf( "\n" );
-}
 
 //==== Console Print Int Data ====//
-void ScriptMgrSingleton::Print( int data, bool new_line )
-{
-    printf( " %d ", data );
-    if ( new_line ) printf( "\n" );
-}
 
 //=== Register Advanced Link Functions ===//
 CScriptArray* ScriptMgrSingleton::GetAdvLinkNames()

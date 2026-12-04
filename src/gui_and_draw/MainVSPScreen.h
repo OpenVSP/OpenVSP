@@ -15,14 +15,38 @@
 #include "MenuItem.h"
 #include "ScreenBase.h"
 #include "GuiDevice.h"
+#include "NavDevice.h"
 #include "FL/Fl_Box.H"
+#include "FL/Fl_Button.H"
+#include "FL/Fl_SVG_Image.H"
+
+#include <vector>
 
 namespace VSPGUI
 {
 class VspGlWindow;
+struct NavSettings;
 }
 
 class SelectFileScreen;
+class VspCaptiveLayer;
+class VspSidePanel;
+
+// How large the main window's toolbar is drawn.
+enum ToolbarSize
+{
+    TOOLBAR_HIDDEN,
+    TOOLBAR_SMALL,
+    TOOLBAR_MEDIUM,
+    TOOLBAR_LARGE
+};
+
+// Where the Geom Browser's panel is, over the 3D view or beside it.
+enum BrowserPlace
+{
+    BROWSER_FLOATING,
+    BROWSER_DOCKED
+};
 
 #define GL_WINDOW_DX 0
 #define GL_WINDOW_DY 25
@@ -48,6 +72,27 @@ public:
         return m_GlWin;
     }
 
+    // The 3D input device that moves the main window's view.
+    VSPGUI::NavDevice * GetNavDevice()
+    {
+        return m_NavDevice;
+    }
+
+    // The part of the window over the 3D view that screens shown inside the main window lie in
+    VspCaptiveLayer * GetCaptiveLayer()
+    {
+        return m_CaptiveLayer;
+    }
+
+    VspSidePanel* GetSidePanel()
+    {
+        return m_SidePanel;
+    }
+
+    // The shown window's title bar and borders, and its size to the work area of its screen within them
+    void GetDecoration( int &side, int &top );
+    void FillWorkArea();
+
     static int ConvertViewEnums( int v );
     void SetAllViews( int view );
     void SetView( int viewport, int view );
@@ -64,9 +109,40 @@ public:
     void HideExitImplementation();
 
     void ScreenGrab( const string & fname, int w, int h, bool transparentBG, bool autocrop );
+    bool VectorScreenGrab( const string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth,
+                           double pageheight, int pageunits );
+
+    // The size on the page, in points, of a pixel of a w by h window: 1, or to fit the page
+    static double VectorPageScale( int w, int h, bool scaletopage, double pagewidth, double pageheight,
+                                   int pageunits );
     void SetViewAxis( bool vaxis );
     void SetShowBorders( bool brdr );
     void SetBackground( double r, double g, double b );
+
+    // Rotation used by the next rotate gesture: NAV_ROTATE_BALL or NAV_ROTATE_TURNTABLE.
+    void SetRotateMode( int mode );
+
+    // Turn the view about the screen's axis until Z points up.
+    void LevelZUp();
+
+    // Apply new 3D interaction preferences.
+    void SetNavSettings( const VSPGUI::NavSettings & settings );
+
+    // The 3D input device's status changed.
+    static void NavDeviceStatusCB( void * data );
+
+    // Show the device's status on its bottom strip button and in the View menu.
+    void UpdateDeviceButton();
+
+    static Fl_SVG_Image * MakeIcon( const char * svg );
+
+    // The toolbar's size, a ToolbarSize, kept in the preferences.
+    void SetToolbarSize( int size );
+    int GetToolbarSize();
+
+    // Where the Geom Browser's panel is, a BrowserPlace, kept in the preferences.
+    void SetBrowserPlace( int place );
+    int GetBrowserPlace();
 
     void EnableStopGUIMenuItem();
     void DisableStopGUIMenuItem();
@@ -77,13 +153,22 @@ protected:
 
     virtual void ActionCB( void * data );
 
+    // The toolbar under the menu bar, at x, y, w wide and of a ToolbarSize; its buttons carry out
+    // menu commands.
+    Fl_Group * BuildToolbar( int x, int y, int w, int size );
+    void AddToolButton( int & x, int y, int h, int action, const char * svg, const string & tip );
+    void AddToolGap( int & x, int y, int h );
+    // Show the toolbar's toggles as the commands they stand for are.
+    void UpdateToolbar();
+    static void staticToolCB( Fl_Widget * w, void * data );
+    void ToolCB( Fl_Widget * w );
+
     void BoldEntries( const string &mpath );
 
     void SetFileLabel( const string &fname );
 
+    virtual void NewModel();
     virtual void ExitVSP();
-
-    ActionMenuItem m_FileMenuItem;
 
     ActionMenuItem m_NewMenuItem;
     ActionMenuItem m_OpenMenuItem;
@@ -114,6 +199,7 @@ protected:
     ScreenMenuItem m_BackgroundMenuItem;
     ScreenMenuItem m_Background3DMenuItem;
     ScreenMenuItem m_ScreenshotMenuItem;
+    ScreenMenuItem m_VectorScreenshotMenuItem;
     VSPCheckMenuItem m_AxisMenuItem;
     VSPCheckMenuItem m_BorderMenuItem;
 
@@ -125,9 +211,16 @@ protected:
     ActionMenuItem m_RearMenuItem;
     ActionMenuItem m_RightSideMenuItem;
     ActionMenuItem m_RightIsoMenuItem;
+    VSPCheckMenuItem m_TurntableMenuItem;
+    VSPCheckMenuItem m_BallMenuItem;
+    VSPCheckMenuItem m_DeviceMenuItem;
+    VSPCheckMenuItem m_PivotLockMenuItem;
+    ActionMenuItem m_ZUpMenuItem;
+    ActionMenuItem m_ZoomBoxMenuItem;
     ActionMenuItem m_CenterMenuItem;
     ActionMenuItem m_CenterAllMenuItem;
     ScreenMenuItem m_AdjustMenuItem;
+    VSPCheckMenuItem m_ToolbarMenuItem;
     ActionMenuItem m_SetCORMenuItem;
     ActionMenuItem m_SetVNMenuItem;
     ActionMenuItem m_AlignGeomMenuItem;
@@ -153,6 +246,7 @@ protected:
     ScreenMenuItem m_AttributeMenuItem;
     ScreenMenuItem m_VehNotesMenuItem;
 
+    ScreenMenuItem m_ResultsMenuItem;
     ScreenMenuItem m_CompGeomMenuItem;
     ScreenMenuItem m_WaveDragMenuItem;
     ScreenMenuItem m_PSliceMenuItem;
@@ -179,8 +273,24 @@ protected:
 
     Fl_Sys_Menu_Bar *m_MenuBar;
     VSPGUI::VspGlWindow * m_GlWin;
+    VSPGUI::NavDevice * m_NavDevice;
+    VspCaptiveLayer * m_CaptiveLayer;
+    VspSidePanel * m_SidePanel;
     Fl_Box * m_TitleBox;
     Fl_Box * m_FileNameBox;
+    Fl_Button * m_DeviceButton;
+
+    Fl_Group * m_Toolbar;
+    std::vector < Fl_Button * > m_ToolButtons;
+    std::vector < int > m_ToolActions;
+    int m_ToolbarSize;
+    int m_ShownToolbarSize;     // The size Window > Toolbar shows it at again.
+    int m_BrowserPlace;
+    int m_ToolW;
+    int m_ToolIcon;
+    Fl_SVG_Image * m_DeviceIconOn;
+    Fl_Image * m_DeviceIconOff;
+    std::string m_DeviceTip;
 
     bool m_ShowXYZArrow;
     bool m_ShowBorder;

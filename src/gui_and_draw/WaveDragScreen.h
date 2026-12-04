@@ -10,11 +10,11 @@
 #ifndef WAVEDRAGSCREEN_H
 #define WAVEDRAGSCREEN_H
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
+#include "ResultsPlotCanvas.h"
 #include "GuiDevice.h"
 #include "Cartesian.H"
 #include "WaveDragMgr.h"
@@ -47,9 +47,25 @@ public:
 
     bool hittest( int mx, double datax, int r );
 
+    // List the runs and pick those to plot: the newest when a run is new, then as checked.
+    void UpdateRuns();
+
+    // Name of a run: its nickname or "Run N", N counting every listed run.
+    string RunLabel( const string & run_id );
+
+    static void staticLimitsCB( void* data, double xmin, double xmax, double ymin, double ymax, bool reset )
+    {
+        ( ( WaveDragScreen* )data )->LimitsCallBack( xmin, xmax, ymin, ymax, reset );
+    }
+    static bool staticPressCB( void* data, int event, int mx, int my )
+    {
+        return ( ( WaveDragScreen* )data )->PressCallBack( event, mx, my );
+    }
+    void LimitsCallBack( double xmin, double xmax, double ymin, double ymax, bool reset );
+    bool PressCallBack( int event, int mx, int my );
+
 protected:
 
-    int m_SelectedModeChoice;
     vector < string > m_ModeIDs;
 
     //==== Run Tab ====//
@@ -100,18 +116,31 @@ protected:
     ToggleRadioGroup m_AreaGroup;
 
     ToggleButton m_PointToggle;
+    Choice m_LegendChoice;
 
-    GroupLayout m_LegendLayout;
-    Fl_Scroll* m_LegendGroup;
 
     //==== Canvas ====//
     GroupLayout m_JustPlotLayout;
 
-    Vsp_Canvas* m_canvas;
+    ResultsPlotCanvas* m_canvas;
+
+    bool m_Zoomed;          // The plot shows zoomed or panned limits, not its own
+    double m_ZoomXMin;
+    double m_ZoomXMax;
+    double m_ZoomYMin;
+    double m_ZoomYMax;
 
     //==== Flow Tab ====//
     GroupLayout m_FlowLayout;
     Fl_Check_Browser* m_SubSurfFlowBrowser;
+
+    //==== Runs Tab ====//
+    GroupLayout m_RunsLayout;
+    ColCheckBrowser* m_RunsBrowser;
+    vector < string > m_ListedRunIDs;    // Runs browser lines after the header: every WaveDrag Result
+    vector < string > m_KnownRunIDs;     // Every WaveDrag Result when the runs were last updated
+    vector < string > m_RunIDs;          // Runs plotted, oldest first
+    string m_NicknameRunID;              // Run whose name is being edited
 
     //==== Execute ====//
     GroupLayout m_ExecuteLayout;

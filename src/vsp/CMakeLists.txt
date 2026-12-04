@@ -4,12 +4,12 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
 include(CTest)
 
 INCLUDE_DIRECTORIES(
+    ${CFD_MESH_INCLUDE_DIR}
     ${CLIPPER2_INCLUDE_DIR}
     ${CodeEli_INCLUDE_DIRS}
     ${CPPTEST_INCLUDE_DIR}
     ${CPPTEST_INCLUDE_DIRS}
     ${DELABELLA_INCLUDE_DIR}
-    ${EIGEN3_INCLUDE_DIR}
     ${FLTK_INCLUDE_DIR}
     ${GEOM_API_INCLUDE_DIR}
     ${GEOM_CORE_INCLUDE_DIR}
@@ -37,6 +37,8 @@ IF( NOT VSP_NO_GRAPHICS )
 
     set_target_properties( vsp PROPERTIES COMPILE_FLAGS "-DVSP_USE_FLTK=1")
 
+    target_link_libraries( vsp Eigen3::Eigen )
+
     TARGET_LINK_LIBRARIES(vsp
         ${VSP_G_LIBRARIES_CORE_FIRST}
     )
@@ -50,6 +52,7 @@ IF( NOT VSP_NO_GRAPHICS )
     APITestSuiteVSPAERO.cpp
     APITestSuiteParasiteDrag.cpp
     APITestSuiteCFDMesh.cpp
+    ParmIndexTestSuite.cpp
     ../vsp/main.h.in
     )
 
@@ -70,8 +73,11 @@ APITestSuiteMassProp.cpp
 APITestSuiteVSPAERO.cpp
 APITestSuiteParasiteDrag.cpp
 APITestSuiteCFDMesh.cpp
+ParmIndexTestSuite.cpp
 ../vsp/main.h.in
 )
+
+target_link_libraries( apitest Eigen3::Eigen )
 
 TARGET_LINK_LIBRARIES(apitest
     ${VSP_LIBRARIES_API_FIRST}
@@ -87,6 +93,8 @@ scriptonly_main.cpp
 common.h
 ../vsp/main.h.in
 )
+
+target_link_libraries( vspscript Eigen3::Eigen )
 
 TARGET_LINK_LIBRARIES(vspscript
     ${VSP_LIBRARIES_CORE_FIRST}

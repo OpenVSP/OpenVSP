@@ -15,12 +15,38 @@
 
 bool LinkMgrSingleton::m_firsttime = true;
 
+//==== The Parms Listed In A Parm's Group Under Its Top Container ====//
+static vector< string > GroupParmIDsOf( Parm* p )
+{
+    const ParmListing & listing = ParmMgr.GetListing( p->GetTopContainer() );
+    unordered_map< string, vector< string > >::const_iterator iter = listing.m_GroupParmIDs.find( p->GetDisplayGroupName() );
+    if ( iter == listing.m_GroupParmIDs.end() )
+    {
+        return vector< string >();
+    }
+    return iter->second;
+}
+
+//==== The Index Of A Value In A Vector, Or Zero If It Is Not There ====//
+static int IndexOf( const vector< string > & vec, const string & val )
+{
+    for ( int i = 0; i < ( int )vec.size(); i++ )
+    {
+        if ( vec[i] == val )
+        {
+            return i;
+        }
+    }
+    return 0;
+}
+
 //==== Constructor ====//
 LinkMgrSingleton::LinkMgrSingleton()
 {
     m_CurrLinkIndex = -1;
     m_WorkingLink = nullptr;
     m_NumPredefinedUserParms = 16;
+    m_UserParms.SetReadsIntoSelf( true );
     m_UserParms.SetNumPredefined( m_NumPredefinedUserParms );
     m_UserParms.Renew(m_NumPredefinedUserParms);
     m_FreezeUpdateFlag = false;
@@ -53,7 +79,6 @@ void LinkMgrSingleton::Wype()
     m_UpdatedParmVec = vector< string >();
 
     m_BaseLinkableContainers = vector< string >();
-    m_LinkableContainers = vector< string >();
 }
 
 void LinkMgrSingleton::Renew()
@@ -328,14 +353,13 @@ bool LinkMgrSingleton::LinkAllGroup()
     string gnameA = pA->GetDisplayGroupName();
     string gnameB = pB->GetDisplayGroupName();
 
-    if ( ( pA->GetLinkContainer() == pB->GetLinkContainer() ) && ( gnameA == gnameB ) )
+    if ( ( pA->GetTopContainer() == pB->GetTopContainer() ) && ( gnameA == gnameB ) )
     {
         return false;
     }
 
-    vector< string > parmAVec, parmBVec;
-    pA->GetLinkContainer()->GetParmIDs( pA->GetID(), parmAVec );
-    pB->GetLinkContainer()->GetParmIDs( pB->GetID(), parmBVec );
+    vector< string > parmAVec = GroupParmIDsOf( pA );
+    vector< string > parmBVec = GroupParmIDsOf( pB );
 
     for ( int k = 0 ; k < ( int )parmAVec.size() ; k++ )
     {
@@ -361,8 +385,8 @@ bool LinkMgrSingleton::LinkAllComp()
     Parm* pA =  ParmMgr.FindParm( m_WorkingLink->GetParmA() );
     Parm* pB =  ParmMgr.FindParm( m_WorkingLink->GetParmB() );
 
-    ParmContainer* pcA = pA->GetLinkContainer();
-    ParmContainer* pcB = pB->GetLinkContainer();
+    ParmContainer* pcA = pA->GetTopContainer();
+    ParmContainer* pcB = pB->GetTopContainer();
 
     if ( !pcA || !pcB )
     {
@@ -375,8 +399,8 @@ bool LinkMgrSingleton::LinkAllComp()
     }
 
     vector< string > parmAVec, parmBVec;
-    pcA->AddLinkableParms( parmAVec, pcA->GetID() );
-    pcB->AddLinkableParms( parmBVec, pcB->GetID() );
+    pcA->GetParmIDsUnder( parmAVec );
+    pcB->GetParmIDsUnder( parmBVec );
 
     for ( int k = 0 ; k < ( int )parmAVec.size() ; k++ )
     {
@@ -567,10 +591,11 @@ void LinkMgrSingleton::SetParm( bool flagA, string parm_id )
 
 ParmContainer* LinkMgrSingleton::FindParmContainer( int index )
 {
-    if ( index >= 0 && index < ( int )m_LinkableContainers.size() )
+    vector< string > container_ids;
+    GetAllContainerVec( container_ids );
+    if ( index >= 0 && index < ( int )container_ids.size() )
     {
-        string id = m_LinkableContainers[index];
-        return ParmMgr.FindParmContainer( id );
+        return ParmMgr.FindParmContainer( container_ids[index] );
     }
 
     return nullptr;
@@ -598,37 +623,40 @@ string LinkMgrSingleton::PickParm( int container_ind, int group_ind, int parm_in
 
     if ( pc )
     {
-        pid = pc->FindParm( group_ind, parm_ind );
+        //==== An index out of range picks the first ====//
+        const ParmListing & listing = ParmMgr.GetListing( pc );
+        if ( listing.m_GroupNames.empty() )
+        {
+            return pid;
+        }
+        if ( group_ind < 0 || group_ind >= ( int )listing.m_GroupNames.size() )
+        {
+            group_ind = 0;
+        }
+
+        const vector< string > & ids = listing.m_GroupParmIDs.at( listing.m_GroupNames[ group_ind ] );
+        if ( parm_ind < 0 || parm_ind >= ( int )ids.size() )
+        {
+            parm_ind = 0;
+        }
+        pid = ids[ parm_ind ];
     }
 
     return pid;
 }
 
-//==== Find All Linkable Containers and Parms ====//
-void LinkMgrSingleton::BuildLinkableParmData()
+//==== The Containers Listed At The Top ====//
+void LinkMgrSingleton::GetAllContainerVec( vector< string > & idVec )
 {
-    //==== Check If Any Parms Have Added/Removed From Last Build ====//
-    static int build_linkable_stamp = 0;
-    if ( ParmMgr.GetNumParmChanges() == build_linkable_stamp )
-    {
-        return;
-    }
-
-    build_linkable_stamp = ParmMgr.GetNumParmChanges();
-
-    m_LinkableContainers.clear();
-
+    idVec.clear();
     for ( int i = 0 ; i < ( int )m_BaseLinkableContainers.size() ; i++ )
     {
         ParmContainer* pc = ParmMgr.FindParmContainer( m_BaseLinkableContainers[i] );
         if ( pc )
         {
-            //==== Find All Linkable Containers (Children of Base Container) And Parms ===//
-            pc->AddLinkableContainers( m_LinkableContainers );
+            pc->AddTopContainerIDs( idVec );
         }
     }
-
-    ParmMgr.SetDirtyFlag( false );
 }
 
 //==== Get Container Name Vec And Find Match Index For Parm_ID ====//
@@ -636,28 +664,26 @@ int LinkMgrSingleton::GetCurrContainerVec( const string& parm_id, vector< string
 {
     int index = 0;
 
-    if ( ParmMgr.GetDirtyFlag() )
-    {
-        BuildLinkableParmData();
-    }
+    vector< string > container_ids;
+    GetAllContainerVec( container_ids );
 
     //==== Find Container ID ====//
     string curr_container_id;
     Parm* p = ParmMgr.FindParm( parm_id );
     if ( p )
     {
-        curr_container_id = p->GetLinkContainerID();
+        curr_container_id = p->GetTopContainerID();
     }
 
     //==== Find Index And Load Container Names ===//
-    for ( int i = 0 ; i < ( int )m_LinkableContainers.size() ; i++ )
+    for ( int i = 0 ; i < ( int )container_ids.size() ; i++ )
     {
-        if ( m_LinkableContainers[i] == curr_container_id )
+        if ( container_ids[i] == curr_container_id )
         {
             index = i;
         }
 
-        ParmContainer* pc = ParmMgr.FindParmContainer( m_LinkableContainers[i] );
+        ParmContainer* pc = ParmMgr.FindParmContainer( container_ids[i] );
 
         string name;
         if ( pc )
@@ -674,55 +700,27 @@ int LinkMgrSingleton::GetCurrContainerVec( const string& parm_id, vector< string
 //==== Get Group Name Vec And Find Match Index For Parm_ID ====//
 int LinkMgrSingleton::GetCurrGroupNameVec( const string& parm_id, vector< string > & nameVec )
 {
-    int index = 0;
-    if ( ParmMgr.GetDirtyFlag() )
-    {
-        LinkMgr.BuildLinkableParmData();
-    }
-
-    if ( m_LinkableContainers.size() == 0 )
-    {
-        return index;
-    }
-
     Parm* p = ParmMgr.FindParm( parm_id );
-    if ( p )
+    if ( !p )
     {
-        ParmContainer* pc = p->GetLinkContainer();
-        if ( pc )
-        {
-            return pc->GetGroupNames( parm_id, nameVec );
-        }
+        return 0;
     }
 
-    return index;
+    nameVec = ParmMgr.GetListing( p->GetTopContainer() ).m_GroupNames;
+    return IndexOf( nameVec, p->GetDisplayGroupName() );
 }
 
 //==== Get Parm ID Vec And Find Match Index For Parm_ID ====//
 int LinkMgrSingleton::GetCurrParmIDVec( const string& parm_id, vector< string > & idVec )
 {
-    int index = 0;
-    if ( ParmMgr.GetDirtyFlag() )
-    {
-        LinkMgr.BuildLinkableParmData();
-    }
-
-    if ( m_LinkableContainers.size() == 0 )
-    {
-        return index;
-    }
-
     Parm* p = ParmMgr.FindParm( parm_id );
-    if ( p )
+    if ( !p )
     {
-        ParmContainer* pc = p->GetLinkContainer();
-        if ( pc )
-        {
-            return pc->GetParmIDs( parm_id, idVec );
-        }
+        return 0;
     }
 
-    return index;
+    idVec = GroupParmIDsOf( p );
+    return IndexOf( idVec, parm_id );
 }
 
 xmlNodePtr LinkMgrSingleton::EncodeXml( xmlNodePtr & node )
@@ -755,10 +753,11 @@ xmlNodePtr LinkMgrSingleton::DecodeXml( xmlNodePtr & node )
     xmlNodePtr linkmgr_node = XmlUtil::GetNode( node, "LinkMgr", 0 );
     if ( linkmgr_node )
     {
-        int num = XmlUtil::GetNumNames( linkmgr_node, "Link" );
+        vector< xmlNodePtr > link_nodes = XmlUtil::GetNodes( linkmgr_node, "Link" );
+        int num = ( int )link_nodes.size();
         for ( int i = 0 ; i < num ; i++ )
         {
-            xmlNodePtr link_node = XmlUtil::GetNode( linkmgr_node, "Link", i );
+            xmlNodePtr link_node = link_nodes[i];
             if ( link_node )
             {
                 Link* link = new Link();
@@ -790,10 +789,22 @@ string LinkMgrSingleton::AddUserParm(int type, const string & name, const string
 
 void LinkMgrSingleton::DeleteUserParm( int index )
 {
-    if ( index >= m_NumPredefinedUserParms && index < m_UserParms.GetNumUserParms() )
+    vector < int > indices = { index };
+    DeleteUserParm( indices );
+}
+
+void LinkMgrSingleton::DeleteUserParm( vector< int > &indices )
+{
+    // verify that all the indices in the delete vector are valid
+    for ( int i = 0; i < indices.size(); i++ )
     {
-        m_UserParms.DeleteParm( index );
+        if ( indices[i] < m_NumPredefinedUserParms || indices[i] >= m_UserParms.GetNumUserParms() )
+        {
+            return;
+        }
     }
+
+    m_UserParms.DeleteParm( indices );
 }
 
 void LinkMgrSingleton::DeleteAllUserParm( )

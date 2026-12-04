@@ -11,7 +11,7 @@
 
 
 //==== Constructor ====//
-NGonMeshScreen::NGonMeshScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 300, 525, "NGon Mesh", string(""), false )
+NGonMeshScreen::NGonMeshScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "NGon Mesh", "NGonMesh.html", false )
 {
 
     Fl_Group* other_tab = AddTab( "Other" );
@@ -42,7 +42,7 @@ void NGonMeshScreen::Show()
 {
     if ( Update() )
     {
-        m_FLTK_Window->show();
+        VspScreen::Show();
     }
 }
 

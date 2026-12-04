@@ -8,7 +8,10 @@
 
 #include "stb_image_write.h"
 #include "LayoutMgr.h"
+#include "OpenGLHeaders.h"
+#include "gl2ps.h"
 #include <string.h>
+#include <algorithm>
 
 #include <assert.h>
 
@@ -25,9 +28,9 @@ GraphicEngine::~GraphicEngine()
     delete _display;
 }
 
-void GraphicEngine::draw()
+void GraphicEngine::draw( bool vecout )
 {
-    _display->draw( _scene, 0xFFFFFFFF, 0xFFFFFFFF );
+    _display->draw( _scene, 0xFFFFFFFF, 0xFFFFFFFF, vecout );
 }
 
 void GraphicEngine::draw( int mouseX, int mouseY )
@@ -36,12 +39,97 @@ void GraphicEngine::draw( int mouseX, int mouseY )
     _display->draw( _scene, mouseX, mouseY );
 }
 
+bool GraphicEngine::dumpScreenVector( const std::string &fileName, int filetype, bool autocrop, double scale )
+{
+    GLint format = GL2PS_SVG;
+    if ( filetype == PDF )
+    {
+        format = GL2PS_PDF;
+    }
+
+    // Only what is seen is written, in a painter's order from a software z-buffer.
+    GLint sort = GL2PS_RASTER_SORT;
+    GLint options = GL2PS_NONE;
+
+    // Crop the page to what is drawn, at the same scale.
+    if ( autocrop )
+    {
+        options |= GL2PS_TIGHT_BOUNDING_BOX;
+    }
+
+    // The whole window, so every viewport of a multi-view layout lands on the page.
+    GLint viewport[4] = { 0, 0, _display->getLayoutMgr()->screenWidth(), _display->getLayoutMgr()->screenHeight() };
+
+    // gl2ps reports an overflow when the scene does not fit its feedback buffer; draw again
+    // into one twice the size, up to a buffer of 2^30 values.
+    GLint buffersize = 4 * 1024 * 1024;
+    const GLint maxbuffersize = 1 << 30;
+    GLint state = GL2PS_OVERFLOW;
+    while ( state == GL2PS_OVERFLOW )
+    {
+        FILE *fp = fopen( fileName.c_str(), "wb" );
+        if ( !fp )
+        {
+            return false;
+        }
+
+        if ( gl2psBeginPage( "OpenVSP", "OpenVSP", viewport, format, sort, options, GL_RGBA, 0, nullptr, 0, 0, 0,
+                             buffersize, fp, fileName.c_str() ) != GL2PS_SUCCESS )
+        {
+            fclose( fp );
+            return false;
+        }
+        gl2psSetPageScale( ( GLfloat ) scale );
+
+        draw( true );
+
+        state = gl2psEndPage();
+        fclose( fp );
+
+        if ( state == GL2PS_OVERFLOW && buffersize >= maxbuffersize )
+        {
+            return false;
+        }
+        buffersize *= 2;
+    }
+
+    return state == GL2PS_SUCCESS || state == GL2PS_NO_FEEDBACK;
+}
+
 void GraphicEngine::dumpScreenImage( const std::string &fileName, int width, int height, bool transparentBG, bool autocrop, bool framebufferSupported, int filetype )
 {
     GLuint color;
     GLuint depth;
     GLuint fbo;
     int oldWidth, oldHeight;
+
+    // The image is drawn into a texture and a renderbuffer of its own size, which the graphics
+    // card can make only up to its limits; a larger one is never made and the image comes out
+    // blank.  So a larger image is scaled down to the limit, keeping its shape.
+    if ( framebufferSupported )
+    {
+        GLint maxtex = 0;
+        GLint maxrb = 0;
+        GLint maxvp[2] = { 0, 0 };
+        glGetIntegerv( GL_MAX_TEXTURE_SIZE, &maxtex );
+        glGetIntegerv( GL_MAX_RENDERBUFFER_SIZE, &maxrb );
+        glGetIntegerv( GL_MAX_VIEWPORT_DIMS, maxvp );
+
+        int maxw = std::min( std::min( maxtex, maxrb ), maxvp[0] );
+        int maxh = std::min( std::min( maxtex, maxrb ), maxvp[1] );
+
+        if ( maxw > 0 && maxh > 0 && ( width > maxw || height > maxh ) )
+        {
+            double scale = std::min( ( double ) maxw / ( double ) width, ( double ) maxh / ( double ) height );
+            int w = std::min( maxw, ( int ) ( width * scale ) );
+            int h = std::min( maxh, ( int ) ( height * scale ) );
+            printf( "Screen grab of %d x %d is larger than the graphics card can draw; made at %d x %d.\n",
+                    width, height, w, h );
+            width = w;
+            height = h;
+        }
+    }
+
     // width * height * RGBA
     Image image( width, height, 4 );
 
@@ -88,6 +176,10 @@ void GraphicEngine::dumpScreenImage( const std::string &fileName, int width, int
         glPixelStorei( GL_PACK_ALIGNMENT, 1 );
         glReadPixels( 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, &(image.getImageData())[0] );
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        glDeleteFramebuffers( 1, &fbo );
+        glDeleteRenderbuffers( 1, &depth );
+        glDeleteTextures( 1, &color );
     }
     else
     {

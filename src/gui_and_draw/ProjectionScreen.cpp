@@ -9,7 +9,7 @@
 #include "ProjectionScreen.h"
 #include "ModeMgr.h"
 
-ProjectionScreen::ProjectionScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 397+20+40, "Projected Area Analysis" )
+ProjectionScreen::ProjectionScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 397+20+40+20, "Projected Area Analysis" )
 {
     m_FLTK_Window->callback( staticCloseCB, this );
     m_MainLayout.SetGroupAndScreen( m_FLTK_Window, this );
@@ -109,6 +109,9 @@ ProjectionScreen::ProjectionScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 39
 
     m_BorderLayout.SetFitWidthFlag( true );
     m_BorderLayout.AddButton( m_BoundaryHullButton, "Convex Hull" );
+    m_BorderLayout.ForceNewLine();
+
+    m_BorderLayout.AddButton( m_DiskSegmentBreakdownButton, "Disk Segment Breakdown" );
     m_BorderLayout.ForceNewLine();
 
     m_BorderLayout.AddYGap();
@@ -228,7 +231,7 @@ void ProjectionScreen::Show()
 
 void ProjectionScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
@@ -241,6 +244,10 @@ bool ProjectionScreen::Update()
     m_BoundaryTypeGroup.Update( vehiclePtr->m_BoundaryType.GetID() );
     m_TargetTypeGroup.Update( vehiclePtr->m_TargetType.GetID() );
     m_DirectionTypeGroup.Update( vehiclePtr->m_DirectionType.GetID() );
+
+    m_BoundaryGeom.SetGeomChoice( ProjectionMgr.m_BoundaryGeomID );
+    m_TargetGeom.SetGeomChoice( ProjectionMgr.m_TargetGeomID );
+    m_DirectionGeom.SetGeomChoice( ProjectionMgr.m_DirectionGeomID );
 
     m_BoundaryGeom.Update();
     m_TargetGeom.Update();
@@ -261,20 +268,27 @@ bool ProjectionScreen::Update()
 
     m_TargetHullButton.Update( vehiclePtr->m_TargetHullFlag.GetID() );
     m_BoundaryHullButton.Update( vehiclePtr->m_BoundaryHullFlag.GetID() );
+    m_DiskSegmentBreakdownButton.Update( vehiclePtr->m_DiskSegmentBreakdownFlag.GetID() );
 
     switch ( vehiclePtr->m_BoundaryType() )
     {
         case vsp::NO_BOUNDARY:
             m_BoundaryGeom.Deactivate();
             m_BoundarySet.Deactivate();
+            m_BoundaryHullButton.Deactivate();
+            m_DiskSegmentBreakdownButton.Deactivate();
             break;
         case vsp::SET_BOUNDARY:
             m_BoundaryGeom.Deactivate();
             m_BoundarySet.Activate();
+            m_BoundaryHullButton.Activate();
+            m_DiskSegmentBreakdownButton.Activate();
             break;
         case vsp::GEOM_BOUNDARY:
             m_BoundaryGeom.Activate();
             m_BoundarySet.Deactivate();
+            m_BoundaryHullButton.Activate();
+            m_DiskSegmentBreakdownButton.Activate();
             break;
     }
 
@@ -407,6 +421,10 @@ void ProjectionScreen::GuiDeviceCallBack( GuiDevice* device )
     else if ( device == &m_BoundarySet )
     {
         ProjectionMgr.m_BoundarySetIndex = m_BoundarySet.GetVal();
+    }
+    else if ( device == &m_TargetGeom || device == &m_BoundaryGeom || device == &m_DirectionGeom )
+    {
+        ProjectionMgr.SetGeomIDs( m_TargetGeom.GetGeomChoice(), m_BoundaryGeom.GetGeomChoice(), m_DirectionGeom.GetGeomChoice() );
     }
     else if ( device == &m_FileTrigger  )
     {

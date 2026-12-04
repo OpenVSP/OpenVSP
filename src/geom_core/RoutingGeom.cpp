@@ -13,6 +13,7 @@
 #include "WingGeom.h"
 #include <cfloat>  //For DBL_EPSILON
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "StlHelper.h"
 
 using namespace vsp;
@@ -61,6 +62,23 @@ RoutingPoint::RoutingPoint()
     m_Placed = true;
 }
 
+void RoutingPoint::Scale( double currentScale )
+{
+    // L coordinate in length units (used when m_L01Flag selects the dimensional representation).
+    m_L0Len.Set( m_L0Len() * currentScale );
+
+    // Offset from the anchor point.  Both the absolute (parent-independent) and relative
+    // (parent-frame) representations are length offsets; whichever m_DeltaType selects is
+    // authoritative, and scaling both keeps them consistent.
+    m_DeltaX.Set( m_DeltaX() * currentScale );
+    m_DeltaY.Set( m_DeltaY() * currentScale );
+    m_DeltaZ.Set( m_DeltaZ() * currentScale );
+
+    m_DeltaXRel.Set( m_DeltaXRel() * currentScale );
+    m_DeltaYRel.Set( m_DeltaYRel() * currentScale );
+    m_DeltaZRel.Set( m_DeltaZRel() * currentScale );
+}
+
 void RoutingPoint::Update()
 {
     UpdateParms();
@@ -83,7 +101,8 @@ void RoutingPoint::Update()
             double tempMat[16];
             parentMat.getMat( tempMat );
 
-            WingGeom* wing_parent = dynamic_cast < WingGeom * > ( g );
+            // Eta from the wing shown; the surface from the Geom the point is on.
+            WingGeom* behavior_wing = dynamic_cast < WingGeom * > ( g->GetBehaviorGeom() );
 
             // Parent CompXXXCoordSys methods query the positioned m_SurfVec[0] surface,
             // not m_MainSurfVec[0].  Consequently, m_ModelMatrix is already implied in
@@ -109,10 +128,10 @@ void RoutingPoint::Update()
                     {
                         double l = m_Eta();
 
-                        if (wing_parent)
+                        if (behavior_wing)
                         {
                             double umax = g->GetMainUMapMax( m_SurfIndx() );
-                            double u = wing_parent->EtatoU( m_Eta()) / umax;
+                            double u = behavior_wing->EtatoU( m_Eta()) / umax;
 
                             double r = u;
                             g->ConvertRtoL( m_SurfIndx(), r, l );
@@ -202,6 +221,14 @@ vec3d RoutingPoint::GetPt()
 
 void RoutingPoint::SetParentID( const string &id )
 {
+    // A point cannot lie on a Geom built from this route
+    RoutingGeom * route = dynamic_cast< RoutingGeom* >( GetParentContainerPtr() );
+    Geom* parent = VehicleMgr.GetVehicle()->FindGeom( id );
+    if ( route && parent && parent->DependsOn( route->GetID() ) )
+    {
+        return;
+    }
+
     m_ParentID = id;
 
     //==== Notify Parent Container (XSecSurf) ====//
@@ -225,17 +252,13 @@ void RoutingPoint::UpdateParms()
 
     if ( parent )
     {
-        if ( parent->GetType().m_Type == MESH_GEOM_TYPE ||
-             parent->GetType().m_Type == WIRE_FRAME_GEOM_TYPE ||
-             parent->GetType().m_Type == BLANK_GEOM_TYPE ||
-             parent->GetType().m_Type == HINGE_GEOM_TYPE ||
-             parent->GetType().m_Type == HUMAN_GEOM_TYPE ||
-             parent->GetType().m_Type == PT_CLOUD_GEOM_TYPE )
+        if ( parent->isNonSurfaceType() )
         {
             return;
         }
 
-        WingGeom* wing_parent = dynamic_cast < WingGeom * > ( parent );
+        // Eta stations come from the wing shown, whether the parent is the wing or a Clone of it.
+        WingGeom* behavior_wing = dynamic_cast < WingGeom * > ( parent->GetBehaviorGeom() );
 
         const VspSurf * surf = parent->GetMainSurfPtr( parent->GetMainSurfID( m_SurfIndx() ) );
 
@@ -281,11 +304,11 @@ void RoutingPoint::UpdateParms()
                 m_L.Set( val / lmax );
             }
 
-            if ( wing_parent )
+            if ( behavior_wing )
             {
                 if ( m_CoordType() == vsp::ROUTE_PT_EtaMN ) // Eta is active.
                 {
-                    double u = wing_parent->EtatoU( m_Eta() ) / umax;
+                    double u = behavior_wing->EtatoU( m_Eta() ) / umax;
 
                     double r;
                     r = u;
@@ -320,13 +343,13 @@ void RoutingPoint::UpdateParms()
                 }
                 else if ( m_CoordType() == vsp::ROUTE_PT_UV ) // UV is active
                 {
-                    m_Eta = wing_parent->UtoEta( m_U() * umax );
+                    m_Eta = behavior_wing->UtoEta( m_U() * umax );
                 }
                 else if ( m_CoordType() == vsp::ROUTE_PT_RST ) // RST is active
                 {
                     double r = m_R();
                     double u = r;
-                    m_Eta = wing_parent->UtoEta( u * umax );
+                    m_Eta = behavior_wing->UtoEta( u * umax );
                 }
                 else if ( m_CoordType() == vsp::ROUTE_PT_LMN ) // LMN is active
                 {
@@ -334,11 +357,11 @@ void RoutingPoint::UpdateParms()
                     double r;
                     parent->ConvertLtoR( m_SurfIndx(), l, r );
                     double u = r;
-                    m_Eta = wing_parent->UtoEta( u * umax );
+                    m_Eta = behavior_wing->UtoEta( u * umax );
                 }
                 else // Nothing is active, use U value anyway.
                 {
-                    m_Eta = wing_parent->UtoEta( m_U() * umax );
+                    m_Eta = behavior_wing->UtoEta( m_U() * umax );
                 }
             }
 
@@ -512,7 +535,7 @@ xmlNodePtr RoutingPoint::DecodeXml( xmlNodePtr & node )
 
     if ( node )
     {
-        m_ParentID = ParmMgr.RemapID( XmlUtil::FindString( node, "ParentID", m_ParentID ) );
+        m_ParentID = IDMgr.RemapRefID( XmlUtil::FindString( node, "ParentID", m_ParentID ) );
     }
 
     return node;
@@ -567,10 +590,6 @@ RoutingGeom::RoutingGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Picking = false;
     m_ActivePointIndex = -1;
 
-    m_RouteLineDO.m_Type = DrawObj::VSP_LINES;
-    m_RouteLineDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_RouteLineDO.m_LineWidth = 2.0;
-
     m_DynamicRouteDO.m_Type = DrawObj::VSP_ROUTING;
     m_DynamicRouteDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
 
@@ -579,6 +598,8 @@ RoutingGeom::RoutingGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_ActivePointDO.m_PointSize = 10;
     m_ActivePointDO.m_PointColor = vec3d( 0, 0, 1 );
 
+    // What the first UpdateParents compares against.
+    m_ParentHash = 0;
 }
 
 //==== Destructor ====//
@@ -614,10 +635,11 @@ xmlNodePtr RoutingGeom::DecodeXml( xmlNodePtr & node )
 
     if ( routingpoints_node )
     {
-        int num = XmlUtil::GetNumNames( routingpoints_node, "RoutingPoint" );
+        vector< xmlNodePtr > rpt_nodes = XmlUtil::GetNodes( routingpoints_node, "RoutingPoint" );
+        int num = ( int )rpt_nodes.size();
         for ( int i = 0 ; i < num ; i++ )
         {
-            xmlNodePtr rpt_node = XmlUtil::GetNode( routingpoints_node, "RoutingPoint", i );
+            xmlNodePtr rpt_node = rpt_nodes[i];
             if ( rpt_node )
             {
                 RoutingPoint* rpt = AddPt();
@@ -630,23 +652,13 @@ xmlNodePtr RoutingGeom::DecodeXml( xmlNodePtr & node )
     return routingpoints_node;
 }
 
-void RoutingGeom::AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id )
+// A route is built from the surfaces its points lie on.
+void RoutingGeom::GetDependencyIDs( vector< string > &ids )
 {
-    Geom::AddLinkableParms( linkable_parm_vec );
-
-    for ( int i = 0 ; i < ( int )m_RoutingPointVec.size() ; i++ )
-    {
-        m_RoutingPointVec[i]->AddLinkableParms( linkable_parm_vec, m_ID );
-    }
-}
-
-void RoutingGeom::ChangeID( const string &id )
-{
-    Geom::ChangeID( id );
-
+    Geom::GetDependencyIDs( ids );
     for ( int i = 0; i < m_RoutingPointVec.size(); i++ )
     {
-        m_RoutingPointVec[i]->SetParentContainer( id );
+        ids.push_back( m_RoutingPointVec[i]->GetParentID() );
     }
 }
 
@@ -671,9 +683,11 @@ void RoutingGeom::UpdateParents()
     std::sort( parent_vec.begin(), parent_vec.end() );
     parent_vec.erase(std::unique( parent_vec.begin(), parent_vec.end()), parent_vec.end() );
 
-    // Serialize m_ParmIDs into single long string.
-    string str = string_vec_serialize( parent_vec );
-    // Calculate hash to detect changes in m_ParmIDs
+    // The Geoms depended on, plus this Geom's own ID, hashed to tell whether the step-child
+    // registration still matches.  That registration is this Geom's ID sitting in each of
+    // those Geoms' lists, so either end changing makes it stale.
+    string str = string_vec_serialize( parent_vec ) + m_ID;
+    // Calculate hash to detect changes
     std::size_t str_hash = std::hash < std::string >{}( str );
 
     // Relies on currency of m_ParmIDs by UpdateVarBrowser()
@@ -709,11 +723,15 @@ void RoutingGeom::ComputeCenter()
 {
 }
 
-void RoutingGeom::Scale()
+void RoutingGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
-
-    m_LastScale = m_Scale();
+    for ( int i = 0; i < ( int )m_RoutingPointVec.size(); i++ )
+    {
+        if ( m_RoutingPointVec[i] )
+        {
+            m_RoutingPointVec[i]->Scale( currentScale );
+        }
+    }
 }
 
 void RoutingGeom::AddDefaultSources( double base_len )
@@ -724,15 +742,22 @@ void RoutingGeom::OffsetXSecs( double off )
 {
 }
 
-vector < TetraMassProp* > RoutingGeom::ComputeMassProp()
+vector < TetraMassProp* > RouteRole::ComputeMassProp() const
 {
-    double ld = m_LinearDensity();
+    // The mass is reported as belonging to the Geom asked.
+    const Geom* geom_ptr = dynamic_cast < const Geom* > ( this );
+    if ( !geom_ptr )
+    {
+        return vector < TetraMassProp* > ();
+    }
+
+    double ld = GetRouteLinearDensity();
     vector < TetraMassProp* > mpv;
     for ( int i = 0; i < m_RouteTessCurveVec.size(); i++ )
     {
         if ( !m_RouteTessCurveVec[ i ].m_ptline.empty() )
         {
-            vector < vec3d > &pts = m_RouteTessCurveVec[ i ].m_ptline[0];
+            const vector < vec3d > &pts = m_RouteTessCurveVec[ i ].m_ptline[0];
 
             vec3d cg;
             double mass = 0;
@@ -773,8 +798,8 @@ vector < TetraMassProp* > RoutingGeom::ComputeMassProp()
 
             TetraMassProp* mp = new TetraMassProp();
 
-            mp->m_CompId = GetID();
-            mp->m_Name = GetName() + "_rg";
+            mp->m_CompId = geom_ptr->GetID();
+            mp->m_Name = geom_ptr->GetName() + "_rg";
 
             mp->m_Density = 0.0;
             mp->m_Vol  = 0.0;
@@ -804,6 +829,7 @@ RoutingPoint* RoutingGeom::AddPt()
     rpt->SetParentContainer( m_ID );
 
     m_RoutingPointVec.push_back( rpt );
+    ReSuffixPoints();
     UpdateParents();
     return rpt;
 }
@@ -817,10 +843,19 @@ RoutingPoint* RoutingGeom::InsertPt( int index )
         rpt->SetParentContainer( m_ID );
 
         m_RoutingPointVec.insert( m_RoutingPointVec.begin() + index, rpt );
+        ReSuffixPoints();
         UpdateParents();
         return rpt;
     }
     return nullptr;
+}
+
+void RoutingGeom::ReSuffixPoints()
+{
+    for ( int i = 0; i < ( int )m_RoutingPointVec.size(); i++ )
+    {
+        m_RoutingPointVec[i]->SetGroupDisplaySuffix( i );
+    }
 }
 
 void RoutingGeom::DelPt( int index )
@@ -829,6 +864,7 @@ void RoutingGeom::DelPt( int index )
     {
         RoutingPoint *rpt = m_RoutingPointVec[ index ];
         m_RoutingPointVec.erase( m_RoutingPointVec.begin() + index );
+        ReSuffixPoints();
         UpdateParents();
         delete rpt;
     }
@@ -849,6 +885,7 @@ int RoutingGeom::MovePt( int index, int reorder_type )
     if ( index >= 0 && index < m_RoutingPointVec.size() )
     {
         int newindx = ReorderVectorIndex( m_RoutingPointVec, index, reorder_type );
+        ReSuffixPoints();
         UpdateParents();
         return newindx;
     }
@@ -864,7 +901,7 @@ RoutingPoint * RoutingGeom::GetPt( int index )
     return nullptr;
 }
 
-vec3d RoutingGeom::GetPtCoord( int index, int symm_index )
+vec3d RouteRole::GetRoutePtCoord( int index, int symm_index ) const
 {
     if ( symm_index >= 0 && symm_index < m_RouteTessVec.size() )
     {
@@ -879,7 +916,7 @@ vec3d RoutingGeom::GetPtCoord( int index, int symm_index )
     return vec3d();
 }
 
-vector < vec3d > RoutingGeom::GetAllPtCoord( int symm_index )
+vector < vec3d > RouteRole::GetAllRoutePtCoord( int symm_index ) const
 {
     if ( symm_index >= 0 && symm_index < m_RouteTessVec.size() )
     {
@@ -891,7 +928,7 @@ vector < vec3d > RoutingGeom::GetAllPtCoord( int symm_index )
     return vector < vec3d >();
 }
 
-vector < vec3d > RoutingGeom::GetCurve( int symm_index )
+vector < vec3d > RouteRole::GetRouteCurve( int symm_index ) const
 {
     if ( symm_index >= 0 && symm_index < m_RouteTessCurveVec.size() )
     {
@@ -1006,11 +1043,36 @@ void RoutingGeom::UpdateSurf()
 }
 
 
-void RoutingGeom::DisableParms()
+// A RoutingGeom has no position of its own -- its points are computed in absolute coordinates
+// from their parent Geoms, so the model matrix must be identity at all times.  The XForm Parms
+// are deactivated in DisableParms(), but Deactivate() only greys out the GUI.  Group
+// transformations, the API, Parm links, and files written before this was enforced all write the
+// Parms directly.  Geom::Update() calls this hook while m_XFormDirty, immediately before
+// UpdateXForm() composes the attach and model matrices, so the values are enforced everywhere
+// they could otherwise leak in.
+void RoutingGeom::UpdateCopyXFormParms()
 {
+    m_AbsRelFlag = vsp::REL;
+
     m_TransAttachFlag = vsp::ATTACH_TRANS_NONE;
     m_RotAttachFlag = vsp::ATTACH_ROT_NONE;
 
+    m_XRelLoc = 0.0;
+    m_YRelLoc = 0.0;
+    m_ZRelLoc = 0.0;
+
+    m_XRelRot = 0.0;
+    m_YRelRot = 0.0;
+    m_ZRelRot = 0.0;
+
+    m_Origin = 0.0;
+}
+
+// Deactivation only.  This must run after Geom::UpdateXForm() because GeomXForm::DeactivateXForms()
+// re-Activates these Parms.  Values are forced in UpdateCopyXFormParms(), which runs before the
+// matrices are composed.
+void RoutingGeom::DisableParms()
+{
     m_AbsRelFlag.Deactivate();
     m_TransAttachFlag.Deactivate();
     m_RotAttachFlag.Deactivate();
@@ -1090,21 +1152,48 @@ void RoutingGeom::UpdateSymmAttach()
     Geom::UpdateSymmAttach( 1 );                 // Currently hard-coded to 1.
 }
 
-void RoutingGeom::UpdateBBox()
+void RouteRole::BuildRouteBndBox( BndBox &bbox ) const
 {
-    //==== Load Bounding Box ====//
-    BndBox new_box;
-
     for ( int i = 0 ; i < m_RouteTessVec.size() ; i++ )
     {
         for( int j = 0; j < m_RouteTessVec[i].m_ptline.size(); j++ )
         {
             for ( int k = 0; k < m_RouteTessVec[i].m_ptline[j].size(); k++ )
             {
-                new_box.Update( m_RouteTessVec[i].m_ptline[j][k] );
+                bbox.Update( m_RouteTessVec[i].m_ptline[j][k] );
             }
         }
     }
+}
+
+void RouteRole::BuildRouteLineDrawObj( DrawObj &dobj ) const
+{
+    dobj.m_Type = DrawObj::VSP_LINES;
+    dobj.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+    dobj.m_LineWidth = 2.0;
+
+    dobj.m_PntVec.clear();
+    dobj.m_GeomChanged = true;
+
+    for ( int i = 0 ; i < m_RouteTessCurveVec.size() ; i++ )
+    {
+        for( int j = 0; j < m_RouteTessCurveVec[i].m_ptline.size(); j++ )
+        {
+            for ( int k = 0; k < (int) m_RouteTessCurveVec[i].m_ptline[j].size() - 1; k++ )
+            {
+                dobj.m_PntVec.push_back( m_RouteTessCurveVec[i].m_ptline[j][ k ] );
+                dobj.m_PntVec.push_back( m_RouteTessCurveVec[i].m_ptline[j][ k + 1 ] );
+            }
+        }
+    }
+}
+
+void RoutingGeom::UpdateBBox()
+{
+    //==== Load Bounding Box ====//
+    BndBox new_box;
+
+    BuildRouteBndBox( new_box );
 
     if ( new_box != m_BBox )
     {
@@ -1146,26 +1235,12 @@ void RoutingGeom::UpdateDrawObj()
 {
     Geom::UpdateDrawObj();
 
-    m_RouteLineDO.m_PntVec.clear();
-    m_DynamicRouteDO.m_PntVec.clear();
-
-    m_RouteLineDO.m_GeomChanged = true;
-    m_DynamicRouteDO.m_GeomChanged = true;
-
+    BuildRouteLineDrawObj( m_RouteLineDO );
     m_RouteLineDO.m_GeomID = "Rte_" + m_ID;
-    m_DynamicRouteDO.m_GeomID = "DyRte_" + m_ID;
 
-    for ( int i = 0 ; i < m_RouteTessCurveVec.size() ; i++ )
-    {
-        for( int j = 0; j < m_RouteTessCurveVec[i].m_ptline.size(); j++ )
-        {
-            for ( int k = 0; k < (int) m_RouteTessCurveVec[i].m_ptline[j].size() - 1; k++ )
-            {
-                m_RouteLineDO.m_PntVec.push_back( m_RouteTessCurveVec[i].m_ptline[j][ k ] );
-                m_RouteLineDO.m_PntVec.push_back( m_RouteTessCurveVec[i].m_ptline[j][ k + 1 ] );
-            }
-        }
-    }
+    m_DynamicRouteDO.m_PntVec.clear();
+    m_DynamicRouteDO.m_GeomChanged = true;
+    m_DynamicRouteDO.m_GeomID = "DyRte_" + m_ID;
 
 
     // Dynamic points need to include points currently being placed.
@@ -1210,16 +1285,22 @@ void RoutingGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
 
 
     //=== Axis ===//
-    m_ActivePointAxisDrawObj_vec.clear();
     if ( m_ActivePointIndex >= 0 && m_ActivePointIndex < m_RoutingPointVec.size() )
     {
         RoutingPoint *rpt = m_RoutingPointVec[ m_ActivePointIndex ];
 
         if ( rpt && rpt->m_AttachAxis.size() == 3 )
         {
-            m_ActivePointAxisDrawObj_vec.resize( 3 );
+            // Resize only when the count changes -- reusing the DrawObjs preserves their
+            // point vector allocations.  Stale objects are never loaded when inactive.
+            if ( m_ActivePointAxisDrawObj_vec.size() != 3 )
+            {
+                m_ActivePointAxisDrawObj_vec.clear();
+                m_ActivePointAxisDrawObj_vec.resize( 3 );
+            }
             for ( int i = 0; i < 3; i++ )
             {
+                m_ActivePointAxisDrawObj_vec[i].m_PntVec.clear();
                 MakeDashedLine( rpt->m_AttachOrigin,  rpt->m_AttachAxis[i], 4, m_ActivePointAxisDrawObj_vec[i].m_PntVec );
                 vec3d c;
                 c.v[i] = 1.0;

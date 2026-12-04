@@ -37,7 +37,7 @@ public:
     /*!
     * Draw Scene.
     */
-    virtual void draw( Scene * scene, int x, int y );
+    virtual void draw( Scene * scene, int x, int y, bool vecout = false );
 
     /*!
     * Resize Screen.
@@ -66,6 +66,12 @@ public:
     * If mouse location is outside viewports, unselect viewports.
     */
     virtual int selectViewport( int x, int y );
+
+    /*
+    * Index of the Viewport under a mouse location, or -1 if none.
+    * Does not change the selection.
+    */
+    int findViewport( int x, int y );
 
     /*
     * Get current selected Viewport.

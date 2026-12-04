@@ -44,6 +44,33 @@ void PtCloudGeom::UpdateSurf()
 {
 }
 
+
+//==== PointCloudRole: shared by PtCloudGeom and a Clone of one ====//
+
+void PointCloudRole::BuildXFormPts( vector < vec3d > &xform_pts ) const
+{
+    const vector < vec3d > &pts = GetPtsInSelf();
+    Matrix4d trans = GetPtsTransMat();
+
+    xform_pts.resize( pts.size() );
+    for ( int i = 0 ; i < ( int )pts.size() ; i++ )
+    {
+        xform_pts[i] = trans.xform( pts[i] );
+    }
+}
+
+void PointCloudRole::BuildPtsBndBox( BndBox &bbox ) const
+{
+    vector < vec3d > xform_pts;
+    BuildXFormPts( xform_pts );
+
+    bbox.Reset();
+    for ( int i = 0 ; i < ( int )xform_pts.size() ; i++ )
+    {
+        bbox.Update( xform_pts[i] );
+    }
+}
+
 void PtCloudGeom::UpdateDrawObj()
 {
     m_PickDrawObj.m_Type = DrawObj::VSP_PICK_VERTEX;
@@ -55,12 +82,7 @@ void PtCloudGeom::UpdateDrawObj()
     m_HighlightDrawObj.m_PntVec = m_BBox.GetBBoxDrawLines();
     m_HighlightDrawObj.m_GeomChanged = true;
 
-    Matrix4d transMat = GetTotalTransMat();
-    m_XformPts.resize( m_Pts.size() );
-    for ( int i = 0 ; i < ( int )m_Pts.size() ; i++ )
-    {
-        m_XformPts[i] = transMat.xform( m_Pts[i] );
-    }
+    BuildXFormPts( m_XformPts );
 }
 
 void PtCloudGeom::LoadDrawObjs(vector< DrawObj* > & draw_obj_vec)
@@ -142,18 +164,17 @@ Matrix4d PtCloudGeom::GetTotalTransMat() const
 {
     Matrix4d retMat;
     retMat.initMat( m_ScaleMatrix );
+    retMat.postMult( GetFlipMat() );
     retMat.postMult( m_ModelMatrix );
 
     return retMat;
 }
 
-void PtCloudGeom::Scale()
+void PtCloudGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_ScaleFromOrig *= currentScale;
     m_ScaleMatrix.loadIdentity();
     m_ScaleMatrix.scale( m_ScaleFromOrig() );
-    m_LastScale = m_Scale();
 }
 
 void PtCloudGeom::UpdateBBox()
@@ -200,15 +221,23 @@ int PtCloudGeom::ReadPTS( const char* file_name )
     else
     {
         m_Pts.clear();
-        int stopFlag = 0;
-        while ( !stopFlag )
+        char buf[4096];
+        while ( fgets( buf, sizeof( buf ), file_id ) )
         {
-            double x, y, z;
-            if ( EOF == fscanf( file_id, "%lf %lf %lf\n", &x, &y, &z ) )
+            // Commas, spaces and tabs separate the values; a line without three numbers is skipped.
+            for ( int i = 0; buf[i] != '\0'; i++ )
             {
-                break;
+                if ( buf[i] == ',' )
+                {
+                    buf[i] = ' ';
+                }
             }
-            m_Pts.push_back( vec3d( x, y, z ) );
+
+            double x, y, z;
+            if ( sscanf( buf, "%lf %lf %lf", &x, &y, &z ) == 3 )
+            {
+                m_Pts.push_back( vec3d( x, y, z ) );
+            }
         }
         fclose( file_id );
     }
@@ -477,19 +506,22 @@ void PtCloudGeom::GetSelectedPoints( vector < vec3d > &selpts )
 
 void PtCloudGeom::CreateConvexHull()
 {
-    WritePTS( "test.pts" );
-
     constexpr int dim = 3;
 
     int npts = m_Pts.size();
+
+    // The hull is a new mesh at the model origin, so it is built from the points placed by the cloud's XForm.
+    Matrix4d transMat = GetTotalTransMat();
+    vector < vec3d > placed( npts );
 
     gte::Vector3 < double > *pts = new gte::Vector3 < double > [ npts ];
 
     for ( int i = 0 ; i < ( int )npts ; i++ )
     {
-        pts[i][0] = m_Pts[i].x();
-        pts[i][1] = m_Pts[i].y();
-        pts[i][2] = m_Pts[i].z();
+        placed[i] = transMat.xform( m_Pts[i] );
+        pts[i][0] = placed[i].x();
+        pts[i][1] = placed[i].y();
+        pts[i][2] = placed[i].z();
     }
 
 
@@ -528,7 +560,7 @@ void PtCloudGeom::CreateConvexHull()
                 if ( vused[i] )
                 {
                     TNode *n = new TNode();
-                    n->m_Pnt = m_Pts[ i ];
+                    n->m_Pnt = placed[ i ];
                     n->m_ID = i;
                     tMesh->m_NVec.push_back( n );
                     vxref[i] = iused;
@@ -579,11 +611,17 @@ void PtCloudGeom::ProjectPts( const string &geomid, int surfid, int idir )
             vec3d pout;
 
             double u, w;
-            surf->ProjectPt( pin, idir, u, w );
+            // ProjectPt hands back raw surface parameters, so normalize them
+            // before asking for the point back in 0-1 parameterization.
+            double idist = surf->ProjectPt01( pin, idir, u, w );
 
-            pout = surf->CompPnt01( u, w );
+            // A point whose ray misses the surface stays where it is.
+            if ( idist >= 0 )
+            {
+                pout = surf->CompPnt01( u, w );
 
-            m_Pts[i] = invMat.xform( pout );
+                m_Pts[i] = invMat.xform( pout );
+            }
         }
     }
 

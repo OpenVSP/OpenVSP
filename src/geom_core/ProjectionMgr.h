@@ -38,12 +38,16 @@ public:
 
     virtual void SetGeomIDs( const string &tid, const string &bid, const string &did );
 
-    virtual vec3d GetDirection( int dirtype, const string &dirid );
+    static vec3d GetDirection( int dirtype, const string &dirid );
+    static bool CheckDirection( int dirtype, const string &dirid, const vec3d &dir );
 
     virtual void UpdateDirection();
     virtual vec3d GetDirection();
 
     virtual void Renew();
+
+    virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
+    virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
 
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
 
@@ -62,12 +66,15 @@ public:
                                    vector< TMesh* > & result_tmv, bool poly_visible );
 
     virtual Results* Project( int tset, bool thullflag, const vec3d & dir );
-    virtual Results* Project( int tset, bool thullflag, int bset, bool bhullflag, const vec3d & dir );
-    virtual Results* Project( int tset, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir );
+    virtual Results* Project( int tset, bool thullflag, int bset, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown );
+    virtual Results* Project( int tset, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown );
 
     virtual Results* Project( const string &tgeom, bool thullflag, const vec3d & dir );
-    virtual Results* Project( const string &tgeom, bool thullflag, int bset, bool bhullflag, const vec3d & dir );
-    virtual Results* Project( const string &tgeom, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir );
+    virtual Results* Project( const string &tgeom, bool thullflag, int bset, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown );
+    virtual Results* Project( const string &tgeom, bool thullflag, const string &bgeom, bool bhullflag, const vec3d & dir, bool diskSegmentBreakdown );
+
+    virtual bool Project( vector < TMesh* > &targetTMeshVec, const vec3d & dir, Results* res, vector < TMesh* > &solutionTMeshVec, vector < vector < vec3d > > &solutionPolyVec3d );
+    virtual bool Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir, bool diskSegmentBreakdown, Results* res, vector < TMesh* > &solutionTMeshVec, vector < vector < vec3d > > &solutionPolyVec3d );
 
     virtual string MakeMeshGeom( const vector < TMesh * > &tmv, const vector < vector < vec3d > > &solutionPolyVec3d );
 
@@ -86,11 +93,15 @@ protected:
     virtual void MeshToCartesian( vector < TMesh* > & tmv );
     virtual void PolyVecToCartesian( vector < vector < vec3d > > & polyvec );
 
+    virtual void TransformPolyVec( vector < vec3d > & polyvec, const Matrix4d & mat );
     virtual void TransformPolyVec( vector < vector < vec3d > > & polyvec, const Matrix4d & mat );
 
     virtual void UpdateBBox( vector < TMesh* > & tmv );
 
     virtual void MeshToPaths( const vector < TMesh* > & tmv, Clipper2Lib::Paths64 & pths );
+    virtual void PGMeshToPathsVec( PGMesh *pgm, vector < Clipper2Lib::Paths64 > & pths,
+                                   vector < double > & uminvec, vector < double > & umaxvec,
+                                   vector < double > & wminvec, vector < double > & wmaxvec, vector<vec3d> &cenvec );
 
     virtual void MeshToPathsVec( const vector < TMesh* > & tmv, vector < Clipper2Lib::Paths64 > & pths, vector < string > & ids, int keepdir1 = 1, int keepdir2 = 2 );
 
@@ -98,6 +109,7 @@ protected:
     virtual void SphericalDomainPath( Clipper2Lib::Paths64 & pth );
     virtual void OctantDomainPath( int ioct, Clipper2Lib::Paths64 & pth, string & label );
     virtual void PathsToPolyVec( const Clipper2Lib::Paths64 & pths, vector < vector < vec3d > > & polyvec, int keepdir1 = 1, int keepdir2 = 2 );
+    virtual void PathsToPolyVec( const vector < Clipper2Lib::Paths64 > & pths, vector < vector < vec3d > > & polyvec, int keepdir1 = 1, int keepdir2 = 2 );
     virtual void RefinePolyVec( vector < vector < vec3d > > & polyvec );
 
     virtual void Poly3dToPoly2d( vector < vector < vec3d > > & invec, vector < vector < vec2d > > & outvec );
@@ -105,6 +117,7 @@ protected:
     virtual double BuildToFromClipper( Matrix4d & toclip, Matrix4d & fromclip, bool translate_to_max = true );
 
     virtual void ClosePaths( Clipper2Lib::Paths64 & pths );
+    virtual void RemoveSpikes( Clipper2Lib::Paths64 & pths );
 
     virtual void Union( Clipper2Lib::Paths64 & pths, Clipper2Lib::Paths64 & sol );
     virtual void Union( vector < Clipper2Lib::Paths64 > & pthsvec,  Clipper2Lib::Paths64 & sol );
@@ -115,20 +128,23 @@ protected:
     virtual void Intersect( vector < Clipper2Lib::Paths64 > & pthsvec,  Clipper2Lib::Paths64 & sol );
 
     vector < TMesh * > Triangulate( const vector < vector < vec2d > > &solutionPolyVec2d, const vector < vector < vec3d > > &solutionPolyVec3d, const vector < bool > &isHole, bool addspherepoints = false, double r = 0.0 );
-    virtual void Triangulate_TRI( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > & addpts );
+    virtual void Triangulate_TRI( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > & addpts, vector < vec3d > & newpts );
+    bool Triangulate_DBA( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts );
 
     virtual bool PtInHole( const vec2d &p, const vector < vector < vec2d > > &polyvec2d, const vector < bool > &isHole );
 
     virtual void MarkHoles( const Clipper2Lib::Paths64 & pths, vector < bool > &isHole );
     virtual void AreaReport( Results* res, const string &resname, const string &doc, const Clipper2Lib::Paths64 & pths, double scale, vector < bool > &isHole, bool holerpt = false );
 
-    virtual void AreaReport( Results* res, const string &resname, const string &doc, const vector < Clipper2Lib::Paths64 > & pthsvec, double scale );
+    virtual NameValData *AreaReport ( Results *res, const string &resname, const string &doc,
+                                      const vector < Clipper2Lib::Paths64 > &pthsvec, double scale );
 
     virtual Results* Project( vector < TMesh* > &targetTMeshVec, const vec3d & dir );
-    virtual Results* Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir );
+    virtual Results* Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir, bool diskSegmentBreakdown );
 
     virtual void Dump( vector < vector < vec3d > > & pthsvec, const string & fname );
     virtual void Dump( Clipper2Lib::Paths64 & pthsvec, const string & fname );
+    virtual void Dump( vector < Clipper2Lib::Paths64 > & pthsvec, const string & fname );
 
     BndBox m_BBox;
 

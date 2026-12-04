@@ -12,10 +12,8 @@
 #define ADVLINKMGR__INCLUDED_
 
 #include "AdvLink.h"
-#include <deque>
 using std::string;
 using std::vector;
-using std::deque;
 
 
 //==== Adv Link Manager ====//
@@ -35,6 +33,8 @@ public:
     AdvLink* AddLink( const string & name );
     void DelLink( AdvLink* link_ptr );
     void DelLink( int index );
+    void DelLink( vector < int > indices );
+    void DelLink( vector < AdvLink* > link_ptrs );
     void DelAllLinks();
     void CheckLinks();                  // Check If All Links Are Still Valid
 
@@ -60,6 +60,7 @@ public:
     vector< string > GetLinkNames();
 
     bool DuplicateLinkName( const string & name );
+    bool SetLinkName( AdvLink* link_ptr, const string & name );
 
     xmlNodePtr EncodeXml( xmlNodePtr & node );
     xmlNodePtr DecodeXml( xmlNodePtr & node );

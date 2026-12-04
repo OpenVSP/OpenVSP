@@ -36,10 +36,14 @@ public:
         TEST_ADD( UtilTestSuite::PointInPolyTest )
         TEST_ADD( UtilTestSuite::BilinearInterpTest )
         TEST_ADD( UtilTestSuite::FormatWidthTest )
+        TEST_ADD( UtilTestSuite::FastFormatTest )
         TEST_ADD( UtilTestSuite::NumbersTest )
+        TEST_ADD( UtilTestSuite::UnformattedFileTest )
+        TEST_ADD( UtilTestSuite::ViscosityConversionTest )
     }
 
 private:
+    void UnformattedFileTest();
     void MessageMgrTest();
     void Vec2dUtilTest();
     void StringUtilTest();
@@ -50,7 +54,9 @@ private:
     void PointInPolyTest();
     void BilinearInterpTest();
     void FormatWidthTest();
+    void FastFormatTest();
     void NumbersTest();
+    void ViscosityConversionTest();
 
     static void WritePntVecs( const vector< vector< vec3d > > & pnt_vecs, const string &file_name );
     void WriteCurve( VspCurve& crv, const string &file_name );
@@ -69,8 +75,15 @@ public:
     bool m_ValidFrom;
     size_t m_FromPtrID;
     MessageData m_Data;
+
+    //==== Counts every delivery to any MessageBaseTest.  Comparing this across
+    //==== a SendAll() shows exactly how many listeners the registry holds,
+    //==== which is how the tests confirm that a listener really was removed.
+    static int m_NumDeliveries;
+
     void MessageCallback( const MessageBase* from, const MessageData& data )
     {
+        m_NumDeliveries++;
         m_ValidFrom = false;
         if ( from )
         {

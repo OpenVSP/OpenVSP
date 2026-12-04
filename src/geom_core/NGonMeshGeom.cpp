@@ -56,38 +56,41 @@ Matrix4d NGonMeshGeom::GetTotalTransMat() const
 {
     Matrix4d retMat;
     retMat.initMat( m_ScaleMatrix );
+    retMat.postMult( GetFlipMat() );
     retMat.postMult( m_ModelMatrix );
 
     return retMat;
 }
 
-void NGonMeshGeom::Scale()
+void NGonMeshGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_ScaleFromOrig *= currentScale;
     m_ScaleMatrix.loadIdentity();
     m_ScaleMatrix.scale( m_ScaleFromOrig() );
-    m_LastScale = m_Scale();
 }
 
 void NGonMeshGeom::UpdateBBox()
 {
-    m_BBox.Reset();
+    BndBox new_box;
+    BuildPGBndBox( new_box );
 
-    PGMesh * pgm = m_PGMulti.GetActiveMesh();
-    if ( pgm->m_NodeList.size() > 0 )
+    // The box was built into m_BBox directly, which left the BBox report-out Parms reading
+    // zero for the life of the Geom, and left m_ScaleIndependentBBox empty -- so an
+    // NGonMeshGeom counted for nothing in the Vehicle's scale independent box, which is what
+    // sizes the gear ground plane, the auxiliary geom reference lengths and the engine
+    // extension.  Assign them the way every other UpdateBBox does.
+    if ( new_box != m_BBox )
     {
-        Matrix4d transMat = GetTotalTransMat();
+        m_BbXLen = new_box.GetMax( 0 ) - new_box.GetMin( 0 );
+        m_BbYLen = new_box.GetMax( 1 ) - new_box.GetMin( 1 );
+        m_BbZLen = new_box.GetMax( 2 ) - new_box.GetMin( 2 );
 
-        list< PGNode* >::iterator n;
-        for ( n = pgm->m_NodeList.begin(); n != pgm->m_NodeList.end(); ++n )
-        {
-            m_BBox.Update( transMat.xform( (*n)->m_Pt->m_Pnt ) );
-        }
-    }
-    else
-    {
-        m_BBox.Update( vec3d( 0.0, 0.0, 0.0 ) );
+        m_BbXMin = new_box.GetMin( 0 );
+        m_BbYMin = new_box.GetMin( 1 );
+        m_BbZMin = new_box.GetMin( 2 );
+
+        m_BBox = new_box;
+        m_ScaleIndependentBBox = m_BBox;
     }
 }
 
@@ -112,25 +115,6 @@ xmlNodePtr NGonMeshGeom::DecodeXml( xmlNodePtr & node )
     }
 
     return ngon_node;
-}
-
-void NGonMeshGeom::SplitLEGeom()
-{
-    PGMesh *pgm = m_PGMulti.GetActiveMesh();
-    // Make vector copy of list so faces can be removed from list without invalidating active list iterator.
-    vector< PGFace* > fVec( pgm->m_FaceList.begin(), pgm->m_FaceList.end() );
-
-    for ( int i = 0; i < fVec.size(); i++ )
-    {
-        PGFace *f = fVec[i];
-
-        PGEdge *e = NULL;
-        PGNode *n = f->FindDoubleBackNode( e );
-        if ( n )
-        {
-            pgm->SplitFaceFromDoubleBackNode( f, e, n );
-        }
-    }
 }
 
 void NGonMeshGeom::Triangulate()
@@ -207,7 +191,7 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
     if ( file_id )
     {
         all_fnames.push_back( fname );
-        m_PGMulti.WriteVSPGeom( file_id, trans );
+        m_PGMulti.WriteVSPGeom( file_id, trans, GetFlipReversesNormal() );
 
         fclose ( file_id );
 
@@ -226,27 +210,76 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
     }
 }
 
-void NGonMeshGeom::UpdateDrawObj()
+
+//==== PGMeshRole: shared by NGonMeshGeom and a Clone of one ====//
+
+void PGMeshRole::BuildPGBndBox( BndBox &bbox ) const
 {
-    Matrix4d trans = GetTotalTransMat();
-    vec3d zeroV = m_ModelMatrix.xform( vec3d( 0.0, 0.0, 0.0 ) );
+    bbox.Reset();
 
-    PGMesh *pgm = m_PGMulti.GetActiveMesh();
+    PGMulti *pgmulti = GetPGMulti();
+    if ( !pgmulti )
+    {
+        bbox.Update( vec3d( 0.0, 0.0, 0.0 ) );
+        return;
+    }
 
-    unsigned int num_uniq_tags = m_PGMulti.GetNumTags();
+    PGMesh *pgm = pgmulti->GetActiveMesh();
+    if ( pgm->m_NodeList.size() > 0 )
+    {
+        Matrix4d trans = GetPGTransMat();
 
-    m_WireShadeDrawObj_vec.clear();
-    m_WireShadeDrawObj_vec.resize( num_uniq_tags * 2 );
+        list< PGNode* >::iterator n;
+        for ( n = pgm->m_NodeList.begin(); n != pgm->m_NodeList.end(); ++n )
+        {
+            bbox.Update( trans.xform( (*n)->m_Pt->m_Pnt ) );
+        }
+    }
+    else
+    {
+        bbox.Update( vec3d( 0.0, 0.0, 0.0 ) );
+    }
+}
+
+// The faces and their outlines.  Diagnostics (bad edges, wakes, labels, probes) are drawn
+// only by the Geom that owns the mesh.
+void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
+{
+    PGMulti *pgmulti = GetPGMulti();
+    if ( !pgmulti )
+    {
+        draw_obj_vec.clear();
+        return;
+    }
+
+    Matrix4d trans = GetPGTransMat();
+    vec3d zeroV = trans.xform( vec3d( 0.0, 0.0, 0.0 ) );
+    PGMesh *pgm = pgmulti->GetActiveMesh();
+
+    unsigned int num_uniq_tags = pgmulti->GetNumTags();
+
+    // Resize only when the tag count changes -- reusing the existing DrawObjs preserves
+    // their point/normal vector allocations from the previous update.
+    if ( draw_obj_vec.size() != num_uniq_tags * 2 )
+    {
+        draw_obj_vec.clear();
+        draw_obj_vec.resize( num_uniq_tags * 2 );
+    }
+    for ( int i = 0; i < ( int )draw_obj_vec.size(); i++ )
+    {
+        draw_obj_vec[i].m_PntVec.clear();
+        draw_obj_vec[i].m_NormVec.clear();
+    }
 
     unordered_map<int, DrawObj*> face_dobj_map;
     unordered_map<int, DrawObj*> outline_dobj_map;
     map< std::vector<int>, int >::const_iterator mit;
-    map< std::vector<int>, int > tagMap = m_PGMulti.GetSingleTagMap();
+    map< std::vector<int>, int > tagMap = pgmulti->GetSingleTagMap();
     int cnt = 0;
     for ( mit = tagMap.begin(); mit != tagMap.end() ; ++mit )
     {
-        outline_dobj_map[ mit->second ] = &m_WireShadeDrawObj_vec[ cnt ];
-        face_dobj_map[ mit->second ] = &m_WireShadeDrawObj_vec[ cnt + num_uniq_tags ];
+        outline_dobj_map[ mit->second ] = &draw_obj_vec[ cnt ];
+        face_dobj_map[ mit->second ] = &draw_obj_vec[ cnt + num_uniq_tags ];
         cnt++;
     }
 
@@ -269,7 +302,8 @@ void NGonMeshGeom::UpdateDrawObj()
     {
         vector< PGNode* > nodVec;
         (*f)->GetNodesAsTris( nodVec );
-        vec3d norm = m_ModelMatrix.xform( (*f)->m_Nvec ) - zeroV;
+        vec3d norm = trans.xform( (*f)->m_Nvec ) - zeroV;
+        norm.normalize();
 
         DrawObj* d_obj = face_dobj_map[ (*f)->m_Tag ];
 
@@ -283,155 +317,140 @@ void NGonMeshGeom::UpdateDrawObj()
         }
     }
 
-    int nwwake = pgm->m_WingWakeVec.size();
-    int nbwake = pgm->m_BodyWakeVec.size();
-    int nbpwake = pgm->m_BodyNodeWakeVec.size();
-
-    m_WakeEdgeDrawObj_vec.resize( nwwake + nbwake );
-
-    // Calculate constants for color sequence.
-    const int ncgrp = nwwake + nbwake + nbpwake; // Number of basic colors
-    const int ncstep = 1;
-    const double nctodeg = 360.0/(ncgrp*ncstep);
-
-    int iwake = 0;
-    for ( int iwwake = 0; iwwake < nwwake; iwwake++, iwake++ )
+    // The renderer uploads vertices only when this is set, and clears it after each pass.
+    for ( int i = 0 ; i < ( int )draw_obj_vec.size(); i++ )
     {
-
-        // Color sequence -- go around color wheel ncstep times with slight
-        // offset from ncgrp basic colors.
-        // Note, (cnt/ncgrp) uses integer division resulting in floor.
-        double deg = 0 + ( ( iwake % ncgrp ) * ncstep + ( iwake / ncgrp ) ) * nctodeg;
-
-        if ( deg > 360 )
-        {
-            deg = (int)deg % 360;
-        }
-
-        vec3d rgb = m_WakeEdgeDrawObj_vec[iwake].ColorWheel( deg );
-        rgb.normalize();
-
-        m_WakeEdgeDrawObj_vec[iwake].m_Type = DrawObj::VSP_LINE_STRIP;
-        m_WakeEdgeDrawObj_vec[iwake].m_LineWidth = 5;
-        m_WakeEdgeDrawObj_vec[iwake].m_LineColor = rgb;
-        m_WakeEdgeDrawObj_vec[iwake].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-
-        char str[255];
-        snprintf( str, sizeof( str ),  "_%d", iwake );
-        m_WakeEdgeDrawObj_vec[iwake].m_GeomID = m_ID + "Feature_" + str;
-
-        m_WakeEdgeDrawObj_vec[iwake].m_GeomChanged = true;
-
-        vector< PGNode* > nodVec;
-        GetNodes( pgm->m_WingWakeVec[iwwake], nodVec );
-
-        m_WakeEdgeDrawObj_vec[iwake].m_PntVec.resize( nodVec.size() );
-        for ( int i = 0; i < nodVec.size(); i++ )
-        {
-            if ( nodVec[i] )
-            {
-                m_WakeEdgeDrawObj_vec[iwake].m_PntVec[i] = trans.xform( nodVec[i]->m_Pt->m_Pnt );
-            }
-        }
+        draw_obj_vec[i].m_GeomChanged = true;
     }
+}
 
-    for ( int ibwake = 0; ibwake < nbwake; ibwake++, iwake++ )
-    {
+void NGonMeshGeom::UpdateDrawObj()
+{
+    Matrix4d trans = GetTotalTransMat();
 
-        // Color sequence -- go around color wheel ncstep times with slight
-        // offset from ncgrp basic colors.
-        // Note, (cnt/ncgrp) uses integer division resulting in floor.
-        double deg = 0 + ( ( iwake % ncgrp ) * ncstep + ( iwake / ncgrp ) ) * nctodeg;
+    PGMesh *pgm = m_PGMulti.GetActiveMesh();
 
-        if ( deg > 360 )
-        {
-            deg = (int)deg % 360;
-        }
-
-        vec3d rgb = m_WakeEdgeDrawObj_vec[iwake].ColorWheel( deg );
-        rgb.normalize();
-
-        m_WakeEdgeDrawObj_vec[iwake].m_Type = DrawObj::VSP_LINE_STRIP;
-        m_WakeEdgeDrawObj_vec[iwake].m_LineWidth = 5;
-        m_WakeEdgeDrawObj_vec[iwake].m_LineColor = rgb;
-        m_WakeEdgeDrawObj_vec[iwake].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-
-        char str[255];
-        snprintf( str, sizeof( str ),  "_%d", iwake );
-        m_WakeEdgeDrawObj_vec[iwake].m_GeomID = m_ID + "Feature_" + str;
-
-        m_WakeEdgeDrawObj_vec[iwake].m_GeomChanged = true;
-
-        vector< PGNode* > nodVec;
-        GetNodes( pgm->m_BodyWakeVec[ibwake], nodVec );
-
-        m_WakeEdgeDrawObj_vec[iwake].m_PntVec.resize( nodVec.size() );
-        for ( int i = 0; i < nodVec.size(); i++ )
-        {
-            if ( nodVec[i] )
-            {
-                m_WakeEdgeDrawObj_vec[iwake].m_PntVec[i] = trans.xform( nodVec[i]->m_Pt->m_Pnt );
-            }
-        }
-    }
-
-
-    m_WakeNodeDrawObj_vec.resize( nbpwake );
-
-    for ( int ibpwake = 0; ibpwake < nbpwake; ibpwake++, iwake++ )
-    {
-        // Color sequence -- go around color wheel ncstep times with slight
-        // offset from ncgrp basic colors.
-        // Note, (cnt/ncgrp) uses integer division resulting in floor.
-        double deg = 0 + ( ( iwake % ncgrp ) * ncstep + ( iwake / ncgrp ) ) * nctodeg;
-
-        if ( deg > 360 )
-        {
-            deg = (int)deg % 360;
-        }
-
-        vec3d rgb = m_WakeEdgeDrawObj_vec[iwake].ColorWheel( deg );
-        rgb.normalize();
-
-        m_WakeNodeDrawObj_vec[ibpwake].m_Type = DrawObj::VSP_POINTS;
-        m_WakeNodeDrawObj_vec[ibpwake].m_PointSize = 8;
-        m_WakeNodeDrawObj_vec[ibpwake].m_PointColor = rgb;
-        m_WakeNodeDrawObj_vec[ibpwake].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-
-        char str[255];
-        snprintf( str, sizeof( str ),  "_%d", iwake );
-        m_WakeNodeDrawObj_vec[ibpwake].m_GeomID = m_ID + "Feature_" + str;
-
-        m_WakeNodeDrawObj_vec[ibpwake].m_GeomChanged = true;
-
-        vec3d pt = trans.xform( pgm->m_BodyNodeWakeVec[ibpwake]->m_Pt->m_Pnt );
-        m_WakeNodeDrawObj_vec[ibpwake].m_PntVec.push_back( pt );
-    }
+    BuildPGDrawObjs( m_WireShadeDrawObj_vec );
 
     //==== Bounding Box ====//
     m_HighlightDrawObj.m_PntVec = m_BBox.GetBBoxDrawLines();
+    m_HighlightDrawObj.m_GeomChanged = true;
 
     // Flag the DrawObjects as changed
     for ( int i = 0 ; i < ( int )m_WireShadeDrawObj_vec.size(); i++ )
     {
         m_WireShadeDrawObj_vec[i].m_GeomChanged = true;
     }
+}
+
+// Debug labels at each face's center: jref, kref and region.  Set true to draw them.
+static const bool DRAW_FACE_LABELS = false;
+
+// The wakes and the mesh defects (edges with too few or too many faces, co-linear loops,
+// nodes that double back), placed by placer, and the debug face labels when they are drawn.
+void NGonMeshGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    PGMeshRole* source = Geom::CastTo< PGMeshRole >( placer );
+    if ( !source )
+    {
+        marker_vec.clear();
+        return;
+    }
+
+    Matrix4d trans = source->GetPGTransMat();
+
+    PGMesh *pgm = m_PGMulti.GetActiveMesh();
+
+    int nwwake = pgm->m_WingWakeVec.size();
+    int nbwake = pgm->m_BodyWakeVec.size();
+    int nbpwake = pgm->m_BodyNodeWakeVec.size();
+
+    int nlabel = 0;
+    if ( DRAW_FACE_LABELS )
+    {
+        nlabel = pgm->m_FaceList.size();
+    }
+
+    marker_vec.resize( nwwake + nbwake + nbpwake + NUM_NGON_DEFECT_MARKERS + nlabel );
+
+    int iwake = 0;
+    for ( int iwwake = 0; iwwake < nwwake + nbwake; iwwake++, iwake++ )
+    {
+        DrawObj &wake_do = marker_vec[ iwake ];
+
+        vec3d rgb = DrawObj::TagColor( iwake );
+
+        wake_do.m_Type = DrawObj::VSP_LINE_STRIP;
+        wake_do.m_LineWidth = 5;
+        wake_do.m_LineColor = rgb;
+        wake_do.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+
+        char str[255];
+        snprintf( str, sizeof( str ),  "_%d", iwake );
+        wake_do.m_GeomID = placer->GetID() + "Feature_" + str;
+
+        wake_do.m_GeomChanged = true;
+
+        vector< PGNode* > nodVec;
+        if ( iwwake < nwwake )
+        {
+            GetNodes( pgm->m_WingWakeVec[iwwake], nodVec );
+        }
+        else
+        {
+            GetNodes( pgm->m_BodyWakeVec[iwwake - nwwake], nodVec );
+        }
+
+        wake_do.m_PntVec.resize( nodVec.size() );
+        for ( int i = 0; i < nodVec.size(); i++ )
+        {
+            if ( nodVec[i] )
+            {
+                wake_do.m_PntVec[i] = trans.xform( nodVec[i]->m_Pt->m_Pnt );
+            }
+        }
+    }
+
+    for ( int ibpwake = 0; ibpwake < nbpwake; ibpwake++, iwake++ )
+    {
+        DrawObj &node_do = marker_vec[ iwake ];
+
+        vec3d rgb = DrawObj::TagColor( iwake );
+
+        node_do.m_Type = DrawObj::VSP_POINTS;
+        node_do.m_PointSize = 8;
+        node_do.m_PointColor = rgb;
+        node_do.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+
+        char str[255];
+        snprintf( str, sizeof( str ),  "_%d", iwake );
+        node_do.m_GeomID = placer->GetID() + "Feature_" + str;
+
+        node_do.m_GeomChanged = true;
+
+        node_do.m_PntVec.clear();
+        node_do.m_PntVec.push_back( trans.xform( pgm->m_BodyNodeWakeVec[ibpwake]->m_Pt->m_Pnt ) );
+    }
+
+    DrawObj &bad_few = marker_vec[ iwake + NGON_BAD_EDGE_FEW ];
+    DrawObj &bad_many = marker_vec[ iwake + NGON_BAD_EDGE_MANY ];
+    DrawObj &colinear = marker_vec[ iwake + NGON_COLINEAR_LOOP ];
+    DrawObj &double_back = marker_vec[ iwake + NGON_DOUBLE_BACK_NODE ];
+
+    bad_few.m_PntVec.clear();
+    bad_few.m_LineWidth = 8;
+    bad_few.m_LineColor = DrawObj::Color( DrawObj::BLUE );
+    bad_few.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+    bad_few.m_GeomID = placer->GetID() + "Bad_Edges_Few";
+    bad_few.m_Type = DrawObj::VSP_LINES;
 
 
-    m_BadEdgeTooFewDO.m_PntVec.clear();
-    m_BadEdgeTooFewDO.m_LineWidth = 8;
-    m_BadEdgeTooFewDO.m_LineColor = DrawObj::Color( DrawObj::BLUE );
-    m_BadEdgeTooFewDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_BadEdgeTooFewDO.m_GeomID = GetID() + "Bad_Edges_Few";
-    m_BadEdgeTooFewDO.m_Type = DrawObj::VSP_LINES;
-
-
-    m_BadEdgeTooManyDO.m_PntVec.clear();
-    m_BadEdgeTooManyDO.m_LineWidth = 8;
-    m_BadEdgeTooManyDO.m_LineColor = DrawObj::Color( DrawObj::RED );
-    m_BadEdgeTooManyDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_BadEdgeTooManyDO.m_GeomID = GetID() + "Bad_Edges_Many";
-    m_BadEdgeTooManyDO.m_Type = DrawObj::VSP_LINES;
+    bad_many.m_PntVec.clear();
+    bad_many.m_LineWidth = 8;
+    bad_many.m_LineColor = DrawObj::Color( DrawObj::RED );
+    bad_many.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+    bad_many.m_GeomID = placer->GetID() + "Bad_Edges_Many";
+    bad_many.m_Type = DrawObj::VSP_LINES;
 
 
     list< PGEdge* >::iterator e;
@@ -439,24 +458,24 @@ void NGonMeshGeom::UpdateDrawObj()
     {
         if ( ( *e )->m_FaceVec.size() < 2 )
         {
-            m_BadEdgeTooFewDO.m_PntVec.push_back( trans.xform( ( *e )->m_N0->m_Pt->m_Pnt ) );
-            m_BadEdgeTooFewDO.m_PntVec.push_back( trans.xform( ( *e )->m_N1->m_Pt->m_Pnt ) );
+            bad_few.m_PntVec.push_back( trans.xform( ( *e )->m_N0->m_Pt->m_Pnt ) );
+            bad_few.m_PntVec.push_back( trans.xform( ( *e )->m_N1->m_Pt->m_Pnt ) );
         }
         if ( ( *e )->m_FaceVec.size() > 2 )
         {
-            m_BadEdgeTooManyDO.m_PntVec.push_back( trans.xform( ( *e )->m_N0->m_Pt->m_Pnt ) );
-            m_BadEdgeTooManyDO.m_PntVec.push_back( trans.xform( ( *e )->m_N1->m_Pt->m_Pnt ) );
+            bad_many.m_PntVec.push_back( trans.xform( ( *e )->m_N0->m_Pt->m_Pnt ) );
+            bad_many.m_PntVec.push_back( trans.xform( ( *e )->m_N1->m_Pt->m_Pnt ) );
         }
     }
-    m_BadEdgeTooFewDO.m_GeomChanged = true;
-    m_BadEdgeTooManyDO.m_GeomChanged = true;
+    bad_few.m_GeomChanged = true;
+    bad_many.m_GeomChanged = true;
 
-    m_CoLinearLoopDO.m_PntVec.clear();
-    m_CoLinearLoopDO.m_LineWidth = 8;
-    m_CoLinearLoopDO.m_LineColor = DrawObj::Color( DrawObj::ORANGE );
-    m_CoLinearLoopDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_CoLinearLoopDO.m_GeomID = GetID() + "Colinear";
-    m_CoLinearLoopDO.m_Type = DrawObj::VSP_LINES;
+    colinear.m_PntVec.clear();
+    colinear.m_LineWidth = 8;
+    colinear.m_LineColor = DrawObj::Color( DrawObj::ORANGE );
+    colinear.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+    colinear.m_GeomID = placer->GetID() + "Colinear";
+    colinear.m_Type = DrawObj::VSP_LINES;
 
     for ( int i = 0; i < pgm->m_EdgeLoopVec.size(); i++ )
     {
@@ -465,187 +484,168 @@ void NGonMeshGeom::UpdateDrawObj()
         for ( int j = 0; j < eloop.size(); j++ )
         {
             PGEdge *e = eloop[ j ];
-            m_CoLinearLoopDO.m_PntVec.push_back( trans.xform( e->m_N0->m_Pt->m_Pnt ) );
-            m_CoLinearLoopDO.m_PntVec.push_back( trans.xform( e->m_N1->m_Pt->m_Pnt ) );
+            colinear.m_PntVec.push_back( trans.xform( e->m_N0->m_Pt->m_Pnt ) );
+            colinear.m_PntVec.push_back( trans.xform( e->m_N1->m_Pt->m_Pnt ) );
         }
     }
-    m_CoLinearLoopDO.m_GeomChanged = true;
+    colinear.m_GeomChanged = true;
 
-    m_DoubleBackNodeDO.m_PntVec.clear();
-    m_DoubleBackNodeDO.m_PointSize = 10;
-    m_DoubleBackNodeDO.m_PointColor = DrawObj::Color( DrawObj::BLACK );
-    m_DoubleBackNodeDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_DoubleBackNodeDO.m_GeomID = GetID() + "DoubleBack";
-    m_DoubleBackNodeDO.m_Type = DrawObj::VSP_POINTS;
+    double_back.m_PntVec.clear();
+    double_back.m_PointSize = 10;
+    double_back.m_PointColor = DrawObj::Color( DrawObj::BLACK );
+    double_back.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+    double_back.m_GeomID = placer->GetID() + "DoubleBack";
+    double_back.m_Type = DrawObj::VSP_POINTS;
 
     for ( int i = 0; i < pgm->m_DoubleBackNode.size(); i++ )
     {
-        m_DoubleBackNodeDO.m_PntVec.push_back( trans.xform( pgm->m_DoubleBackNode[i]->m_Pt->m_Pnt ) );
+        double_back.m_PntVec.push_back( trans.xform( pgm->m_DoubleBackNode[i]->m_Pt->m_Pnt ) );
     }
-    m_DoubleBackNodeDO.m_GeomChanged = true;
+    double_back.m_GeomChanged = true;
 
-    // Debug DrawObj's to display jref, kref at each face center.
-    if ( false )
+    int ilabel = iwake + NUM_NGON_DEFECT_MARKERS;
+    for ( list< PGFace* >::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end() && ilabel < ( int )marker_vec.size(); ++f, ++ilabel )
     {
-        int i = 0;
-        m_LabelDO_vec.resize( pgm->m_FaceList.size() );
-        for ( list< PGFace* >::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
+        DrawObj &label = marker_vec[ ilabel ];
+        vec3d norm = trans.xformnorm( ( *f )->m_Nvec );
+
+        label.m_GeomID = placer->GetID() + "_Probe_" + to_string( ilabel );
+        label.m_Type = DrawObj::VSP_PROBE;
+        label.m_Screen = DrawObj::VSP_MAIN_SCREEN;
+        label.m_TextColor = vec3d( 0, 0, 0 );
+        label.m_TextSize = 1;
+
+        label.m_VisibleDirFlag = true;
+        label.m_VisibleDirBothFlag = false;
+        label.m_VisTol = 89.0;
+        label.m_VisibleDir = norm;
+
+        label.m_Probe.Step = DrawObj::VSP_PROBE_STEP_COMPLETE;
+        label.m_Probe.Pt = trans.xform( ( *f )->ComputeCenter() );
+        label.m_Probe.Norm = norm;
+        label.m_Probe.Len = 0.01;
+        label.m_GeomChanged = true;
+
+        char str[255];
+        snprintf( str, sizeof( str ), "j%d, k%d, %d", ( *f )->m_jref, ( *f )->m_kref, ( *f )->m_Region );
+        label.m_Probe.Label = string( str );
+    }
+}
+
+// The wakes, or the defects in their place -- this Geom's switch says which.  The debug face
+// labels show whenever the Geom does.
+void NGonMeshGeom::SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    bool visible = placer->GetSetFlag( vsp::SET_SHOWN );
+
+    PGMesh *pgm = m_PGMulti.GetActiveMesh();
+    int nwake = pgm->m_WingWakeVec.size() + pgm->m_BodyWakeVec.size() + pgm->m_BodyNodeWakeVec.size();
+
+    for ( int i = 0; i < ( int )marker_vec.size(); i++ )
+    {
+        if ( i < nwake )
         {
-            m_LabelDO_vec[i].m_GeomID = GenerateRandomID( 4 ) + "_Probe";
-            m_LabelDO_vec[i].m_Type = DrawObj::VSP_PROBE;
-            m_LabelDO_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-            m_LabelDO_vec[i].m_TextColor = vec3d( 0, 0, 0 );
-            m_LabelDO_vec[i].m_TextSize = 1;
+            marker_vec[i].m_Visible = !m_ShowNonManifoldEdges() && visible;
+        }
+        else if ( i < nwake + NUM_NGON_DEFECT_MARKERS )
+        {
+            marker_vec[i].m_Visible = m_ShowNonManifoldEdges() && visible;
+        }
+        else
+        {
+            marker_vec[i].m_Visible = visible;
+        }
+    }
+}
 
-            m_LabelDO_vec[i].m_VisibleDirFlag = true;
-            m_LabelDO_vec[i].m_VisTol = 89.0;
-            m_LabelDO_vec[i].m_VisibleDir = ( *f )->m_Nvec;
 
-            m_LabelDO_vec[i].m_Probe.Step = DrawObj::VSP_PROBE_STEP_COMPLETE;
-            m_LabelDO_vec[i].m_Probe.Pt = ( *f )->ComputeCenter();
-            m_LabelDO_vec[i].m_Probe.Norm = ( *f )->m_Nvec;
-            m_LabelDO_vec[i].m_Probe.Len = 0.01;
-            m_LabelDO_vec[i].m_GeomChanged = true;
+void PGMeshRole::LoadPGDrawObjs( vector < DrawObj > &draw_obj_vec, int drawtype, bool visible ) const
+{
+    PGMulti *pgmulti = GetPGMulti();
+    if ( !pgmulti )
+    {
+        return;
+    }
 
-            char str[255];
-            snprintf( str, sizeof(str), "%d, %d", (*f)->m_jref, (*f)->m_kref );
-            m_LabelDO_vec[i].m_Probe.Label = string( str );
+    unsigned int num_uniq_tags = pgmulti->GetNumTags();
 
-            i++;
+    // BuildPGDrawObjs makes one pair per tag; anything else means they are not built yet.
+    if ( draw_obj_vec.size() < num_uniq_tags * 2 )
+    {
+        return;
+    }
+
+    for ( int i = 0 ; i < num_uniq_tags ; i++ )
+    {
+        vec3d rgb = DrawObj::TagColor( i );
+
+        for ( int j = 0; j < 2; j++ )
+        {
+            int k = j * num_uniq_tags + i;
+            draw_obj_vec[ k ].SetTagMaterial( rgb );
+            draw_obj_vec[ k ].m_LineColor = rgb;
+        }
+
+
+        // Outline.
+        draw_obj_vec[i].m_Type = DrawObj::VSP_LINES;
+        draw_obj_vec[i].m_Visible = visible;
+        // Faces.
+        int k = i + num_uniq_tags;
+        draw_obj_vec[k].m_Visible = visible;
+
+        switch( drawtype )
+        {
+            case vsp::DRAW_TYPE::GEOM_DRAW_WIRE:
+                draw_obj_vec[k].m_Type = DrawObj::VSP_WIRE_TRIS;
+                draw_obj_vec[k].m_Visible = false;
+                break;
+
+            case vsp::DRAW_TYPE::GEOM_DRAW_HIDDEN:
+                draw_obj_vec[k].m_Type = DrawObj::VSP_HIDDEN_TRIS;
+                break;
+
+            case vsp::DRAW_TYPE::GEOM_DRAW_SHADE:
+                draw_obj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
+                draw_obj_vec[i].m_Visible = false;
+                break;
+
+            case vsp::DRAW_TYPE::GEOM_DRAW_NONE:
+                draw_obj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
+                draw_obj_vec[k].m_Visible = false;
+                draw_obj_vec[i].m_Visible = false;
+                break;
+
+                // Does not support Texture Mapping.  Render Shaded instead.
+            case vsp::DRAW_TYPE::GEOM_DRAW_TEXTURE:
+                draw_obj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
+                draw_obj_vec[i].m_Visible = false;
+                break;
         }
     }
 }
 
 void NGonMeshGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
 {
-    PGMesh *pgm = m_PGMulti.GetActiveMesh();
     bool visible = GetSetFlag( vsp::SET_SHOWN );
-    unsigned int num_uniq_tags = m_PGMulti.GetNumTags();
-
-    // Calculate constants for color sequence.
-    const int ncgrp = 6; // Number of basic colors
-    const int ncstep = (int)ceil((double)num_uniq_tags/(double)ncgrp);
-    const double nctodeg = 360.0/(ncgrp*ncstep);
 
     Geom::LoadDrawObjs( draw_obj_vec );
-    for ( int i = 0 ; i < num_uniq_tags ; i++ )
-    {
-        // Color sequence -- go around color wheel ncstep times with slight
-        // offset from ncgrp basic colors.
-        // Note, (cnt/ncgrp) uses integer division resulting in floor.
-        double deg = 0 + ( ( i % ncgrp ) * ncstep + ( i / ncgrp ) ) * nctodeg;
 
-        if ( deg > 360 )
-        {
-            deg = (int)deg % 360;
-        }
-
-        vec3d rgb = m_WireShadeDrawObj_vec[i].ColorWheel( deg );
-        rgb.normalize();
-
-        for ( int j = 0; j < 2; j++ )
-        {
-            int k = j * num_uniq_tags + i;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Ambient[ 0 ] = ( float ) rgb.x() / 5.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Ambient[ 1 ] = ( float ) rgb.y() / 5.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Ambient[ 2 ] = ( float ) rgb.z() / 5.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Ambient[ 3 ] = ( float ) 1.0f;
-
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Diffuse[ 0 ] = 0.4f + ( float ) rgb.x() / 10.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Diffuse[ 1 ] = 0.4f + ( float ) rgb.y() / 10.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Diffuse[ 2 ] = 0.4f + ( float ) rgb.z() / 10.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Diffuse[ 3 ] = 1.0f;
-
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Specular[ 0 ] = 0.04f + 0.7f * ( float ) rgb.x();
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Specular[ 1 ] = 0.04f + 0.7f * ( float ) rgb.y();
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Specular[ 2 ] = 0.04f + 0.7f * ( float ) rgb.z();
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Specular[ 3 ] = 1.0f;
-
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Emission[ 0 ] = ( float ) rgb.x() / 20.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Emission[ 1 ] = ( float ) rgb.y() / 20.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Emission[ 2 ] = ( float ) rgb.z() / 20.0f;
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Emission[ 3 ] = 1.0f;
-
-            m_WireShadeDrawObj_vec[ k ].m_MaterialInfo.Shininess = 32.0f;
-
-            m_WireShadeDrawObj_vec[ k ].m_LineColor = rgb;
-        }
-
-
-        // Outline.
-        m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_LINES;
-        m_WireShadeDrawObj_vec[i].m_Visible = visible;
-        // Faces.
-        int k = i + num_uniq_tags;
-        m_WireShadeDrawObj_vec[k].m_Visible = visible;
-
-        switch( m_GuiDraw.GetDrawType() )
-        {
-            case vsp::DRAW_TYPE::GEOM_DRAW_WIRE:
-                m_WireShadeDrawObj_vec[k].m_Type = DrawObj::VSP_WIRE_TRIS;
-                m_WireShadeDrawObj_vec[k].m_Visible = false;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_HIDDEN:
-                m_WireShadeDrawObj_vec[k].m_Type = DrawObj::VSP_HIDDEN_TRIS;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_SHADE:
-                m_WireShadeDrawObj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
-                m_WireShadeDrawObj_vec[i].m_Visible = false;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_NONE:
-                m_WireShadeDrawObj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
-                m_WireShadeDrawObj_vec[k].m_Visible = false;
-                m_WireShadeDrawObj_vec[i].m_Visible = false;
-                break;
-
-                // Does not support Texture Mapping.  Render Shaded instead.
-            case vsp::DRAW_TYPE::GEOM_DRAW_TEXTURE:
-                m_WireShadeDrawObj_vec[k].m_Type = DrawObj::VSP_SHADED_TRIS;
-                m_WireShadeDrawObj_vec[i].m_Visible = false;
-                break;
-        }
-    }
-
-    // Load Wake Lines
-    for ( int i = 0; i < m_WakeEdgeDrawObj_vec.size(); i++ )
-    {
-        m_WakeEdgeDrawObj_vec[i].m_Visible = !m_ShowNonManifoldEdges() && visible;
-        draw_obj_vec.push_back( &m_WakeEdgeDrawObj_vec[i] );
-    }
-
-    for ( int i = 0; i < m_WakeNodeDrawObj_vec.size(); i++ )
-    {
-        m_WakeNodeDrawObj_vec[i].m_Visible = !m_ShowNonManifoldEdges() && visible;
-        draw_obj_vec.push_back( &m_WakeNodeDrawObj_vec[i] );
-    }
-
-    m_BadEdgeTooFewDO.m_Visible = m_ShowNonManifoldEdges() && visible;
-    m_BadEdgeTooManyDO.m_Visible = m_ShowNonManifoldEdges() && visible;
-    draw_obj_vec.push_back( &m_BadEdgeTooFewDO );
-    draw_obj_vec.push_back( &m_BadEdgeTooManyDO );
-
-    m_CoLinearLoopDO.m_Visible = m_ShowNonManifoldEdges() && visible;
-    draw_obj_vec.push_back( &m_CoLinearLoopDO );
-
-    m_DoubleBackNodeDO.m_Visible = m_ShowNonManifoldEdges() && visible;
-    draw_obj_vec.push_back( &m_DoubleBackNodeDO );
-
-    for ( int i = 0; i < m_LabelDO_vec.size(); i++ )
-    {
-        m_LabelDO_vec[i].m_Visible = visible;
-        draw_obj_vec.push_back( &m_LabelDO_vec[i] );
-    }
+    LoadPGDrawObjs( m_WireShadeDrawObj_vec, m_GuiDraw.GetDrawType(), visible );
 }
 
-vector<TMesh*> NGonMeshGeom::CreateTMeshVec()
+vector< TMesh* > PGMeshRole::BuildPGTMeshVec( const Geom* geom_ptr ) const
 {
-    PGMesh *pgm = m_PGMulti.GetActiveMesh();
+    PGMulti *pgmulti = GetPGMulti();
+    if ( !pgmulti )
+    {
+        return vector< TMesh* > ();
+    }
+
+    PGMesh *pgm = pgmulti->GetActiveMesh();
     vector<TMesh*> retTMeshVec(1);
     retTMeshVec[0] = new TMesh();
-    retTMeshVec[0]->LoadGeomAttributes( this );
+    retTMeshVec[0]->LoadGeomAttributes( geom_ptr );
 
 
 //    retTMeshVec[0]->m_SurfCfdType = cfdsurftype;
@@ -658,6 +658,10 @@ vector<TMesh*> NGonMeshGeom::CreateTMeshVec()
 //    retTMeshVec[0]->m_Wmin = uw_pnts[0][0].y();
 
 
+    // Placed as each triangle is built; a flip swaps two corners to keep the winding.
+    Matrix4d TransMat = GetPGTransMat();
+    bool flipnormal = GetRoleShapeFlipNormal();
+
     for ( list< PGFace* >::const_iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
         vector< PGNode* > nodVec;
@@ -665,19 +669,32 @@ vector<TMesh*> NGonMeshGeom::CreateTMeshVec()
 
         int ntri = nodVec.size() / 3;
 
+        vec3d norm = TransMat.xformnorm( (*f)->m_Nvec );
+
         for ( int i = 0; i < ntri; i++ )
         {
             int inod = 3 * i;
-            vec3d v0 = nodVec[ inod ]->m_Pt->m_Pnt;
-            vec3d v1 = nodVec[ inod + 1 ]->m_Pt->m_Pnt;
-            vec3d v2 = nodVec[ inod + 2 ]->m_Pt->m_Pnt;
-            retTMeshVec[0]->AddTri( v0, v2, v1, (*f)->m_Nvec, (*f)->m_iQuad, (*f)->m_jref, (*f)->m_kref );
+            int i1 = inod + 1;
+            int i2 = inod + 2;
+            if ( flipnormal )
+            {
+                std::swap( i1, i2 );
+            }
+
+            vec3d v0 = TransMat.xform( nodVec[ inod ]->m_Pt->m_Pnt );
+            vec3d v1 = TransMat.xform( nodVec[ i1 ]->m_Pt->m_Pnt );
+            vec3d v2 = TransMat.xform( nodVec[ i2 ]->m_Pt->m_Pnt );
+            if ( retTMeshVec[0]->AddTri( v0, v1, v2, norm, (*f)->m_iQuad, (*f)->m_jref, (*f)->m_kref ) )
+            {
+                retTMeshVec[0]->m_TVec.back()->m_FanID = (*f)->m_FanID;
+            }
         }
     }
 
-    // Apply Transformations
-    Matrix4d TransMat = GetTotalTransMat();
-    TransformMeshVec( retTMeshVec, TransMat );
-
     return retTMeshVec;
+}
+
+vector<TMesh*> NGonMeshGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_ref ) const
+{
+    return BuildPGTMeshVec( this );
 }

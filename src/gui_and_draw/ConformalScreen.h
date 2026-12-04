@@ -26,6 +26,7 @@ public:
     virtual bool Update();
 
     virtual void CallBack( Fl_Widget *w );
+    virtual void GuiDeviceCallBack( GuiDevice* device );
 
 protected:
 
@@ -34,11 +35,17 @@ protected:
     GroupLayout m_SideGroup;
     GroupLayout m_WingGroup;
 
+    ToggleButton m_DetachButton;
+    GeomPicker m_ParentGeomPicker;
+
+    ToggleButton m_HingeConformalPositionButton;
+
     SliderAdjRangeInput m_OffsetSlider;
 
     ToggleButton m_OffsetEndsToggle;
 
     ToggleButton m_UTrimToggle;
+    ToggleButton m_CapBeforeTrimToggle;
     SliderAdjRangeInput m_UTrimMinSlider;
     SliderAdjRangeInput m_UTrimMaxSlider;
 

@@ -22,6 +22,7 @@
 #include "BEMOptionsScreen.h"
 #include "CfdMeshScreen.h"
 #include "ClippingScreen.h"
+#include "CloneNameSuffixScreen.h"
 #include "CompGeomScreen.h"
 #include "CurveEditScreen.h"
 #include "DegenGeomScreen.h"
@@ -37,6 +38,8 @@
 #include "ManageBackgroundScreen.h"
 #include "ManageBackground3DScreen.h"
 #include "ManageCORScreen.h"
+#include "VspCaptiveWindow.h"
+#include "VspSidePanel.h"
 #include "ManageGeomScreen.h"
 #include "ManageMeasureScreen.h"
 #include "ManageLightingScreen.h"
@@ -52,14 +55,18 @@
 #include "ParmDebugScreen.h"
 #include "ParmLinkScreen.h"
 #include "ParmScreen.h"
+#include "ScreenDump.h"
 #include "PreferencesScreen.h"
 #include "ProjectionScreen.h"
 #include "PSliceScreen.h"
+#include "ResultsChooserScreen.h"
 #include "ResultsViewer.h"
 #include "ScreenshotScreen.h"
+#include "VectorScreenshotScreen.h"
 #include "SetEditorScreen.h"
 #include "STEPOptionsScreen.h"
 #include "STEPStructureOptionsScreen.h"
+#include "SplitStitchOptionsScreen.h"
 #include "STLOptionsScreen.h"
 #include "StructScreen.h"
 #include "StructAssemblyScreen.h"
@@ -77,6 +84,8 @@
 #include "MainThreadIDMgr.h"
 
 #include <FL/platform.H>
+#include <FL/Fl_Input_.H>
+#include <FL/Fl_Text_Editor.H>
 
 #define UPDATE_TIME (1.0/30.0)
 
@@ -105,7 +114,10 @@ ScreenMgr::ScreenMgr( Vehicle* vPtr )
 
     m_NativeFileChooser = nullptr;
 
+    m_WindowMode = vsp::WINDOW_MODE_FREE;
+
     m_RunGUI = true;
+    m_EventLoopRunning = false;
 
     m_ShowPlotScreenOnce = false;
     m_UpdateCount = 0;
@@ -142,6 +154,8 @@ void ScreenMgr::ForceUpdate()
 //==== Timer Callback ====//
 void ScreenMgr::TimerCB()
 {
+    ShowPendingText();
+
     if ( m_UpdateFlag )
     {
         if (m_ShowPlotScreenOnce)
@@ -164,9 +178,70 @@ void ScreenMgr::SetUpdateFlag( bool flag )
     m_UpdateFlag = flag;
 }
 
+// The messages that add text to a screen's console.
+static bool IsConsoleMessage( const string &name )
+{
+    if ( name == "VSPAEROSolverMessage" || name == "FEAMessage" || name == "AeroStructMessage" ||
+         name == "CFDMessage" || name == "SurfIntersectMessage" )
+    {
+        return true;
+    }
+    return false;
+}
+
+void ScreenMgr::ShowPendingText()
+{
+    vector < MessageData > pending;
+    {
+        std::lock_guard < std::mutex > lock( m_PendingTextMutex );
+        pending.swap( m_PendingText );
+    }
+
+    for ( int i = 0; i < (int)pending.size(); i++ )
+    {
+        MessageCallback( nullptr, pending[i] );
+    }
+}
+
+bool ScreenMgr::IsEventLoopRunning()
+{
+    std::lock_guard < std::mutex > lock( m_PendingTextMutex );
+    return m_EventLoopRunning;
+}
+
+// Text still waiting when the loop stops is dropped with it.
+void ScreenMgr::SetEventLoopRunning( bool running )
+{
+    std::lock_guard < std::mutex > lock( m_PendingTextMutex );
+    m_EventLoopRunning = running;
+    if ( !running )
+    {
+        m_PendingText.clear();
+    }
+}
+
 //==== Message Callbacks ====//
 void ScreenMgr::MessageCallback( const MessageBase* from, const MessageData& data )
 {
+    if ( IsConsoleMessage( data.m_String ) )
+    {
+        if ( !MainThreadIDMgr.IsCurrentThreadMain() )
+        {
+            // The thread holding the FLTK lock may be waiting on this one, so the text is left for the
+            // main thread's timer instead of being added here.  Without the event loop nothing would show
+            // it, so it is dropped.
+            std::lock_guard < std::mutex > lock( m_PendingTextMutex );
+            if ( m_EventLoopRunning )
+            {
+                m_PendingText.push_back( data );
+            }
+            return;
+        }
+
+        // Text left by other threads goes first, so the console keeps the order it was sent in.
+        ShowPendingText();
+    }
+
     if ( data.m_String == string( "UpdateAllScreens" ) )
     {
         // printf( "UpdateAllScreens %u\n", m_UpdateCount );
@@ -273,7 +348,7 @@ void ScreenMgr::MessageCallback( const MessageBase* from, const MessageData& dat
         SnapTo* snap = VehicleMgr.GetVehicle()->GetSnapToPtr();
         if ( snap )
         {
-            if ( Fl::event_alt()  )
+            if ( Fl::event_alt() && !VspDragInput::IsScrubbing() )
                 snap->m_CollisionDetection = true;
             else
                 snap->m_CollisionDetection = false;
@@ -478,7 +553,13 @@ void APIHideScreenHandler( void * data )
         ScreenMgr * m_ScreenMgr = (ScreenMgr*) ss->m_ScrMgr;
         if ( m_ScreenMgr )
         {
+            std::unique_lock lk( m_ScreenMgr->m_TaskMutex );
+
             m_ScreenMgr->APIHideScreenImplementation( ss->m_ScreenIndx );
+
+            lk.unlock();
+
+            m_ScreenMgr->m_TaskCV.notify_one();
         }
 
         delete ss;
@@ -530,7 +611,13 @@ void APIShowScreenHandler( void * data )
         ScreenMgr * m_ScreenMgr = (ScreenMgr*) ss->m_ScrMgr;
         if ( m_ScreenMgr )
         {
+            std::unique_lock lk( m_ScreenMgr->m_TaskMutex );
+
             m_ScreenMgr->APIShowScreenImplementation( ss->m_ScreenIndx );
+
+            lk.unlock();
+
+            m_ScreenMgr->m_TaskCV.notify_one();
         }
 
         delete ss;
@@ -575,6 +662,77 @@ void ScreenMgr::APIShowScreen( int s )
         // Not sure why this unlock/lock pair is not needed here.  However, removing it
         // fixes CloseGUI() from the API.
         // // Re-acquire lock from main thread.
+        Fl::lock();
+    }
+}
+
+struct WindowModeStruct {
+    int m_Mode;
+    ScreenMgr * m_ScrMgr;
+};
+
+void ScreenMgr::APISetWindowModeImplementation( int mode )
+{
+    SetWindowMode( mode );
+    SetUpdateFlag( true );
+
+    // Set flag that task has been completed.
+    m_TaskComplete = true;
+}
+
+void APISetWindowModeHandler( void * data )
+{
+    WindowModeStruct * wms = ( WindowModeStruct * ) data;
+
+    if ( wms )
+    {
+        ScreenMgr * m_ScreenMgr = wms->m_ScrMgr;
+        if ( m_ScreenMgr )
+        {
+            std::unique_lock lk( m_ScreenMgr->m_TaskMutex );
+
+            m_ScreenMgr->APISetWindowModeImplementation( wms->m_Mode );
+
+            lk.unlock();
+
+            m_ScreenMgr->m_TaskCV.notify_one();
+        }
+
+        delete wms;
+    }
+}
+
+void ScreenMgr::APISetWindowMode( int mode )
+{
+    // Mark that task has not been completed.
+    m_TaskComplete = false;
+
+    if ( MainThreadIDMgr.IsCurrentThreadMain() )
+    {
+        APISetWindowModeImplementation( mode );
+    }
+    else
+    {
+        WindowModeStruct *wms = new WindowModeStruct;
+        wms->m_Mode = mode;
+        wms->m_ScrMgr = this;
+
+        // Queue task to main thread.
+        Fl::awake( APISetWindowModeHandler, ( void* )wms );
+
+        // Release lock to allow main thread to process queue.
+        Fl::unlock();
+
+        // Set up lock and mutex.
+        std::unique_lock lk( m_TaskMutex );
+
+        // Wait for change in task flag.
+        m_TaskCV.wait(lk, [this]
+            {
+                return m_TaskComplete;
+            });
+
+        // Re-acquire lock from main thread.
         Fl::lock();
     }
 }
@@ -708,6 +866,96 @@ void ScreenMgr::APIScreenGrab( const string & fname, int w, int h, bool transpar
         // Re-acquire lock from main thread.
         Fl::lock();
     }
+}
+
+bool ScreenMgr::APIVectorScreenGrabImplementation( const string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth, double pageheight, int pageunits )
+{
+    // Make sure most current OpenGL data has been collected.
+    ( ( MainVSPScreen* ) m_ScreenVec[vsp::VSP_MAIN_SCREEN] )->Update();
+
+    bool written = ( ( MainVSPScreen* ) m_ScreenVec[vsp::VSP_MAIN_SCREEN] )->VectorScreenGrab( fname, filetype, autocrop, scaletopage, pagewidth, pageheight, pageunits );
+
+    // Set flag that task has been completed.
+    m_TaskComplete = true;
+
+    return written;
+}
+
+struct VectorScreenGrabStruct {
+    string m_fname;
+    int m_FileType;
+    bool m_AutoCrop;
+    bool m_ScaleToPage;
+    double m_PageWidth;
+    double m_PageHeight;
+    int m_PageUnits;
+    bool * m_Written;
+    ScreenMgr * m_ScrMgr;
+};
+
+void APIVectorScreenGrabHandler( void * data )
+{
+    VectorScreenGrabStruct * sg = ( VectorScreenGrabStruct * ) data;
+
+    std::unique_lock lk( sg->m_ScrMgr->m_TaskMutex );
+
+    *sg->m_Written = sg->m_ScrMgr->APIVectorScreenGrabImplementation( sg->m_fname, sg->m_FileType, sg->m_AutoCrop,
+                                                                      sg->m_ScaleToPage, sg->m_PageWidth,
+                                                                      sg->m_PageHeight, sg->m_PageUnits );
+
+    lk.unlock();
+
+    sg->m_ScrMgr->m_TaskCV.notify_one();
+
+    delete sg;
+}
+
+bool ScreenMgr::APIVectorScreenGrab( const string & fname, int filetype, bool autocrop, bool scaletopage, double pagewidth, double pageheight, int pageunits )
+{
+    // Mark that task has not been completed.
+    m_TaskComplete = false;
+
+    bool written = false;
+
+    if ( MainThreadIDMgr.IsCurrentThreadMain() )
+    {
+        // Simple main thread code path.
+        written = APIVectorScreenGrabImplementation( fname, filetype, autocrop, scaletopage, pagewidth, pageheight, pageunits );
+    }
+    else
+    {
+        // Works for Python under Facade.
+        VectorScreenGrabStruct *sg = new VectorScreenGrabStruct;
+        sg->m_fname = fname;
+        sg->m_FileType = filetype;
+        sg->m_AutoCrop = autocrop;
+        sg->m_ScaleToPage = scaletopage;
+        sg->m_PageWidth = pagewidth;
+        sg->m_PageHeight = pageheight;
+        sg->m_PageUnits = pageunits;
+        sg->m_Written = &written;
+        sg->m_ScrMgr = this;
+
+        // Queue task to main thread.
+        Fl::awake( APIVectorScreenGrabHandler, sg );
+
+        // Release lock to allow main thread to process queue.
+        Fl::unlock();
+
+        // Set up lock and mutex.
+        std::unique_lock lk( m_TaskMutex );
+
+        // Wait for change in task flag.
+        m_TaskCV.wait(lk, [this]
+            {
+                return m_TaskComplete;
+            });
+
+        // Re-acquire lock from main thread.
+        Fl::lock();
+    }
+
+    return written;
 }
 
 bool ScreenMgr::IsGUIElementDisabled( int e ) const
@@ -920,6 +1168,7 @@ void ScreenMgr::Init()
     m_ScreenVec[vsp::VSP_BEM_OPTIONS_SCREEN] = new BEMOptionsScreen( this );
     m_ScreenVec[vsp::VSP_CFD_MESH_SCREEN] = new CfdMeshScreen( this );
     m_ScreenVec[vsp::VSP_CLIPPING_SCREEN] = new ClippingScreen( this );
+    m_ScreenVec[vsp::VSP_CLONE_NAME_SUFFIX_SCREEN] = new CloneNameSuffixScreen( this );
     m_ScreenVec[vsp::VSP_COMP_GEOM_SCREEN] = new CompGeomScreen( this );
     m_ScreenVec[vsp::VSP_COR_SCREEN] = new ManageCORScreen( this );
     m_ScreenVec[vsp::VSP_CURVE_EDIT_SCREEN] = new CurveEditScreen( this );
@@ -952,12 +1201,15 @@ void ScreenMgr::Init()
     m_ScreenVec[vsp::VSP_PREFERENCES_SCREEN] = new PreferencesScreen( this );
     m_ScreenVec[vsp::VSP_PROJECTION_SCREEN] = new ProjectionScreen( this );
     m_ScreenVec[vsp::VSP_PSLICE_SCREEN] = new PSliceScreen( this );
+    m_ScreenVec[vsp::VSP_RESULTS_CHOOSER_SCREEN] = new ResultsChooserScreen( this );
     m_ScreenVec[vsp::VSP_RESULTS_VIEWER_SCREEN] = new ResultsViewer( this );
     m_ScreenVec[vsp::VSP_SCREENSHOT_SCREEN] = new ScreenshotScreen( this );
     m_ScreenVec[vsp::VSP_SELECT_FILE_SCREEN] = new SelectFileScreen( this );
     m_ScreenVec[vsp::VSP_SET_EDITOR_SCREEN] = new SetEditorScreen( this );
     m_ScreenVec[vsp::VSP_STEP_OPTIONS_SCREEN] = new STEPOptionsScreen( this );
     m_ScreenVec[vsp::VSP_STEP_STRUCTURE_OPTIONS_SCREEN] = new STEPStructureOptionsScreen( this );
+    m_ScreenVec[vsp::VSP_SPLIT_STITCH_OPTIONS_SCREEN] = new SplitStitchOptionsScreen( this );
+    m_ScreenVec[vsp::VSP_VECTOR_SCREENSHOT_SCREEN] = new VectorScreenshotScreen( this );
     m_ScreenVec[vsp::VSP_STL_OPTIONS_SCREEN] = new STLOptionsScreen( this );
     m_ScreenVec[vsp::VSP_STRUCT_SCREEN] = new StructScreen( this );
     m_ScreenVec[vsp::VSP_STRUCT_ASSEMBLY_SCREEN] = new StructAssemblyScreen( this );
@@ -973,37 +1225,95 @@ void ScreenMgr::Init()
     m_ScreenVec[vsp::VSP_WAVEDRAG_SCREEN] = new WaveDragScreen( this );
     m_ScreenVec[vsp::VSP_XSEC_SCREEN] = new XSecViewScreen( this );
 
+    // Screens whose widgets would all stretch with a taller window, docked or not, grow below them instead.  Those
+    // not listed have a part that grows, such as a table or a plot.
+    const int spaced[] = { vsp::VSP_FEA_PART_EDIT_SCREEN, vsp::VSP_MEASURE_SCREEN, vsp::VSP_GEOMETRY_ANALYSIS_SCREEN,
+        vsp::VSP_BACKGROUND3D_SCREEN, vsp::VSP_MATERIAL_EDIT_SCREEN, vsp::VSP_VIEW_SCREEN, vsp::VSP_PROJECTION_SCREEN,
+        vsp::VSP_LIGHTING_SCREEN, vsp::VSP_MASS_PROP_SCREEN, vsp::VSP_CLIPPING_SCREEN, vsp::VSP_MANAGE_TEXTURE_SCREEN,
+        vsp::VSP_BACKGROUND_SCREEN, vsp::VSP_EXPORT_SCREEN, vsp::VSP_SNAP_TO_SCREEN, vsp::VSP_STEP_OPTIONS_SCREEN,
+        vsp::VSP_PSLICE_SCREEN, vsp::VSP_SCREENSHOT_SCREEN, vsp::VSP_PARM_DEBUG_SCREEN, vsp::VSP_DXF_OPTIONS_SCREEN,
+        vsp::VSP_VECTOR_SCREENSHOT_SCREEN, vsp::VSP_SPLIT_STITCH_OPTIONS_SCREEN, vsp::VSP_STEP_STRUCTURE_OPTIONS_SCREEN,
+        vsp::VSP_MODE_EDITOR_SCREEN, vsp::VSP_PARM_SCREEN, vsp::VSP_IGES_OPTIONS_SCREEN, vsp::VSP_SVG_OPTIONS_SCREEN,
+        vsp::VSP_IGES_STRUCTURE_OPTIONS_SCREEN, vsp::VSP_COMP_GEOM_SCREEN, vsp::VSP_DEGEN_GEOM_SCREEN,
+        vsp::VSP_IMPORT_SCREEN, vsp::VSP_AIRFOIL_POINTS_EXPORT_SCREEN, vsp::VSP_SELECT_FILE_SCREEN,
+        vsp::VSP_ADV_LINK_VAR_RENAME_SCREEN, vsp::VSP_BEM_OPTIONS_SCREEN, vsp::VSP_STL_OPTIONS_SCREEN,
+        vsp::VSP_PREFERENCES_SCREEN, vsp::VSP_EXPORT_CUSTOM_SCRIPT, vsp::VSP_CLONE_NAME_SUFFIX_SCREEN,
+        vsp::VSP_PICK_SET_SCREEN, vsp::VSP_AIRFOIL_CURVES_EXPORT_SCREEN, vsp::VSP_VEH_SCREEN };
+    for ( int i = 0; i < ( int )( sizeof( spaced ) / sizeof( spaced[0] ) ); i++ )
+    {
+        if ( m_ScreenVec[ spaced[i] ] && m_ScreenVec[ spaced[i] ]->GetFlWindow() )
+        {
+            m_ScreenVec[ spaced[i] ]->AddResizeSpacer();
+        }
+    }
+
     //==== Init Main Screen last as it checks for other screens' sizes to set its own size ====//
     m_ScreenVec[vsp::VSP_MAIN_SCREEN] = new MainVSPScreen( this  );
+
+    // Report any widget a window holds outside the group it is in, the Geom screens included
+    vector< VspScreen* > screens = m_ScreenVec;
+    ManageGeomScreen* geom_screen = dynamic_cast< ManageGeomScreen* >( m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN] );
+    if ( geom_screen )
+    {
+        vector< VspScreen* > geom_screens = geom_screen->GetGeomScreenVec();
+        screens.insert( screens.end(), geom_screens.begin(), geom_screens.end() );
+    }
+
+    for ( int i = 0; i < ( int )screens.size(); i++ )
+    {
+        if ( screens[i] )
+        {
+            string title = "Main";
+            BasicScreen* basic = dynamic_cast< BasicScreen* >( screens[i] );
+            if ( basic )
+            {
+                title = basic->GetTitle();
+            }
+            GroupLayout::CheckInsideGroups( screens[i]->GetFlWindow(), title );
+        }
+    }
 }
 
 void ScreenMgr::FirstShow()
 {
-    m_ScreenVec[vsp::VSP_MAIN_SCREEN]->Show();
+    MainVSPScreen* main = dynamic_cast< MainVSPScreen* >( m_ScreenVec[vsp::VSP_MAIN_SCREEN] );
+    main->Show();
+    main->FillWorkArea();
 
-    // Set manage geom screen to show up to the main screen as the default.
-    int x,y,w,w1,h1,h2,h3;
-    x = m_ScreenVec[vsp::VSP_MAIN_SCREEN]->GetFlWindow()->x();
-    y = m_ScreenVec[vsp::VSP_MAIN_SCREEN]->GetFlWindow()->y();
-    w = m_ScreenVec[vsp::VSP_MAIN_SCREEN]->GetFlWindow()->w();
-    h1 = m_ScreenVec[vsp::VSP_MAIN_SCREEN]->GetFlWindow()->h();
+    // Windows not yet shown take their coordinates in the scale of the main window's screen.
+    int screen = m_ScreenVec[vsp::VSP_MAIN_SCREEN]->GetFlWindow()->screen_num();
+    for ( int i = 0 ; i < ( int )m_ScreenVec.size() ; i++ )
+    {
+        if ( m_ScreenVec[i] && m_ScreenVec[i]->GetFlWindow() )
+        {
+            m_ScreenVec[i]->GetFlWindow()->screen_num( screen );
+        }
+    }
+    VSP_Window::SetGeomScreen( screen );
 
-    m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow()->position(x+w+5,y);
-    m_ScreenVec[vsp::VSP_NERF_MANAGE_GEOM_SCREEN]->GetFlWindow()->position(x+w+5,y);
+    // The Geom Browser is kept in the side panel along the 3D view's right edge, and the Geom screens open to its
+    // left, their right edges against it.  Room is left for a window's title bar and borders, its own or a
+    // frame's inside the main window, so the windows are placed alike either way.
+    VspCaptiveLayer* view = main->GetCaptiveLayer();
+    Fl_Window* mw = main->GetFlWindow();
+    int vx = mw->x() + view->x();
+    int vy = mw->y() + view->y();
+    int vw = view->w();
 
-    h2 = m_ScreenVec[vsp::VSP_XSEC_SCREEN]->GetFlWindow()->h();
-    m_ScreenVec[vsp::VSP_XSEC_SCREEN]->GetFlWindow()->position( x + w + 5, y + h1 - h2 );
+    int side, top;
+    main->GetDecoration( side, top );
+    side = std::max( side, ( int )VspCaptiveFrame::EDGE );
+    top = std::max( top, ( int )VspCaptiveFrame::TITLE_H );
 
-    h3 = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow()->h();
-    w1 = m_ScreenVec[vsp::VSP_VEH_NOTES_SCREEN]->GetFlWindow()->w();
-    m_ScreenVec[vsp::VSP_VEH_NOTES_SCREEN]->GetFlWindow()->resize( x + w + 5, y + h3 + 35, w1, h1 - ( y + h3 + 5 ) );
+    Fl_Window* browser = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow();
+    int px = vx + vw - VspSidePanel::OuterW( browser->w() );
 
-    x = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow()->x();
-    y = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow()->y();
-    w = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow()->w();
+    VSP_Window::SetGeomRight( px - side );
+    VSP_Window::SetGeomY( vy + top );
 
-    VSP_Window::SetGeomX( x + w );
-    VSP_Window::SetGeomY( y );
+    // The notes at the view's upper left
+    Fl_Window* notes = m_ScreenVec[vsp::VSP_VEH_NOTES_SCREEN]->GetFlWindow();
+    notes->position( vx + side, vy + top );
 
     for ( int i = 0 ; i < ( int )m_ScreenVec.size() ; i++ )
     {
@@ -1018,9 +1328,17 @@ void ScreenMgr::FirstShow()
         }
     }
 
+    KeepBrowsersInPanel( true );
+    SetWindowMode( GetWindowModePref() );
+
     // Show() after setting non_modal, as modality can not change if window shown.
     m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->Show();
     m_ScreenVec[vsp::VSP_NERF_MANAGE_GEOM_SCREEN]->Show();
+
+    if ( VehicleMgr.GetVehicle()->m_ShowNotesScreenParm.Get() )
+    {
+        ShowScreen( vsp::VSP_VEH_NOTES_SCREEN );
+    }
 }
 
 //==== Update All Displayed Screens ====//
@@ -1050,6 +1368,15 @@ void ScreenMgr::UpdateAllScreens()
 }
 
 //==== Show Screen ====//
+void ScreenMgr::ShowScreenBeside( int id, VspScreen* other )
+{
+    if ( id >= 0 && id < vsp::VSP_NUM_SCREENS && m_ScreenVec[id] && !IsGUIScreenDisabled( id ) )
+    {
+        m_ScreenVec[id]->PlaceBeside( other );
+    }
+    ShowScreen( id );
+}
+
 void ScreenMgr::ShowScreen( int id )
 {
     if ( id >= 0 && id < vsp::VSP_NUM_SCREENS )
@@ -1111,12 +1438,18 @@ vector < VspScreen* > ScreenMgr::GetAllScreens()
 void ScreenMgr::LaunchSystemDefaultBrowser( const string &url )
 {
 #if     defined(__APPLE__)
-        system( string( "open " + url ).c_str() );
+        if ( system( string( "open " + url ).c_str() ) != 0 )
+        {
+            printf( "Could not open %s\n", url.c_str() );
+        }
 #elif   defined(_WIN32) || defined(WIN32)
         ShellExecute( nullptr, "open", url.c_str(),
                       nullptr, nullptr, SW_SHOWNORMAL );
 #else
-        system( string( "xdg-open " + url ).c_str() );
+        if ( system( string( "xdg-open " + url ).c_str() ) != 0 )
+        {
+            printf( "Could not open %s\n", url.c_str() );
+        }
 #endif
 }
 
@@ -1227,8 +1560,22 @@ void ScreenMgr::Alert( const string &message )
     Fl::awake( MessageBox, ( void* )buf );
 }
 
+static Fl_Menu_* s_MainMenu = nullptr;
+
+void ScreenMgr::SetMainMenu( Fl_Menu_* menu )
+{
+    s_MainMenu = menu;
+}
+
 int ScreenMgr::GlobalHandler(int event)
 {
+    // A text field with the keyboard takes every key but those with Ctrl, Cmd or Alt; none of the others is a
+    // shortcut while it has the keyboard
+    if ( Fl::event() == FL_SHORTCUT && !( Fl::event_state() & ( FL_CTRL | FL_META | FL_ALT ) ) &&
+         ( dynamic_cast< Fl_Input_* >( Fl::focus() ) || dynamic_cast< Fl_Text_Editor* >( Fl::focus() ) ) )
+    {
+        return 1;
+    }
     if (Fl::event()==FL_SHORTCUT && Fl::event_key()==FL_Escape)
     {
         Vehicle* vPtr = VehicleMgr.GetVehicle();
@@ -1240,5 +1587,132 @@ int ScreenMgr::GlobalHandler(int event)
         }
         return 1;
     }
+#ifndef __APPLE__
+    // A main menu shortcut works from every window and docked screen, as the system menu bar's do on macOS
+    if ( Fl::event() == FL_SHORTCUT && s_MainMenu && s_MainMenu->menu() && !Fl::modal() )
+    {
+        const Fl_Menu_Item* item = s_MainMenu->menu()->test_shortcut();
+        if ( item )
+        {
+            s_MainMenu->picked( item );
+            return 1;
+        }
+    }
+#endif
     return 0;
+}
+
+int ScreenMgr::DumpScreens( int screen, int geom_screen, const string &dir, double scale )
+{
+    // Each screen is dumped from a window of its own
+    int mode = m_WindowMode;
+    KeepBrowsersInPanel( false );
+    SetWindowMode( vsp::WINDOW_MODE_FREE );
+    ScreenDumper dumper( this );
+    int ret = dumper.Dump( screen, geom_screen, dir, scale );
+    KeepBrowsersInPanel( true );
+    SetWindowMode( mode );
+    return ret;
+}
+
+// The Geom Browser and the Nerf one are kept in the main window's side panel, or given back as windows of their own
+void ScreenMgr::KeepBrowsersInPanel( bool keep )
+{
+    VspSidePanel* panel = nullptr;
+    if ( keep )
+    {
+        MainVSPScreen* main = dynamic_cast< MainVSPScreen* >( m_ScreenVec[vsp::VSP_MAIN_SCREEN] );
+        panel = main->GetSidePanel();
+    }
+    m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->SetSidePanel( panel );
+    m_ScreenVec[vsp::VSP_NERF_MANAGE_GEOM_SCREEN]->SetSidePanel( panel );
+}
+
+void ScreenMgr::GetWindowScreens( vector< VspScreen* > &screens )
+{
+    screens.clear();
+    for ( int i = 0; i < ( int )m_ScreenVec.size(); i++ )
+    {
+        VspScreen* s = m_ScreenVec[i];
+        if ( !s || i == vsp::VSP_MAIN_SCREEN || !s->GetFlWindow() )
+        {
+            continue;
+        }
+        screens.push_back( s );
+
+        ManageGeomScreen* mgs = dynamic_cast< ManageGeomScreen* >( s );
+        if ( mgs )
+        {
+            vector< VspScreen* > geom_screens = mgs->GetGeomScreenVec();
+            for ( int j = 0; j < ( int )geom_screens.size(); j++ )
+            {
+                if ( geom_screens[j] && geom_screens[j]->GetFlWindow() )
+                {
+                    screens.push_back( geom_screens[j] );
+                }
+            }
+        }
+    }
+}
+
+//==== Window Mode ====//
+// Each screen keeps its place and size on the screen, inside the main window or out of it.  A screen outside the main
+// window is moved into it.
+void ScreenMgr::SetWindowMode( int mode )
+{
+    if ( mode != vsp::WINDOW_MODE_CAPTIVE )
+    {
+        mode = vsp::WINDOW_MODE_FREE;
+    }
+    if ( mode == m_WindowMode )
+    {
+        return;
+    }
+
+    MainVSPScreen* main = dynamic_cast< MainVSPScreen* >( m_ScreenVec[vsp::VSP_MAIN_SCREEN] );
+    if ( !main || !main->GetCaptiveLayer() )
+    {
+        return;
+    }
+
+    // Set first, as moving a shown screen shows it again
+    m_WindowMode = mode;
+
+    vector< VspScreen* > screens;
+    GetWindowScreens( screens );
+
+    if ( mode == vsp::WINDOW_MODE_CAPTIVE )
+    {
+        VspCaptiveFrame::InstallRaiseHook( main->GetCaptiveLayer() );
+        for ( int i = 0; i < ( int )screens.size(); i++ )
+        {
+            screens[i]->SetCaptive( main->GetCaptiveLayer() );
+        }
+    }
+    else
+    {
+        for ( int i = 0; i < ( int )screens.size(); i++ )
+        {
+            screens[i]->SetCaptive( nullptr );
+        }
+    }
+}
+
+int ScreenMgr::GetWindowModePref()
+{
+    Fl_Preferences prefs( Fl_Preferences::USER, "openvsp.org", "VSP" );
+    Fl_Preferences app( prefs, "Application" );
+
+    int mode = vsp::WINDOW_MODE_FREE;
+    app.get( "Window_Mode", mode, vsp::WINDOW_MODE_FREE );
+    return mode;
+}
+
+void ScreenMgr::SetWindowModePref( int mode )
+{
+    Fl_Preferences prefs( Fl_Preferences::USER, "openvsp.org", "VSP" );
+    Fl_Preferences app( prefs, "Application" );
+
+    app.set( "Window_Mode", mode );
+    prefs.flush();
 }

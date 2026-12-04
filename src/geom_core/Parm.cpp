@@ -9,6 +9,7 @@
 
 #include "Parm.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "LinkMgr.h"
 #include <cfloat>
 
@@ -29,6 +30,7 @@ Parm::Parm()
     m_Type = vsp::PARM_DOUBLE_TYPE;
     m_Val = 0.0;
     m_LastVal = 0.0;
+    m_InitVal = 0.0;
     m_UpperLimit =  1.0e16;
     m_LowerLimit = -1.0e16;
     m_ActiveFlag = true;
@@ -58,25 +60,29 @@ void Parm::Init( const string& name, const string& group_name, ParmContainer* co
     m_GroupName = group_name;
     m_Container = con;
 
-    if ( m_Container )
-    {
-        m_LinkContainerID = m_Container->GetID();
-    }
-
     ParmMgr.AddParm( this );        // Add To Global Manager
     if ( m_Container )
     {
         m_Container->AddParm( m_ID );
     }
 
+    // Taken after the limits are on, since Set above ran against the limits a bare Parm
+    // starts with and the value may have been pulled into range since.  This is the value
+    // the Parm actually holds once it is set up, which is what has to be gone back to.
+    m_InitVal = m_Val;
+
     m_ParmAttrCollection.SetCollAttach( m_ID, vsp::ATTROBJ_PARM );
 }
 
-void Parm::ReSetLinkContainerID()
+//==== Put The Parm Back The Way A New One Starts ====//
+void Parm::ResetToInitVal()
 {
-    if ( m_Container )
+    // Through Set, so a derived Parm gets to keep whatever it works out from the value --
+    // the result a FractionParm carries alongside its fraction, say -- and so the container
+    // hears about it.  Nothing to say when the Parm is already there, which most are.
+    if ( m_Val != m_InitVal )
     {
-        m_LinkContainerID = m_Container->GetID();
+        Set( m_InitVal );
     }
 }
 
@@ -112,7 +118,6 @@ void Parm::SetName( const string & name )
     {
         m_Name = name;
         ParmMgr.IncNumParmChanges();
-        ParmMgr.SetDirtyFlag( true );
     }
 }
 
@@ -122,7 +127,6 @@ void Parm::SetGroupName( const string & name )
     {
         m_GroupName = name;
         ParmMgr.IncNumParmChanges();
-        ParmMgr.SetDirtyFlag( true );
     }
 }
 
@@ -132,7 +136,6 @@ void Parm::SetGroupAlias( const string & alias )
     {
         m_GroupAlias = alias;
         ParmMgr.IncNumParmChanges();
-        ParmMgr.SetDirtyFlag( true );
     }
 }
 
@@ -142,7 +145,15 @@ void Parm::SetGroupDisplaySuffix( int num )
     {
         m_GroupDisplaySuffix = num;
         ParmMgr.IncNumParmChanges();
-        ParmMgr.SetDirtyFlag( true );
+    }
+}
+
+void Parm::SetGroupDisplayPrefix( const string & prefix )
+{
+    if ( prefix != m_GroupDisplayPrefix )
+    {
+        m_GroupDisplayPrefix = prefix;
+        ParmMgr.IncNumParmChanges();
     }
 }
 
@@ -153,16 +164,17 @@ string Parm::GetDisplayGroupName( const string & group_name, const string & grou
 
     if ( group_suffix >= 0 )
     {
-        char str[256];
-        snprintf( str, sizeof( str ), "_%d", group_suffix );
-        displayName.append( str );
+        // Split in two steps because
+        // displayName += '_' + std::to_string( group_suffix );
+        // must allocate a temporary.
+        displayName += '_';
+        displayName += std::to_string( group_suffix );
     }
 
     if ( !group_tag.empty() )
     {
-        char str[256];
-        snprintf( str, sizeof( str ), "_%s", group_tag.c_str() );
-        displayName.append( str );
+        displayName += '_';
+        displayName += group_tag;
     }
 
     return displayName;
@@ -170,8 +182,12 @@ string Parm::GetDisplayGroupName( const string & group_name, const string & grou
 
 string Parm::GetDisplayGroupName( bool include_alias )
 {
-    string group_alias = include_alias ? m_GroupAlias : string();
-    return GetDisplayGroupName( m_GroupName, group_alias, m_GroupDisplaySuffix );
+    string group_alias;
+    if ( include_alias )
+    {
+        group_alias = m_GroupAlias;
+    }
+    return m_GroupDisplayPrefix + GetDisplayGroupName( m_GroupName, group_alias, m_GroupDisplaySuffix );
 }
 
 //==== Set Val And Check Limits ====//
@@ -341,8 +357,6 @@ void Parm::DecodeXml( xmlNodePtr & node, bool detailed )
 {
     xmlNodePtr n;
 
-    double val = m_Val;
-
     if ( detailed )
     {
          n = node;
@@ -352,12 +366,26 @@ void Parm::DecodeXml( xmlNodePtr & node, bool detailed )
          n = XmlUtil::GetNode( node, m_Name.c_str(), 0 );
     }
 
+    DecodeXmlNode( n, detailed );
+}
+
+//==== Decode Data From This Parm's Node Among a Group's Nodes ====//
+void Parm::DecodeXmlNodeMap( const std::unordered_map< string, xmlNodePtr > & nodes )
+{
+    DecodeXmlNode( XmlUtil::FindNode( nodes, m_Name ) );
+}
+
+//==== Decode Data From This Parm's Own Node ====//
+void Parm::DecodeXmlNode( xmlNodePtr n, bool detailed )
+{
+    double val = m_Val;
+
     if ( n )
     {
         val = XmlUtil::FindDoubleProp( n, "Value", m_Val );
 
         string oldID = XmlUtil::FindStringProp( n, "ID", m_ID );
-        string newID = ParmMgr.RemapID( oldID, m_ID );
+        string newID = IDMgr.RemapID( oldID, m_ID );
 
 
         if( newID.compare( m_ID ) != 0 )        // they differ
@@ -367,9 +395,9 @@ void Parm::DecodeXml( xmlNodePtr & node, bool detailed )
 
         if ( detailed )
         {
-            m_Name = XmlUtil::FindStringProp( n, "Name", m_Name );
-            m_GroupName = XmlUtil::FindStringProp( n, "GroupName", m_GroupName );
-            m_GroupDisplaySuffix = XmlUtil::FindIntProp( n, "GroupDisplaySuffix", m_GroupDisplaySuffix );
+            SetName( XmlUtil::FindStringProp( n, "Name", m_Name ) );
+            SetGroupName( XmlUtil::FindStringProp( n, "GroupName", m_GroupName ) );
+            SetGroupDisplaySuffix( XmlUtil::FindIntProp( n, "GroupDisplaySuffix", m_GroupDisplaySuffix ) );
             m_Descript = XmlUtil::FindStringProp( n, "Descript", m_Descript );
             m_Type = XmlUtil::FindIntProp( n, "Type", m_Type );
             m_UpperLimit = XmlUtil::FindDoubleProp( n, "UpperLimit", m_UpperLimit );
@@ -381,17 +409,23 @@ void Parm::DecodeXml( xmlNodePtr & node, bool detailed )
     Set( val );
 }
 
-ParmContainer* Parm::GetLinkContainer() const
+string Parm::GetTopContainerID() const
 {
-    string id = GetLinkContainerID();
-    ParmContainer* pc = ParmMgr.FindParmContainer( id );
-
-    if ( !pc )
+    ParmContainer* pc = GetTopContainer();
+    if ( pc )
     {
-        pc = m_Container;
+        return pc->GetID();
     }
+    return string();
+}
 
-    return pc;
+ParmContainer* Parm::GetTopContainer() const
+{
+    if ( m_Container )
+    {
+        return m_Container->GetTopContainer();
+    }
+    return nullptr;
 }
 
 //=========================================================================//
@@ -474,6 +508,51 @@ void LimIntParm::SetMultShift( int mult, int shift )
 {
     m_Mult = mult;
     m_Shift = shift;
+
+    // The value moves up to the next the rule allows.
+    m_Val = m_Mult * ceil( ( m_Val - m_Shift ) / m_Mult ) + m_Shift;
+}
+
+
+//=========================================================================//
+//=======================      ListIntParm     ============================//
+//=========================================================================//
+
+//==== Constructor ====//
+ListIntParm::ListIntParm() : IntParm()
+{
+}
+
+//==== Set Val And Check Limits ====//
+bool ListIntParm::SetValCheckLimits( double val )
+{
+    if ( !IsAllowed( toint( val ) ) )
+    {
+        return false;
+    }
+
+    return IntParm::SetValCheckLimits( val );
+}
+
+void ListIntParm::SetAllowedVals( const vector < int > &vals )
+{
+    m_AllowedVals = vals;
+
+    if ( !m_AllowedVals.empty() )
+    {
+        m_LowerLimit = *std::min_element( m_AllowedVals.begin(), m_AllowedVals.end() );
+        m_UpperLimit = *std::max_element( m_AllowedVals.begin(), m_AllowedVals.end() );
+    }
+
+    if ( !IsAllowed( Get() ) && !m_AllowedVals.empty() )
+    {
+        Set( m_AllowedVals[0] );
+    }
+}
+
+bool ListIntParm::IsAllowed( int val ) const
+{
+    return m_AllowedVals.empty() || vector_contains_val( m_AllowedVals, val );
 }
 
 
@@ -577,10 +656,10 @@ bool NotEqParm::SetValCheckLimits( double val )
 }
 
 //==== Decode Data To XML Data Structure ====//
-void NotEqParm::DecodeXml( xmlNodePtr & node, bool detailed )
+void NotEqParm::DecodeXmlNode( xmlNodePtr n, bool detailed )
 {
     m_CheckFlag = false;
-    Parm::DecodeXml( node, detailed );
+    Parm::DecodeXmlNode( n, detailed );
     m_CheckFlag = true;
 }
 
@@ -741,11 +820,11 @@ double FractionParm::SetResultFromLink( double res_val )
 }
 
 //==== Set Result From Device ====//
-double FractionParm::SetResultFromDevice( double res_val )
+double FractionParm::SetResultFromDevice( double res_val, bool drag_flag )
 {
     if ( std::abs( m_RefVal ) > DBL_EPSILON )
     {
-        SetFromDevice( res_val / m_RefVal );
+        SetFromDevice( res_val / m_RefVal, drag_flag );
     }
 
     return m_ResultVal;
@@ -828,7 +907,18 @@ void DriverGroup::DecodeXml( xmlNodePtr & node )
     if ( n )
     {
         vector< int > tmp = XmlUtil::ExtractVectorIntNode( n, "ChoiceVec" );
-        SetChoices( tmp );
+
+        // Keep the current choices unless the file's make a valid group.
+        vector< int > choices = m_CurrChoices;
+        for ( int i = 0; i < tmp.size() && i < choices.size(); i++ )
+        {
+            choices[i] = tmp[i];
+        }
+
+        if ( ValidDrivers( choices ) )
+        {
+            SetChoices( choices );
+        }
     }
 }
 

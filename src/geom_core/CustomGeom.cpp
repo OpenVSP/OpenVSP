@@ -11,6 +11,9 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "VSP_Geom_API.h"
+#include "APIErrorMgr.h"
+
+#include <cstdlib>
 
 using namespace vsp;
 
@@ -66,6 +69,7 @@ void CustomGeomMgrSingleton::InitGeom( const string& id, const string& module_na
     {
         m_CurrGeom = id;
         CustomGeom* custom_geom = dynamic_cast<CustomGeom*>( gptr );
+        custom_geom->SetType( GeomType( CUSTOM_GEOM_TYPE, display_name, false, module_name, display_name ) );
         custom_geom->SetScriptModuleName( module_name );
         custom_geom->SetDisplayName( display_name );
         custom_geom->InitGeom();
@@ -106,7 +110,8 @@ string CustomGeomMgrSingleton::GetCustomParm( int index )
 
 
 //==== Add Gui Device Build Data For Custom Geom ====//
-int CustomGeomMgrSingleton::AddGui( int type, const string & label, const string & parm_name, const string & group_name, double range )
+int CustomGeomMgrSingleton::AddGui( int type, const string & arg1, const string & arg2, const string & arg3, double arg4,
+                                    const string & arg5 )
 {
     Geom* gptr = VehicleMgr.GetVehicle()->FindGeom( m_CurrGeom );
 
@@ -115,12 +120,35 @@ int CustomGeomMgrSingleton::AddGui( int type, const string & label, const string
     {
         CustomGeom* custom_geom = dynamic_cast<CustomGeom*>( gptr );
 
+        // A choice item's arg5, where given, is the integer value the item sets.  One that is not an integer
+        // is reported, and the item keeps its place in the list as its value.
+        if ( type == vsp::GDEV_ADD_CHOICE_ITEM && !arg5.empty() )
+        {
+            char* end = nullptr;
+            strtol( arg5.c_str(), &end, 10 );
+            if ( end == arg5.c_str() || *end != '\0' )
+            {
+                vsp::ErrorMgr.AddError( vsp::VSP_INVALID_INPUT_VAL, "AddGui::GDEV_ADD_CHOICE_ITEM " + arg1 +
+                                        " value " + arg5 + " is not an integer" );
+            }
+        }
+
+        // A two input slider shows two Parms, so a Parm named for the first needs one for the second.
+        if ( type == vsp::GDEV_SLIDER_ADJ_RANGE_TWO_INPUT && !arg2.empty() && arg5.empty() )
+        {
+            vsp::ErrorMgr.AddError( vsp::VSP_INVALID_INPUT_VAL, "AddGui::GDEV_SLIDER_ADJ_RANGE_TWO_INPUT " + arg1 +
+                                    " has Parm " + arg2 + " for its first input but none for its second" );
+            return -1;
+        }
+
+        // What each argument means depends on the type; these are the meanings of most controls.
         GuiDef gd;
         gd.m_Type = type;
-        gd.m_Label = label;
-        gd.m_ParmName = parm_name;
-        gd.m_GroupName = group_name;
-        gd.m_Range = range;
+        gd.m_Label = arg1;
+        gd.m_ParmName = arg2;
+        gd.m_GroupName = arg3;
+        gd.m_Range = arg4;
+        gd.m_ParmName2 = arg5;
 
         return custom_geom->AddGui( gd );
     }
@@ -139,6 +167,26 @@ void CustomGeomMgrSingleton::AddUpdateGui( int gui_id, const string & parm_id )
         GuiUpdate gu;
         gu.m_GuiID = gui_id;
         gu.m_ParmID = parm_id;
+        gu.m_Input = 1;
+
+        custom_geom->AddUpdateGui( gu );
+    }
+}
+
+//==== Update Two Input Gui ====//
+void CustomGeomMgrSingleton::AddUpdateGui( int gui_id, const string & parm_id, const string & parm_id2, int input )
+{
+    Geom* gptr = VehicleMgr.GetVehicle()->FindGeom( m_CurrGeom );
+    //==== Check If Geom is Valid and Correct Type ====//
+    if ( gptr && gptr->GetType().m_Type == CUSTOM_GEOM_TYPE )
+    {
+        CustomGeom* custom_geom = dynamic_cast<CustomGeom*>( gptr );
+
+        GuiUpdate gu;
+        gu.m_GuiID = gui_id;
+        gu.m_ParmID = parm_id;
+        gu.m_ParmID2 = parm_id2;
+        gu.m_Input = input;
 
         custom_geom->AddUpdateGui( gu );
     }
@@ -492,6 +540,7 @@ void CustomGeomMgrSingleton::PasteCustomXSec( const string & xsec_surf_id, int i
             if ( xs_surf && xs_surf->GetID() == xsec_surf_id )
             {
                 xs_surf->PasteXSec( index );
+                custom_geom->m_SurfDirty = true;
             }
         }
     }
@@ -541,34 +590,15 @@ int CustomGeomMgrSingleton::SaveScriptContentToFile( const string & module_name,
 //==================================================================================================//
 //==================================================================================================//
 //==== Constructor ====//
-CustomXSec::CustomXSec( XSecCurve *xsc ) : SkinXSec( xsc)
+CustomXSec::CustomXSec( XSecCurve *xsc ) : BareXSec( xsc )
 {
     m_Name = "CustomXSec";
     m_Type = vsp::XSEC_CUSTOM;
-
 }
 
-//==== Update ====//
-void CustomXSec::Update()
+// The section is turned about the origin of its XSecSurf, then put at its location.
+void CustomXSec::GetPlacement( Matrix4d & placement )
 {
-
-    m_Type = XSEC_CUSTOM;
-
-    m_LateUpdateFlag = false;
-
-    XSecSurf* xsecsurf = (XSecSurf*) GetParentContainerPtr();
-
-    // apply the needed transformation to get section into body orientation
-    Matrix4d mat;
-    xsecsurf->GetBasicTransformation( m_XSCurve->GetWidth(), mat );
-
-    VspCurve baseCurve = GetUntransformedCurve();
-
-    baseCurve.Transform( mat );
-
-    //==== Apply Transform ====//
-    m_TransformedCurve = baseCurve;
-
     Matrix4d tran_mat;
     tran_mat.translatef( m_Loc.x(),  m_Loc.y(),  m_Loc.z() );
 
@@ -583,37 +613,24 @@ void CustomXSec::Update()
     Matrix4d inv_cent_mat;
     inv_cent_mat.translatef(  m_Loc.x(),  m_Loc.y(),  m_Loc.z() );
 
-    m_Transform.loadIdentity();
+    placement.loadIdentity();
 
-    m_Transform.postMult( tran_mat.data() );
-    m_Transform.postMult( cent_mat.data() );
-    m_Transform.postMult( rotate_mat.data() );
-    m_Transform.postMult( inv_cent_mat.data() );
-
-    m_Transform.postMult( xsecsurf->GetGlobalXForm().data() );
-
-    m_TransformedCurve.Transform( m_Transform );
+    placement.postMult( tran_mat.data() );
+    placement.postMult( cent_mat.data() );
+    placement.postMult( rotate_mat.data() );
+    placement.postMult( inv_cent_mat.data() );
 }
 
 //==== Copy position from base class ====//
 void CustomXSec::CopyBasePos( XSec* xs )
 {
-    if ( xs )
-    {
-        CustomXSec* cxs = dynamic_cast< CustomXSec* > (xs );
-        if ( cxs )
-        {
-            m_Loc = cxs->m_Loc;
-            m_Rot = cxs->m_Rot;
-        }
-    }
-}
+    BareXSec::CopyBasePos( xs );
 
-//==== Set XSec Location - Not Using Parms To Avoid Exposing Dependant Vars ====//
-void CustomXSec::SetLoc( const vec3d & loc )
-{
-    m_Loc = loc;
-    m_LateUpdateFlag = true;
+    CustomXSec* cxs = dynamic_cast< CustomXSec* > (xs );
+    if ( cxs )
+    {
+        m_Rot = cxs->m_Rot;
+    }
 }
 
 //==== Set XSec Rotation - Not Using Parms To Avoid Exposing Dependant Vars ====//
@@ -623,11 +640,6 @@ void CustomXSec::SetRot( const vec3d & rot )
     m_LateUpdateFlag = true;
 }
 
-double CustomXSec::GetScale()
-{
-    return 1.0;
-}
-
 //==================================================================================================//
 //==================================================================================================//
 //==================================================================================================//
@@ -635,16 +647,23 @@ double CustomXSec::GetScale()
 
 
 //==== Constructor ====//
-CustomGeom::CustomGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
+CustomGeom::CustomGeom( Vehicle* vehicle_ptr ) : XSecSurfGeom( vehicle_ptr )
 {
-    m_ConformalOffset = 0;
     m_InitGeomFlag = false;
     m_Name = "CustomGeom";
     m_Type.m_Name = "Custom";
     m_Type.m_Type = CUSTOM_GEOM_TYPE;
-    m_VspSurfType = vsp::NORMAL_SURF;
-    m_VspSurfCfdType = vsp::CFD_NORMAL;
-    m_ConformalFlag = false;
+
+    // A script can build any shape, so its end caps take every type.
+    m_CapUMinOption.SetAllowedVals( CapTypes( true ) );
+    m_CapUMaxOption.SetAllowedVals( CapTypes( true ) );
+
+    m_NoseOriginXFlag.Init( "NoseOriginXFlag", "Design", this, false, false, true );
+    m_NoseOriginXFlag.SetDescript( "Flag to place the nose tip of the first surface at the origin in X" );
+    m_NoseOriginYFlag.Init( "NoseOriginYFlag", "Design", this, false, false, true );
+    m_NoseOriginYFlag.SetDescript( "Flag to place the nose tip of the first surface at the origin in Y" );
+    m_NoseOriginZFlag.Init( "NoseOriginZFlag", "Design", this, false, false, true );
+    m_NoseOriginZFlag.SetDescript( "Flag to place the nose tip of the first surface at the origin in Z" );
 }
 
 //==== Destructor ====//
@@ -666,13 +685,109 @@ void CustomGeom::Clear()
     ClearXSecSurfs();
 }
 
+//==== Add XSec Surface Return ID =====//
+string CustomGeom::AddXSecSurf()
+{
+    return NewXSecSurf( XSEC_CUSTOM )->GetID();
+}
+
+//==== Remove XSec Surface  ====//
+void CustomGeom::RemoveXSecSurf( const string& id )
+{
+    vector< XSecSurf* > new_vec;
+    for ( int i = 0 ; i < (int)m_XSecSurfVec.size() ; i++ )
+    {
+        if ( m_XSecSurfVec[i]->GetID() == id )
+        {
+            delete m_XSecSurfVec[i];
+        }
+        else
+        {
+            new_vec.push_back( m_XSecSurfVec[i] );
+        }
+    }
+
+    m_XSecSurfVec = new_vec;
+}
+
+void CustomGeom::ClearXSecSurfs()
+{
+    XSecSurfGeom::ClearXSecSurfs();
+
+    m_VspSurfTypeMap.clear();
+    m_VspSurfCfdTypeMap.clear();
+}
+
+//==== Set VSP Surf Type ====//
+void CustomGeom::SetVspSurfType( int type, int surf_id )
+{
+    if ( surf_id == -1 )
+    {
+        XSecSurfGeom::SetVspSurfType( type );
+    }
+    else
+    {
+        m_VspSurfTypeMap[surf_id] = type;
+    }
+}
+
+// The type surface surf_id is given, or every surface is.
+int CustomGeom::GetVspSurfType( int surf_id ) const
+{
+    unordered_map< int, int >::const_iterator iter = m_VspSurfTypeMap.find( surf_id );
+    if ( iter != m_VspSurfTypeMap.end() )
+    {
+        return iter->second;
+    }
+    return m_VspSurfType;
+}
+
+//==== Set VSP Surf CFD Type ====//
+void CustomGeom::SetVspSurfCfdType( int type, int surf_id )
+{
+    if ( surf_id == -1 )
+    {
+        XSecSurfGeom::SetVspSurfCfdType( type );
+    }
+    else
+    {
+        m_VspSurfCfdTypeMap[surf_id] = type;
+    }
+}
+
+void CustomGeom::UpdateFlags()
+{
+    XSecSurfGeom::UpdateFlags();
+
+    unordered_map< int, int >::const_iterator iter;
+    for ( iter = m_VspSurfCfdTypeMap.begin() ; iter != m_VspSurfCfdTypeMap.end() ; ++iter )
+    {
+        int index = iter->first;
+        if ( index >= 0 && index < (int)m_MainSurfVec.size() )
+        {
+            m_MainSurfVec[index].SetSurfCfdType( iter->second );
+        }
+    }
+}
+
+//==== Add All Default Sources Currently in Vec =====//
+void CustomGeom::AddDefaultSources( double base_len )
+{
+    for ( int i = 0 ; i < (int)m_DefaultSourceVec.size() ; i++ )
+    {
+        SourceData sd = m_DefaultSourceVec[i];
+        vsp::AddCFDSource( sd.m_Type, GetID(), sd.m_SurfIndex, sd.m_Len1, sd.m_Rad1, sd.m_U1, sd.m_W1,
+                           sd.m_Len2, sd.m_Rad2, sd.m_U2, sd.m_W2 );
+    }
+}
+
 //==== Init Geometry ====//
 void CustomGeom::InitGeom( )
 {
     Clear();
     m_InitGeomFlag = true;
-    ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void Init()" );
-    ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void InitGui()" );
+    RunScript( "void Init()" );
+    RunScript( "void InitGui()" );
     SetName( GetScriptModuleName() );
     Update();
 
@@ -699,19 +814,26 @@ vector< GuiUpdate > CustomGeom::GetGuiUpdateVec()
     //==== Load Predefined UpdateGui Parm Matches ====//
     for ( int i = 0 ; i < (int)m_GuiDefVec.size() ; i++ )
     {
-        if ( m_GuiDefVec[i].m_ParmName.size() > 0 && m_GuiDefVec[i].m_GroupName.size() )
+        // A choice item ties to no Parm.
+        if ( m_GuiDefVec[i].m_ParmName.size() > 0 && m_GuiDefVec[i].m_GroupName.size() &&
+             m_GuiDefVec[i].m_Type != vsp::GDEV_ADD_CHOICE_ITEM )
         {
             string parm_id = GetParm( m_ID, m_GuiDefVec[i].m_ParmName, m_GuiDefVec[i].m_GroupName );
 
             GuiUpdate gu;
             gu.m_GuiID = i;
             gu.m_ParmID = parm_id;
+            gu.m_Input = 1;
+            if ( m_GuiDefVec[i].m_ParmName2.size() > 0 )
+            {
+                gu.m_ParmID2 = GetParm( m_ID, m_GuiDefVec[i].m_ParmName2, m_GuiDefVec[i].m_GroupName );
+            }
             m_UpdateGuiVec.push_back( gu );
         }
     }
 
     //==== Call Script ====//
-    ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void UpdateGui()" );
+    RunScript( "void UpdateGui()" );
 
     return m_UpdateGuiVec;
 }
@@ -758,41 +880,19 @@ void CustomGeom::UpdateSurf()
     CustomGeomMgr.SetCurrCustomGeom( GetID() );
 
     //==== Call Script ====//
-    ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void UpdateSurf()" );
+    RunScript( "void UpdateSurf()" );
 }
 
-void CustomGeom::UpdateFlags()
+void CustomGeom::UpdateEndCaps()
 {
-    //==== Set Surf Type ====//
-    for ( int i = 0 ; i < (int)m_MainSurfVec.size() ; i++ )
+    if ( m_CappingDone )
     {
-        m_MainSurfVec[i].SetSurfType( m_VspSurfType );
-        m_MainSurfVec[i].SetSurfCfdType( m_VspSurfCfdType );
-
-        if ( m_NegativeVolumeFlag.Get() && m_VspSurfCfdType != vsp::CFD_TRANSPARENT )
-        {
-            m_MainSurfVec[i].SetSurfCfdType( vsp::CFD_NEGATIVE );
-        }
+        return;
     }
 
-    unordered_map< int, int >::const_iterator iter;
-    for ( iter = m_VspSurfTypeMap.begin() ; iter != m_VspSurfTypeMap.end() ; ++iter )
-    {
-        int index = iter->first;
-        if ( index >= 0 && index < (int)m_MainSurfVec.size() )
-        {
-            m_MainSurfVec[index].SetSurfType( iter->second );
-        }
-    }
+    Geom::UpdateEndCaps();
 
-    for ( iter = m_VspSurfCfdTypeMap.begin() ; iter != m_VspSurfCfdTypeMap.end() ; ++iter )
-    {
-        int index = iter->first;
-        if ( index >= 0 && index < (int)m_MainSurfVec.size() )
-        {
-            m_MainSurfVec[index].SetSurfCfdType( iter->second );
-        }
-    }
+    ShiftNoseToOrigin( m_NoseOriginXFlag(), m_NoseOriginYFlag(), m_NoseOriginZFlag() );
 }
 
 //==== Create Parm and Add To Vector Of Parms ====//
@@ -821,182 +921,6 @@ string CustomGeom::FindParmID( int index )
     return string();
 }
 
-//==== Remove All XSec Surfs =====//
-void CustomGeom::ClearXSecSurfs()
-{
-    //==== Clear XSec Surfs ====//
-    for ( int i = 0 ; i < (int)m_XSecSurfVec.size() ; i++ )
-    {
-        delete m_XSecSurfVec[i];
-    }
-    m_XSecSurfVec.clear();
-
-
-    m_VspSurfType = vsp::NORMAL_SURF;
-    m_VspSurfTypeMap.clear();
-    m_VspSurfCfdType = vsp::CFD_NORMAL;
-    m_VspSurfCfdTypeMap.clear();
-}
-
-//==== Add XSec Surface Return ID =====//
-string CustomGeom::AddXSecSurf()
-{
-    XSecSurf* xsec_surf = new XSecSurf();
-    xsec_surf->SetXSecType( XSEC_CUSTOM );
-    xsec_surf->SetBasicOrientation( X_DIR, Y_DIR, XS_SHIFT_MID, false );
-    xsec_surf->SetParentContainer( GetID() );
-    m_XSecSurfVec.push_back( xsec_surf );
-
-    return xsec_surf->GetID();
-}
-
-//==== Remove XSec Surface  ====//
-void CustomGeom::RemoveXSecSurf( const string& id )
-{
-    vector< XSecSurf* > new_vec;
-    for ( int i = 0 ; i < (int)m_XSecSurfVec.size() ; i++ )
-    {
-        if ( m_XSecSurfVec[i]->GetID() == id )
-        {
-            delete m_XSecSurfVec[i];
-        }
-        else
-        {
-            new_vec.push_back( m_XSecSurfVec[i] );
-        }
-    }
-
-    m_XSecSurfVec = new_vec;
-}
-
-
-//==== Get XSecSurf At Index =====//
-XSecSurf* CustomGeom::GetXSecSurf( int index )
-{
-    if ( index < 0 || index >= ( int )m_XSecSurfVec.size() )
-    {
-        return nullptr;
-    }
-    return m_XSecSurfVec[index];
-}
-
-
-//==== Skin XSec Surfs ====//
-void CustomGeom::SkinXSecSurf( bool closed_flag )
-{
-    if ( m_ConformalFlag )
-    {
-        ApplyConformalOffset( m_ConformalOffset );
-        m_ConformalFlag = false;
-    }
-
-
-    m_MainSurfVec.resize( m_XSecSurfVec.size() );
-    assert( m_XSecSurfVec.size() == m_MainSurfVec.size() );
-
-    for ( int i = 0 ; i < ( int )m_XSecSurfVec.size() ; i++ )
-    {
-        //==== Remove Duplicate XSecs ====//
-        vector< CustomXSec* > xsec_vec;
-        for ( int j = 0 ; j < m_XSecSurfVec[i]->NumXSec() ; j++ )
-        {
-            VspCurve last_crv;
-            CustomXSec* xs = dynamic_cast<CustomXSec*>( m_XSecSurfVec[i]->FindXSec( j ) );
-            if ( xs )
-            {
-                if ( j == 0 )
-                {
-                    xsec_vec.push_back( xs );
-                    last_crv = xs->GetCurve();
-                }
-                else
-                {
-                    VspCurve crv = xs->GetCurve();
-                    if ( !last_crv.IsEqual( crv ) )
-                    {
-                        xsec_vec.push_back( xs );
-                        last_crv = crv;
-                    }
-                }
-            }
-        }
-        //===== Make Sure Last XS is Exact ====//
-        if ( xsec_vec.size() > 2 && closed_flag )
-        {
-            xsec_vec[ xsec_vec.size()-1] = xsec_vec[0];
-        }
-
-        //==== Cross Section Curves & joint info ====//
-        vector< rib_data_type > rib_vec;
-
-        //==== Update XSec Location/Rotation ====//
-       for ( int j = 0 ; j < (int)xsec_vec.size() ; j++ )
-       {
-            CustomXSec* xs = xsec_vec[j];
-            xs->SetLateUpdateFlag( true );
-
-            VspCurve crv = xs->GetCurve();
-
-            //==== Load Ribs ====//
-            if ( j == 0 )
-                rib_vec.push_back( xs->GetRib( true, false ) );
-            else if ( j == m_XSecSurfVec[i]->NumXSec() -1 )
-                rib_vec.push_back( xs->GetRib( false, true ) );
-            else
-                rib_vec.push_back( xs->GetRib( false, false ) );
-       }
-
-        if ( xsec_vec.size() >= 2 )
-        {
-            m_MainSurfVec[i].SkinRibs( rib_vec, false );
-            m_MainSurfVec[i].SetMagicVParm( false );
-        }
-    }
-}
-
-//==== Make A Copy Of MainSurf at Index and Apply XForm ====//
-void CustomGeom::CloneSurf( int index, Matrix4d & mat )
-{
-    if ( index >= 0 && index < (int)m_MainSurfVec.size() )
-    {
-        VspSurf clone = m_MainSurfVec[index];
-        clone.Transform( mat );
-        clone.SetClone( index, mat );
-        m_MainSurfVec.push_back( clone );
-    }
-}
-
-//==== Apply Transformation for a Main Surface ====//
-void CustomGeom::TransformSurf( int index, Matrix4d & mat )
-{
-    if ( index >= 0 && index < (int)m_MainSurfVec.size() )
-    {
-        m_MainSurfVec[index].Transform( mat );
-    }
-}
-
-//==== Set VSP Surf Type ====//
-void CustomGeom::SetVspSurfType( int type, int surf_id )
-{
-    if ( surf_id == -1 )
-        m_VspSurfType = type;
-    else
-    {
-        m_VspSurfTypeMap[surf_id] = type;
-    }
-}
-
-//==== Set VSP Surf CFD Type ====//
-void CustomGeom::SetVspSurfCfdType( int type, int surf_id )
-{
-    if ( surf_id == -1 )
-        m_VspSurfCfdType = type;
-    else
-    {
-        m_VspSurfCfdTypeMap[surf_id] = type;
-    }
-}
-
 //==== Encode Data Into XML Data Struct ====//
 xmlNodePtr CustomGeom::EncodeXml( xmlNodePtr & node )
 {
@@ -1007,11 +931,6 @@ xmlNodePtr CustomGeom::EncodeXml( xmlNodePtr & node )
         string incl_contents =  ScriptMgr.ReplaceIncludes( file_contents, "" );
 
         string safe_file_contents = XmlUtil::ConvertToXMLSafeChars( incl_contents );
-
-        for ( int i = 0 ; i < (int)m_CustomGeomParmVec.size() ; i++ )
-        {
-            m_CustomGeomParmVec[i]->EncodeXml( custom_node );
-        }
 
         XmlUtil::AddStringNode( custom_node, "ScriptFileModule", GetScriptModuleName()  );
         XmlUtil::AddStringNode( custom_node, "ScriptFileContents", safe_file_contents );
@@ -1032,28 +951,42 @@ xmlNodePtr CustomGeom::DecodeXml( xmlNodePtr & node )
         string safe_file_contents = XmlUtil::FindString( custom_node, "ScriptFileContents", string() );
         string file_contents = XmlUtil::ConvertFromXMLSafeChars( safe_file_contents );
 
+        // The type is named after the module the script is loaded as in this session, as AddGeom names it,
+        // not the saved name, which can carry the saving session's rename of a module of the same name.
         string new_module_name = ScriptMgr.ReadScriptFromMemory( module_name, file_contents );
-        CustomGeomMgr.InitGeom( GetID(), new_module_name, module_name );
-
-        for ( int i = 0 ; i < (int)m_CustomGeomParmVec.size() ; i++ )
+        string type_name = new_module_name;
+        if ( type_name.empty() )
         {
-            m_CustomGeomParmVec[i]->DecodeXml( custom_node );
+            type_name = module_name;
         }
+        CustomGeomMgr.InitGeom( GetID(), new_module_name, type_name );
     }
+
+    // The script's Parms, made again above, are read with the rest of the Geom's.
     Geom::DecodeXml( node );
 
     return custom_node;
 }
 
-//==== Add All Default Sources Currently in Vec =====//
-void CustomGeom::AddDefaultSources( double base_len )
+SubSurface* CustomGeom::AddSubSurf( int type, int surfindex )
 {
-    for ( int i = 0 ; i < (int)m_DefaultSourceVec.size() ; i++ )
+    SubSurface* ss = XSecSurfGeom::AddSubSurf( type, surfindex );
+    if ( ss && CustomGeomMgr.GetRunningCustomGeom() == m_ID )
     {
-        SourceData sd = m_DefaultSourceVec[i];
-        vsp::AddCFDSource( sd.m_Type, GetID(), sd.m_SurfIndex, sd.m_Len1, sd.m_Rad1, sd.m_U1, sd.m_W1,
-                           sd.m_Len2, sd.m_Rad2, sd.m_U2, sd.m_W2 );
+        ss->SetListedFlag( false );
     }
+    return ss;
+}
+
+//==== Run A Function Of This Component's Script ====//
+int CustomGeom::RunScript( const char* function_name, bool arg_flag, double arg )
+{
+    // A script may update another custom component, whose script then runs within this one's.
+    string outer = CustomGeomMgr.GetRunningCustomGeom();
+    CustomGeomMgr.SetRunningCustomGeom( GetID() );
+    int result = ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), function_name, arg_flag, arg );
+    CustomGeomMgr.SetRunningCustomGeom( outer );
+    return result;
 }
 
 //==== Compute Center of Rotation =====//
@@ -1068,27 +1001,31 @@ void CustomGeom::ComputeCenter()
     CustomGeomMgr.SetCurrCustomGeom( GetID() );
 
     //==== Call Script ====//
-    int success = ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void ComputeCenter()" );
+    int success = RunScript( "void ComputeCenter()" );
 
     if ( success == 0 )
         return;
 
     //==== No Custom Script - Use Default ====//
+    // From the last cross section but one of the first surface.
     if ( m_XSecSurfVec.size() < 1 )
-         return;
+    {
+        return;
+    }
 
+    // The last section's X is the length.
     int index = m_XSecSurfVec[0]->NumXSec() - 1;
-    CustomXSec* xs = dynamic_cast<CustomXSec*>( m_XSecSurfVec[0]->FindXSec( index - 1 ) );
+    CustomXSec* xs = dynamic_cast<CustomXSec*>( m_XSecSurfVec[0]->FindXSec( index ) );
 
     if ( xs )
     {
-        m_Center = vec3d(0,0,0);
-        m_Center.set_x( m_Origin()*xs->GetLoc().x() );
+        m_Center = vec3d( 0, 0, 0 );
+        m_Center.set_x( m_Origin() * xs->GetLoc().x() );
     }
 }
 
 //==== Optional Scale - If Script Does Not Exist Nothing Happens =====//
-void CustomGeom::Scale()
+void CustomGeom::ApplyScale( double currentScale )
 {
     if ( !m_InitGeomFlag )
     {
@@ -1097,41 +1034,6 @@ void CustomGeom::Scale()
 
     CustomGeomMgr.SetCurrCustomGeom( GetID() );
 
-    double curr_scale = m_Scale()/m_LastScale();
-
     //==== Call Script ====//
-    ScriptMgr.ExecuteScript( GetScriptModuleName().c_str(), "void Scale(double s)", true, curr_scale );
-
-    m_LastScale = m_Scale();
-}
-
-//==== Trigger Conformal XSec Offset =====//
-void CustomGeom::OffsetXSecs( double off )
-{
-    m_ConformalFlag = true;
-    m_ConformalOffset = off;
-    m_SurfDirty = true;
-}
-
-//==== Apply Conformal Offset ====//
-void CustomGeom::ApplyConformalOffset( double off )
-{
-
-    for ( int i = 0 ; i < ( int )m_XSecSurfVec.size() ; i++ )
-    {
-
-        int nxsec = m_XSecSurfVec[i]->NumXSec();
-        for ( int j = 0 ; j < nxsec ; j++ )
-        {
-            XSec* xs = m_XSecSurfVec[i]->FindXSec( j );
-            if ( xs )
-            {
-                XSecCurve* xsc = xs->GetXSecCurve();
-                if ( xsc )
-                {
-                    xsc->OffsetCurve( off );
-                }
-            }
-        }
-    }
+    RunScript( "void Scale(double s)", true, currentScale );
 }

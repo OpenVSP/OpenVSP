@@ -32,9 +32,9 @@ protected:
 
     GroupLayout m_MainLayout;
     GroupLayout m_BorderLayout;
-    GroupLayout m_BgLayout;
 
     ColResizeBrowser* m_Background3DBrowser;
+    vector < int > m_Background3DSelVec;
 
     TriggerButton m_AddBackground3DButton;
     TriggerButton m_RemoveBackground3DButton;
@@ -66,6 +66,7 @@ protected:
 
     SliderAdjRangeInput m_WSlider;
     SliderAdjRangeInput m_HSlider;
+    SliderAdjRangeInput m_ARSlider;
     SliderAdjRangeInput m_ResolutionSlider;
 
     Choice m_HAlignChoice;

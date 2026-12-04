@@ -23,11 +23,13 @@
 #include "LinkMgr.h"
 #include "AdvLinkMgr.h"
 #include "SubSurfaceMgr.h"
+#include "FeaStructure.h"
 #include "MeasureMgr.h"
 #include "VarPresetMgr.h"
 
 #include "IDMgr.h"
 
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 
@@ -360,13 +362,46 @@ string AttributeMgrSingleton::SummarizeAttributesAsTree()
     return text;
 }
 
+// Whether an object -- a container or a Parm -- is an FEA subsurface or belongs to one.  FEA's objects are not
+// offered among the attributes, so a search leaves these out.
+static bool IsOnAnFeaSubSurf( const string & obj_id )
+{
+    ParmContainer* pc = ParmMgr.FindParmContainer( obj_id );
+    if ( !pc )
+    {
+        Parm* p = ParmMgr.FindParm( obj_id );
+        if ( p )
+        {
+            pc = p->GetContainer();
+        }
+    }
+
+    for ( ; pc; pc = pc->GetParentContainerPtr() )
+    {
+        if ( dynamic_cast< SubSurface* >( pc ) )
+        {
+            return dynamic_cast< FeaStructure* >( pc->GetParentContainerPtr() ) != nullptr;
+        }
+    }
+    return false;
+}
+
+bool AttributeMgrSingleton::IsSearched( NameValData* attr )
+{
+    AttributeCollection* coll = GetCollectionPtr( attr->GetAttachID(), false );
+    return !coll || !IsOnAnFeaSubSurf( coll->GetAttachID() );
+}
+
 vector < string > AttributeMgrSingleton::FindAllAttributes()
 {
     vector< string > attribute_ids;
     unordered_map < string, NameValData* > ::iterator attrIter;
     for ( attrIter = m_AttrPtrMap.begin(); attrIter != m_AttrPtrMap.end(); ++attrIter )
     {
-        attribute_ids.push_back( attrIter->first );
+        if ( IsSearched( attrIter->second ) )
+        {
+            attribute_ids.push_back( attrIter->first );
+        }
     }
     return attribute_ids;
 }
@@ -383,11 +418,23 @@ vector < string > AttributeMgrSingleton::FindAttributesByName( const string & se
     {
         lower_aname = ToLower( attrIter->second->GetName() );
 
-        if ( lower_aname.find( lower_str.c_str() ) != string::npos )
+        if ( lower_aname.find( lower_str.c_str() ) != string::npos && IsSearched( attrIter->second ) )
             {
                 attribute_ids.push_back( attrIter->first );
             }
     }
+
+    // The map is unordered; sort by name, then ID, so FindAttributeByName's index is stable
+    std::sort( attribute_ids.begin(), attribute_ids.end(), [this]( const string & a, const string & b )
+    {
+        const string & na = m_AttrPtrMap[ a ]->GetName();
+        const string & nb = m_AttrPtrMap[ b ]->GetName();
+        if ( na != nb )
+        {
+            return na < nb;
+        }
+        return a < b;
+    } );
     return attribute_ids;
 }
 
@@ -404,19 +451,15 @@ string AttributeMgrSingleton::FindAttributeByName( const string & search_str, in
     return attribute_id;
 }
 
-string AttributeMgrSingleton::FindAttributeInCollection( const string & obj_id, const string & search_str, int index )
+vector< string > AttributeMgrSingleton::FindAttributesInCollection( const string & obj_id, const string & search_str )
 {
     // if collection id,  search collection
     // if object id, search its collection
 
     vector< string > attribute_ids;
-    vector< string > local_attribute_ids;
-    vector< string > local_attribute_names;
 
     string lower_str = ToLower( search_str );
     string lower_aname;
-
-    string attribute_id = "ID_ERROR";
 
     AttributeCollection* coll;
     AttributeCollection* coll_from_obj;
@@ -426,37 +469,42 @@ string AttributeMgrSingleton::FindAttributeInCollection( const string & obj_id, 
 
     if ( coll && coll->GetAttrDataFlag( ) )
     {
-        local_attribute_ids = coll->GetAllAttrIDs();
-        local_attribute_names = coll->GetAllAttrNames();
-        for ( int i = 0; i != local_attribute_ids.size(); ++i )
+        vector< NameValData* > local_attributes = coll->GetAllPtrs();
+        for ( int i = 0; i != local_attributes.size(); ++i )
         {
-            lower_aname = ToLower( local_attribute_names[i] );
+            lower_aname = ToLower( local_attributes[i]->GetName() );
             if ( lower_aname.find( lower_str.c_str() ) != string::npos )
             {
-                attribute_ids.push_back( local_attribute_ids[i] );
+                attribute_ids.push_back( local_attributes[i]->GetID() );
             }
         }
     }
 
     else if ( coll_from_obj && coll_from_obj->GetAttrDataFlag( ) )
     {
-        local_attribute_ids = coll_from_obj->GetAllAttrIDs();
-        local_attribute_names = coll_from_obj->GetAllAttrNames();
-        for ( int i = 0; i != local_attribute_ids.size(); ++i )
+        vector< NameValData* > local_attributes = coll_from_obj->GetAllPtrs();
+        for ( int i = 0; i != local_attributes.size(); ++i )
         {
-            lower_aname = ToLower( local_attribute_names[i] );
+            lower_aname = ToLower( local_attributes[i]->GetName() );
             if ( lower_aname.find( lower_str.c_str() ) != string::npos )
             {
-                attribute_ids.push_back( local_attribute_ids[i] );
+                attribute_ids.push_back( local_attributes[i]->GetID() );
             }
         }
     }
 
+    return attribute_ids;
+}
+
+string AttributeMgrSingleton::FindAttributeInCollection( const string & obj_id, const string & search_str, int index )
+{
+    vector< string > attribute_ids = FindAttributesInCollection( obj_id, search_str );
+
     if ( index >-1 && index < attribute_ids.size() )
     {
-        attribute_id = attribute_ids.at( index );
+        return attribute_ids.at( index );
     }
-    return attribute_id;
+    return "ID_ERROR";
 }
 
 vector< string > AttributeMgrSingleton::FindAttributedObjects()
@@ -467,7 +515,7 @@ vector< string > AttributeMgrSingleton::FindAttributedObjects()
     for ( collIter = m_AttrCollMap.begin(); collIter != m_AttrCollMap.end(); ++collIter )
     {
         coll = collIter->second;
-        if ( coll && coll->GetAttrDataFlag( ) )
+        if ( coll && coll->GetAttrDataFlag( ) && !IsOnAnFeaSubSurf( coll->GetAttachID() ) )
         {
             attach_ids.push_back( coll->GetAttachID() );
         }
@@ -948,7 +996,10 @@ string AttributeMgrSingleton::AddAttributeParm( const string &collID, const stri
     NameValData* attr = new NameValData( attributeName );
     attr->SetType( vsp::PARM_REFERENCE_DATA );
     attr->SetParmIDData( { parmID } );
-    attr->ChangeID( id );
+    if ( !id.empty() )
+    {
+        attr->ChangeID( id );
+    }
     string ret_id = AddAttributeUtil( collID, attr, updateFlag );
     return ret_id;
 }
@@ -978,7 +1029,10 @@ string AttributeMgrSingleton::AddAttributeGroup( const string &collID, const str
 {
     NameValData* attr = new NameValData( attributeName );
     attr->SetType( vsp::ATTR_COLLECTION_DATA );
-    attr->ChangeID( id );
+    if ( !id.empty() )
+    {
+        attr->ChangeID( id );
+    }
     string ret_id = AddAttributeUtil( collID, attr, updateFlag );
     return ret_id;
 }
@@ -1395,6 +1449,10 @@ vector < string > AttributeMgrSingleton::PasteAttribute( const string &obj_id, b
     if ( !ac )
     {
         ac = GetCollectionFromParentID( obj_id );
+        if ( !ac )
+        {
+            return vector < string >();
+        }
         coll_id = ac->GetID();
     }
     return PasteAttributeUtil( coll_id, updateFlag );

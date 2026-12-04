@@ -10,6 +10,10 @@
 #include "APITestSuite.h"
 #include <float.h>
 #include "Vec3d.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
+#include <fstream>
+#include <sstream>
 
 //Default tolerance to use for tests.  Most calculations are done as doubles and choosing single precision FLT_MIN gives some allowance for precision stackup in calculations
 #define TEST_TOL FLT_MIN
@@ -37,17 +41,42 @@ void APITestSuite::CreateGeometry()
     TEST_ASSERT( types.size() != 0 );
     TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );    //PopErrorAndPrint returns TRUE if there is an error we want ASSERT to check that this is FALSE
 
+    //==== A conformal geom is a modifier rather than a standalone component.  It
+    //==== has to be given a parent that owns a surface for it to conform to, so
+    //==== the pod created on the first pass is held onto for that purpose.
+    string conformal_parent;
+
     printf( "\t[geom_id]\t[geom_name]\n" );
     for ( unsigned int i_geom_type = 0; i_geom_type < types.size(); i_geom_type++ )
     {
+        string parent_id;
+        if ( types[i_geom_type] == "CONFORMAL" )
+        {
+            TEST_ASSERT( !conformal_parent.empty() );
+            parent_id = conformal_parent;
+        }
+
         //==== Create geometry =====//
-        string geom_id = vsp::AddGeom( types[i_geom_type] );
+        string geom_id = vsp::AddGeom( types[i_geom_type], parent_id );
         printf( "\t%s", geom_id.c_str() );
-        TEST_ASSERT( geom_id.c_str() != nullptr );
+        TEST_ASSERT( geom_id != "NONE" );        //AddGeom returns the string NONE when it refuses to create the geom
         TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );    //PopErrorAndPrint returns TRUE if there is an error we want ASSERT to check that this is FALSE
+
+        if ( types[i_geom_type] == "POD" )
+        {
+            conformal_parent = geom_id;
+        }
 
         //==== Set Name ====//
         string geom_name = string( "TestGeom_" ) + types[i_geom_type];
+        if ( types[i_geom_type] == "CLONE" )
+        {
+            //==== A Clone names itself and refuses a name until AutoName is off ====//
+            vsp::SetGeomName( geom_id, geom_name );
+            TEST_ASSERT( vsp::ErrorMgr.PopErrorAndPrint( stdout ) );
+            TEST_ASSERT( vsp::GetGeomName( geom_id ) != geom_name )
+            vsp::SetParmVal( geom_id, "AutoName", "Behavior", 0.0 );
+        }
         vsp::SetGeomName( geom_id, geom_name );
         printf( "\t%s\n", geom_name.c_str() );
         TEST_ASSERT( vsp::GetGeomName( geom_id ) == geom_name )
@@ -116,8 +145,13 @@ void APITestSuite::CopyPasteSetTest()
     //Test values for other tests
     const int test_set_index = 7;
     const string set_test_name = "TEST SET";
-    const int num_of_sets_in_test_index = 6;
     const bool test_bool_state = true;
+
+    //Every even numbered geom was flagged into the copy set above, and the paste
+    //set is a copy of it.  Deriving the expected membership from the number of
+    //geoms keeps this from going stale every time a geom type is added, which is
+    //what happened to the fixed count of six that used to be here.
+    const int num_geoms_in_set = ( ( int )geom_ids.size() + 1 ) / 2;
 
     //Test SetSetName / GetSetName
     vsp::SetSetName( test_set_index, set_test_name);
@@ -129,8 +163,8 @@ void APITestSuite::CopyPasteSetTest()
     vector <string> copy_test_sets = vsp::GetGeomSetAtIndex(copy_set_index);
     vector <string> paste_test_sets = vsp::GetGeomSetAtIndex(paste_set_index);
 
-    TEST_ASSERT((int)copy_test_sets.size() == num_of_sets_in_test_index);
-    TEST_ASSERT((int)paste_test_sets.size() == num_of_sets_in_test_index);
+    TEST_ASSERT((int)copy_test_sets.size() == num_geoms_in_set);
+    TEST_ASSERT((int)paste_test_sets.size() == num_geoms_in_set);
 
     //Test GetSetIndex
     TEST_ASSERT(vsp::GetSetIndex(set_test_name) == test_set_index);
@@ -557,6 +591,116 @@ void APITestSuite::TestFacetExport()
     // Final check for errors
     TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );    //PopErrorAndPrint returns TRUE if there is an error we want ASSERT to check that this is FALSE
     printf( "\n" );
+}
+
+void APITestSuite::TestAirfoilExportStations()
+{
+    printf( "APITestSuite::TestAirfoilExportStations()\n" );
+
+    vsp::VSPCheckSetup();
+    vsp::VSPRenew();
+    vsp::ErrorMgr.PopErrorAndPrint( stdout );
+
+    //==== A wing whose section clusters its tessellation toward both ends ====//
+    string wing_id = vsp::AddGeom( "WING" );
+    vsp::SetParmVal( wing_id, "InCluster", "XSec_1", 0.2 );
+    vsp::SetParmVal( wing_id, "OutCluster", "XSec_1", 0.2 );
+    vsp::Update();
+
+    vector < double > utess, wtess;
+    vsp::GetUWTess01( wing_id, 0, utess, wtess );
+
+    //==== Export its airfoils by a bare file name ====//
+    string fname = "apitest_AirfoilStations.csv";
+    vsp::ExportFile( fname, vsp::SET_ALL, vsp::EXPORT_SELIG_AIRFOIL );
+    TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );
+
+    vector < double > uexport;
+    vector < string > files;
+    std::ifstream meta( fname.c_str() );
+    string line;
+    while ( std::getline( meta, line ) )
+    {
+        if ( line.find( "Global u Value, " ) == 0 )
+        {
+            uexport.push_back( std::stod( line.substr( 16 ) ) );
+        }
+        else if ( line.find( "Airfoil File Name, " ) == 0 )
+        {
+            files.push_back( line.substr( 19 ) );
+        }
+    }
+    meta.close();
+
+    //==== Each airfoil is at a drawn station, between the end caps ====//
+    TEST_ASSERT( uexport.size() > 2 );
+    int nmatch = 0;
+    for ( int i = 0; i < ( int ) uexport.size(); i++ )
+    {
+        for ( int j = 0; j < ( int ) utess.size(); j++ )
+        {
+            if ( std::abs( uexport[i] - utess[j] ) < 1e-5 )
+            {
+                nmatch++;
+                break;
+            }
+        }
+    }
+    TEST_ASSERT( nmatch == ( int ) uexport.size() );
+
+    //==== The airfoil files are beside the metadata file ====//
+    for ( int i = 0; i < ( int ) files.size(); i++ )
+    {
+        std::ifstream af( files[i].c_str() );
+        TEST_ASSERT( af.good() );
+        af.close();
+        remove( files[i].c_str() );
+    }
+    remove( fname.c_str() );
+}
+
+void APITestSuite::TestFailedReadKeepsModel()
+{
+    printf( "APITestSuite::TestFailedReadKeepsModel()\n" );
+
+    vsp::VSPCheckSetup();
+    vsp::VSPRenew();
+    vsp::ErrorMgr.PopErrorAndPrint( stdout );
+
+    //==== A Pod whose Length drives its FineRatio through a link ====//
+    string pod_id = vsp::AddGeom( "POD" );
+    vsp::Update();
+    string len_id = vsp::GetParm( pod_id, "Length", "Design" );
+    string fine_id = vsp::GetParm( pod_id, "FineRatio", "Design" );
+    string link_id = vsp::AddParmLink( len_id, fine_id );
+    vsp::SetParmLinkOffsetFlag( link_id, false );
+    vsp::SetParmVal( len_id, 7.0 );
+    vsp::Update();
+    TEST_ASSERT_DELTA( vsp::GetParmVal( fine_id ), 7.0, TEST_TOL );
+
+    //==== Reading a file that is not a model fails ====//
+    string fname = "apitest_NotAModel.vsp3";
+    {
+        std::ofstream bad( fname.c_str() );
+        bad << "not a vsp3 XML document";
+    }
+    vsp::ReadVSPFile( fname );
+    TEST_ASSERT( vsp::ErrorMgr.PopErrorAndPrint( stdout ) );
+
+    //==== The model is untouched and its link still works ====//
+    TEST_ASSERT( vsp::FindGeoms().size() == 1 );
+    vsp::SetParmVal( len_id, 9.0 );
+    vsp::Update();
+    TEST_ASSERT_DELTA( vsp::GetParmVal( fine_id ), 9.0, TEST_TOL );
+
+    //==== File > Open's read, which replaces the model, leaves it and its name alone too ====//
+    Vehicle* veh = VehicleMgr.GetVehicle();
+    string model_name = veh->GetVSP3FileName();
+    TEST_ASSERT( veh->ReadXMLFile( fname, true ) != 0 );
+    TEST_ASSERT( vsp::FindGeoms().size() == 1 );
+    TEST_ASSERT( veh->GetVSP3FileName() == model_name );
+
+    remove( fname.c_str() );
 }
 
 void APITestSuite::TestSaveLoad()

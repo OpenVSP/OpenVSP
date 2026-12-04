@@ -18,7 +18,6 @@ using namespace vsp;
 NerfManageGeomScreen::NerfManageGeomScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 275-10, 645, "Nerf Geom Browser" )
 {
     m_FLTK_Window->callback( staticCloseCB, this );
-    ((VSP_Window*)m_FLTK_Window)->SetKeyCallback( staticScreenCB, this );
 
     m_VehiclePtr = m_ScreenMgr->GetVehiclePtr();
 
@@ -177,7 +176,7 @@ void NerfManageGeomScreen::Show()
 //==== Hide Screen ====//
 void NerfManageGeomScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
 }
 
 //==== Load Geom Browser ====//
@@ -330,7 +329,7 @@ void NerfManageGeomScreen::LoadBrowser()
                 }
 
                 // Is this geom a HINGE? Change its child lines to double style
-                HingeGeom* hPtr = dynamic_cast < HingeGeom* > ( gPtr );
+                JointRole* hPtr = Geom::CastTo < JointRole > ( gPtr );
                 if ( hPtr )
                 {
                     geom_tree_item->SetChildVConnLine( TREE_LINE_CONN::STYLE_DOUBLE );
@@ -339,7 +338,7 @@ void NerfManageGeomScreen::LoadBrowser()
                 if ( parent_ptr )
                 {
                     // Is this geom ATTACHED to a hinge? Change its attachment lines to double style
-                    HingeGeom* parent_hPtr = dynamic_cast < HingeGeom* > ( parent_ptr );
+                    JointRole* parent_hPtr = Geom::CastTo < JointRole > ( parent_ptr );
                     if ( parent_hPtr )
                     {
                         geom_tree_item->SetHConnLine( TREE_LINE_CONN::STYLE_DOUBLE );
@@ -389,6 +388,16 @@ void NerfManageGeomScreen::LoadBrowser()
                     label_color = fl_lighter( label_color );
                 }
                 geom_tree_item->labelcolor( label_color );
+
+                // Italics mark an automatic name, as in the Geom Browser.
+                if ( gPtr->NameIsAutomatic() )
+                {
+                    geom_tree_item->labelfont( FL_HELVETICA_ITALIC );
+                }
+                else
+                {
+                    geom_tree_item->labelfont( FL_HELVETICA );
+                }
 
                 // Close item if display children flag false
                 if ( !gPtr->m_GuiDraw.GetDisplayChildrenFlag() )
@@ -833,32 +842,6 @@ void NerfManageGeomScreen::SetGeomDisplayType( int type )
 //  aircraftPtr->triggerDraw();
 }
 
-void NerfManageGeomScreen::EditName( const string &name )
-{
-    vector<string> active_geom_vec = m_VehiclePtr->GetActiveGeomVec();
-
-    //==== Dont Change Multiple Names ====//
-    if ( active_geom_vec.size() > 1 )
-    {
-        return;
-    }
-
-    if ( active_geom_vec.size() == 0 )
-    {
-        m_VehiclePtr->SetName( name );
-    }
-    else
-    {
-        Geom* g_ptr = m_VehiclePtr->FindGeom( active_geom_vec[0] );
-        if ( g_ptr )
-        {
-            g_ptr->SetName( name );
-        }
-    }
-//jrg FIX!!!
-//  Trigger Edit Screen Update...
-}
-
 //==== Show Hide Geom Screen Depending on Active Geoms ====//
 void NerfManageGeomScreen::ShowHideGeomScreens()
 {
@@ -904,16 +887,7 @@ void NerfManageGeomScreen::CallBack( Fl_Widget *w )
 {
     assert( m_ScreenMgr );
 
-    if ( Fl::event_key() == 'x' )
-    {
-        vector < string > selVec = GetActiveGeoms();
-        MainVSPScreen* main_screen = dynamic_cast< MainVSPScreen* >( m_ScreenMgr->GetScreen( vsp::VSP_MAIN_SCREEN ) );
-        if ( main_screen && selVec.size() == 1 )
-        {
-            main_screen->AlignViewToGeom( selVec[0] );
-        }
-    }
-    else if ( w == m_GeomBrowser )
+    if ( w == m_GeomBrowser )
     {
         GeomBrowserCallback();
     }

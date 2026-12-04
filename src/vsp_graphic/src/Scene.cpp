@@ -16,6 +16,9 @@
 #include "Lighting.h"
 #include "Clipping.h"
 #include "ByteOperationUtil.h"
+#include "gl2ps.h"
+
+#include <algorithm>
 
 namespace VSPGraphic
 {
@@ -49,6 +52,7 @@ void Scene::clearScene()
         delete it->second;
     }
     _sceneMap.clear();
+    _sceneOrder.clear();
 
     // Clean all selections.
     for(int i = 0; i < (int)_selections.size(); i++)
@@ -105,6 +109,7 @@ void Scene::createObject(Common::VSPenum objectType, unsigned int * id_out)
         // Store object and cache id.
         object->setID(*id_out);
         _sceneMap[ object->getID() ] = object;
+        _sceneOrder.push_back( object );
     }
 }
 
@@ -148,6 +153,7 @@ void Scene::createObject(Common::VSPenum objectType, unsigned int * id_out, unsi
         // Store object and cache id.
         object->setID(*id_out);
         _sceneMap[ object->getID() ] = object;
+        _sceneOrder.push_back( object );
     }
 
     // Check if picking still needed.
@@ -170,6 +176,7 @@ void Scene::removeObject(unsigned int id)
         }
 
         // Clean up.
+        _sceneOrder.erase( std::remove( _sceneOrder.begin(), _sceneOrder.end(), it->second ), _sceneOrder.end() );
         delete it->second;
         _sceneMap.erase( id );
     }
@@ -568,9 +575,9 @@ void Scene::_updateFlags()
 
 void Scene::predraw()
 {
-    for ( auto it = _sceneMap.begin(); it != _sceneMap.end(); ++it )
+    for ( int i = 0; i < ( int )_sceneOrder.size(); i++ )
     {
-        it->second->predraw();
+        _sceneOrder[i]->predraw();
     }
 
     for(int i = 0; i < (int)_selections.size(); i++)
@@ -588,9 +595,10 @@ void Scene::draw()
     _clip->predraw();
 
     // Draw markers and entities that are not transparent.  Store transparent entities to render later.
-    for ( auto it = _sceneMap.begin(); it != _sceneMap.end(); ++it )
+    // Drawn in creation order -- see _sceneOrder in Scene.h for why that matters.
+    for ( int i = 0; i < ( int )_sceneOrder.size(); i++ )
     {
-        Entity * entity = dynamic_cast<Entity*>( it->second );
+        Entity * entity = dynamic_cast<Entity*>( _sceneOrder[i] );
         if( entity && entity->isTransparent() && 
             ( entity->getRenderStyle() == Common::VSP_DRAW_SHADED ||
               entity->getRenderStyle() == Common::VSP_DRAW_WIRE_FRAME_SHADED ||
@@ -598,11 +606,11 @@ void Scene::draw()
               entity->getRenderStyle() == Common::VSP_DRAW_TEXTURED ||
               entity->getRenderStyle() == Common::VSP_DRAW_TEXTURED_TRANSPARENT_BACK ))
         {
-            alphaList.push_back( it->second );
+            alphaList.push_back( _sceneOrder[i] );
         }
         else
         {
-            it->second->draw();
+            _sceneOrder[i]->draw();
         }
     }
 
@@ -624,12 +632,36 @@ void Scene::draw()
         alphaList[i]->draw();
     }
     glCullFace( GL_BACK );
+    gl2psEnable( GL2PS_FRONT_FACES );
     for(int i = 0; i < (int)alphaList.size(); i++)
     {
         alphaList[i]->draw();
     }
+    gl2psDisable( GL2PS_FRONT_FACES );
     glDisable( GL_CULL_FACE );
     glDepthMask( GL_TRUE );
+
+    _clip->postdraw();
+}
+
+void Scene::drawDepth( std::vector < SceneObject * > * objects, const std::set < unsigned int > * only )
+{
+    _clip->predraw();
+
+    for ( int i = 0; i < ( int )_sceneOrder.size(); i++ )
+    {
+        Entity * entity = dynamic_cast<Entity*>( _sceneOrder[i] );
+        if ( entity && ( !only || only->count( entity->getID() ) ) )
+        {
+            unsigned int id = 0;
+            if ( objects )
+            {
+                objects->push_back( entity );
+                id = ( unsigned int )objects->size();
+            }
+            entity->drawFilled( ( id & 0xFF ) / 255.0f, ( ( id >> 8 ) & 0xFF ) / 255.0f, ( ( id >> 16 ) & 0xFF ) / 255.0f );
+        }
+    }
 
     _clip->postdraw();
 }

@@ -10,7 +10,6 @@
 //   J.R. Gloudemans - 7/7/93
 //******************************************************************************
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include <cfloat> //For DBL_EPSILON
@@ -40,14 +39,6 @@ vec3d::vec3d( double xx, double yy, double zz )
     v[2] = zz;
 }
 
-//******* vec3d x = y ******//
-vec3d::vec3d( const vec3d& a )
-{
-    v[0] = a.v[0];
-    v[1] = a.v[1];
-    v[2] = a.v[2];
-}
-
 vec3d::vec3d( const threed_point_type &a )
 {
     v[0] = a.x();
@@ -74,20 +65,6 @@ vec3d::vec3d( const std::vector<double> &a )
     v[0] = a[0];
     v[1] = a[1];
     v[2] = a[2];
-}
-
-//****** Equals:  x = y ******
-vec3d& vec3d::operator=( const vec3d& a )
-{
-    if ( this == &a )
-    {
-        return *this;
-    }
-
-    v[0] = a.v[0];
-    v[1] = a.v[1];
-    v[2] = a.v[2];
-    return *this;
 }
 
 vec3d& vec3d::operator=( const vec2d& a )
@@ -541,20 +518,17 @@ vec3d cross( const vec3d& a, const vec3d& b )
 //******* Angle Between Vectors ******//
 double angle( const vec3d& a, const vec3d& b )
 {
-    double angle = dot( a, b ) / ( a.mag() * b.mag() );
+    // atan2 keeps its digits near 0 and pi, where acos of the cosine loses half of them.
+    double s = cross( a, b ).mag();
+    double c = dot( a, b );
 
-    if ( angle >= -1.0 && angle <= 1.0 )
+    // A zero vector is at no angle, even when its dot product is -0, which atan2 reads as pi.
+    if ( s == 0.0 && c == 0.0 )
     {
-        return( acos( angle ) );
+        return 0.0;
     }
-    else if ( angle < 0.0 )
-    {
-        return M_PI;
-    }
-    else
-    {
-        return( 0.0 );
-    }
+
+    return atan2( s, c );
 }
 
 double signed_angle( const vec3d& a, const vec3d& b, const vec3d& ref )
@@ -686,6 +660,17 @@ bool triangle_plane_intersect_test( const vec3d& org, const vec3d& norm, const v
     return true; // Intersection
 }
 
+// Where the edge from p along v meets the plane org, norm; p where the edge lies in the plane.
+static vec3d plane_edge_point( const vec3d& org, const vec3d& norm, const vec3d& p, const vec3d& v )
+{
+    double t = 0.0;
+    if ( !plane_ray_intersect( org, norm, p, v, t ) )
+    {
+        return p;
+    }
+    return p + t * v;
+}
+
 double triangle_plane_minimum_dist( const vec3d& org, const vec3d& norm, const vec3d& p1, const vec3d& p2, const vec3d& p3, vec3d &pa, vec3d &pb )
 {
     double d1 = signed_dist_pnt_2_plane( org, norm, p1 );
@@ -762,42 +747,33 @@ double triangle_plane_minimum_dist( const vec3d& org, const vec3d& norm, const v
 
     if ( d1 / d2 > 0 ) // d1 & d2 have same sign
     {
-        double t;
         vec3d v13 = p3 - p1;
-        plane_ray_intersect( org, norm, p1, v13, t );
-        vec3d p13 = p1 + t * v13;
+        vec3d p13 = plane_edge_point( org, norm, p1, v13 );
 
         vec3d v23 = p3 - p2;
-        plane_ray_intersect( org, norm, p2, v23, t );
-        vec3d p23 = p2 + t * v23;
+        vec3d p23 = plane_edge_point( org, norm, p2, v23 );
 
         pa = ( p13 + p23 ) * 0.5;
         pb = pa;
     }
     else if ( d1 / d3 > 0 ) // d1 & d3 have same sign
     {
-        double t;
         vec3d v12 = p2 - p1;
-        plane_ray_intersect( org, norm, p1, v12, t );
-        vec3d p12 = p1 + t * v12;
+        vec3d p12 = plane_edge_point( org, norm, p1, v12 );
 
         vec3d v32 = p2 - p3;
-        plane_ray_intersect( org, norm, p3, v32, t );
-        vec3d p32 = p3 + t * v32;
+        vec3d p32 = plane_edge_point( org, norm, p3, v32 );
 
         pa = ( p12 + p32 ) * 0.5;
         pb = pa;
     }
     else // d2 & d3 have same sign
     {
-        double t;
         vec3d v21 = p1 - p2;
-        plane_ray_intersect( org, norm, p2, v21, t );
-        vec3d p21 = p2 + t * v21;
+        vec3d p21 = plane_edge_point( org, norm, p2, v21 );
 
         vec3d v31 = p1 - p3;
-        plane_ray_intersect( org, norm, p3, v31, t );
-        vec3d p31 = p3 + t * v31;
+        vec3d p31 = plane_edge_point( org, norm, p3, v31 );
 
         pa = ( p21 + p31 ) * 0.5;
         pb = pa;
@@ -835,26 +811,33 @@ double triangle_plane_maximum_dist( const vec3d& org, const vec3d& norm, const v
     return dmax;
 }
 
+// a b - c d to within an ulp or two, even where the two products nearly cancel (Kahan).
+static double diff_of_products( double a, double b, double c, double d )
+{
+    double cd = c * d;
+    double err = std::fma( -c, d, cd );
+    return std::fma( a, b, -cd ) + err;
+}
+
 bool plane_plane_intersection( const vec3d &p0, const vec3d &n0, const vec3d &p1, const vec3d &n1, vec3d &p, vec3d &v )
 {
-    const double d = dot( n0, n1 );
+    // The line runs along u = n0 x n1, which keeps its digits for nearly parallel planes.
+    vec3d u( diff_of_products( n0.v[1], n1.v[2], n0.v[2], n1.v[1] ),
+             diff_of_products( n0.v[2], n1.v[0], n0.v[0], n1.v[2] ),
+             diff_of_products( n0.v[0], n1.v[1], n0.v[1], n1.v[0] ) );
+    const double uu = u.magsq();
 
     // Planes are parallel or coincident.
-    if ( std::fabs( d ) >= 1.0 )
+    if ( uu <= 0.0 )
     {
         return false;
     }
 
-    const double invDet = 1.0 / ( 1.0 - d * d );
-
-    const double p0c = dot( n0, p0 );
-    const double p1c = dot( n1, p1 );
-
-    const double c0 = ( p0c - d * p1c ) * invDet;
-    const double c1 = ( p1c - d * p0c ) * invDet;
-    p = c0 * n0 + c1 * n1;
-    v = cross( n0, n1 );
-    v.normalize();
+    // The point on the line nearest the origin, ( h0 ( n1 x u ) + h1 ( u x n0 ) ) / |u|^2.
+    const double h0 = dot( n0, p0 );
+    const double h1 = dot( n1, p1 );
+    p = ( cross( n1, u ) * h0 + cross( u, n0 ) * h1 ) * ( 1.0 / uu );
+    v = u * ( 1.0 / sqrt( uu ) );
     return true;
 }
 
@@ -864,6 +847,16 @@ bool plane_plane_intersection( const vec3d &p0, const vec3d &n0, const vec3d &p1
 // Rotating pt around axis defines a plane of rotation.
 double angle_pnt_2_plane( const vec3d& ptplane, vec3d norm, const vec3d& ptaxis, vec3d axis, const vec3d &pt, int ccw, vec3d &prot )
 {
+    vec3d prot2;
+    double theta1, theta2;
+
+    angle_pnt_2_plane( ptplane, norm, ptaxis, axis, pt, ccw, prot, prot2, theta1, theta2 );
+
+    return theta1;
+}
+
+void angle_pnt_2_plane( const vec3d& ptplane, vec3d norm, const vec3d& ptaxis, vec3d axis, const vec3d &pt, int ccw, vec3d &prot1, vec3d &prot2, double &theta1, double &theta2 )
+{
     double tol = 1e-6;
 
     // Make sure normal and axis vectors are unit vectors.
@@ -872,6 +865,9 @@ double angle_pnt_2_plane( const vec3d& ptplane, vec3d norm, const vec3d& ptaxis,
 
     // Find component of norm in axis direction.
     const double ncomp = dot( norm, axis );
+
+    theta1 = 1e12;
+    theta2 = 1e12;
 
     // First check that normal and axis are not parallel.
     if ( 1.0 - std::fabs( ncomp ) > tol )
@@ -895,13 +891,12 @@ double angle_pnt_2_plane( const vec3d& ptplane, vec3d norm, const vec3d& ptaxis,
         // Direction of psi increment determined by ccw flag.
         // Sign also flipped for optimization based on ccw flag.
         // Negative to change perspective from 1) rotating point into plane to 2) rotating plane into point
-        const double theta = M_PI - ccw * ( phi + ( ccw * psi ) );
+        theta1 = M_PI - ccw * ( phi + ( ccw * psi ) );
+        prot1 = ptaxis + RotateArbAxis( pt - ptaxis, ccw * theta1, axis );
 
-        prot = ptaxis + RotateArbAxis( pt - ptaxis, ccw * theta, axis );
-
-        return theta;
+        theta2 = M_PI - ccw * ( phi - ( ccw * psi ) );
+        prot2 = ptaxis + RotateArbAxis( pt - ptaxis, ccw * theta2, axis );
     }
-    return 1e12;
 }
 
 double signed_dist_pnt_2_plane( const vec3d& org, const vec3d& norm, const vec3d& pnt )
@@ -1083,16 +1078,14 @@ vec3d proj_pnt_to_plane( const vec3d& org, const vec3d& plane_ln1, const vec3d& 
 
 vec3d proj_vec_to_plane( const vec3d& vec, const vec3d& norm )
 {
-    double ca = cos_angle( vec, norm );
-
-    if ( std::abs( ca ) == 1.0 )
+    // A vector along the normal has no direction in the plane.
+    if ( std::abs( cos_angle( vec, norm ) ) == 1.0 )
     {
         return vec3d();
     }
 
-    vec3d along = ca * norm;
-
-    return vec - along;
+    // Remove the part of vec along norm; neither needs to be a unit vector.
+    return vec - norm * ( dot( vec, norm ) / norm.magsq() );
 }
 
 //******* Find The Point On Line AB nearest to Line CD******//
@@ -1842,7 +1835,8 @@ double poly_area( const vector< vec3d > & pnt_vec )
         total_area += pnt_vec.back().x() * pnt_vec[0].y() - pnt_vec[0].x() * pnt_vec.back().y();
     }
 
-    return std::abs( total_area );
+    // The shoelace sum is twice the enclosed area.
+    return 0.5 * std::abs( total_area );
 }
 
 bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p )
@@ -2044,13 +2038,7 @@ vec3d slerp( const vec3d& a, const vec3d& b, const double &t )
     vec3d an = a / a.mag();
     vec3d bn = b / b.mag();
 
-    double dp = dot( an, bn );
-
-    double theta = 0.0;
-    if ( dp >= -1.0 && dp <= 1.0 )
-    {
-        theta = acos( dp );
-    }
+    double theta = angle( an, bn );
 
     // Initialize retvec as a-direction.
     vec3d retvec = an;

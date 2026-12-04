@@ -6,6 +6,9 @@
 #include "VspUtil.h"
 #include <random>
 #include <pcg_random.hpp>
+#include <cmath>
+#include <cstdio>
+#include <limits>
 
 //==== Generate A Unique Random String of Length =====//
 string GenerateRandomID( int length )
@@ -143,4 +146,80 @@ double linterp( double a, double b, double frac )
 int toint( double x )
 {
     return x >= 0 ? (int)( x + 0.5 ) : (int)( x - 0.5 );
+}
+
+// Returns true if angle a comes before angle b (cyclically).
+// NaN b means "no result yet" — any finite a wins.
+// NaN a means invalid candidate — never wins.
+bool angle_less( double a, double b )
+{
+    if ( std::isnan( a ) )
+    {
+        return false;
+    }
+    if ( std::isnan( b ) )
+    {
+        return true;
+    }
+
+    // Shortest signed angular difference (b - a) in (-pi, pi]
+    double d = std::remainder( b - a, 2.0 * M_PI );
+
+    return d > 0.0;
+}
+
+// angle_pnt_2_plane, but NaN for an angle it finds none for, which angle_less never takes.
+void angle_pnt_2_plane_or_nan( const vec3d& ptplane, const vec3d& norm, const vec3d& ptaxis, const vec3d& axis, const vec3d &pt, int ccw,
+                               vec3d &prot1, vec3d &prot2, double &theta1, double &theta2 )
+{
+    angle_pnt_2_plane( ptplane, norm, ptaxis, axis, pt, ccw, prot1, prot2, theta1, theta2 );
+
+    // angle_pnt_2_plane gives 1e12 where the plane's normal lies along the axis.
+    if ( theta1 == 1e12 )
+    {
+        theta1 = std::numeric_limits< double >::quiet_NaN();
+    }
+    if ( theta2 == 1e12 )
+    {
+        theta2 = std::numeric_limits< double >::quiet_NaN();
+    }
+}
+
+//==== Print to stdout ====//
+// The spacing and formatting are what OpenVSP scripts have always produced; kept as they were so
+// existing scripts' output does not change.
+void Print( const string & data, bool new_line )
+{
+    printf( " %s ", data.c_str() );
+    if ( new_line )
+    {
+        printf( "\n" );
+    }
+}
+
+void Print( const vec3d & data, bool new_line )
+{
+    printf( " %f, %f, %f ", data.x(), data.y(), data.z() );
+    if ( new_line )
+    {
+        printf( "\n" );
+    }
+}
+
+void Print( double data, bool new_line )
+{
+    printf( " %f ", data );
+    if ( new_line )
+    {
+        printf( "\n" );
+    }
+}
+
+void Print( int data, bool new_line )
+{
+    printf( " %d ", data );
+    if ( new_line )
+    {
+        printf( "\n" );
+    }
 }

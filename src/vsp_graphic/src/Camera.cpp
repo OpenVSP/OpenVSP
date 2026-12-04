@@ -21,6 +21,8 @@ Camera::Camera()
 
     _projectionType = Common::VSP_CAM_ORTHO;
 
+    _rotationVersion = 0;
+
     _projectionMatrix = glm::mat4( 1.0 );
     _modelviewMatrix = glm::mat4( 1.0 );
 }
@@ -125,6 +127,113 @@ void Camera::changeView( Common::VSPenum type )
     default:
         break;
     }
+}
+
+void Camera::zoomToward( float zoomChange, int x, int y )
+{
+    float width = _vWidth;
+    float height = _vHeight;
+    int mx = x - _vx;
+    int my = y - _vy;
+
+    float zoom = getRelativeZoomValue();
+    glm::vec2 pan = getPanValues();
+
+    float mousePosBeforeX, mousePosBeforeY;
+    mousePosBeforeX = ( ( ( zoom * width ) * ( ( mx / width ) - 0.5 ) - pan.x ) );
+    mousePosBeforeY = ( ( ( zoom * height ) * ( ( my / height ) - 0.5 ) - pan.y ) );
+
+    float target = zoom * zoomChange;
+    relativeZoom( target );
+
+    // Scale the pan by the zoom actually applied, which the limit may have changed.
+    if ( getRelativeZoomValue() != target )
+    {
+        zoomChange = getRelativeZoomValue() / zoom;
+    }
+
+    zoom *= zoomChange;
+    pan *= zoomChange;
+
+    float mousePosAfterX, mousePosAfterY;
+    mousePosAfterX = ( ( ( zoom * width ) * ( ( mx / width ) - 0.5 ) - pan.x ) );
+    mousePosAfterY = ( ( ( zoom * height ) * ( ( my / height ) - 0.5 ) - pan.y )  );
+
+    // Cancel out any effect the zoom had on pan position, so that the same location remains under the mouse.
+    relativePan( pan.x + mousePosAfterX - mousePosBeforeX , pan.y + mousePosAfterY - mousePosBeforeY );
+}
+
+void Camera::centerAt( float x, float y )
+{
+    // Offset from the viewport center in eye units.
+    float zoom = getRelativeZoomValue();
+    float ex = zoom * ( x - _vx - 0.5f * _vWidth );
+    float ey = zoom * ( y - _vy - 0.5f * _vHeight );
+
+    glm::vec2 pan = getPanValues();
+    relativePan( pan.x - ex, pan.y - ey );
+}
+
+void Camera::setCORKeepView( float x, float y, float z )
+{
+    // Eye coordinates are pan + R ( p + c ) for a world point p and setCOR() value c.
+    // Keeping them for every p needs pan + R c unchanged in x and y.
+    glm::dvec3 c0( getCOR() );
+    glm::dvec3 c1( x, y, z );
+    glm::dvec3 d = glm::dquat( getViewRotation() ) * ( c0 - c1 );
+
+    glm::vec2 pan = getPanValues();
+    setCOR( x, y, z );
+    relativePan( pan.x + d.x, pan.y + d.y );
+}
+
+// The world point at the center of the view: eye coordinates pan + R ( p + c ) have x = y = 0.
+static glm::dvec3 ViewCenter( const glm::dquat & r, const glm::vec2 & pan, const glm::vec3 & cor )
+{
+    return glm::conjugate( r ) * glm::dvec3( -pan.x, -pan.y, 0.0 ) - glm::dvec3( cor );
+}
+
+CameraPose Camera::getPose( double eyeDistance )
+{
+    glm::dquat r( getViewRotation() );
+
+    CameraPose pose;
+    pose.m_Rotation = glm::conjugate( r );
+    pose.m_Eye = ViewCenter( r, getPanValues(), getCOR() ) + eyeDistance * ( pose.m_Rotation * glm::dvec3( 0.0, 0.0, 1.0 ) );
+    pose.m_OrthoExtent = ( double )_vHeight * getRelativeZoomValue();
+    return pose;
+}
+
+CameraPose Camera::setPose( const CameraPose & pose )
+{
+    glm::dquat r = glm::conjugate( glm::normalize( pose.m_Rotation ) );
+    setViewRotation( glm::quat( r ) );
+
+    // Put the eye's line of sight through the center of the view.
+    glm::dvec3 e = r * ( pose.m_Eye + glm::dvec3( getCOR() ) );
+    relativePan( -e.x, -e.y );
+
+    if ( _vHeight > 0 && pose.m_OrthoExtent > 0.0 )
+    {
+        relativeZoom( pose.m_OrthoExtent / _vHeight );
+    }
+
+    // Report the eye at the distance it was given.
+    glm::dvec3 back = glm::conjugate( r ) * glm::dvec3( 0.0, 0.0, 1.0 );
+    double distance = glm::dot( pose.m_Eye - ViewCenter( r, getPanValues(), getCOR() ), back );
+    return getPose( distance );
+}
+
+void Camera::rotateEye( const glm::dvec3 & rotation )
+{
+    double angle = glm::length( rotation );
+    if ( angle <= 0.0 )
+    {
+        return;
+    }
+
+    glm::dquat q = glm::angleAxis( angle, rotation / angle );
+    setViewRotation( glm::quat( q * glm::dquat( getViewRotation() ) ) );
 }
 
 void Camera::_calculateProjection()

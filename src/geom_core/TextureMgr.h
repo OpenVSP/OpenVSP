@@ -29,6 +29,16 @@ public:
     virtual std::string AttachTexture( const std::string &fileName );
 
     /*!
+    * Name the container the textures belong to, their parent.
+    */
+    virtual void SetOwnerID( const std::string &id );
+
+    /*!
+    * Number each texture's group by its place, as they are attached and removed.
+    */
+    void ReSuffixGroupNames();
+
+    /*!
     * Remove one attached texture.  texture_id is the id generated from AttachTexture().
     */
     virtual void RemoveTexture( const std::string &texture_id );
@@ -50,6 +60,20 @@ public:
     */
     virtual std::vector<Texture*> FindTextureVec( std::vector<std::string> texture_id_vec );
 
+    /*!
+    * Hand every texture this manager holds to another, and be left holding none.  For when one
+    * Geom takes another's place: whatever the destination was carrying is dropped first,
+    * because it wants this Geom's textures and not the ones it was copied from.  The objects
+    * move rather than being re-attached, so their IDs and their Parms survive untouched and
+    * anything naming one goes on naming it.
+    */
+    virtual void HandTexturesTo( TextureMgr* to );
+
+    /*!
+    * Move every texture to another manager, appended after its own.
+    */
+    virtual void AppendTexturesTo( TextureMgr* to );
+
 public:
     /*!
     * Encode Texture Info to xml.
@@ -62,5 +86,8 @@ public:
 
 protected:
     std::vector<Texture*> m_TextureList;
+
+private:
+    std::string m_OwnerID;
 };
 #endif

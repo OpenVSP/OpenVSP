@@ -34,15 +34,19 @@ void CfdMeshAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "MinLen", veh->GetCfdGridDensityPtr()->m_MinLen(), "Minimum target edge length." ) );
         m_Inputs.Add( new NameValData( "MaxGap", veh->GetCfdGridDensityPtr()->m_MaxGap(), "Maximum sagitta of circle inscribed to local curvature." ) );
         m_Inputs.Add( new NameValData( "NCircSeg", veh->GetCfdGridDensityPtr()->m_NCircSeg(), "Number of segments to divide a circle inscribed to local curvature." ) );
-        m_Inputs.Add( new NameValData( "GrowthRatio", veh->GetCfdGridDensityPtr()->m_GrowRatio(), "Maximum edge length growth ratio."  ) );
-        m_Inputs.Add( new NameValData( "RelCurveTol", veh->GetCfdSettingsPtr()->m_RelCurveTol(), "Tolerance used when constructing binary adapted curves." ) );
+        m_Inputs.Add( new NameValData( "GrowRatio", veh->GetCfdGridDensityPtr()->m_GrowRatio(), "Maximum edge length growth ratio."  ) );
+        m_Inputs.Add( new NameValData( "RelCurveTol", veh->GetCfdSettingsPtr()->m_RelCurveTol(), "Relative tolerance on the intersection curves of POGS files, as a fraction of a segment's length." ) );
 
         m_Inputs.Add( new NameValData( "RigorLimit", veh->GetCfdGridDensityPtr()->m_RigorLimit(), "Flag to enable rigorous growth limiting across 3D space." ) );
+        m_Inputs.Add( new NameValData( "WidthLimit", veh->GetCfdGridDensityPtr()->m_WidthLimit(), "Flag to limit edge length to the width of a narrow surface." ) );
+        m_Inputs.Add( new NameValData( "NWidthSeg", veh->GetCfdGridDensityPtr()->m_NWidthSeg(), "Number of segments across the width of a narrow surface." ) );
         m_Inputs.Add( new NameValData( "IntersectSubSurfs", veh->GetCfdSettingsPtr()->m_IntersectSubSurfs(), "Flag to include subsurfaces in model." ) );
         m_Inputs.Add( new NameValData( "TaggedMultiSolid", veh->m_STLMultiSolid(), "Flag to enable non-standard tagged multi-solid STL file export." ) );
-        m_Inputs.Add( new NameValData( "XYZIntCurveFlag", veh->GetCfdSettingsPtr()->m_XYZIntCurveFlag(), "Flag to include X,Y,Z intersection curves in *.srf file." ) );
-        m_Inputs.Add( new NameValData( "ExportRawFlag", veh->GetCfdSettingsPtr()->m_ExportRawFlag(), "Flag to export raw intersection points."  ) );
         m_Inputs.Add( new NameValData( "GenerateHalfMesh", veh->GetCfdSettingsPtr()->m_HalfMeshFlag(), "Flag to generate a half mesh in +Y domain." ) );
+        m_Inputs.Add( new NameValData( "SplitJoinSurfs", veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag(), "Flag to cut wings and bodies into patches chosen for the feature they carry." ) );
+        m_Inputs.Add( new NameValData( "ParallelMesh", veh->GetCfdSettingsPtr()->m_ParallelMeshFlag(), "Flag to mesh on several threads." ) );
+        m_Inputs.Add( new NameValData( "POGSNRef", veh->GetCfdSettingsPtr()->m_POGSNRef(), "Number of tessellation refinements in the POGS surface files." ) );
+        m_Inputs.Add( new NameValData( "TopoInterior", veh->GetCfdSettingsPtr()->m_TopoInteriorFlag(), "Flag to find interior triangles from the topology of the intersection curves." ) );
 
         m_Inputs.Add( new NameValData( "SelectedSetIndex", veh->GetCfdSettingsPtr()->m_SelectedSetIndex(), "Normal (thick) geometry set for analysis." ) );
         m_Inputs.Add( new NameValData( "SelectedDegenSetIndex", veh->GetCfdSettingsPtr()->m_SelectedDegenSetIndex(), "Degenerate (thin) geometry set for analysis." ) );
@@ -63,6 +67,10 @@ void CfdMeshAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "OBJFileName", veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_OBJ_FILE_NAME ), "File name for OBJ file export." ) );
         m_Inputs.Add( new NameValData( "GMSHFileFlag", veh->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_GMSH_FILE_NAME )->Get(), "Flag to enable GMSH file export." ) );
         m_Inputs.Add( new NameValData( "GMSHFileName", veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_GMSH_FILE_NAME ), "File name for GMSH file export." ) );
+        m_Inputs.Add( new NameValData( "VSPGEOMFileFlag", veh->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_VSPGEOM_FILE_NAME )->Get(), "Flag to enable VSPGEOM file export." ) );
+        m_Inputs.Add( new NameValData( "VSPGEOMFileName", veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_VSPGEOM_FILE_NAME ), "File name for VSPGEOM file export." ) );
+        m_Inputs.Add( new NameValData( "POGSFileFlag", veh->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_POGS_FILE_NAME )->Get(), "Flag to enable POGS file export." ) );
+        m_Inputs.Add( new NameValData( "POGSFileName", veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_POGS_FILE_NAME ), "File name for POGS file export." ) );
     }
     else
     {
@@ -107,6 +115,14 @@ string CfdMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "RigorLimit", 0 );
         if( nvd ) veh->GetCfdGridDensityPtr()->m_RigorLimit.Set( nvd->GetInt( 0 ) );
 
+        bool widthLimitOrig = veh->GetCfdGridDensityPtr()->m_WidthLimit();
+        nvd = m_Inputs.FindPtr( "WidthLimit", 0 );
+        if( nvd ) veh->GetCfdGridDensityPtr()->m_WidthLimit.Set( nvd->GetInt( 0 ) );
+
+        double nWidthSegOrig = veh->GetCfdGridDensityPtr()->m_NWidthSeg();
+        nvd = m_Inputs.FindPtr( "NWidthSeg", 0 );
+        if( nvd ) veh->GetCfdGridDensityPtr()->m_NWidthSeg.Set( nvd->GetDouble( 0 ) );
+
         bool intersectSubSurfsOrig = veh->GetCfdSettingsPtr()->m_IntersectSubSurfs();
         nvd = m_Inputs.FindPtr( "IntersectSubSurfs", 0 );
         if( nvd ) veh->GetCfdSettingsPtr()->m_IntersectSubSurfs.Set( nvd->GetInt( 0 ) );
@@ -115,17 +131,25 @@ string CfdMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "TaggedMultiSolid", 0 );
         if( nvd ) veh->m_STLMultiSolid.Set( nvd->GetInt( 0 ) );
 
-        bool xYZIntCurveOrig = veh->GetCfdSettingsPtr()->m_XYZIntCurveFlag();
-        nvd = m_Inputs.FindPtr( "XYZIntCurve", 0 );
-        if( nvd ) veh->GetCfdSettingsPtr()->m_XYZIntCurveFlag.Set( nvd->GetInt( 0 ) );
-
-        bool exportRawOrig = veh->GetCfdSettingsPtr()->m_ExportRawFlag();
-        nvd = m_Inputs.FindPtr( "ExportRawFlag", 0 );
-        if( nvd ) veh->GetCfdSettingsPtr()->m_ExportRawFlag.Set( nvd->GetInt( 0 ) );
-
         bool generateHalfMeshOrig = veh->GetCfdSettingsPtr()->m_HalfMeshFlag();
         nvd = m_Inputs.FindPtr( "GenerateHalfMesh", 0 );
         if( nvd ) veh->GetCfdSettingsPtr()->m_HalfMeshFlag.Set( nvd->GetInt( 0 ) );
+
+        bool splitJoinSurfsOrig = veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag();
+        nvd = m_Inputs.FindPtr( "SplitJoinSurfs", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.Set( nvd->GetInt( 0 ) );
+
+        bool parallelMeshOrig = veh->GetCfdSettingsPtr()->m_ParallelMeshFlag();
+        nvd = m_Inputs.FindPtr( "ParallelMesh", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->m_ParallelMeshFlag.Set( nvd->GetInt( 0 ) );
+
+        int pogsNRefOrig = veh->GetCfdSettingsPtr()->m_POGSNRef();
+        nvd = m_Inputs.FindPtr( "POGSNRef", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->m_POGSNRef.Set( nvd->GetInt( 0 ) );
+
+        bool topoInteriorOrig = veh->GetCfdSettingsPtr()->m_TopoInteriorFlag();
+        nvd = m_Inputs.FindPtr( "TopoInterior", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->m_TopoInteriorFlag.Set( nvd->GetInt( 0 ) );
 
         int selectedSetIndexOrig = veh->GetCfdSettingsPtr()->m_SelectedSetIndex();
         nvd = m_Inputs.FindPtr( "SelectedSetIndex", 0 );
@@ -192,8 +216,26 @@ string CfdMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "GMSHFileName", 0 );
         if( nvd ) veh->GetCfdSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::CFD_GMSH_FILE_NAME );
 
+        bool vspgeomFileFlagOrig = veh->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_VSPGEOM_FILE_NAME )->Get();
+        nvd = m_Inputs.FindPtr( "VSPGEOMFileFlag", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->SetFileExportFlag( vsp::CFD_VSPGEOM_FILE_NAME, nvd->GetInt( 0 ) );
+
+        string vspgeomFileNameOrig = veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_VSPGEOM_FILE_NAME );
+        nvd = m_Inputs.FindPtr( "VSPGEOMFileName", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::CFD_VSPGEOM_FILE_NAME );
+
+        bool pogsFileFlagOrig = veh->GetCfdSettingsPtr()->GetExportFileFlag( vsp::CFD_POGS_FILE_NAME )->Get();
+        nvd = m_Inputs.FindPtr( "POGSFileFlag", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->SetFileExportFlag( vsp::CFD_POGS_FILE_NAME, nvd->GetInt( 0 ) );
+
+        string pogsFileNameOrig = veh->GetCfdSettingsPtr()->GetExportFileName( vsp::CFD_POGS_FILE_NAME );
+        nvd = m_Inputs.FindPtr( "POGSFileName", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::CFD_POGS_FILE_NAME );
+
         // Execute analysis
         CfdMeshMgr.GenerateMesh();
+
+        res_id = CfdMeshMgr.GetLastResultID();
 
         // ==== Restore original values that were overwritten by analysis inputs ==== //
 
@@ -205,11 +247,15 @@ string CfdMeshAnalysis::Execute()
         veh->GetCfdSettingsPtr()->m_RelCurveTol.Set( relCurveTolOrig );
 
         veh->GetCfdGridDensityPtr()->m_RigorLimit.Set( rigorLimitOrig );
+        veh->GetCfdGridDensityPtr()->m_WidthLimit.Set( widthLimitOrig );
+        veh->GetCfdGridDensityPtr()->m_NWidthSeg.Set( nWidthSegOrig );
         veh->GetCfdSettingsPtr()->m_IntersectSubSurfs.Set( intersectSubSurfsOrig );
         veh->m_STLMultiSolid.Set( taggedMultiSolidOrig );
-        veh->GetCfdSettingsPtr()->m_XYZIntCurveFlag.Set( xYZIntCurveOrig );
-        veh->GetCfdSettingsPtr()->m_ExportRawFlag.Set( exportRawOrig );
         veh->GetCfdSettingsPtr()->m_HalfMeshFlag.Set( generateHalfMeshOrig );
+        veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.Set( splitJoinSurfsOrig );
+        veh->GetCfdSettingsPtr()->m_ParallelMeshFlag.Set( parallelMeshOrig );
+        veh->GetCfdSettingsPtr()->m_POGSNRef.Set( pogsNRefOrig );
+        veh->GetCfdSettingsPtr()->m_TopoInteriorFlag.Set( topoInteriorOrig );
 
         veh->GetCfdSettingsPtr()->m_SelectedSetIndex.Set( selectedSetIndexOrig );
         veh->GetCfdSettingsPtr()->m_SelectedDegenSetIndex.Set( selectedDegenSetIndexOrig );
@@ -230,6 +276,10 @@ string CfdMeshAnalysis::Execute()
         veh->GetCfdSettingsPtr()->SetExportFileName( objFileNameOrig, vsp::CFD_OBJ_FILE_NAME );
         veh->GetCfdSettingsPtr()->SetFileExportFlag( vsp::CFD_GMSH_FILE_NAME, gmshFileFlagOrig );
         veh->GetCfdSettingsPtr()->SetExportFileName( gmshFileNameOrig, vsp::CFD_GMSH_FILE_NAME );
+        veh->GetCfdSettingsPtr()->SetFileExportFlag( vsp::CFD_VSPGEOM_FILE_NAME, vspgeomFileFlagOrig );
+        veh->GetCfdSettingsPtr()->SetExportFileName( vspgeomFileNameOrig, vsp::CFD_VSPGEOM_FILE_NAME );
+        veh->GetCfdSettingsPtr()->SetFileExportFlag( vsp::CFD_POGS_FILE_NAME, pogsFileFlagOrig );
+        veh->GetCfdSettingsPtr()->SetExportFileName( pogsFileNameOrig, vsp::CFD_POGS_FILE_NAME );
 
     }
 
@@ -273,60 +323,16 @@ void FeaMeshAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "MinLen", density_settings->m_MinLen(), "Minimum target edge length." ) );
         m_Inputs.Add( new NameValData( "MaxGap", density_settings->m_MaxGap(), "Maximum sagitta of circle inscribed to local curvature." ) );
         m_Inputs.Add( new NameValData( "NCircSeg", density_settings->m_NCircSeg(), "Number of segments to divide a circle inscribed to local curvature." ) );
-        m_Inputs.Add( new NameValData( "GrowthRatio", density_settings->m_GrowRatio(), "Maximum edge length growth ratio." ) );
+        m_Inputs.Add( new NameValData( "GrowRatio", density_settings->m_GrowRatio(), "Maximum edge length growth ratio." ) );
         m_Inputs.Add( new NameValData( "RigorLimit", density_settings->m_RigorLimit(), "Flag to enable rigorous growth limiting across 3D space." ) );
+        m_Inputs.Add( new NameValData( "WidthLimit", density_settings->m_WidthLimit(), "Flag to limit edge length to the width of a narrow surface." ) );
+        m_Inputs.Add( new NameValData( "NWidthSeg", density_settings->m_NWidthSeg(), "Number of segments across the width of a narrow surface." ) );
     }
 
     if ( struct_settings )
     {
-        m_Inputs.Add( new NameValData( "RelCurveTol", struct_settings->m_RelCurveTol(), "Tolerance used when constructing binary adapted curves." ) );
-        m_Inputs.Add( new NameValData( "STEPTol", struct_settings->m_STEPTol(), "Tolerance output to STEP files." ) );
 
-        m_Inputs.Add( new NameValData( "ExportRawFlag", struct_settings->m_ExportRawFlag(), "Flag to export raw intersection points." ) );
         m_Inputs.Add( new NameValData( "HalfMeshFlag", struct_settings->m_HalfMeshFlag(), "Flag to generate a half mesh in +Y domain." ) );
-        m_Inputs.Add( new NameValData( "XYZIntCurveFlag", struct_settings->m_XYZIntCurveFlag(), "Flag to include X,Y,Z intersection curves in *.srf file." ) );
-        m_Inputs.Add( new NameValData( "CADLabelID", struct_settings->m_CADLabelID(), "Flag to include GeomID in CAD surface label." ) );
-        m_Inputs.Add( new NameValData( "CADLabelName", struct_settings->m_CADLabelName(), "Flag to include Geom name in CAD surface label." ) );
-        m_Inputs.Add( new NameValData( "CADLabelSurfNo", struct_settings->m_CADLabelSurfNo(), "Flag to include surface number in CAD surface label." ) );
-        m_Inputs.Add( new NameValData( "CADLabelSplitNo", struct_settings->m_CADLabelSplitNo(), "Flag to include surface split number in CAD surface label." ) );
-        m_Inputs.Add( new NameValData( "STEPRepresentation", struct_settings->m_STEPRepresentation(), "Flag to control whether STEP representation is shell or BREP solid." ) );
-
-        m_Inputs.Add( new NameValData( "CADLenUnit", struct_settings->m_CADLenUnit(), "Model length unit enum included in CAD file export." ) );
-        m_Inputs.Add( new NameValData( "CADLabelDelim", struct_settings->m_CADLabelDelim(), "Delimiter enum to separate components of CAD surface label." ) );
-
-        // File Outputs
-        m_Inputs.Add( new NameValData( "STLFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_STL_FILE_NAME )->Get(), "Flag to enable STL file export." ) );
-        m_Inputs.Add( new NameValData( "STLFileName", struct_settings->GetExportFileName( vsp::FEA_STL_FILE_NAME ), "File name for STL file export." ) );
-
-        m_Inputs.Add( new NameValData( "GMSHFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_GMSH_FILE_NAME )->Get(), "Flag to enable GMSH file export." ) );
-        m_Inputs.Add( new NameValData( "GMSHFileName", struct_settings->GetExportFileName( vsp::FEA_GMSH_FILE_NAME ), "File name for GMSH file export." ) );
-
-        m_Inputs.Add( new NameValData( "MASSFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_MASS_FILE_NAME )->Get(), "Flag to enable MASS file export." ) );
-        m_Inputs.Add( new NameValData( "MASSFileName", struct_settings->GetExportFileName( vsp::FEA_MASS_FILE_NAME ), "File name for MASS file export." ) );
-
-        m_Inputs.Add( new NameValData( "NASTRANFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_NASTRAN_FILE_NAME )->Get(), "Flag to enable NASTRAN file export." ) );
-        m_Inputs.Add( new NameValData( "NASTRANFileName", struct_settings->GetExportFileName( vsp::FEA_NASTRAN_FILE_NAME ), "File name for NASTRAN file export." ) );
-
-        m_Inputs.Add( new NameValData( "NKEYFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_NKEY_FILE_NAME )->Get(), "Flag to enable NASTRAN Key file export." ) );
-        m_Inputs.Add( new NameValData( "NKEYFileName", struct_settings->GetExportFileName( vsp::FEA_NKEY_FILE_NAME ), "File name for NASTRAN Key file export." ) );
-
-        m_Inputs.Add( new NameValData( "CALCULIXFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_CALCULIX_FILE_NAME )->Get(), "Flag to enable CalculiX file export." ) );
-        m_Inputs.Add( new NameValData( "CALCULIXFileName", struct_settings->GetExportFileName( vsp::FEA_CALCULIX_FILE_NAME ), "File name for CalculiX file export." ) );
-
-        m_Inputs.Add( new NameValData( "CURVFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_CURV_FILE_NAME )->Get(), "Flag to enable CURV file export." ) );
-        m_Inputs.Add( new NameValData( "CURVFileName", struct_settings->GetExportFileName( vsp::FEA_CURV_FILE_NAME ), "File name for CURV file export." ) );
-
-        m_Inputs.Add( new NameValData( "P3DFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_PLOT3D_FILE_NAME )->Get(), "Flag to enable Plot3D file export." ) );
-        m_Inputs.Add( new NameValData( "P3DFileName", struct_settings->GetExportFileName( vsp::FEA_PLOT3D_FILE_NAME ), "File name for Plot3D file export." ) );
-
-        m_Inputs.Add( new NameValData( "SRFFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_SRF_FILE_NAME )->Get(), "Flag to enable SRF file export." ) );
-        m_Inputs.Add( new NameValData( "SRFFileName", struct_settings->GetExportFileName( vsp::FEA_SRF_FILE_NAME ), "File name for SRF file export." ) );
-
-        m_Inputs.Add( new NameValData( "IGESFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME )->Get(), "Flag to enable IGES file export." ) );
-        m_Inputs.Add( new NameValData( "IGESFileName", struct_settings->GetExportFileName( vsp::FEA_IGES_FILE_NAME ), "File name for IGES file export." ) );
-
-        m_Inputs.Add( new NameValData( "STEPFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME )->Get(), "Flag to enable STEP file export." ) );
-        m_Inputs.Add( new NameValData( "STEPFileName", struct_settings->GetExportFileName( vsp::FEA_STEP_FILE_NAME ), "File name for STEP file export." ) );
     }
 }
 
@@ -360,29 +366,149 @@ string FeaMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "GrowRatio", 0 );
         if( nvd ) curr_struct->GetFeaGridDensityPtr()->m_GrowRatio.Set( nvd->GetDouble( 0 ) );
 
-        double relCurveTolOrig = curr_struct->GetStructSettingsPtr()->m_RelCurveTol();
-        nvd = m_Inputs.FindPtr( "RelCurveTol", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->m_RelCurveTol.Set( nvd->GetDouble( 0 ) );
-
-        double sTEPTolOrig = curr_struct->GetStructSettingsPtr()->m_STEPTol();
-        nvd = m_Inputs.FindPtr( "STEPTol", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->m_STEPTol.Set( nvd->GetDouble( 0 ) );
-
         bool rigorLimitOrig = curr_struct->GetFeaGridDensityPtr()->m_RigorLimit();
         nvd = m_Inputs.FindPtr( "RigorLimit", 0 );
         if( nvd ) curr_struct->GetFeaGridDensityPtr()->m_RigorLimit.Set( nvd->GetInt( 0 ) );
 
-        bool exportRawFlagOrig = curr_struct->GetStructSettingsPtr()->m_ExportRawFlag();
-        nvd = m_Inputs.FindPtr( "ExportRawFlag", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->m_ExportRawFlag.Set( nvd->GetInt( 0 ) );
+        bool widthLimitOrig = curr_struct->GetFeaGridDensityPtr()->m_WidthLimit();
+        nvd = m_Inputs.FindPtr( "WidthLimit", 0 );
+        if( nvd ) curr_struct->GetFeaGridDensityPtr()->m_WidthLimit.Set( nvd->GetInt( 0 ) );
+
+        double nWidthSegOrig = curr_struct->GetFeaGridDensityPtr()->m_NWidthSeg();
+        nvd = m_Inputs.FindPtr( "NWidthSeg", 0 );
+        if( nvd ) curr_struct->GetFeaGridDensityPtr()->m_NWidthSeg.Set( nvd->GetDouble( 0 ) );
 
         bool halfMeshFlagOrig = curr_struct->GetStructSettingsPtr()->m_HalfMeshFlag();
         nvd = m_Inputs.FindPtr( "HalfMeshFlag", 0 );
         if( nvd ) curr_struct->GetStructSettingsPtr()->m_HalfMeshFlag.Set( nvd->GetInt( 0 ) );
 
-        bool xYZIntCurveFlagOrig = curr_struct->GetStructSettingsPtr()->m_XYZIntCurveFlag();
-        nvd = m_Inputs.FindPtr( "XYZIntCurveFlag", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->m_XYZIntCurveFlag.Set( nvd->GetInt( 0 ) );
+        // Execute analysis
+        FeaMeshMgr.UpdateStructure();
+        FeaMeshMgr.addOutputText( "CLEAR_TERMINAL" );
+        FeaMeshMgr.GenerateFeaMesh();
+
+        res_id = FeaMeshMgr.GetLastResultID();
+
+        // ==== Restore original values that were overwritten by analysis inputs ==== //
+
+        //Input Sliders
+        curr_struct->GetFeaGridDensityPtr()->m_BaseLen.Set( baseLenOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_MinLen.Set( minLenOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_MaxGap.Set( maxGapOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_NCircSeg.Set( nCircSegOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_GrowRatio.Set( growRatioOrig );
+
+        //Input Triggers
+        curr_struct->GetFeaGridDensityPtr()->m_RigorLimit.Set( rigorLimitOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_WidthLimit.Set( widthLimitOrig );
+        curr_struct->GetFeaGridDensityPtr()->m_NWidthSeg.Set( nWidthSegOrig );
+        curr_struct->GetStructSettingsPtr()->m_HalfMeshFlag.Set( halfMeshFlagOrig );
+    }
+    else
+    {
+        printf( " Error - Cannot find FEA Structure. See SetFeaMeshStructIndex API Function \n " );
+    }
+
+    return res_id;
+}
+
+//======================================================================================//
+//================================= Fea Mesh Export ====================================//
+//======================================================================================//
+
+// Reported through the error stack, so a script learns that nothing was written.
+static void SendExportError( const string &msg )
+{
+    MessageData errMsgData;
+    errMsgData.m_String = "Error";
+    errMsgData.m_IntVec.push_back( vsp::VSP_FILE_WRITE_FAILURE );
+    errMsgData.m_StringVec.push_back( msg );
+    MessageMgr::getInstance().SendAll( errMsgData );
+}
+
+// Whether any of the files written from the intersection data rather than the mesh is asked for.
+static bool CADFileRequested( StructSettings* settings )
+{
+    return settings->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME )->Get() ||
+           settings->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME )->Get();
+}
+
+FeaMeshExportAnalysis::FeaMeshExportAnalysis() : Analysis( "FeaMeshExport", "Write the files of the current structure's finite element mesh." )
+{
+}
+
+void FeaMeshExportAnalysis::SetDefaults()
+{
+    m_Inputs.Clear();
+
+    FeaStructure* curr_struct = StructureMgr.GetFeaStruct( FeaMeshMgr.GetFeaMeshStructID() );
+
+    StructSettings* struct_settings = nullptr;
+
+    StructSettings temp_settings;
+
+    if( curr_struct )
+    {
+        struct_settings = curr_struct->GetStructSettingsPtr();
+    }
+    else
+    {
+        struct_settings = &temp_settings;
+    }
+
+
+    if ( struct_settings )
+    {
+        m_Inputs.Add( new NameValData( "STEPTol", struct_settings->m_STEPTol(), "Tolerance output to STEP files, and the tolerance trimmed CAD (STEP and IGES) curves are built to." ) );
+
+        m_Inputs.Add( new NameValData( "CADLabelID", struct_settings->m_CADLabelID(), "Flag to include GeomID in CAD surface label." ) );
+        m_Inputs.Add( new NameValData( "CADLabelName", struct_settings->m_CADLabelName(), "Flag to include Geom name in CAD surface label." ) );
+        m_Inputs.Add( new NameValData( "CADLabelSurfNo", struct_settings->m_CADLabelSurfNo(), "Flag to include surface number in CAD surface label." ) );
+        m_Inputs.Add( new NameValData( "CADLabelSplitNo", struct_settings->m_CADLabelSplitNo(), "Flag to include surface split number in CAD surface label." ) );
+        m_Inputs.Add( new NameValData( "STEPRepresentation", struct_settings->m_STEPRepresentation(), "Flag to control whether STEP representation is shell or BREP solid." ) );
+
+        m_Inputs.Add( new NameValData( "CADLabelDelim", struct_settings->m_CADLabelDelim(), "Delimiter enum to separate components of CAD surface label." ) );
+
+        // File Outputs
+        m_Inputs.Add( new NameValData( "STLFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_STL_FILE_NAME )->Get(), "Flag to enable STL file export." ) );
+        m_Inputs.Add( new NameValData( "STLFileName", struct_settings->GetExportFileName( vsp::FEA_STL_FILE_NAME ), "File name for STL file export." ) );
+
+        m_Inputs.Add( new NameValData( "GMSHFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_GMSH_FILE_NAME )->Get(), "Flag to enable GMSH file export." ) );
+        m_Inputs.Add( new NameValData( "GMSHFileName", struct_settings->GetExportFileName( vsp::FEA_GMSH_FILE_NAME ), "File name for GMSH file export." ) );
+
+        m_Inputs.Add( new NameValData( "MASSFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_MASS_FILE_NAME )->Get(), "Flag to enable MASS file export." ) );
+        m_Inputs.Add( new NameValData( "MASSFileName", struct_settings->GetExportFileName( vsp::FEA_MASS_FILE_NAME ), "File name for MASS file export." ) );
+
+        m_Inputs.Add( new NameValData( "NASTRANFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_NASTRAN_FILE_NAME )->Get(), "Flag to enable NASTRAN file export." ) );
+        m_Inputs.Add( new NameValData( "NASTRANFileName", struct_settings->GetExportFileName( vsp::FEA_NASTRAN_FILE_NAME ), "File name for NASTRAN file export." ) );
+
+        m_Inputs.Add( new NameValData( "NKEYFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_NKEY_FILE_NAME )->Get(), "Flag to enable NASTRAN Key file export." ) );
+        m_Inputs.Add( new NameValData( "NKEYFileName", struct_settings->GetExportFileName( vsp::FEA_NKEY_FILE_NAME ), "File name for NASTRAN Key file export." ) );
+
+        m_Inputs.Add( new NameValData( "CALCULIXFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_CALCULIX_FILE_NAME )->Get(), "Flag to enable CalculiX file export." ) );
+        m_Inputs.Add( new NameValData( "CALCULIXFileName", struct_settings->GetExportFileName( vsp::FEA_CALCULIX_FILE_NAME ), "File name for CalculiX file export." ) );
+
+        m_Inputs.Add( new NameValData( "IGESFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME )->Get(), "Flag to enable IGES file export." ) );
+        m_Inputs.Add( new NameValData( "IGESFileName", struct_settings->GetExportFileName( vsp::FEA_IGES_FILE_NAME ), "File name for IGES file export." ) );
+
+        m_Inputs.Add( new NameValData( "STEPFileFlag", struct_settings->GetExportFileFlag( vsp::FEA_STEP_FILE_NAME )->Get(), "Flag to enable STEP file export." ) );
+        m_Inputs.Add( new NameValData( "STEPFileName", struct_settings->GetExportFileName( vsp::FEA_STEP_FILE_NAME ), "File name for STEP file export." ) );
+    }
+}
+
+string FeaMeshExportAnalysis::Execute()
+{
+    string res_id;
+
+    FeaStructure* curr_struct = StructureMgr.GetFeaStruct( FeaMeshMgr.GetFeaMeshStructID() );
+
+    if( curr_struct )
+    {
+        NameValData* nvd = nullptr;
+
+        double sTEPTolOrig = curr_struct->GetStructSettingsPtr()->m_STEPTol();
+        nvd = m_Inputs.FindPtr( "STEPTol", 0 );
+        if( nvd ) curr_struct->GetStructSettingsPtr()->m_STEPTol.Set( nvd->GetDouble( 0 ) );
 
         bool cADLabelIDOrig = curr_struct->GetStructSettingsPtr()->m_CADLabelID();
         nvd = m_Inputs.FindPtr( "CADLabelID", 0 );
@@ -403,10 +529,6 @@ string FeaMeshAnalysis::Execute()
         bool sTEPRepGroupOrig = curr_struct->GetStructSettingsPtr()->m_STEPRepresentation();
         nvd = m_Inputs.FindPtr( "STEPRepresentation", 0 );
         if( nvd ) curr_struct->GetStructSettingsPtr()->m_STEPRepresentation.Set( nvd->GetInt( 0 ) );
-
-        int lenUnitChoiceOrig = curr_struct->GetStructSettingsPtr()->m_CADLenUnit();
-        nvd = m_Inputs.FindPtr( "CADLenUnit", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->m_CADLenUnit.Set( nvd->GetInt( 0 ) );
 
         int labelDelimChoiceOrig = curr_struct->GetStructSettingsPtr()->m_CADLabelDelim();
         nvd = m_Inputs.FindPtr( "CADLabelDelim", 0 );
@@ -461,30 +583,6 @@ string FeaMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "CALCULIXFileName", 0 );
         if( nvd ) curr_struct->GetStructSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::FEA_CALCULIX_FILE_NAME );
 
-        bool cURVFileFlagOrig = curr_struct->GetStructSettingsPtr()->GetExportFileFlag( vsp::FEA_CURV_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "CURVFileFlag", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_CURV_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string cURVFileNameOrig = curr_struct->GetStructSettingsPtr()->GetExportFileName( vsp::FEA_CURV_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "CURVFileName", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::FEA_CURV_FILE_NAME );
-
-        bool p3DFileFlagOrig = curr_struct->GetStructSettingsPtr()->GetExportFileFlag( vsp::FEA_PLOT3D_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "P3DFileFlag", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_PLOT3D_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string p3DFileNameOrig = curr_struct->GetStructSettingsPtr()->GetExportFileName( vsp::FEA_PLOT3D_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "P3DFileName", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::FEA_PLOT3D_FILE_NAME );
-
-        bool sRFFileFlagOrig = curr_struct->GetStructSettingsPtr()->GetExportFileFlag( vsp::FEA_SRF_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "SRFFileFlag", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_SRF_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string sRFFileNameOrig = curr_struct->GetStructSettingsPtr()->GetExportFileName( vsp::FEA_SRF_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "SRFFileName", 0 );
-        if( nvd ) curr_struct->GetStructSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::FEA_SRF_FILE_NAME );
-
         bool iGESFileFlagOrig = curr_struct->GetStructSettingsPtr()->GetExportFileFlag( vsp::FEA_IGES_FILE_NAME )->Get();
         nvd = m_Inputs.FindPtr( "IGESFileFlag", 0 );
         if( nvd ) curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_IGES_FILE_NAME, nvd->GetInt( 0 ) );
@@ -501,26 +599,36 @@ string FeaMeshAnalysis::Execute()
         nvd = m_Inputs.FindPtr( "STEPFileName", 0 );
         if( nvd ) curr_struct->GetStructSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::FEA_STEP_FILE_NAME );
 
-        // Execute analysis
-        FeaMeshMgr.addOutputText( "CLEAR_TERMINAL" );
-        FeaMeshMgr.GenerateFeaMesh();
+        // Write the mesh of the current structure.  The CAD files come from the intersection
+        // data, which is kept only until another structure is selected.
+        FeaMesh* mesh = FeaMeshMgr.GetMeshPtr( curr_struct->GetID() );
+        if ( !mesh || !mesh->m_MeshReady )
+        {
+            SendExportError( "FeaMeshExport::No mesh for structure " + curr_struct->GetName() + ".  Run FeaMeshAnalysis first." );
+        }
+        else
+        {
+            FeaMeshMgr.ExportFeaMesh( curr_struct->GetID() );
+
+            if ( CADFileRequested( curr_struct->GetStructSettingsPtr() ) )
+            {
+                if ( FeaMeshMgr.GetIntersectComplete() )
+                {
+                    FeaMeshMgr.ExportCADFiles();
+                }
+                else
+                {
+                    SendExportError( "FeaMeshExport::No intersection data for structure " + curr_struct->GetName() + ".  Run FeaMeshAnalysis on it again to write CAD files." );
+                }
+            }
+        }
 
         // ==== Restore original values that were overwritten by analysis inputs ==== //
 
         //Input Sliders
-        curr_struct->GetFeaGridDensityPtr()->m_BaseLen.Set( baseLenOrig );
-        curr_struct->GetFeaGridDensityPtr()->m_MinLen.Set( minLenOrig );
-        curr_struct->GetFeaGridDensityPtr()->m_MaxGap.Set( maxGapOrig );
-        curr_struct->GetFeaGridDensityPtr()->m_NCircSeg.Set( nCircSegOrig );
-        curr_struct->GetFeaGridDensityPtr()->m_GrowRatio.Set( growRatioOrig );
-        curr_struct->GetStructSettingsPtr()->m_RelCurveTol.Set( relCurveTolOrig );
         curr_struct->GetStructSettingsPtr()->m_STEPTol.Set( sTEPTolOrig );
 
         //Input Triggers
-        curr_struct->GetFeaGridDensityPtr()->m_RigorLimit.Set( rigorLimitOrig );
-        curr_struct->GetStructSettingsPtr()->m_ExportRawFlag.Set( exportRawFlagOrig );
-        curr_struct->GetStructSettingsPtr()->m_HalfMeshFlag.Set( halfMeshFlagOrig );
-        curr_struct->GetStructSettingsPtr()->m_XYZIntCurveFlag.Set( xYZIntCurveFlagOrig );
         curr_struct->GetStructSettingsPtr()->m_CADLabelID.Set( cADLabelIDOrig );
         curr_struct->GetStructSettingsPtr()->m_CADLabelName.Set( cADLabelNameOrig );
         curr_struct->GetStructSettingsPtr()->m_CADLabelSurfNo.Set( cADLabelSurfNoOrig );
@@ -528,7 +636,6 @@ string FeaMeshAnalysis::Execute()
         curr_struct->GetStructSettingsPtr()->m_STEPRepresentation.Set( sTEPRepGroupOrig );
 
         //Input DropDowns
-        curr_struct->GetStructSettingsPtr()->m_CADLenUnit.Set( lenUnitChoiceOrig );
         curr_struct->GetStructSettingsPtr()->m_CADLabelDelim.Set( labelDelimChoiceOrig );
 
         // File Outputs
@@ -550,21 +657,11 @@ string FeaMeshAnalysis::Execute()
         curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_CALCULIX_FILE_NAME, cALCULIXFileFlagOrig );
         curr_struct->GetStructSettingsPtr()->SetExportFileName( cALCULIXFileNameOrig, vsp::FEA_CALCULIX_FILE_NAME );
 
-        curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_CURV_FILE_NAME, cURVFileFlagOrig );
-        curr_struct->GetStructSettingsPtr()->SetExportFileName( cURVFileNameOrig, vsp::FEA_CURV_FILE_NAME );
-
-        curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_PLOT3D_FILE_NAME, p3DFileFlagOrig );
-        curr_struct->GetStructSettingsPtr()->SetExportFileName( p3DFileNameOrig, vsp::FEA_PLOT3D_FILE_NAME );
-
-        curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_SRF_FILE_NAME, sRFFileFlagOrig );
-        curr_struct->GetStructSettingsPtr()->SetExportFileName( sRFFileNameOrig, vsp::FEA_SRF_FILE_NAME );
-
         curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_IGES_FILE_NAME, iGESFileFlagOrig );
         curr_struct->GetStructSettingsPtr()->SetExportFileName( iGESFileNameOrig, vsp::FEA_IGES_FILE_NAME );
 
         curr_struct->GetStructSettingsPtr()->SetFileExportFlag( vsp::FEA_STEP_FILE_NAME, sTEPFileFlagOrig );
         curr_struct->GetStructSettingsPtr()->SetExportFileName( sTEPFileNameOrig, vsp::FEA_STEP_FILE_NAME );
-
     }
     else
     {
@@ -589,9 +686,7 @@ void SurfaceIntersectionAnalysis::SetDefaults()
 
     if( veh )
     {
-        m_Inputs.Add( new NameValData( "ExportRawFlag", veh->GetISectSettingsPtr()->m_ExportRawFlag(), "Flag to export raw intersection points." ) );
         m_Inputs.Add( new NameValData( "IntersectSubSurfs", veh->GetISectSettingsPtr()->m_IntersectSubSurfs(), "Flag to include subsurfaces in model." ) );
-        m_Inputs.Add( new NameValData( "RelCurveTol", veh->GetISectSettingsPtr()->m_RelCurveTol(), "Tolerance used when constructing binary adapted curves." ) );
         m_Inputs.Add( new NameValData( "SelectedSetIndex", veh->GetISectSettingsPtr()->m_SelectedSetIndex(), "Normal (thick) geometry set for analysis." ) );
         m_Inputs.Add( new NameValData( "SelectedDegenSetIndex", veh->GetISectSettingsPtr()->m_SelectedDegenSetIndex(), "Degen (thin) geometry set for analysis." ) );
 
@@ -607,15 +702,9 @@ void SurfaceIntersectionAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "CADLenUnit", veh->GetISectSettingsPtr()->m_CADLenUnit(), "Model length unit enum included in CAD file export." ) );
         //m_Inputs.Add( new NameValData( "STEPMergePoints", veh->GetISectSettingsPtr()->m_STEPMergePoints(), "Flag to merge points on STEP export. ) );
         m_Inputs.Add( new NameValData( "STEPRepresentation", veh->GetISectSettingsPtr()->m_STEPRepresentation(), "Flag to control whether STEP representation is shell or BREP solid." ) );
-        m_Inputs.Add( new NameValData( "STEPTol", veh->GetISectSettingsPtr()->m_STEPTol(), "Tolerance output to STEP files." ) );
+        m_Inputs.Add( new NameValData( "STEPTol", veh->GetISectSettingsPtr()->m_STEPTol(), "Tolerance output to STEP files, and the tolerance trimmed CAD (STEP and IGES) curves are built to." ) );
 
         // File Outputs
-        m_Inputs.Add( new NameValData( "CURVFileFlag", veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_CURV_FILE_NAME )->Get(), "Flag to enable CURV file export." ) );
-        m_Inputs.Add( new NameValData( "CURVFileName", veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_CURV_FILE_NAME ), "File name for CURV file export." ) );
-        m_Inputs.Add( new NameValData( "SRFFileFlag", veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_SRF_FILE_NAME )->Get(), "Flag to enable SRF file export." ) );
-        m_Inputs.Add( new NameValData( "SRFFileName", veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_SRF_FILE_NAME ), "File name for SRF file export." ) );
-        m_Inputs.Add( new NameValData( "P3DFileFlag", veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_PLOT3D_FILE_NAME )->Get(), "Flag to enable Plot3D file export." ) );
-        m_Inputs.Add( new NameValData( "P3DFileName", veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_PLOT3D_FILE_NAME ), "File name for Plot3D file export." ) );
         m_Inputs.Add( new NameValData( "IGESFileFlag", veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_IGES_FILE_NAME )->Get(), "Flag to enable IGES file export." ) );
         m_Inputs.Add( new NameValData( "IGESFileName", veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_IGES_FILE_NAME ), "File name for IGES file export." ) );
         m_Inputs.Add( new NameValData( "STEPFileFlag", veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_STEP_FILE_NAME )->Get(), "Flag to enable STEP file export." ) );
@@ -636,17 +725,9 @@ string SurfaceIntersectionAnalysis::Execute()
     {
         NameValData* nvd = nullptr;
 
-        bool exportRawFlagOrig = veh->GetISectSettingsPtr()->m_ExportRawFlag();
-        nvd = m_Inputs.FindPtr( "ExportRawFlag", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->m_ExportRawFlag.Set( nvd->GetInt( 0 ) );
-
         bool intersectSubSurfsOrig = veh->GetISectSettingsPtr()->m_IntersectSubSurfs();
         nvd = m_Inputs.FindPtr( "IntersectSubSurfs", 0 );
         if( nvd ) veh->GetISectSettingsPtr()->m_IntersectSubSurfs.Set( nvd->GetInt( 0 ) );
-
-        double relCurveTolOrig = veh->GetISectSettingsPtr()->m_RelCurveTol();
-        nvd = m_Inputs.FindPtr( "RelCurveTol", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->m_RelCurveTol.Set( nvd->GetDouble( 0 ) );
 
         int selectedSetIndexOrig = veh->GetISectSettingsPtr()->m_SelectedSetIndex();
         nvd = m_Inputs.FindPtr( "SelectedSetIndex", 0 );
@@ -702,30 +783,6 @@ string SurfaceIntersectionAnalysis::Execute()
         if( nvd ) veh->GetISectSettingsPtr()->m_STEPTol.Set( nvd->GetDouble( 0 ) );
 
         // File Outputs
-        bool curvFileFlagOrig = veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_CURV_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "CURVFileFlag", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_CURV_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string curvFileNameOrig = veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_CURV_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "CURVFileName", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::INTERSECT_CURV_FILE_NAME );
-
-        bool srfFileFlagOrig = veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_SRF_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "SRFFileFlag", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_SRF_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string srfFileNameOrig = veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_SRF_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "SRFFileName", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::INTERSECT_SRF_FILE_NAME );
-
-        bool p3dFileFlagOrig = veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_PLOT3D_FILE_NAME )->Get();
-        nvd = m_Inputs.FindPtr( "P3DFileFlag", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_PLOT3D_FILE_NAME, nvd->GetInt( 0 ) );
-
-        string p3dFileNameOrig = veh->GetISectSettingsPtr()->GetExportFileName( vsp::INTERSECT_PLOT3D_FILE_NAME );
-        nvd = m_Inputs.FindPtr( "P3DFileName", 0 );
-        if( nvd ) veh->GetISectSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::INTERSECT_PLOT3D_FILE_NAME );
-
         bool igesFileFlagOrig = veh->GetISectSettingsPtr()->GetExportFileFlag( vsp::INTERSECT_IGES_FILE_NAME )->Get();
         nvd = m_Inputs.FindPtr( "IGESFileFlag", 0 );
         if( nvd ) veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_IGES_FILE_NAME, nvd->GetInt( 0 ) );
@@ -743,12 +800,12 @@ string SurfaceIntersectionAnalysis::Execute()
         if( nvd ) veh->GetISectSettingsPtr()->SetExportFileName( nvd->GetString( 0 ), vsp::INTERSECT_STEP_FILE_NAME );
 
         // Execute analysis
-        SurfaceIntersectionMgr.IntersectSurfaces(); // TODO: Add results
+        SurfaceIntersectionMgr.IntersectSurfaces();
+
+        res_id = SurfaceIntersectionMgr.GetLastResultID();
 
         // ==== Restore original values that were overwritten by analysis inputs ==== //
-        veh->GetISectSettingsPtr()->m_ExportRawFlag.Set( exportRawFlagOrig );
         veh->GetISectSettingsPtr()->m_IntersectSubSurfs.Set( intersectSubSurfsOrig );
-        veh->GetISectSettingsPtr()->m_RelCurveTol.Set( relCurveTolOrig );
         veh->GetISectSettingsPtr()->m_SelectedSetIndex.Set( selectedSetIndexOrig );
         veh->GetISectSettingsPtr()->m_SelectedDegenSetIndex.Set( selectedDegenSetIndexOrig );
 
@@ -767,12 +824,6 @@ string SurfaceIntersectionAnalysis::Execute()
         veh->GetISectSettingsPtr()->m_STEPTol.Set( stepTolOrig );
 
         // File Outputs
-        veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_CURV_FILE_NAME, curvFileFlagOrig );
-        veh->GetISectSettingsPtr()->SetExportFileName( curvFileNameOrig, vsp::INTERSECT_CURV_FILE_NAME );
-        veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_SRF_FILE_NAME, srfFileFlagOrig );
-        veh->GetISectSettingsPtr()->SetExportFileName( srfFileNameOrig, vsp::INTERSECT_SRF_FILE_NAME );
-        veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_PLOT3D_FILE_NAME, p3dFileFlagOrig );
-        veh->GetISectSettingsPtr()->SetExportFileName( p3dFileNameOrig, vsp::INTERSECT_PLOT3D_FILE_NAME );
         veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_IGES_FILE_NAME, igesFileFlagOrig );
         veh->GetISectSettingsPtr()->SetExportFileName( igesFileNameOrig, vsp::INTERSECT_IGES_FILE_NAME );
         veh->GetISectSettingsPtr()->SetFileExportFlag( vsp::INTERSECT_STEP_FILE_NAME, stepFileFlagOrig );

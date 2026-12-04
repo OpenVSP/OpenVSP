@@ -4,6 +4,7 @@
 //
 
 #include "StringUtil.h"
+#include "FastFormat.h"
 #include "APIDefines.h"
 #include <cctype>
 #include <algorithm>
@@ -51,12 +52,25 @@ void StringUtil::replace_all( string & str, const string & from, const string & 
     if(from.empty())
         return;
 
+    // Built anew, so each replacement costs its own length, not the rest of the string's.  The search resumes
+    // after each match in str, so a 'to' that contains 'from', like 'yx' for 'x', is not replaced again.
+    string out;
+    size_t last_pos = 0;
     size_t start_pos = 0;
-    while((start_pos = str.find(from, start_pos)) != std::string::npos)
+    while((start_pos = str.find(from, last_pos)) != std::string::npos)
     {
-        str.replace(start_pos, from.length(), to);
-        start_pos += to.length(); // In case 'to' contains 'from', like replacing 'x' with 'yx'
+        out.append( str, last_pos, start_pos - last_pos );
+        out.append( to );
+        last_pos = start_pos + from.length();
     }
+
+    if ( last_pos == 0 )
+    {
+        return;
+    }
+
+    out.append( str, last_pos, std::string::npos );
+    str.swap( out );
 }
 
 //==== Remove All Instances of c in str ====//
@@ -193,6 +207,76 @@ int StringUtil::compute_hash( const string & str )
     return hash;
 }
 
+// Natural order compare: digit runs are compared by numeric value, so "PARM_2" < "PARM_10"
+// Strings that differ only in leading zeros fall back to plain string order, so no two
+// different strings compare equal.
+// Returns <0, 0, >0 like strcmp
+int StringUtil::natural_compare( const string &a, const string &b )
+{
+    size_t i = 0;
+    size_t j = 0;
+    while ( i < a.size() && j < b.size() )
+    {
+        if ( isdigit( (unsigned char)a[i] ) && isdigit( (unsigned char)b[j] ) )
+        {
+            // skip leading zeros, then the longer digit run is the larger number
+            while ( i < a.size() && a[i] == '0' )
+            {
+                i++;
+            }
+            while ( j < b.size() && b[j] == '0' )
+            {
+                j++;
+            }
+            size_t si = i;
+            size_t sj = j;
+            while ( i < a.size() && isdigit( (unsigned char)a[i] ) )
+            {
+                i++;
+            }
+            while ( j < b.size() && isdigit( (unsigned char)b[j] ) )
+            {
+                j++;
+            }
+            if ( i - si < j - sj )
+            {
+                return -1;
+            }
+            if ( i - si > j - sj )
+            {
+                return 1;
+            }
+            int c = a.compare( si, i - si, b, sj, j - sj );
+            if ( c != 0 )
+            {
+                return c;
+            }
+        }
+        else
+        {
+            if ( (unsigned char)a[i] < (unsigned char)b[j] )
+            {
+                return -1;
+            }
+            if ( (unsigned char)a[i] > (unsigned char)b[j] )
+            {
+                return 1;
+            }
+            i++;
+            j++;
+        }
+    }
+    if ( i < a.size() )
+    {
+        return 1;
+    }
+    if ( j < b.size() )
+    {
+        return -1;
+    }
+    return a.compare( b );
+}
+
 string StringUtil::get_delim( int delim_type )
 {
     switch(delim_type)
@@ -305,6 +389,94 @@ string StringUtil::NasFmt( double input )
         else
         {
             return string( "%8.1e" );
+        }
+    }
+}
+
+void StringUtil::AppendNas( string &out, double input )
+{
+    double x = input + 0.0;
+    double ax = std::abs( x );
+    if ( x > 0 )
+    {
+        if ( ax < 0.001 )
+        {
+            FastFormat::AppendE( out, input, 8, 2 );
+        }
+        else if ( ax < 10.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 6 );
+        }
+        else if ( ax < 100.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 5 );
+        }
+        else if ( ax < 1000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 4 );
+        }
+        else if ( ax < 10000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 3 );
+        }
+        else if ( ax < 100000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 2 );
+        }
+        else if ( ax < 1000000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 1 );
+        }
+        else if ( ax < 10000000.0 )
+        {
+            FastFormat::AppendF( out, input, 7, 0 );
+            out += '.';
+        }
+        else
+        {
+            FastFormat::AppendE( out, input, 8, 2 );
+        }
+    }
+    else
+    {
+        if ( ax == 0.0 )
+        {
+            char buf[64];
+            snprintf( buf, sizeof( buf ), "%08.1e", input );
+            out += buf;
+        }
+        else if ( ax < 0.001 )
+        {
+            FastFormat::AppendE( out, input, 8, 1 );
+        }
+        else if ( ax < 10.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 5 );
+        }
+        else if ( ax < 100.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 4 );
+        }
+        else if ( ax < 1000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 3 );
+        }
+        else if ( ax < 10000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 2 );
+        }
+        else if ( ax < 100000.0 )
+        {
+            FastFormat::AppendF( out, input, 8, 1 );
+        }
+        else if ( ax < 1000000.0 )
+        {
+            FastFormat::AppendF( out, input, 7, 0 );
+            out += '.';
+        }
+        else
+        {
+            FastFormat::AppendE( out, input, 8, 1 );
         }
     }
 }
@@ -422,5 +594,30 @@ void StringUtil::parse_table( const char * str, int len, std::vector < std::vect
     for ( int i = 0; i < (int)table.size(); i++ )
     {
         table[i].resize( ncol );
+    }
+}
+
+void StringUtil::split_comp_tag_name( const string & str, string & gname, string & sname )
+{
+    gname = str;
+    sname = string();
+
+    size_t spos = str.rfind( "_Surf" );
+    if ( spos == string::npos )
+    {
+        return;
+    }
+
+    gname = str.substr( 0, spos );
+    sname = str.substr( spos );
+
+    // The plate token is always two characters when it is there at all.
+    if ( gname.size() >= 2 )
+    {
+        string plate = gname.substr( gname.size() - 2 );
+        if ( plate == "_S" || plate == "_V" || plate == "_H" || plate == "_C" )
+        {
+            gname = gname.substr( 0, gname.size() - 2 );
+        }
     }
 }

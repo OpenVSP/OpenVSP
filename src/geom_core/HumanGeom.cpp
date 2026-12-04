@@ -8,6 +8,8 @@
 #include <unordered_set>
 
 #include "HumanGeom.h"
+#include "HumanBezier.h"
+#include "MeshGeom.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
 
@@ -17,12 +19,34 @@
 
 
 
-#include "MaleGeomData.h"
-#include "FemaleGeomData.h"
+#include "MaleGeomDataReduced.h"
+#include "FemaleGeomDataReduced.h"
+
+// The rotation by the rotation vector w ( radians, right handed ).
+static Matrix4d RotVecMat( const vec3d &w )
+{
+    Matrix4d R;
+    double a = w.mag();
+    if ( a > 1e-15 )
+    {
+        R.rotate( -a, w / a );
+    }
+    return R;
+}
+
+// The rotation part of a transform.
+static Matrix4d RotPart( const Matrix4d &T )
+{
+    Matrix4d R = T;
+    double *m = R.data();
+    m[12] = 0.0;
+    m[13] = 0.0;
+    m[14] = 0.0;
+    return R;
+}
 
 unordered_set < int > HumanGeom::m_VertCopySet;
-Pinocchio::Mesh HumanGeom::m_MasterMesh;
-Pinocchio::Attachment *HumanGeom::m_MasterAttach = nullptr;
+vector < int > HumanGeom::m_FullSrc;
 Vsp1DCurve HumanGeom::m_MaleStatureECDF;
 Vsp1DCurve HumanGeom::m_FemaleStatureECDF;
 Vsp1DCurve HumanGeom::m_MaleBMIECDF;
@@ -35,6 +59,10 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Type.m_Name = "Human";
     m_Type.m_Type = HUMAN_GEOM_TYPE;
 
+    // Points per patch of the surfaces, along and around.
+    m_TessU.Set( 3 );
+    m_TessW.SetMultShift( 1, 0 );
+    m_TessW.Set( 3 );
     m_TessU.Deactivate();
     m_TessW.Deactivate();
     m_Origin.Deactivate();
@@ -44,6 +72,23 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_MassUnit.Init( "MassUnit", "Anthropometric", this, vsp::MASS_UNIT_LBM, vsp::MASS_UNIT_G, vsp::MASS_LBFSEC2IN );
     m_MassUnit.SetDescript( "Mass unit" );
+
+    m_Representation.Init( "Representation", "Design", this, vsp::HUMAN_REP_MESH, vsp::HUMAN_REP_MESH, vsp::HUMAN_REP_SURF );
+    m_Representation.SetDescript( "Represent the human by its mesh or by its surfaces" );
+
+    m_PoseMethod.Init( "PoseMethod", "Pose", this, vsp::HUMAN_POSE_FAST, vsp::HUMAN_POSE_ARAP, vsp::HUMAN_POSE_FAST );
+    m_PoseMethod.SetDescript( "Pose the body by ARAP or FAST" );
+
+    m_ARAPMaxIter.Init( "ARAPMaxIter", "Pose", this, 100, 10, 10000 );
+    m_ARAPMaxIter.SetDescript( "Most ARAP iterations per pose" );
+
+    m_ARAPTol.Init( "ARAPTol", "Pose", this, 0.2, 1e-6, 100.0 );
+    m_ARAPTol.SetDescript( "ARAP stops when no skin point moves more than this (mm) in ten iterations" );
+
+    m_FASTIter.Init( "FASTIter", "Pose", this, 30, 1, 1000 );
+    m_FASTIter.SetDescript( "FAST iterations per pose" );
+
+    m_TetGender = -1;
 
     m_GenderFlag.Init( "GenderFlag", "Anthropometric", this, vsp::MALE, vsp::MALE, vsp::FEMALE );
     m_GenderFlag.SetDescript( "Gender" );
@@ -81,8 +126,10 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_RLSymFlag.Init( "RLSym", "Pose", this, 1, 0, 1 );
     m_RLSymFlag.SetDescript( "Set left/right pose parameters equal." );
 
-    m_WristRt.Init( "WristRt", "Pose", this, 0.0, -90.0, 90.0 );
+    m_WristRt.Init( "WristRt", "Pose", this, 0.0, -90.0, 80.0 );
     m_WristRt.SetDescript( "Right wrist angle" );
+    m_WristDevRt.Init( "WristDevRt", "Pose", this, 0.0, -20.0, 35.0 );
+    m_WristDevRt.SetDescript( "Right wrist ulnar (+) or radial (-) deviation" );
 
     m_ForearmRt.Init( "ForearmRt", "Pose", this, 0.0, -90.0, 90.0 );
     m_ForearmRt.SetDescript( "Right forearm angle" );
@@ -90,29 +137,34 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_ElbowRt.Init( "ElbowRt", "Pose", this, 15.0, 0, 150.0 );
     m_ElbowRt.SetDescript( "Right elbow angle" );
 
-    m_ShoulderABADRt.Init( "ShoulderABADRt", "Pose", this, 0, -40, 170.0 );
+    m_ShoulderABADRt.Init( "ShoulderABADRt", "Pose", this, 20.0, -20.0, 180.0 );
     m_ShoulderABADRt.SetDescript( "Right shoulder AB/AD angle" );
 
-    m_ShoulderFERt.Init( "ShoulderFERt", "Pose", this, 0, -30, 180.0 );
+    m_ShoulderFERt.Init( "ShoulderFERt", "Pose", this, 0.0, -60.0, 180.0 );
     m_ShoulderFERt.SetDescript( "Right shoulder FE angle" );
 
-    m_ShoulderIERt.Init( "ShoulderIERt", "Pose", this, 0.0, -30, 100.0 );
+    m_ShoulderIERt.Init( "ShoulderIERt", "Pose", this, 0.0, -90.0, 90.0 );
     m_ShoulderIERt.SetDescript( "Right shoulder IE angle" );
 
-    m_HipABADRt.Init( "HipABADRt", "Pose", this, 0.5, -45, 45.0 );
+    m_HipABADRt.Init( "HipABADRt", "Pose", this, 0.5, -30.0, 45.0 );
     m_HipABADRt.SetDescript( "Right hip AB/AD angle" );
 
-    m_HipFERt.Init( "HipFERt", "Pose", this, 2.5, -15.0, 130.0 );
+    m_HipFERt.Init( "HipFERt", "Pose", this, 2.5, -30.0, 130.0 );
     m_HipFERt.SetDescript( "Right hip FE angle" );
+
+    m_HipIERt.Init( "HipIERt", "Pose", this, 0.0, -45.0, 45.0 );
+    m_HipIERt.SetDescript( "Right hip IE angle" );
 
     m_KneeRt.Init( "KneeRt", "Pose", this, 0.0, 0.0, 140.0 );
     m_KneeRt.SetDescript( "Right knee angle" );
 
-    m_AnkleRt.Init( "AnkleRt", "Pose", this, 0.0, -15, 15.0 );
+    m_AnkleRt.Init( "AnkleRt", "Pose", this, 0.0, -50.0, 35.0 );
     m_AnkleRt.SetDescript( "Right ankle angle" );
 
-    m_WristLt.Init( "WristLt", "Pose", this, 0.0, -90.0, 90.0 );
+    m_WristLt.Init( "WristLt", "Pose", this, 0.0, -90.0, 80.0 );
     m_WristLt.SetDescript( "Left wrist angle" );
+    m_WristDevLt.Init( "WristDevLt", "Pose", this, 0.0, -20.0, 35.0 );
+    m_WristDevLt.SetDescript( "Left wrist ulnar (+) or radial (-) deviation" );
 
     m_ForearmLt.Init( "ForearmLt", "Pose", this, 0.0, -90.0, 90.0 );
     m_ForearmLt.SetDescript( "Left forearm angle" );
@@ -120,25 +172,28 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_ElbowLt.Init( "ElbowLt", "Pose", this, 15.0, 0, 150.0 );
     m_ElbowLt.SetDescript( "Left elbow angle" );
 
-    m_ShoulderABADLt.Init( "ShoulderABADLt", "Pose", this, 15.0, -40, 170.0 );
+    m_ShoulderABADLt.Init( "ShoulderABADLt", "Pose", this, 20.0, -20.0, 180.0 );
     m_ShoulderABADLt.SetDescript( "Left shoulder AB/AD angle" );
 
-    m_ShoulderFELt.Init( "ShoulderFELt", "Pose", this, 1.0, -30, 180.0 );
+    m_ShoulderFELt.Init( "ShoulderFELt", "Pose", this, 0.0, -60.0, 180.0 );
     m_ShoulderFELt.SetDescript( "Left shoulder FE angle" );
 
-    m_ShoulderIELt.Init( "ShoulderIELt", "Pose", this, 0.0, -30, 100.0 );
+    m_ShoulderIELt.Init( "ShoulderIELt", "Pose", this, 0.0, -90.0, 90.0 );
     m_ShoulderIELt.SetDescript( "Left shoulder IE angle" );
 
-    m_HipABADLt.Init( "HipABADLt", "Pose", this, 0.5, -45, 45.0 );
+    m_HipABADLt.Init( "HipABADLt", "Pose", this, 0.5, -30.0, 45.0 );
     m_HipABADLt.SetDescript( "Left hip AB/AD angle" );
 
-    m_HipFELt.Init( "HipFELt", "Pose", this, 2.5, -15.0, 130.0 );
+    m_HipFELt.Init( "HipFELt", "Pose", this, 2.5, -30.0, 130.0 );
     m_HipFELt.SetDescript( "Left hip FE angle" );
+
+    m_HipIELt.Init( "HipIELt", "Pose", this, 0.0, -45.0, 45.0 );
+    m_HipIELt.SetDescript( "Left hip IE angle" );
 
     m_KneeLt.Init( "KneeLt", "Pose", this, 0.0, 0.0, 140.0 );
     m_KneeLt.SetDescript( "Left knee angle" );
 
-    m_AnkleLt.Init( "AnkleLt", "Pose", this, 0.0, -15, 15.0 );
+    m_AnkleLt.Init( "AnkleLt", "Pose", this, 0.0, -50.0, 35.0 );
     m_AnkleLt.SetDescript( "Left ankle angle" );
 
     m_Back.Init( "Back", "Pose", this, 0.0, -15, 45.0 );
@@ -147,28 +202,28 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Waist.Init( "Waist", "Pose", this, 0.0, -15, 45.0 );
     m_Waist.SetDescript( "Waist angle" );
 
-    m_Nod.Init( "Nod", "Pose", this, 0.0, -40, 50.0 );
+    m_TorsoTwist.Init( "TorsoTwist", "Pose", this, 0.0, -45.0, 45.0 );
+    m_TorsoTwist.SetDescript( "Torso twist angle, chest turned right positive" );
+
+    m_TorsoBend.Init( "TorsoBend", "Pose", this, 0.0, -30.0, 30.0 );
+    m_TorsoBend.SetDescript( "Torso side bend angle, bent right positive" );
+
+    m_Nod.Init( "Nod", "Pose", this, 0.0, -60.0, 50.0 );
     m_Nod.SetDescript( "Nod angle" );
 
     m_RotateHead.Init( "RotateHead", "Pose", this, 0.0, -80, 80.0 );
     m_RotateHead.SetDescript( "Turn head angle" );
 
-    m_PresetPose.Init( "PresetPose", "Pose", this, HumanGeom::STANDING, HumanGeom::STANDING, HumanGeom::SITTING );
+    m_HeadTilt.Init( "HeadTilt", "Pose", this, 0.0, -40.0, 40.0 );
+    m_HeadTilt.SetDescript( "Head side tilt angle, tilted right positive" );
+
+    m_PresetPose.Init( "PresetPose", "Pose", this, vsp::HUMAN_PRESET_STANDING, vsp::HUMAN_PRESET_STANDING, vsp::HUMAN_NUM_PRESET_POSE - 1 );
     m_PresetPose.SetDescript( "Pose to set when triggered from GUI" );
 
     // Setup static member variables to be used by all HumanGeom
-    if ( !m_MasterAttach )
+    if ( m_FullSrc.empty() )
     {
-        SetupMesh( m_MasterMesh );
-
-        Pinocchio::DataSkeleton skeleton;
-
-        REAL_T androg_skel_verts[NUM_SKEL_VERT][3];
-        ComputeAvePts( m_male_skel_verts, m_female_skel_verts, NUM_SKEL_VERT, androg_skel_verts );
-
-        SetupSkel( androg_skel_verts, skeleton );
-
-        m_MasterAttach = SetupAttach( m_MasterMesh, skeleton );
+        SetupFullMesh();
 
         // 20 & over.  From NHANES
         vector < double > cprob = {.05, .10, .15, .25, .50, .75, .85, .90, .95};
@@ -182,9 +237,6 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
         m_MaleBMIECDF.InterpolatePCHIP( mbmi, cprob, false );
         m_FemaleBMIECDF.InterpolatePCHIP( fbmi, cprob, false );
-
-        // DebugDump();
-
     }
 
     m_MainSurfVec.clear();
@@ -196,46 +248,12 @@ HumanGeom::~HumanGeom()
 
 }
 
-void HumanGeom::DebugDump()
+
+// Y = Ybar + Q * X,  where Q = pcs * coeffs is precomputed offline (see
+// MaleGeomDataReduced.h).  X is the 6-element anthropometric input vector.
+void HumanGeom::ComputeResultsMesh( const REAL_T Q[][6], const vector < double > &X, const REAL_T Ybar[][3], vector < vec3d > &Y )
 {
-
-    m_MasterMesh.writeObj("debug.obj");
-
-    //output attachment
-    std::ofstream astrm("attachment.out");
-    for(int i = 0; i < (int)m_MasterMesh.vertices.size(); ++i)
-    {
-        Vector<double, -1> v = m_MasterAttach->getWeights(i);
-        for(int j = 0; j < v.size(); ++j)
-        {
-            double d = floor(0.5 + v[j] * 10000.) / 10000.;
-            astrm << d << " ";
-        }
-        astrm << std::endl;
-    }
-}
-
-
-void HumanGeom::ComputeScore( const REAL_T C[200][6], const vector < double > &X, vector < double > &score )
-{
-    const int m = 6;
-    const int n = 200;
-
-    for ( int i = 0; i < n; i++ )
-    {
-        score[i] = 0.0;
-
-        for ( int j = 0; j < m; j++ )
-        {
-            score[i] += C[i][j] * X[j];
-        }
-    }
-}
-
-// Y = Ybar + P * ( m_coeffs * X );
-void HumanGeom::ComputeResultsMesh( const REAL_T P[][200], const vector < double > &score, const REAL_T Ybar[][3], vector < vec3d > &Y )
-{
-    const int n = 200;
+    const int n = 6;
     int npt = NUM_MESH_VERT;
 
     for ( int i = 0; i < npt; i++ )
@@ -250,7 +268,7 @@ void HumanGeom::ComputeResultsMesh( const REAL_T P[][200], const vector < double
 
             for ( int j = 0; j < n; j++ )
             {
-                yadd[k] += P[l][j] * score[j];
+                yadd[k] += Q[l][j] * X[j];
             }
         }
         Y[i] += yadd;
@@ -258,10 +276,11 @@ void HumanGeom::ComputeResultsMesh( const REAL_T P[][200], const vector < double
     }
 }
 
-// Y = Ybar + P * ( m_coeffs * X );
-void HumanGeom::ComputeResultsSkel( const REAL_T P[][200], const vector < double > &score, const REAL_T Ybar[][3], vector < vec3d > &Y )
+// Y = Ybar + Q * X,  where Q = pcs * coeffs is precomputed offline (see
+// MaleGeomDataReduced.h).  X is the 6-element anthropometric input vector.
+void HumanGeom::ComputeResultsSkel( const REAL_T Q[][6], const vector < double > &X, const REAL_T Ybar[][3], vector < vec3d > &Y )
 {
-    const int n = 200;
+    const int n = 6;
     int npt = Y.size();
 
     for ( int i = 0; i < npt; i++ )
@@ -276,20 +295,11 @@ void HumanGeom::ComputeResultsSkel( const REAL_T P[][200], const vector < double
 
             for ( int j = 0; j < n; j++ )
             {
-                yadd[k] += P[l][j] * score[j];
+                yadd[k] += Q[l][j] * X[j];
             }
         }
         Y[i] += yadd;
     }
-}
-
-void Mat2Trans( const Matrix4d &M, Pinocchio::Transform<> &T )
-{
-    double qw, qx, qy, qz, tx, ty, tz;
-
-    M.toQuat( qw, qx, qy, qz, tx, ty, tz );
-
-    T = Pinocchio::Transform<>( Pinocchio::Quaternion<>( qw, qx, qy, qz ), 1.0, Vector3( tx, ty, tz ) );
 }
 
 void HumanGeom::CopyVertsToSkel( const vector < vec3d > & sv )
@@ -313,43 +323,67 @@ void HumanGeom::CopyVertsToSkel( const vector < vec3d > & sv )
 
 void HumanGeom::GetDesignEyeVec( vector < vec3d > & eyevec ) const
 {
-    int n = m_TransMatVec.size();
-    eyevec.resize( n );
-    for ( int i = 0; i < n; i++ )
-    {
-        eyevec[i] = m_TransMatVec[ i ].xform( m_PoseSkelVerts[ DES_EYE ] );
-    }
+    BuildDesignEyeVec( eyevec );
 }
 
-vec3d HumanGeom::GetMainDesignEye() const
+vec3d HumanGeom::GetDesignEyePtInSelf() const
 {
-    return m_ModelMatrix.xform( m_PoseSkelVerts[ DES_EYE ] );
+    return m_PoseSkelVerts[ DES_EYE ];
 }
 
-Matrix4d HumanGeom::GetDesignEyeMatrix( bool axisaligned ) const
+// The eye frame a super cone hangs off.  Reflected on both sides by the flip, so it stays
+// unreflected; the cone applies the flip to its own shape.
+Matrix4d HumanVertRole::BuildDesignEyeMatrix( bool axisaligned ) const
 {
-    vec3d eyept = GetMainDesignEye();
+    Matrix4d model = GetRoleModelMatrix();
+    Matrix4d flip_mat = GetRoleFlipMat();
+
+    vec3d eyept = GetDesignEyePtInSelf();
     Matrix4d mat;
 
     if ( axisaligned )
     {
+        eyept.Transform( GetRoleShapeMatrix() );
         mat.translatev( eyept );
     }
     else
     {
         vec3d xdir, ydir, zdir;
-        m_TVision.getBasis( xdir, ydir, zdir );
-
-        Matrix4d modelinv = m_ModelMatrix;
-        modelinv.affineInverse();
-        eyept.Transform( modelinv );
+        GetVisionBasis().getBasis( xdir, ydir, zdir );
 
         mat.translatev( eyept );
         mat.setBasis( xdir, ydir, zdir );
 
-        mat.postMult( m_ModelMatrix );
+        Matrix4d seen = flip_mat;
+        seen.matMult( mat.data() );
+        seen.matMult( flip_mat.data() );
+        mat = seen;
+
+        mat.postMult( model );
     }
     return mat;
+}
+
+void HumanVertRole::BuildDesignEyeVec( vector < vec3d > & eyevec ) const
+{
+    Geom* geom_ptr = const_cast < Geom* > ( dynamic_cast < const Geom* > ( this ) );
+    if ( !geom_ptr )
+    {
+        eyevec.clear();
+        return;
+    }
+
+    vector < Matrix4d > tmv = geom_ptr->GetTransMatVec();
+
+    // One per symmetric copy of the first main surface or mesh.
+    vector < int > symindexs;
+    geom_ptr->GetSymmIndexs( 0, symindexs );
+
+    eyevec.resize( symindexs.size() );
+    for ( int i = 0; i < ( int )symindexs.size(); i++ )
+    {
+        eyevec[i] = tmv[ symindexs[i] ].xform( GetDesignEyePtInSelf() );
+    }
 }
 
 double HumanGeom::Get_mm2UX()
@@ -385,6 +419,7 @@ void HumanGeom::ValidateParms( )
     if ( m_RLSymFlag() )
     {
         m_WristLt = m_WristRt();
+        m_WristDevLt = m_WristDevRt();
         m_ForearmLt = m_ForearmRt();
         m_ElbowLt = m_ElbowRt();
         m_ShoulderABADLt = m_ShoulderABADRt();
@@ -393,11 +428,13 @@ void HumanGeom::ValidateParms( )
 
         m_HipABADLt = m_HipABADRt();
         m_HipFELt = m_HipFERt();
+        m_HipIELt = m_HipIERt();
         m_KneeLt = m_KneeRt();
         m_AnkleLt = m_AnkleRt();
     }
 
-    if ( UpdatedParm( m_LenUnit.GetID() ) )
+    // The stature's limits depend on the unit and on the sex.
+    if ( UpdatedParm( m_LenUnit.GetID() ) || UpdatedParm( m_GenderFlag.GetID() ) )
     {
         m_Stature.SetLowerLimit( 0.0 );
         m_Stature.SetUpperLimit( 1e5 );
@@ -492,53 +529,139 @@ void HumanGeom::ValidateParms( )
     }
 }
 
+// The preset poses: R/L Sym; Back, Waist, TorsoTwist, TorsoBend, Nod, RotateHead, HeadTilt; then for
+// the right and left side Wrist, WristDev, Forearm, Elbow, Shoulder AB/AD, FE, IE, Hip AB/AD, FE, IE, Knee,
+// Ankle.
+struct HumanPresetPose
+{
+    bool m_Sym;
+    double m_Trunk[7];
+    double m_Side[2][12];
+};
+
+static const HumanPresetPose human_preset_poses[vsp::HUMAN_NUM_PRESET_POSE] = {
+    // STANDING
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 },
+        { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 } } },
+    // SITTING
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 65.0, 15.0, 0.0, 20.0, 0.5, 80.0, 0.0, 80.0, 0.0 },
+        { 0.0, 0.0, 0.0, 65.0, 15.0, 0.0, 20.0, 0.5, 80.0, 0.0, 80.0, 0.0 } } },
+    // SEATED_ERECT
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 90.0, 15.0, 0.0, 0.0, 0.0, 90.0, 0.0, 90.0, 0.0 },
+        { 0.0, 0.0, 0.0, 90.0, 15.0, 0.0, 0.0, 0.0, 90.0, 0.0, 90.0, 0.0 } } },
+    // PASSENGER
+    { true, { 0.0, 0.0, 0.0, 0.0, 18.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 45.0, 15.0, 25.0, 20.0, 8.0, 78.0, -9.0, 58.0, 0.0 },
+        { 0.0, 0.0, 0.0, 45.0, 15.0, 25.0, 20.0, 8.0, 78.0, -9.0, 58.0, 0.0 } } },
+    // DRIVER
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 55.0, 8.0, 44.0, 20.0, 5.0, 82.0, 0.0, 62.0, 5.0 },
+        { 0.0, 0.0, 0.0, 55.0, 8.0, 44.0, 20.0, 5.0, 82.0, 0.0, 62.0, 5.0 } } },
+    // PILOT
+    { false, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 90.0, 10.0, 25.0, 0.0, 0.5, 88.0, 0.0, 65.0, 0.0 },
+        { 0.0, 0.0, 45.0, 100.0, 10.0, 17.0, 0.0, 0.5, 88.0, 0.0, 65.0, 0.0 } } },
+    // RECUMBENT
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 90.0, 15.0, 0.0, 0.0, 0.5, 94.0, 0.0, 105.0, 0.0 },
+        { 0.0, 0.0, 0.0, 90.0, 15.0, 0.0, 0.0, 0.5, 94.0, 0.0, 105.0, 0.0 } } },
+    // NBP_SKYLAB
+    { true, { 0.0, 0.0, 0.0, 0.0, 24.0, 0.0, 0.0 },
+      { { 0.0, 0.0, -30.0, 90.0, 47.0, 28.0, 30.0, 18.5, 50.0, 0.0, 50.0, -21.0 },
+        { 0.0, 0.0, -30.0, 90.0, 47.0, 28.0, 30.0, 18.5, 50.0, 0.0, 50.0, -21.0 } } },
+    // NBP_ISS
+    { true, { 0.0, 0.0, 0.0, 0.0, 28.0, 0.0, 0.0 },
+      { { 0.0, 0.0, -30.0, 58.0, 53.0, 28.0, 30.0, 18.5, 45.0, 0.0, 55.0, -21.0 },
+        { 0.0, 0.0, -30.0, 58.0, 53.0, 28.0, 30.0, 18.5, 45.0, 0.0, 55.0, -21.0 } } },
+    // KNEELING
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 5.0, 0.0, 90.0, -45.0 },
+        { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 5.0, 0.0, 90.0, -45.0 } } },
+    // KNEELING_ONE_KNEE
+    { false, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 90.0, 0.0, 90.0, 15.0 },
+        { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 5.0, 0.0, 90.0, -45.0 } } },
+    // SQUATTING
+    { true, { 15.0, 15.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 30.0, 15.0, 45.0, 0.0, 20.0, 110.0, -15.0, 140.0, 25.0 },
+        { 0.0, 0.0, 0.0, 30.0, 15.0, 45.0, 0.0, 20.0, 110.0, -15.0, 140.0, 25.0 } } },
+    // CRAWLING
+    { true, { 0.0, 0.0, 0.0, 0.0, -40.0, 0.0, 0.0 },
+      { { -80.0, 0.0, 0.0, 0.0, 0.0, 90.0, 0.0, 0.5, 90.0, 0.0, 90.0, -40.0 },
+        { -80.0, 0.0, 0.0, 0.0, 0.0, 90.0, 0.0, 0.5, 90.0, 0.0, 90.0, -40.0 } } },
+    // FORWARD_REACH
+    { false, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 90.0, 0.0, 0.0, 90.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 },
+        { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 } } },
+    // OVERHEAD_REACH
+    { false, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 0.0, 0.0, 180.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 },
+        { 0.0, 0.0, 0.0, 15.0, 20.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 } } },
+    // SPAN
+    { true, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, -90.0, 0.0, 90.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 },
+        { 0.0, 0.0, -90.0, 0.0, 90.0, 0.0, 0.0, 0.5, 2.5, 0.0, 0.0, 0.0 } } },
+    // WALKING
+    { false, { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 },
+      { { 0.0, 0.0, 0.0, 18.0, 15.0, -18.0, 0.0, 0.5, 25.0, 0.0, 5.0, 0.0 },
+        { 0.0, 0.0, 0.0, 35.0, 15.0, 18.0, 0.0, 0.5, -15.0, 0.0, 38.0, -18.0 } } }
+};
+
 void HumanGeom::SetPreset()
 {
     int p = m_PresetPose();
-
-    switch( p )
+    if ( p < 0 || p >= vsp::HUMAN_NUM_PRESET_POSE )
     {
-        case STANDING:
-            m_RLSymFlag = true;
-            m_Back = 0;
-            m_Waist = 0;
+        return;
+    }
+    const HumanPresetPose &pp = human_preset_poses[p];
 
-            m_Nod = 0;
-            m_RotateHead = 0;
+    m_RLSymFlag = pp.m_Sym;
+    Parm *trunk[7] = { &m_Back, &m_Waist, &m_TorsoTwist, &m_TorsoBend, &m_Nod, &m_RotateHead, &m_HeadTilt };
+    for ( int j = 0; j < 7; j++ )
+    {
+        trunk[j]->Set( pp.m_Trunk[j] );
+    }
 
-            m_WristRt = 0;
-            m_ForearmRt = 0;
-            m_ElbowRt = 15;
-            m_ShoulderABADRt = 0;
-            m_ShoulderFERt = 0;
-            m_ShoulderIERt = 0;
+    Parm *sides[2][12] = { { &m_WristRt, &m_WristDevRt, &m_ForearmRt, &m_ElbowRt, &m_ShoulderABADRt, &m_ShoulderFERt, &m_ShoulderIERt,
+                             &m_HipABADRt, &m_HipFERt, &m_HipIERt, &m_KneeRt, &m_AnkleRt },
+                           { &m_WristLt, &m_WristDevLt, &m_ForearmLt, &m_ElbowLt, &m_ShoulderABADLt, &m_ShoulderFELt, &m_ShoulderIELt,
+                             &m_HipABADLt, &m_HipFELt, &m_HipIELt, &m_KneeLt, &m_AnkleLt } };
+    for ( int s = 0; s < 2; s++ )
+    {
+        for ( int j = 0; j < 12; j++ )
+        {
+            sides[s][j]->Set( pp.m_Side[s][j] );
+        }
+    }
+}
 
-            m_HipABADRt = 0.5;
-            m_HipFERt = 2.5;
-            m_KneeRt = 0.0;
-            m_AnkleRt = 0.0;
+static void SetPartial( const vec3d &pivot, const vec3d &axis, double angle, HumanPartialRot &pr )
+{
+    pr.m_Pivot = pivot;
+    pr.m_Axis = axis;
+    pr.m_Angle = angle;
+}
 
-            break;
-        case SITTING:
-            m_RLSymFlag = true;
-            m_Back = 0;
-            m_Waist = 0;
-
-            m_Nod = 0;
-            m_RotateHead = 0;
-
-            m_WristRt = 0;
-            m_ForearmRt = 0;
-            m_ElbowRt = 80;
-            m_ShoulderABADRt = 0;
-            m_ShoulderFERt = 0;
-            m_ShoulderIERt = 45;
-
-            m_HipABADRt = 0.5;
-            m_HipFERt = 80;
-            m_KneeRt = 80;
-            m_AnkleRt = 0.0;
-            break;
+// A transformation that rotates about pivot, as a partial rotation.
+static void RotationPartial( const vec3d &pivot, const Matrix4d &T, HumanPartialRot &pr )
+{
+    const double *m = T.const_data();
+    double c = 0.5 * ( m[0] + m[5] + m[10] - 1.0 );
+    c = std::min( 1.0, std::max( -1.0, c ) );
+    double ang = acos( c );
+    pr.m_Pivot = pivot;
+    pr.m_Axis = vec3d( 0, 0, 1 );
+    pr.m_Angle = 0.0;
+    if ( sin( ang ) > 1e-9 )
+    {
+        // Right-handed axis of the matrix ( row, column ) = m[ column * 4 + row ]; Matrix4d::rotate
+        // turns left-handed.
+        pr.m_Axis = vec3d( m[6] - m[9], m[8] - m[2], m[1] - m[4] );
+        pr.m_Angle = -ang;
     }
 }
 
@@ -546,7 +669,8 @@ void HumanGeom::UpdateSurf()
 {
     ValidateParms();
 
-    // Compute score vector used in anthropometric calculations
+    // Assemble the 6-element anthropometric input vector used to reconstruct the
+    // mesh and skeleton via Y = Ybar + Q * vars.
     double stamm = m_Stature() / Get_mm2UX();
 
     vector < double > vars(6);
@@ -557,60 +681,61 @@ void HumanGeom::UpdateSurf()
     vars[4] = m_BMI() * m_Age();
     vars[5] = 1.0;
 
-    vector < double > score( 200, 0.0 );
-
-    if ( m_GenderFlag() == vsp::MALE )
-    {
-        ComputeScore( m_male_coeffs, vars, score );
-    }
-    else
-    {
-        ComputeScore( m_female_coeffs, vars, score );
-    }
-
-    // Compute anthropometric skeleton.
+    // Compute anthropometric skeleton.  Geometry is Y = Ybar + Q * vars, where the
+    // precomputed Q folds the old coeffs and principal-component matrices together.
     vector < vec3d > sv( NUM_SKEL_VERT );
 
     if ( m_GenderFlag() == vsp::MALE )
     {
-        ComputeResultsSkel( m_male_skel_pcs, score, m_male_skel_verts, sv );
+        ComputeResultsSkel( m_male_skel_Q, vars, m_male_skel_verts, sv );
     }
     else
     {
-        ComputeResultsSkel( m_female_skel_pcs, score, m_female_skel_verts, sv );
+        ComputeResultsSkel( m_female_skel_Q, vars, m_female_skel_verts, sv );
     }
     CopyVertsToSkel( sv );
 
 
     // Compute pose transformations.
-    Matrix4d t_rtwrist, t_rtforearm, t_rtbicep, t_rtfoot, t_rtshin, t_rtthigh, t_back, t_waist, t_head;
-    Matrix4d t_ltwrist, t_ltforearm, t_ltbicep, t_ltfoot, t_ltshin, t_ltthigh;
+    Matrix4d t_rtwrist, t_rtforearm, t_rtbicep, t_rtclav, t_rtgh, t_rtfoot, t_rtshin, t_rtthigh, t_back, t_waist, t_head;
+    Matrix4d t_ltwrist, t_ltforearm, t_ltbicep, t_ltclav, t_ltgh, t_ltfoot, t_ltshin, t_ltthigh;
 
-    ComputeShoulderTrans( RSHOULDER, RELBOW, m_ShoulderABADRt(), m_ShoulderFERt(), t_rtbicep );
+    ComputeShoulderTrans( RSHOULDER, RELBOW, m_ShoulderABADRt() * M_PI / 180.0, m_ShoulderFERt() * M_PI / 180.0,
+                          m_ShoulderIERt() * M_PI / 180.0, t_rtbicep );
+    ComputeShoulderGirdleTrans( RSHOULDER, RELBOW, t_rtbicep, false, t_rtclav, t_rtgh );
+    t_rtbicep.postMult( t_rtgh );
 
-    ComputeElbowTrans( RSHOULDER, RELBOW, RWRIST, m_ElbowRt() * M_PI / 180.0, m_ShoulderIERt() * M_PI / 180.0, t_rtforearm );
+    ComputeElbowTrans( RSHOULDER, RELBOW, RWRIST, m_ElbowRt() * M_PI / 180.0, t_rtforearm );
     t_rtforearm.postMult( t_rtbicep );
 
-    ComputeForearmTrans( RELBOW, RWRIST, RWRISTAX, RFINGER, m_ForearmRt() * M_PI / 180.0, m_WristRt() * M_PI / 180.0, t_rtwrist);
+    ComputeForearmTrans( RELBOW, RWRIST, RWRISTAX, RFINGER, m_ForearmRt() * M_PI / 180.0, -m_WristRt() * M_PI / 180.0, -m_WristDevRt() * M_PI / 180.0, t_rtwrist);
     t_rtwrist.postMult( t_rtforearm );
 
-    ComputeShoulderTrans( LSHOULDER, LELBOW, -m_ShoulderABADLt(), m_ShoulderFELt(), t_ltbicep );
+    ComputeShoulderTrans( LSHOULDER, LELBOW, -m_ShoulderABADLt() * M_PI / 180.0, m_ShoulderFELt() * M_PI / 180.0,
+                          -m_ShoulderIELt() * M_PI / 180.0, t_ltbicep );
+    ComputeShoulderGirdleTrans( LSHOULDER, LELBOW, t_ltbicep, true, t_ltclav, t_ltgh );
+    t_ltbicep.postMult( t_ltgh );
 
-    ComputeElbowTrans( LSHOULDER, LELBOW, LWRIST, m_ElbowLt() * M_PI / 180.0, -m_ShoulderIELt() * M_PI / 180.0, t_ltforearm );
+    ComputeElbowTrans( LSHOULDER, LELBOW, LWRIST, m_ElbowLt() * M_PI / 180.0, t_ltforearm );
     t_ltforearm.postMult( t_ltbicep );
 
-    ComputeForearmTrans( LELBOW, LWRIST, LWRISTAX, LFINGER, -m_ForearmLt() * M_PI / 180.0, -m_WristLt() * M_PI / 180.0, t_ltwrist);
+    ComputeForearmTrans( LELBOW, LWRIST, LWRISTAX, LFINGER, -m_ForearmLt() * M_PI / 180.0, m_WristLt() * M_PI / 180.0, -m_WristDevLt() * M_PI / 180.0, t_ltwrist);
     t_ltwrist.postMult( t_ltforearm );
 
-    ComputeHeadTrans( ORIGIN, HEAD, m_Nod() * M_PI / 180.0, m_RotateHead() * M_PI / 180.0, t_head );
+    ComputeHeadTrans( ORIGIN, HEAD, m_Nod() * M_PI / 180.0, m_RotateHead() * M_PI / 180.0, m_HeadTilt() * M_PI / 180.0, t_head );
 
 
-    ComputeBackTrans( ORIGIN, BACK, WAIST, m_Back() * M_PI / 180.0, t_back );
+    // The side bend is split between the back and the waist; the twist turns everything below the
+    // chest about the spine.
+    double bend = m_TorsoBend() * M_PI / 180.0;
+    double twist = m_TorsoTwist() * M_PI / 180.0;
+    ComputeBackTrans( ORIGIN, BACK, WAIST, m_Back() * M_PI / 180.0, 0.5 * bend, t_back );
 
-    ComputeWaistTrans( BACK, WAIST, RHIP, m_Waist() * M_PI / 180.0, t_waist );
+    ComputeWaistTrans( ORIGIN, BACK, WAIST, RHIP, m_Waist() * M_PI / 180.0, 0.5 * bend, twist, t_waist );
     t_waist.postMult( t_back );
 
-    ComputeHipTrans( WAIST, RHIP, RKNEE, m_HipABADRt(), m_HipFERt(), t_rtthigh );
+    ComputeHipTrans( WAIST, RHIP, RKNEE, m_HipABADRt() * M_PI / 180.0, m_HipFERt() * M_PI / 180.0, m_HipIERt() * M_PI / 180.0,
+                     t_rtthigh );
     t_rtthigh.postMult( t_waist );
 
     ComputeKneeTrans( RHIP, RKNEE, RANKLE, m_KneeRt() * M_PI / 180.0, t_rtshin );
@@ -620,7 +745,8 @@ void HumanGeom::UpdateSurf()
     t_rtfoot.postMult( t_rtshin );
 
 
-    ComputeHipTrans( WAIST, LHIP, LKNEE, -m_HipABADLt(), m_HipFELt(), t_ltthigh );
+    ComputeHipTrans( WAIST, LHIP, LKNEE, -m_HipABADLt() * M_PI / 180.0, m_HipFELt() * M_PI / 180.0, -m_HipIELt() * M_PI / 180.0,
+                     t_ltthigh );
     t_ltthigh.postMult( t_waist );
 
     ComputeKneeTrans( LHIP, LKNEE, LANKLE, m_KneeLt() * M_PI / 180.0, t_ltshin );
@@ -643,11 +769,13 @@ void HumanGeom::UpdateSurf()
     m_PoseSkelVerts[LEYE] = t_head.xform( m_PoseSkelVerts[LEYE] );
     m_PoseSkelVerts[DES_EYE] = t_head.xform( m_PoseSkelVerts[DES_EYE] );
 
+    m_PoseSkelVerts[RSHOULDER] = t_rtclav.xform( m_PoseSkelVerts[RSHOULDER] );
     m_PoseSkelVerts[RELBOW] = t_rtbicep.xform( m_PoseSkelVerts[RELBOW] );
     m_PoseSkelVerts[RWRIST] = t_rtforearm.xform( m_PoseSkelVerts[RWRIST] );
     m_PoseSkelVerts[RWRISTAX] = t_rtforearm.xform( m_PoseSkelVerts[RWRISTAX] );
     m_PoseSkelVerts[RFINGER] = t_rtwrist.xform( m_PoseSkelVerts[RFINGER] );
 
+    m_PoseSkelVerts[LSHOULDER] = t_ltclav.xform( m_PoseSkelVerts[LSHOULDER] );
     m_PoseSkelVerts[LELBOW] = t_ltbicep.xform( m_PoseSkelVerts[LELBOW] );
     m_PoseSkelVerts[LWRIST] = t_ltforearm.xform( m_PoseSkelVerts[LWRIST] );
     m_PoseSkelVerts[LWRISTAX] = t_ltforearm.xform( m_PoseSkelVerts[LWRISTAX] );
@@ -662,37 +790,39 @@ void HumanGeom::UpdateSurf()
     m_PoseSkelVerts[LTOE] = t_ltfoot.xform( m_PoseSkelVerts[LTOE] );
 
 
-    // Transfer transformations to Pinocchio vector form.
+    // The transformation of each bone; the bones not set here do not move.
     unsigned int nbones = m_SkelVerts.size();
-    std::vector< Pinocchio::Transform<> > trs( nbones );
+    vector < Matrix4d > bone_mats( nbones );
 
-    Mat2Trans( t_head, trs[NECK] );
-    Mat2Trans( t_head, trs[SKULL] );
-    Mat2Trans( t_head, trs[LORBITAL] );
-    Mat2Trans( t_head, trs[RORBITAL] );
+    bone_mats[NECK] = t_head;
+    bone_mats[SKULL] = t_head;
+    bone_mats[LORBITAL] = t_head;
+    bone_mats[RORBITAL] = t_head;
 
-    Mat2Trans( t_waist, trs[LOWSPINE] );
+    bone_mats[LOWSPINE] = t_waist;
 
-    Mat2Trans( t_waist, trs[LPELVIS] );
-    Mat2Trans( t_waist, trs[RPELVIS] );
+    bone_mats[LPELVIS] = t_waist;
+    bone_mats[RPELVIS] = t_waist;
 
-    Mat2Trans( t_rtwrist, trs[RHAND] );
-    Mat2Trans( t_rtforearm, trs[RWRISTBASE] );
-    Mat2Trans( t_rtforearm, trs[RFOREARM] );
-    Mat2Trans( t_rtbicep, trs[RBICEP] );
+    bone_mats[RHAND] = t_rtwrist;
+    bone_mats[RWRISTBASE] = t_rtforearm;
+    bone_mats[RFOREARM] = t_rtforearm;
+    bone_mats[RBICEP] = t_rtbicep;
+    bone_mats[RCLAV] = t_rtclav;
 
-    Mat2Trans( t_ltwrist, trs[LHAND] );
-    Mat2Trans( t_ltforearm, trs[LWRISTBASE] );
-    Mat2Trans( t_ltforearm, trs[LFOREARM] );
-    Mat2Trans( t_ltbicep, trs[LBICEP] );
+    bone_mats[LHAND] = t_ltwrist;
+    bone_mats[LWRISTBASE] = t_ltforearm;
+    bone_mats[LFOREARM] = t_ltforearm;
+    bone_mats[LBICEP] = t_ltbicep;
+    bone_mats[LCLAV] = t_ltclav;
 
-    Mat2Trans( t_rtfoot, trs[RFOOT] );
-    Mat2Trans( t_rtshin, trs[RSHIN] );
-    Mat2Trans( t_rtthigh, trs[RTHIGH] );
+    bone_mats[RFOOT] = t_rtfoot;
+    bone_mats[RSHIN] = t_rtshin;
+    bone_mats[RTHIGH] = t_rtthigh;
 
-    Mat2Trans( t_ltfoot, trs[LFOOT] );
-    Mat2Trans( t_ltshin, trs[LSHIN] );
-    Mat2Trans( t_ltthigh, trs[LTHIGH] );
+    bone_mats[LFOOT] = t_ltfoot;
+    bone_mats[LSHIN] = t_ltshin;
+    bone_mats[LTHIGH] = t_ltthigh;
 
     // Build up vision transformation matrix.
     Matrix4d tcenter1;
@@ -710,21 +840,32 @@ void HumanGeom::UpdateSurf()
     // Anthropometric calculation of base mesh
     if ( m_GenderFlag() == vsp::MALE )
     {
-        ComputeResultsMesh( m_male_half_pcs, score, m_male_half_verts, m_MainVerts );
+        ComputeResultsMesh( m_male_half_Q, vars, m_male_half_verts, m_MainVerts );
     }
     else
     {
-        ComputeResultsMesh( m_female_half_pcs, score, m_female_half_verts, m_MainVerts );
+        ComputeResultsMesh( m_female_half_Q, vars, m_female_half_verts, m_MainVerts );
     }
 
-    Pinocchio::Mesh m_LocalMesh = m_MasterMesh;
+    // The rotations the tet mesh's handles spread along their bones, as the transformations above
+    // apply them.
+    vector < HumanPartialRot > partials( HUMAN_NUM_PARTIALS );
+    SetPartial( m_SkelVerts[ ORIGIN ], m_SkelVerts[ WAIST ] - m_SkelVerts[ ORIGIN ], twist, partials[ HUMAN_PARTIAL_TORSO ] );
+    RotationPartial( m_SkelVerts[ ORIGIN ], t_head, partials[ HUMAN_PARTIAL_NECK ] );
+    SetPartial( m_SkelVerts[ RSHOULDER ], m_SkelVerts[ RELBOW ] - m_SkelVerts[ RSHOULDER ], m_ShoulderIERt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_RSHOULDER_IE ] );
+    SetPartial( m_SkelVerts[ LSHOULDER ], m_SkelVerts[ LELBOW ] - m_SkelVerts[ LSHOULDER ], -m_ShoulderIELt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_LSHOULDER_IE ] );
+    SetPartial( m_SkelVerts[ RWRIST ], m_SkelVerts[ RWRIST ] - m_SkelVerts[ RELBOW ], m_ForearmRt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_RPRONATION ] );
+    SetPartial( m_SkelVerts[ LWRIST ], m_SkelVerts[ LWRIST ] - m_SkelVerts[ LELBOW ], -m_ForearmLt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_LPRONATION ] );
+    SetPartial( m_SkelVerts[ RHIP ], m_SkelVerts[ RKNEE ] - m_SkelVerts[ RHIP ], m_HipIERt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_RHIP_IE ] );
+    SetPartial( m_SkelVerts[ LHIP ], m_SkelVerts[ LKNEE ] - m_SkelVerts[ LHIP ], -m_HipIELt() * M_PI / 180.0,
+                partials[ HUMAN_PARTIAL_LHIP_IE ] );
 
-    CopyVertsToMesh( m_MainVerts, m_LocalMesh );
-
-    // Deform for pose
-    Pinocchio::Mesh newmesh = m_MasterAttach->deform( m_LocalMesh, trs );
-
-    CopyMeshToVerts( newmesh, m_MainVerts );
+    PoseTetRig( bone_mats, partials, vars );
 
     // Get scale for units.
     double sf = Get_mm2UX();
@@ -754,29 +895,52 @@ void HumanGeom::UpdateSurf()
     tcenter.xformvec( m_MainVerts );
     tcenter.xformvec( m_PoseSkelVerts );
 
-
-/*
-    for ( int i = 0; i < nbones; i++ )
+    // The surfaces, placed as the mesh is.
+    if ( m_Representation() == vsp::HUMAN_REP_SURF )
     {
-        Pinocchio::Quaternion<> q = trs[i].getRot();
+        m_TessU.Activate();
+        m_TessW.Activate();
 
-        printf( "%d ", i );
+        vector < HumanBezNet > nets;
+        BuildHumanBezierNets( m_GenderFlag(), vars, nets );
 
-        for ( int j = 0; j < 4; j++ )
+        // Each control point follows the tet that carries it, as the mesh was posed.
+        vector < vec3d > rest;
+        for ( int n = 0; n < ( int )nets.size(); n++ )
         {
-            printf( "q_%d %f ", j, q[j] );
+            for ( int i = 0; i < ( int )nets[n].m_Pnts.size(); i++ )
+            {
+                rest.insert( rest.end(), nets[n].m_Pnts[i].begin(), nets[n].m_Pnts[i].end() );
+            }
+        }
+        vector < vec3d > posed;
+        m_TetRig.PosePoints( rest, posed );
+        int k = 0;
+        for ( int n = 0; n < ( int )nets.size(); n++ )
+        {
+            for ( int i = 0; i < ( int )nets[n].m_Pnts.size(); i++ )
+            {
+                for ( int j = 0; j < ( int )nets[n].m_Pnts[i].size(); j++ )
+                {
+                    nets[n].m_Pnts[i][j] = posed[k];
+                    k++;
+                }
+            }
         }
 
-        Vector3 v = trs[i].getTrans();
+        BuildHumanBezierSurfs( m_GenderFlag(), nets, tcenter, m_MainSurfVec );
 
-        for ( int j = 0; j < 3; j++ )
-        {
-            printf( "t_%d %f ", j, v[j] );
-        }
-
-        printf( "s %f\n", trs[i].getScale() );
+        // The eyes on the surface, and the design eye between them.
+        GetHumanBezierEyes( m_GenderFlag(), nets, m_MainSurfVec, m_PoseSkelVerts[REYE], m_PoseSkelVerts[LEYE] );
+        m_PoseSkelVerts[DES_EYE] = ( m_PoseSkelVerts[REYE] + m_PoseSkelVerts[LEYE] ) * 0.5;
     }
-*/
+    else
+    {
+        m_TessU.Deactivate();
+        m_TessW.Deactivate();
+
+        m_MainSurfVec.clear();
+    }
 }
 
 double HumanGeom::CalculateVolume()
@@ -808,6 +972,12 @@ double HumanGeom::CalculateVolume()
 
 void HumanGeom::UpdateBBox()
 {
+    if ( !IsHumanMeshRep() )
+    {
+        Geom::UpdateBBox();
+        return;
+    }
+
     BndBox new_box;
 
     for ( int j = 0 ; j < ( int )m_Verts.size() ; j++ )
@@ -836,6 +1006,12 @@ void HumanGeom::UpdateBBox()
 // This is substantially similar to Geom::UpdateSymmAttach() and could probably be combined in a meaningful way.
 void HumanGeom::UpdateSymmAttach()
 {
+    if ( !IsHumanMeshRep() )
+    {
+        Geom::UpdateSymmAttach();
+        return;
+    }
+
     unsigned int num_surf = GetNumTotalMeshs();
     m_Verts.clear();
     m_FlipNormal.clear();
@@ -855,7 +1031,7 @@ void HumanGeom::UpdateSymmAttach()
     for ( int i = 0 ; i < ( int )num_main ; i++ )
     {
         m_Verts[i] = m_MainVerts;
-        m_FlipNormal[i] = false;                      // Assume main mesh is properly oriented.
+        m_FlipNormal[i] = GetFlipReversesNormal();     // Main mesh is properly oriented unless flipped.
         m_MainSurfIndxVec[i] = i;
         m_SurfSymmMap[ m_MainSurfIndxVec[i] ].push_back( i );
         m_SurfCopyIndx[i] = 0;
@@ -876,6 +1052,9 @@ void HumanGeom::UpdateSymmAttach()
     relTrans = symmOriginMat;
     relTrans.affineInverse();
     relTrans.matMult( m_ModelMatrix.data() );
+
+    // The flip goes innermost.
+    relTrans.matMult( GetFlipMat().data() );
 
     for ( int i = 0 ; i < ( int )m_TransMatVec.size() ; i++ )
     {
@@ -953,6 +1132,7 @@ void HumanGeom::UpdateSymmAttach()
                     for ( int k = 0 ; k < m_SymRotN() - 1 ; k++ )
                     {
                         m_Verts[j + k * numAddSurfs] = m_Verts[j - currentIndex];
+                        m_FlipNormal[j + k * numAddSurfs] = m_FlipNormal[j - currentIndex];
 
                         m_MainSurfIndxVec[j + k * numAddSurfs] = m_MainSurfIndxVec[j - currentIndex];
                         m_SurfCopyIndx[j + k * numAddSurfs] = m_SurfSymmMap[ m_MainSurfIndxVec[j + k * numAddSurfs] ].size();
@@ -1005,115 +1185,13 @@ void HumanGeom::UpdateSymmAttach()
 
 void HumanGeom::UpdateDrawObj()
 {
-    // Add in SubSurfaces to TMeshVec if m_DrawSubSurfs is true
-    int num_meshes = m_Verts.size();
-
-    // Mesh Should Be Flat Before Calling this Method
-    int add_ind = 0;
-
-    m_WireShadeDrawObj_vec.resize( 1, DrawObj() );
-
-    unsigned int pi = 0;
-    unsigned int ido = 0;
-    unsigned int isize = 0;
-
-    for ( int m = 0 ; m < ( int )num_meshes ; m++ )
+    if ( !IsHumanMeshRep() )
     {
-        int num_tris = NUM_MESH_TRI;
-
-        isize = isize + num_tris * 3 * 2;
-        m_WireShadeDrawObj_vec[ido].m_PntVec.resize( isize );
-        m_WireShadeDrawObj_vec[ido].m_NormVec.resize( isize );
-        for ( int t = 0 ; t < ( int ) num_tris ; t++ )
-        {
-            int i2 = 1;
-            int i3 = 2;
-
-            if( m_FlipNormal[m] )
-            {
-                i2 = 2;
-                i3 = 1;
-            }
-
-            vec3d p0 = m_Verts[m][m_half_tris[t][0]];
-            vec3d p1 = m_Verts[m][m_half_tris[t][i2]];
-            vec3d p2 = m_Verts[m][m_half_tris[t][i3]];
-
-            vec3d v0 (0, 0, 0);
-            if ( dist (p0, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][0] );
-            }
-            if ( dist (p1, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][i2] );
-            }
-            if ( dist (p2, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][i3] );
-            }
-
-            //==== Compute Normal ====//
-            vec3d p10 = p1 - p0;
-            vec3d p20 = p2 - p0;
-            vec3d norm = cross( p10, p20 );
-            norm.normalize();
-
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi] = p0 ;
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi + 1] = p1 ;
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi + 2] = p2 ;
-
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi] = norm;
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi + 1] = norm;
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi + 2] = norm;
-            pi += 3;
-        }
-
-        for ( int t = 0 ; t < ( int ) num_tris ; t++ )
-        {
-            int i2 = 2;
-            int i3 = 1;
-
-            if( m_FlipNormal[m] )
-            {
-                i2 = 1;
-                i3 = 2;
-            }
-
-            vec3d p0 = m_Verts[m][m_half_tris[t][0]+NUM_MESH_VERT];
-            vec3d p1 = m_Verts[m][m_half_tris[t][i2]+NUM_MESH_VERT];
-            vec3d p2 = m_Verts[m][m_half_tris[t][i3]+NUM_MESH_VERT];
-
-            vec3d v0 (0, 0, 0);
-            if ( dist (p0, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][0] );
-            }
-            if ( dist (p1, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][i2] );
-            }
-            if ( dist (p2, v0) == 0 )
-            {
-                printf("Found zero vert %d\n", m_half_tris[t][i3] );
-            }
-
-            //==== Compute Normal ====//
-            vec3d p10 = p1 - p0;
-            vec3d p20 = p2 - p0;
-            vec3d norm = cross( p10, p20 );
-            norm.normalize();
-
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi] = p0 ;
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi + 1] = p1 ;
-            m_WireShadeDrawObj_vec[ido].m_PntVec[pi + 2] = p2 ;
-
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi] = norm;
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi + 1] = norm;
-            m_WireShadeDrawObj_vec[ido].m_NormVec[pi + 2] = norm;
-            pi += 3;
-        }
+        Geom::UpdateDrawObj();
+        return;
     }
+
+    BuildHumanDrawObjs( m_Verts, m_FlipNormal, m_WireShadeDrawObj_vec );
 
     //==== Bounding Box ====//
     m_HighlightDrawObj.m_PntVec = m_BBox.GetBBoxDrawLines();
@@ -1126,39 +1204,15 @@ void HumanGeom::UpdateDrawObj()
         m_WireShadeDrawObj_vec[i].m_GeomChanged = true;
     }
 
-    m_FeatureDrawObj_vec.clear();
-    m_FeatureDrawObj_vec.resize(2);
-    m_FeatureDrawObj_vec[0].m_GeomChanged = true;
-    m_FeatureDrawObj_vec[0].m_LineWidth = 3.0;
-    m_FeatureDrawObj_vec[0].m_LineColor = vec3d( 0.0, 0.0, 0.0 );
-    m_FeatureDrawObj_vec[1].m_GeomChanged = true;
-    m_FeatureDrawObj_vec[1].m_LineWidth = 3.0;
-    m_FeatureDrawObj_vec[1].m_LineColor = vec3d( 0.0, 0.0, 1.0 );
-
-    if( m_GuiDraw.GetDispFeatureFlag() )
-    {
-        m_FeatureDrawObj_vec[0].m_PntVec.resize( ( NUM_SKEL - 1 ) * 2 );
-        m_FeatureDrawObj_vec[1].m_PntVec.resize( ( NUM_SKEL - 1 ) * 2 );
-
-        const int prevarr[] = {-1, 0, 1, 0, 2, 4, 5, 6, 2, 8, 9, 10, 0, 12, 13, 14, 0, 16, 17, 18, 22, 22, 3, 18, 14};
-
-        for ( int i = 1; i < NUM_SKEL; i++ )
-        {
-            int iprev = prevarr[i];
-
-            m_FeatureDrawObj_vec[0].m_PntVec[ (i - 1) * 2 ] = m_SkelVerts[iprev];
-            m_FeatureDrawObj_vec[0].m_PntVec[ (i - 1) * 2 + 1 ] = m_SkelVerts[i];
-
-            m_FeatureDrawObj_vec[1].m_PntVec[ (i - 1) * 2 ] = m_PoseSkelVerts[iprev];
-            m_FeatureDrawObj_vec[1].m_PntVec[ (i - 1) * 2 + 1 ] = m_PoseSkelVerts[i];
-        }
-    }
-
     //=== Axis ===//
-    m_AxisDrawObj_vec.clear();
-    m_AxisDrawObj_vec.resize( 3 );
+    if ( m_AxisDrawObj_vec.size() != 3 )
+    {
+        m_AxisDrawObj_vec.clear();
+        m_AxisDrawObj_vec.resize( 3 );
+    }
     for ( int i = 0; i < 3; i++ )
     {
+        m_AxisDrawObj_vec[i].m_PntVec.clear();
         MakeDashedLine( m_AttachOrigin,  m_AttachAxis[i], 4, m_AxisDrawObj_vec[i].m_PntVec );
         vec3d c;
         c.v[i] = 1.0;
@@ -1169,6 +1223,11 @@ void HumanGeom::UpdateDrawObj()
 
 void HumanGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
 {
+    if ( !IsHumanMeshRep() )
+    {
+        Geom::LoadDrawObjs( draw_obj_vec );
+        return;
+    }
 
     char str[256];
 
@@ -1208,44 +1267,13 @@ void HumanGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
         m_WireShadeDrawObj_vec[i].m_LineColor = lineColor;
 
 
-        switch ( m_GuiDraw.GetDrawType() )
-        {
-            case vsp::DRAW_TYPE::GEOM_DRAW_WIRE:
-                m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_WIRE_TRIS;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_HIDDEN:
-                m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_WIRE_HIDDEN_TRIS;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_SHADE:
-                m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_NONE:
-                m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-                m_WireShadeDrawObj_vec[i].m_Visible = false;
-                break;
-
-            case vsp::DRAW_TYPE::GEOM_DRAW_TEXTURE:
-                m_WireShadeDrawObj_vec[i].m_Type = DrawObj::VSP_SHADED_TRIS;
-                break;
-        }
-
         draw_obj_vec.push_back( &m_WireShadeDrawObj_vec[i] );
 
     }
 
-    // Load Feature Lines
-    for ( int i = 0; i < m_FeatureDrawObj_vec.size(); i++ )
-    {
-        m_FeatureDrawObj_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-        snprintf( str, sizeof( str ),  "_%d", i );
-        m_FeatureDrawObj_vec[i].m_GeomID = m_ID + "Feature_" + str;
-        m_FeatureDrawObj_vec[i].m_Visible = m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) && m_ShowSkelFlag();
-        m_FeatureDrawObj_vec[i].m_Type = DrawObj::VSP_LINES;
-        draw_obj_vec.push_back( &m_FeatureDrawObj_vec[i] );
-    }
+    TMeshRole::SetTriDrawObjTypes( m_WireShadeDrawObj_vec, m_GuiDraw.GetDrawType() );
+
+    LoadMarkerDrawObjs( draw_obj_vec );
 
     // Load BoundingBox and Axes
     m_HighlightDrawObj.m_Screen = DrawObj::VSP_MAIN_SCREEN;
@@ -1269,24 +1297,91 @@ void HumanGeom::LoadDrawObjs( vector< DrawObj* > & draw_obj_vec )
 
 }
 
+// The skeleton, as built and as posed, at placer's main copy.
+void HumanGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    if ( marker_vec.size() != 2 )
+    {
+        marker_vec.clear();
+        marker_vec.resize(2);
+    }
+    marker_vec[0].m_PntVec.clear();
+    marker_vec[1].m_PntVec.clear();
+    marker_vec[0].m_GeomChanged = true;
+    marker_vec[0].m_LineWidth = 3.0;
+    marker_vec[0].m_LineColor = vec3d( 0.0, 0.0, 0.0 );
+    marker_vec[1].m_GeomChanged = true;
+    marker_vec[1].m_LineWidth = 3.0;
+    marker_vec[1].m_LineColor = vec3d( 0.0, 0.0, 1.0 );
+
+    for ( int i = 0; i < 2; i++ )
+    {
+        char str[256];
+        snprintf( str, sizeof( str ),  "_%d", i );
+        marker_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
+        marker_vec[i].m_GeomID = placer->GetID() + "Feature_" + str;
+        marker_vec[i].m_Type = DrawObj::VSP_LINES;
+    }
+
+    vector< Matrix4d > trans_vec = placer->GetTransMatVec();
+    if ( trans_vec.empty() )
+    {
+        return;
+    }
+
+    marker_vec[0].m_PntVec.resize( ( NUM_SKEL - 1 ) * 2 );
+    marker_vec[1].m_PntVec.resize( ( NUM_SKEL - 1 ) * 2 );
+
+    const int prevarr[] = {-1, 0, 1, 0, 2, 4, 5, 6, 2, 8, 9, 10, 0, 12, 13, 14, 0, 16, 17, 18, 22, 22, 3, 18, 14};
+
+    for ( int i = 1; i < NUM_SKEL; i++ )
+    {
+        int iprev = prevarr[i];
+
+        marker_vec[0].m_PntVec[ (i - 1) * 2 ] = m_SkelVerts[iprev];
+        marker_vec[0].m_PntVec[ (i - 1) * 2 + 1 ] = m_SkelVerts[i];
+
+        marker_vec[1].m_PntVec[ (i - 1) * 2 ] = m_PoseSkelVerts[iprev];
+        marker_vec[1].m_PntVec[ (i - 1) * 2 + 1 ] = m_PoseSkelVerts[i];
+    }
+
+    // The skeleton is in the Human's own frame, like the body.
+    trans_vec[0].xformvec( marker_vec[0].m_PntVec );
+    trans_vec[0].xformvec( marker_vec[1].m_PntVec );
+}
+
+// Shown with the feature lines, when this Human says to show its skeleton.
+void HumanGeom::SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    bool visible = placer->m_GuiDraw.GetDispFeatureFlag() && placer->GetSetFlag( vsp::SET_SHOWN ) && m_ShowSkelFlag();
+    for ( int i = 0; i < ( int )marker_vec.size(); i++ )
+    {
+        marker_vec[i].m_Visible = visible;
+    }
+}
+
 //==== Count Number of Sym Surfaces ====//
 int HumanGeom::GetNumTotalMeshs() const
 {
     return GetNumSymmCopies() * GetNumMainMeshs();
 }
 
-void HumanGeom::Scale()
+void HumanGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
-    m_LastScale = m_Scale();
 }
 
-void HumanGeom::ApplyScale()
+void HumanGeom::ScaleTriangles()
 {
 }
 
 void HumanGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int & n_ref )
 {
+    if ( !IsHumanMeshRep() )
+    {
+        Geom::CreateDegenGeom( dgs, preview, n_ref );
+        return;
+    }
+
     unsigned int num_meshes = GetNumTotalMeshs();
 
     dgs.resize( num_meshes );
@@ -1316,69 +1411,78 @@ void HumanGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int
     }
 }
 
-vector<TMesh*> HumanGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_ref ) const
+
+//==== HumanVertRole: shared by HumanGeom and a Clone of one ====//
+
+void HumanVertRole::ExpandMainVerts( const vector < vec3d > &main_verts,
+                                     const vector < Matrix4d > &trans_mat_vec,
+                                     vector < vector < vec3d > > &verts )
 {
-    vector<TMesh*> retTMeshVec;
+    verts.clear();
+    verts.resize( trans_mat_vec.size() );
 
-    for ( int j = 0; j < m_Verts.size(); j++ )
+    for ( int i = 0 ; i < ( int )trans_mat_vec.size() ; i++ )
     {
-        int num_tris;
-        num_tris = NUM_MESH_TRI;
+        verts[i] = main_verts;
+        trans_mat_vec[i].xformvec( verts[i] );
+    }
+}
 
-        TMesh*  tMesh = new TMesh();
+vector < TMesh* > HumanVertRole::BuildHumanTMeshVec( const vector < vector < vec3d > > &verts,
+                                                     const vector < bool > &flipnormal,
+                                                     const Geom* geom_ptr )
+{
+    vector < TMesh* > retTMeshVec;
 
-        tMesh->LoadGeomAttributes( this );
+    for ( int j = 0; j < ( int )verts.size(); j++ )
+    {
+        if ( verts[j].size() < 2 * NUM_MESH_VERT )
+        {
+            continue;
+        }
 
+        bool flip = false;
+        if ( j < ( int )flipnormal.size() )
+        {
+            flip = flipnormal[j];
+        }
+
+        TMesh* tMesh = new TMesh();
+        tMesh->LoadGeomAttributes( geom_ptr );
         tMesh->m_SurfNum = j;
 
-        for ( int i = 0 ; i < num_tris ; i++ )
+        // Each half is stitched with the same connectivity, the second mirrored.
+        for ( int half = 0; half < 2; half++ )
         {
+            int offset = 0;
             int i2 = 1;
             int i3 = 2;
 
-            if ( m_FlipNormal[j] )
+            if ( half == 1 )
             {
+                offset = NUM_MESH_VERT;
                 i2 = 2;
                 i3 = 1;
             }
 
-            vec3d p0 = vec3d( m_Verts[j][m_half_tris[i][0]] );
-            vec3d p1 = vec3d( m_Verts[j][m_half_tris[i][i2]] );
-            vec3d p2 = vec3d( m_Verts[j][m_half_tris[i][i3]] );
-
-            //==== Compute Normal ====//
-            vec3d p10 = p1 - p0;
-            vec3d p20 = p2 - p0;
-            vec3d norm = cross( p10, p20 );
-            norm.normalize();
-
-            //==== Add Valid Facet ====//
-            tMesh->AddTri( p0, p1, p2, norm, -1 );
-        }
-
-        for ( int i = 0 ; i < num_tris ; i++ )
-        {
-            int i2 = 2;
-            int i3 = 1;
-
-            if ( m_FlipNormal[j] )
+            if ( flip )
             {
-                i2 = 1;
-                i3 = 2;
+                std::swap( i2, i3 );
             }
 
-            vec3d p0 = vec3d( m_Verts[j][m_half_tris[i][0] + NUM_MESH_VERT] );
-            vec3d p1 = vec3d( m_Verts[j][m_half_tris[i][i2] + NUM_MESH_VERT] );
-            vec3d p2 = vec3d( m_Verts[j][m_half_tris[i][i3] + NUM_MESH_VERT] );
+            for ( int i = 0 ; i < NUM_MESH_TRI ; i++ )
+            {
+                vec3d p0 = verts[j][ HumanGeom::m_half_tris[i][0] + offset ];
+                vec3d p1 = verts[j][ HumanGeom::m_half_tris[i][i2] + offset ];
+                vec3d p2 = verts[j][ HumanGeom::m_half_tris[i][i3] + offset ];
 
-            //==== Compute Normal ====//
-            vec3d p10 = p1 - p0;
-            vec3d p20 = p2 - p0;
-            vec3d norm = cross( p10, p20 );
-            norm.normalize();
+                vec3d p10 = p1 - p0;
+                vec3d p20 = p2 - p0;
+                vec3d norm = cross( p10, p20 );
+                norm.normalize();
 
-            //==== Add Valid Facet ====//
-            tMesh->AddTri( p0, p1, p2, norm, -1 );
+                tMesh->AddTri( p0, p1, p2, norm, -1 );
+            }
         }
 
         retTMeshVec.push_back( tMesh );
@@ -1387,24 +1491,125 @@ vector<TMesh*> HumanGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_
     return retTMeshVec;
 }
 
-void HumanGeom::SetupMesh( Pinocchio::Mesh &m )
+void HumanVertRole::BuildHumanDrawObjs( const vector < vector < vec3d > > &verts,
+                                        const vector < bool > &flipnormal,
+                                        vector < DrawObj > &draw_obj_vec )
 {
-    m.algo = Pinocchio::Mesh::DQS;
-//    m.algo = Pinocchio::Mesh::LBS;
-    m.blendWeight = 0.5;
+    draw_obj_vec.resize( 1, DrawObj() );
 
-    m.vertices.clear();
-    m.vertices.resize( NUM_MESH_VERT * 2 );
+    unsigned int pi = 0;
+    unsigned int isize = 0;
 
-    m_VertCopySet.clear();
-
-    // Seed initial verts as positive copies
-    for ( int i = 0; i < NUM_MESH_VERT; i++ )
+    for ( int m = 0 ; m < ( int )verts.size() ; m++ )
     {
-        m.vertices[ i ].origVertID = i;
+        if ( verts[m].size() < 2 * NUM_MESH_VERT )
+        {
+            continue;
+        }
+
+        bool flip = false;
+        if ( m < ( int )flipnormal.size() )
+        {
+            flip = flipnormal[m];
+        }
+
+        isize = isize + NUM_MESH_TRI * 3 * 2;
+        draw_obj_vec[0].m_PntVec.resize( isize );
+        draw_obj_vec[0].m_NormVec.resize( isize );
+
+        for ( int half = 0; half < 2; half++ )
+        {
+            int offset = 0;
+            int i2 = 1;
+            int i3 = 2;
+
+            if ( half == 1 )
+            {
+                offset = NUM_MESH_VERT;
+                i2 = 2;
+                i3 = 1;
+            }
+
+            if ( flip )
+            {
+                std::swap( i2, i3 );
+            }
+
+            for ( int t = 0 ; t < NUM_MESH_TRI ; t++ )
+            {
+                vec3d p0 = verts[m][ HumanGeom::m_half_tris[t][0] + offset ];
+                vec3d p1 = verts[m][ HumanGeom::m_half_tris[t][i2] + offset ];
+                vec3d p2 = verts[m][ HumanGeom::m_half_tris[t][i3] + offset ];
+
+                vec3d p10 = p1 - p0;
+                vec3d p20 = p2 - p0;
+                vec3d norm = cross( p10, p20 );
+                norm.normalize();
+
+                draw_obj_vec[0].m_PntVec[pi]     = p0;
+                draw_obj_vec[0].m_PntVec[pi + 1] = p1;
+                draw_obj_vec[0].m_PntVec[pi + 2] = p2;
+
+                draw_obj_vec[0].m_NormVec[pi]     = norm;
+                draw_obj_vec[0].m_NormVec[pi + 1] = norm;
+                draw_obj_vec[0].m_NormVec[pi + 2] = norm;
+
+                pi += 3;
+            }
+        }
     }
 
-    // Seed initial verts as negative copies -- except on center line, then reference positive one.
+    for ( int i = 0 ; i < ( int )draw_obj_vec.size(); i++ )
+    {
+        draw_obj_vec[i].m_GeomChanged = true;
+    }
+}
+
+void HumanVertRole::BuildHumanBndBox( const vector < vector < vec3d > > &verts, BndBox &bbox )
+{
+    bbox.Reset();
+
+    for ( int j = 0 ; j < ( int )verts.size() ; j++ )
+    {
+        for ( int i = 0; i < ( int )verts[j].size(); i++ )
+        {
+            bbox.Update( verts[j][i] );
+        }
+    }
+}
+
+vector<TMesh*> HumanGeom::CreateTMeshVec( bool skipnegflipnormal, const int & n_ref ) const
+{
+    if ( !IsHumanMeshRep() )
+    {
+        return Geom::CreateTMeshVec( skipnegflipnormal, n_ref );
+    }
+
+    return BuildHumanTMeshVec( m_Verts, m_FlipNormal, this );
+}
+
+// The surfaces are tessellated per patch: m_TessU points along each and m_TessW around each.
+void HumanGeom::UpdateTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< vector< vec3d > > &pnts, vector< vector< vec3d > > &norms, vector< vector< vec3d > > &uw_pnts, const int & n_ref ) const
+{
+    int num_w = surf.GetNumSectW() * ( m_TessW() - 1 ) + 1;
+    surf.Tesselate( m_TessU(), num_w, pnts, norms, uw_pnts, m_CapUMinTess(), m_TessU(), degen, n_ref );
+}
+
+void HumanGeom::UpdateSplitTesselate( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, vector< vector< vector< vec3d > > > &pnts, vector< vector< vector< vec3d > > > &norms ) const
+{
+    int num_w = surf.GetNumSectW() * ( m_TessW() - 1 ) + 1;
+    surf.SplitTesselate( m_TessU(), num_w, pnts, norms, m_CapUMinTess(), m_TessU() );
+}
+
+bool HumanGeom::IsHumanMeshRep() const
+{
+    return m_Representation() == vsp::HUMAN_REP_MESH;
+}
+
+void HumanGeom::SetupFullMesh()
+{
+    // The half mesh's vertices on the centre plane serve both halves.
+    m_VertCopySet.clear();
     for ( int i = 0; i < NUM_MESH_VERT; i++ )
     {
         double y = m_male_half_verts[i][1];
@@ -1412,202 +1617,71 @@ void HumanGeom::SetupMesh( Pinocchio::Mesh &m )
         {
             m_VertCopySet.emplace_hint( m_VertCopySet.end(), i );
         }
-
-        m.vertices[ i + NUM_MESH_VERT ].origVertID = i + NUM_MESH_VERT;
     }
 
-    REAL_T androg_half_verts[NUM_MESH_VERT][3];
-    ComputeAvePts( m_male_half_verts, m_female_half_verts, NUM_MESH_VERT, androg_half_verts );
-
-    CopyVertsToMesh( androg_half_verts, m );
-
-
-    m.edges.reserve( 3 * 2 * NUM_MESH_TRI );
-
-    // Setup first half of tris as edges.
-    for ( int i = 0; i < NUM_MESH_TRI; i++ )
+    m_FullSrc.clear();
+    for ( int i = 0; i < NUM_MESH_VERT; i++ )
     {
-        int first = m.edges.size();
-        m.edges.resize( m.edges.size() + 3 );
-        for( int j = 0; j < 3; ++j )
+        m_FullSrc.push_back( i );
+    }
+    for ( int i = 0; i < NUM_MESH_VERT; i++ )
+    {
+        if ( m_VertCopySet.count( i ) == 0 )
         {
-            m.edges[ first + j ].vertex = m_half_tris[i][j];
+            m_FullSrc.push_back( i + NUM_MESH_VERT );
         }
     }
-
-    // Setup second half of tris as edges.
-    for ( int i = 0; i < NUM_MESH_TRI; i++ )
-    {
-        int first = m.edges.size();
-        m.edges.resize( m.edges.size() + 3 );
-        for( int j = 0; j < 3; ++j )
-        {
-            int k = 2 - j;    // Reverse direction
-
-            int ivert = m_half_tris[i][k] + NUM_MESH_VERT;
-
-            if ( m_VertCopySet.count( m_half_tris[i][k] ) )  // This vert is a duplicate.
-            {
-                ivert = m_half_tris[i][k];
-            }
-
-            m.edges[ first + j ].vertex = ivert;
-        }
-    }
-
-    m.fixDupFaces(); // Also eliminates un-used verts.  Causes re-numbering of m.vertices
-
-    m.computeTopology();
-
-    m.computeVertexNormals();
-
-    m.normalizeBoundingBox();
 }
 
-template < typename vertmat >
-void HumanGeom::SetupSkel( const vertmat & vm, Pinocchio::DataSkeleton &skeleton )
+// Pose m_MainVerts (the body in the data pose, mm) by ARAP or FAST on the tet mesh, placed again
+// when the body changes.
+void HumanGeom::PoseTetRig( const vector < Matrix4d > &bone_mats, const vector < HumanPartialRot > &partials, const vector < double > &vars )
 {
-    // m_SkelVerts
-    // const int HumanGeom::m_skel_indx[NUM_SKEL] = {0, 1, 2, 3, -4, -5, -6, -7, 4, 5, 6, 7, -8, -9, -10, -11, 8, 9, 10, 11, 12, -12, 13, 14, -14};
-    const int prevarr[] = {-1, 0, 1, 0, 2, 4, 5, 6, 2, 8, 9, 10, 0, 12, 13, 14, 0, 16, 17, 18, 22, 22, 3, 18, 14};
+    int nf = m_FullSrc.size();
 
-    std::vector < int > previd( NUM_SKEL );
-    std::vector < Vector3 > skel_pts( NUM_SKEL );
-    for ( int i = 0; i < NUM_SKEL; i++ )
+    // A body is the same when its inputs agree to rounding; ValidateParms' percentile round trip
+    // moves BMI in its last bit.
+    bool same = m_TetRig.IsBuilt() && m_TetGender == m_GenderFlag() && m_TetVars.size() == vars.size();
+    for ( int i = 0; i < ( int ) vars.size() && same; i++ )
     {
-        int ivert = m_skel_indx[i];
-        double yref = 1.0;
-        if ( ivert < 0 )
+        same = std::fabs( vars[i] - m_TetVars[i] ) <= 1e-9 * std::max( 1.0, std::fabs( vars[i] ) );
+    }
+    if ( !same )
+    {
+        vector < vec3d > skin( nf );
+        for ( int i = 0; i < nf; i++ )
         {
-            ivert = -ivert;
-            yref = -1.0;
+            skin[i] = m_MainVerts[ m_FullSrc[i] ];
         }
-
-        skel_pts[i] = Vector3( vm[ivert][0], yref * vm[ivert][1], vm[ivert][2] );
-        previd[i] = prevarr[i];
+        m_TetRig.Build( m_GenderFlag(), vars, skin, m_SkelVerts );
+        m_TetGender = m_GenderFlag();
+        m_TetVars = vars;
     }
 
-    // Set up skeleton.
-    skeleton.init( skel_pts, previd );
-
-
-    // Symmetry
-    skeleton.makeSymmetric( LHIP, RHIP );
-    skeleton.makeSymmetric( LKNEE, RKNEE );
-    skeleton.makeSymmetric( LANKLE, RANKLE );
-    skeleton.makeSymmetric( LTOE, RTOE );
-
-    skeleton.makeSymmetric( LSHOULDER, RSHOULDER );
-    skeleton.makeSymmetric( LELBOW, RELBOW );
-    skeleton.makeSymmetric( LWRIST, RWRIST );
-    skeleton.makeSymmetric( LWRISTAX, RWRISTAX );
-    skeleton.makeSymmetric( LFINGER, RFINGER );
-
-    skeleton.makeSymmetric( LEYE, REYE );
-
-    skeleton.initCompressed();
-
-    skeleton.setFoot( LTOE );
-    skeleton.setFoot( RTOE );
-
-    skeleton.setFat( WAIST );
-    skeleton.setFat( ORIGIN );
-    skeleton.setFat( DES_EYE );
-    skeleton.setFat( LEYE );
-    skeleton.setFat( REYE );
-}
-
-Pinocchio::Attachment* HumanGeom::SetupAttach( const Pinocchio::Mesh &m, const Pinocchio::Skeleton &skeleton )
-{
-    //skip the fitting step--assume the skeleton is already correct for the mesh
-
-    Pinocchio::TreeType *distanceField = constructDistanceField( m );
-
-    Pinocchio::VisTester<Pinocchio::TreeType> *tester = new Pinocchio::VisTester<Pinocchio::TreeType>( distanceField );
-
-    std::vector<Vector3> embedding;
-    embedding = skeleton.fGraph().verts;
-    for ( int i = 0; i < (int) embedding.size(); ++i )
+    vector < vec3d > posed;
+    if ( m_PoseMethod() == vsp::HUMAN_POSE_ARAP )
     {
-        embedding[i] = m.toAdd + embedding[i] * m.scale;
+        m_TetRig.PoseARAP( bone_mats, partials, m_ARAPMaxIter(), m_ARAPTol(), posed );
+    }
+    else
+    {
+        m_TetRig.PoseFAST( bone_mats, partials, m_FASTIter(), posed );
     }
 
-    Pinocchio::Attachment *a = new Pinocchio::Attachment( m, skeleton, embedding, tester );
-
-    delete tester;
-    delete distanceField;
-
-    return a;
-}
-
-template < typename vertmat >
-void HumanGeom::CopyVertsToMesh( const vertmat & vm, Pinocchio::Mesh &m  )
-{
-    int nvert = m.vertices.size();
-
-    for ( int i = 0; i < nvert; i++ )
+    for ( int i = 0; i < nf; i++ )
     {
-        int oVID = m.vertices[i].origVertID;
-
-        // Use reflected point
-        double refy = 1.0;
-
-        if ( oVID >= NUM_MESH_VERT )  // Don't check first half -- no point.
-        {
-            oVID = oVID - NUM_MESH_VERT;
-
-            if ( m_VertCopySet.count( oVID ) == 0 ) // Vert is a mirror.
-            {
-                refy = -1.0;
-            }
-        }
-
-        m.vertices[i].pos = Vector3( vm[oVID][0], refy * vm[oVID][1], vm[oVID][2] );
+        m_MainVerts[ m_FullSrc[i] ] = posed[i];
     }
-}
-
-template < typename vertmat >
-void HumanGeom::CopyMeshToVerts( const Pinocchio::Mesh &m, vertmat & vm )
-{
-    int nvert = m.vertices.size();
-
-    for ( int i = 0; i < nvert; i++ )
+    for ( int i = 0; i < NUM_MESH_VERT; i++ )
     {
-        int oVID = m.vertices[i].origVertID;
-
-        // Copy point
-        for ( int j = 0; j < 3; j++ )
+        if ( m_VertCopySet.count( i ) )
         {
-            vm[oVID][j] = m.vertices[i].pos[j];
-        }
-
-        if ( oVID < NUM_MESH_VERT )  // Don't check second half -- no point.
-        {
-            if ( m_VertCopySet.count( oVID ) ) // Vert is used as a copy, copy there too.
-            {
-                int idupper = oVID + NUM_MESH_VERT;
-                for ( int j = 0; j < 3; j++ )
-                {
-                    vm[idupper][j] = m.vertices[i].pos[j];
-                }
-            }
+            m_MainVerts[ i + NUM_MESH_VERT ] = m_MainVerts[i];
         }
     }
 }
 
-template < typename vertmat >
-void HumanGeom::ComputeAvePts( const vertmat &A, const vertmat &B, int n, vertmat &C )
-{
-    for ( int i = 0; i < n; i++ )
-    {
-        for ( int j = 0; j < 3; j++ )
-        {
-            C[i][j] = ( A[i][j] + B[i][j] ) * 0.5;
-        }
-    }
-}
-
-void HumanGeom::ComputeHeadTrans( const int &iorigin, const int &ihead, const double &ang, const double &ang2, Matrix4d &T )
+void HumanGeom::ComputeHeadTrans( const int &iorigin, const int &ihead, const double &ang, const double &ang2, const double &ang3, Matrix4d &T )
 {
     const vec3d &porigin = m_SkelVerts[ iorigin ];
     const vec3d &phead = m_SkelVerts[ ihead ];
@@ -1620,10 +1694,186 @@ void HumanGeom::ComputeHeadTrans( const int &iorigin, const int &ihead, const do
     T.translatev( porigin );
     T.rotate( ang, axis );
     T.rotate( ang2, vneck );
+    T.rotate( ang3, vec3d( 1, 0, 0 ) );
     T.translatev( -porigin );
 }
 
-void HumanGeom::ComputeShoulderTrans( const int &ishoulder, const int &ielbow, const double &ang1, const double &ang2, Matrix4d &T )
+// The shoulder rhythm of the upper extremity model of Holzbaur, Murray and Delp (2005), after
+// de Groot and Brand (2001): the clavicle and scapula turn in proportion to the humerus's
+// elevation from hanging.  In the model's thorax frame (forward, up, right; m): the
+// sternoclavicular joint, the clavicle's axes and rates, the acromioclavicular joint from the
+// sternoclavicular one, the scapula's axes and rates, and the shoulder joint from the
+// acromioclavicular one.
+static const double girdle_150 = 150.0 * M_PI / 180.0;
+static const double girdle_sc[3] = { 0.006325, 0.00693, 0.025465 };
+static const double girdle_sc_axes[2][3] = { { 0.015299995323, 0.989298697571, -0.145099955643 },
+                                             { -0.994472543667, 0.0, -0.10499695182 } };
+static const double girdle_sc_rates[2] = { -0.633555 / girdle_150, 0.322013 / M_PI };
+static const double girdle_ac[3] = { -0.01433, 0.02007, 0.135535 };
+static const double girdle_ac_axes[3][3] = { { 0.157094932444, 0.947268592643, -0.279290879896 },
+                                             { -0.754084039566, 0.297594015615, 0.58548703072 },
+                                             { 0.637699853329, 0.118599972722, 0.761099824947 } };
+static const double girdle_ac_rates[3] = { -0.128282 / girdle_150, 1.03673 / girdle_150, 0.466003 / girdle_150 };
+static const double girdle_gh[3] = { -0.00955, -0.034, 0.009 };
+
+// The shoulder joint, in the model's frame, at elevation elv (radians).
+static vec3d ShoulderGirdle( double elv )
+{
+    Matrix4d Rc;
+    for ( int i = 0; i < 2; i++ )
+    {
+        Rc.rotate( -girdle_sc_rates[i] * elv, vec3d( girdle_sc_axes[i][0], girdle_sc_axes[i][1], girdle_sc_axes[i][2] ) );
+    }
+
+    Matrix4d Rs;
+    for ( int i = 0; i < 3; i++ )
+    {
+        Rs.rotate( -girdle_ac_rates[i] * elv, vec3d( girdle_ac_axes[i][0], girdle_ac_axes[i][1], girdle_ac_axes[i][2] ) );
+    }
+
+    return vec3d( girdle_sc[0], girdle_sc[1], girdle_sc[2] ) +
+           Rc.xformnorm( vec3d( girdle_ac[0], girdle_ac[1], girdle_ac[2] ) ) +
+           Rs.xformnorm( vec3d( girdle_gh[0], girdle_gh[1], girdle_gh[2] ) );
+}
+
+// The shoulder girdle's transform Tclav, and the move Tgh of the shoulder joint, for the arm
+// posed by Tbicep.  The model is scaled by the shoulder joint's distance from the centre plane,
+// and the girdle moves from the rest arm's elevation to the posed one's.
+// The girdle swings about the sternoclavicular joint to point at the moved shoulder joint, and
+// stretches along that line by the change in their distance.
+void HumanGeom::ComputeShoulderGirdleTrans( const int &ishoulder, const int &ielbow, const Matrix4d &Tbicep, bool mirror, Matrix4d &Tclav, Matrix4d &Tgh )
+{
+    const vec3d &pshoulder = m_SkelVerts[ ishoulder ];
+
+    // From the rest arm's elevation to the posed one's.
+    vec3d u0 = m_SkelVerts[ ielbow ] - pshoulder;
+    u0.normalize();
+    vec3d u1 = Tbicep.xformnorm( u0 );
+
+    double e0 = acos( clamp( -u0.z(), -1.0, 1.0 ) );
+    double e1 = acos( clamp( -u1.z(), -1.0, 1.0 ) );
+
+    vec3d g0 = ShoulderGirdle( e0 );
+    vec3d g1 = ShoulderGirdle( e1 );
+    double scale = std::abs( pshoulder.y() ) / std::abs( ShoulderGirdle( 0.0 ).z() );
+
+    // The model's forward, up and right axes in the Human's frame.
+    double side = 1.0;
+    if ( mirror )
+    {
+        side = -1.0;
+    }
+    Matrix4d G;
+    G.setBasis( vec3d( -1, 0, 0 ), vec3d( 0, 0, 1 ), vec3d( 0, side, 0 ) );
+
+    vec3d sc = pshoulder + G.xformnorm( ( vec3d( girdle_sc[0], girdle_sc[1], girdle_sc[2] ) - g0 ) * scale );
+    vec3d d = G.xformnorm( ( g1 - g0 ) * scale );
+
+    // The smallest rotation from the rest girdle line to the moved one.
+    vec3d a = pshoulder - sc;
+    vec3d b = pshoulder + d - sc;
+    a.normalize();
+    b.normalize();
+    vec3d axis = cross( a, b );
+
+    Tclav.loadIdentity();
+    Tclav.translatev( pshoulder + d );
+    if ( axis.mag() > 1e-15 )
+    {
+        Tclav.rotate( -atan2( axis.mag(), dot( a, b ) ), axis );
+    }
+    Tclav.translatev( -pshoulder );
+
+    Tgh.loadIdentity();
+    Tgh.translatev( d );
+}
+
+// The smallest rotation from a limb's reference direction R0 d0 to the vertical.
+static Matrix4d ToVertical( const vec3d &d0, const Matrix4d &R0 )
+{
+    vec3d dr = R0.xformnorm( d0 );
+    dr.normalize();
+    vec3d down( 0, 0, -1 );
+    vec3d wr = cross( down, dr );
+    double sn = wr.mag();
+    if ( sn > 1e-15 )
+    {
+        wr = wr * ( atan2( sn, dot( down, dr ) ) / sn );
+    }
+    return RotVecMat( wr * -1.0 );
+}
+
+// A limb's transform about its proximal joint p, by abduction abad, flexion fe and internal
+// rotation ie ( radians ), all zero with the limb vertical.  The limb, rest direction d0, is
+// twisted by ie about d0, turned by the reference rotation R0, and taken from its reference
+// direction to the vertical by the smallest rotation; it is then swung by the rotation vector
+// fe Y + abad X.  So fe alone turns it forward and abad alone outward ( for the right side ),
+// each in its own plane, and neither has a singularity short of 180.
+static void ComputeSwingTwistTrans( const vec3d &p, const vec3d &d0, const Matrix4d &R0, double abad, double fe, double ie,
+                                    Matrix4d &T )
+{
+    vec3d w = vec3d( 0, 1, 0 ) * fe + vec3d( 1, 0, 0 ) * abad;
+
+    vec3d axis = d0;
+    axis.normalize();
+
+    T.loadIdentity();
+    T.translatev( p );
+    T.matMult( RotVecMat( w ) );
+    T.matMult( ToVertical( d0, R0 ) );
+    T.matMult( R0 );
+    T.rotate( ie, axis );
+    T.translatev( -p );
+}
+
+// As ComputeSwingTwistTrans, but in the order of the ISB hip: flexion fe about Y, then abduction
+// abad about the floating axis ( perpendicular to Y and the flexed limb ), then internal rotation
+// ie about the limb.  abad is then the limb's angle out of its flexion plane, whatever the
+// flexion; the order is singular only at abad +-90.
+static void ComputeFlexAbductTwistTrans( const vec3d &p, const vec3d &d0, const Matrix4d &R0, double abad, double fe,
+                                         double ie, Matrix4d &T )
+{
+    Matrix4d Rf = RotVecMat( vec3d( 0, 1, 0 ) * fe );
+    vec3d f = Rf.xformnorm( vec3d( 0, 0, -1 ) );
+    vec3d floating = cross( f, vec3d( 0, 1, 0 ) );
+    floating.normalize();
+
+    vec3d axis = d0;
+    axis.normalize();
+
+    T.loadIdentity();
+    T.translatev( p );
+    T.matMult( RotVecMat( floating * abad ) );
+    T.matMult( Rf );
+    T.matMult( ToVertical( d0, R0 ) );
+    T.matMult( R0 );
+    T.rotate( ie, axis );
+    T.translatev( -p );
+}
+
+// The upper arm's transform; its twist reference is the two-angle shoulder's arm at zero.
+void HumanGeom::ComputeShoulderTrans( const int &ishoulder, const int &ielbow, const double &abad, const double &fe,
+                                      const double &ie, Matrix4d &T )
+{
+    Matrix4d Tref;
+    ComputeShoulderRefTrans( ishoulder, ielbow, Tref );
+    const vec3d &pshoulder = m_SkelVerts[ ishoulder ];
+    ComputeSwingTwistTrans( pshoulder, m_SkelVerts[ ielbow ] - pshoulder, RotPart( Tref ), abad, fe, ie, T );
+}
+
+// The thigh's transform, flexion first; its twist reference is the two-angle hip's thigh at zero.
+// Positive ie turns the thigh inward.
+void HumanGeom::ComputeHipTrans( const int &iwaist, const int &ihip, const int &iknee, const double &abad, const double &fe,
+                                 const double &ie, Matrix4d &T )
+{
+    Matrix4d Tref;
+    ComputeHipRefTrans( iwaist, ihip, iknee, Tref );
+    const vec3d &phip = m_SkelVerts[ ihip ];
+    ComputeFlexAbductTwistTrans( phip, m_SkelVerts[ iknee ] - phip, RotPart( Tref ), abad, fe, ie, T );
+}
+
+// The twist reference of ComputeShoulderTrans: the two-angle shoulder's arm at zero.
+void HumanGeom::ComputeShoulderRefTrans( const int &ishoulder, const int &ielbow, Matrix4d &T )
 {
     const vec3d &pshoulder = m_SkelVerts[ ishoulder ];
     const vec3d &pelbow = m_SkelVerts[ ielbow ];
@@ -1644,32 +1894,30 @@ void HumanGeom::ComputeShoulderTrans( const int &ishoulder, const int &ielbow, c
     vec3d angles = Tstart.getAngles();
 
     T.translatev( pshoulder );
-    T.rotateX( ang1 ); // - angles.x() + 180  );
-    T.rotateY( ang2 - angles.y() );
+    T.rotateY( -angles.y() );
     T.translatev( -pshoulder );
 }
 
-void HumanGeom::ComputeElbowTrans( const int &ishoulder, const int &ielbow, const int &ihand, const double &ang, const double &ang2, Matrix4d &T )
+// Flexion ( radians ) about the upper arm's lateral axis, so the forearm turns forward; the rest
+// forearm's bend sets zero, and its carrying angle is kept.
+void HumanGeom::ComputeElbowTrans( const int &ishoulder, const int &ielbow, const int &ihand, const double &ang, Matrix4d &T )
 {
     const vec3d &pshoulder = m_SkelVerts[ ishoulder ];
     const vec3d &pelbow = m_SkelVerts[ ielbow ];
     const vec3d &phand = m_SkelVerts[ ihand ];
 
-    vec3d vforearm = phand - pelbow;
     vec3d vbicep = pelbow - pshoulder;
+    double angle0 = angle( phand - pelbow, vbicep );
 
-    double angle0 = angle( vforearm, vbicep );
-
-    vec3d axis = cross( vforearm, vbicep );
-    vbicep.normalize();
+    vec3d axis = cross( vbicep, vec3d( -1, 0, 0 ) );
+    axis.normalize();
 
     T.translatev( pelbow );
-    T.rotate( ang2, vbicep );
-    T.rotate( ang - angle0, axis );
+    T.matMult( RotVecMat( axis * ( ang - angle0 ) ) );
     T.translatev( -pelbow );
 }
 
-void HumanGeom::ComputeForearmTrans( const int &ielbow, const int &iwrist, const int &iwristax, const int &ifinger, const double &ang, const double &ang2, Matrix4d &T )
+void HumanGeom::ComputeForearmTrans( const int &ielbow, const int &iwrist, const int &iwristax, const int &ifinger, const double &ang, const double &ang2, const double &ang3, Matrix4d &T )
 {
     const vec3d &pelbow = m_SkelVerts[ ielbow ];
     const vec3d &pwrist = m_SkelVerts[ iwrist ];
@@ -1681,15 +1929,20 @@ void HumanGeom::ComputeForearmTrans( const int &ielbow, const int &iwrist, const
     vforearm.normalize();
     vwrist.normalize();
 
-    vec3d vhand = pfinger - pwrist;
+    // Deviation turns the hand in the plane of the palm, about the axis normal to it, after
+    // flexion about the wrist's axis.
+    vec3d vdev = cross( vwrist, pfinger - pwrist );
+    vdev.normalize();
 
     T.translatev( pwrist );
     T.rotate( ang, vforearm );
     T.rotate( ang2, vwrist );
+    T.rotate( ang3, vdev );
     T.translatev( -pwrist );
 }
 
-void HumanGeom::ComputeHipTrans( const int &iwaist, const int &ihip, const int &iknee, const double &ang1, const double &ang2, Matrix4d &T )
+// The twist reference of ComputeHipTrans: the two-angle hip's thigh at zero.
+void HumanGeom::ComputeHipRefTrans( const int &iwaist, const int &ihip, const int &iknee, Matrix4d &T )
 {
     const vec3d &pwaist = m_SkelVerts[ iwaist ];
     const vec3d &phip = m_SkelVerts[ ihip ];
@@ -1711,8 +1964,8 @@ void HumanGeom::ComputeHipTrans( const int &iwaist, const int &ihip, const int &
     vec3d angles = Tstart.getAngles();
 
     T.translatev( phip );
-    T.rotateX( ang1 - angles.x() + 180  );
-    T.rotateY( ang2 - angles.y() );
+    T.rotateX( 180.0 - angles.x() );
+    T.rotateY( -angles.y() );
     T.translatev( -phip );
 }
 
@@ -1752,7 +2005,7 @@ void HumanGeom::ComputeAnkleTrans( const int &iknee, const int &iankle, const in
     T.translatev( -pankle );
 }
 
-void HumanGeom::ComputeBackTrans( const int &iorigin, const int &iback, const int &iwaist, const double &ang, Matrix4d &T )
+void HumanGeom::ComputeBackTrans( const int &iorigin, const int &iback, const int &iwaist, const double &ang, const double &bend, Matrix4d &T )
 {
     const vec3d &porigin = m_SkelVerts[ iorigin ];
     const vec3d &pback = m_SkelVerts[ iback ];
@@ -1767,11 +2020,14 @@ void HumanGeom::ComputeBackTrans( const int &iorigin, const int &iback, const in
 
     T.translatev( pback );
     T.rotate( -ang, axis );
+    T.rotate( -bend, vec3d( 1, 0, 0 ) );
     T.translatev( -pback );
 }
 
-void HumanGeom::ComputeWaistTrans( const int &iback, const int &iwaist, const int &ihip, const double &ang, Matrix4d &T )
+void HumanGeom::ComputeWaistTrans( const int &iorigin, const int &iback, const int &iwaist, const int &ihip, const double &ang,
+                                   const double &bend, const double &twist, Matrix4d &T )
 {
+    const vec3d &porigin = m_SkelVerts[ iorigin ];
     const vec3d &pback = m_SkelVerts[ iback ];
     const vec3d &pwaist = m_SkelVerts[ iwaist ];
     vec3d phip = m_SkelVerts[ ihip ];
@@ -1786,5 +2042,11 @@ void HumanGeom::ComputeWaistTrans( const int &iback, const int &iwaist, const in
 
     T.translatev( pwaist );
     T.rotate( -ang , axis );
+    T.rotate( -bend, vec3d( 1, 0, 0 ) );
     T.translatev( -pwaist );
+
+    // The twist about the spine, from the chest's base to the waist, goes first.
+    T.translatev( porigin );
+    T.rotate( twist, pwaist - porigin );
+    T.translatev( -porigin );
 }

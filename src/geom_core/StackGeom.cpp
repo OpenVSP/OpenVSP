@@ -22,16 +22,26 @@ StackGeom::StackGeom( Vehicle* vehicle_ptr ) : GeomEngine( vehicle_ptr )
     m_XSecSurf.SetParentContainer( GetID() );
 
     m_XSecSurf.SetBasicOrientation( X_DIR, Y_DIR, XS_SHIFT_MID, false );
+    m_XSecSurf.SetCutMinNumXSecs( 1 );
 
     m_OrderPolicy.Init( "OrderPolicy", "Design", this, STACK_FREE, STACK_FREE, NUM_STACK_POLICY - 1 );
     m_OrderPolicy.SetDescript( "XSec ordering policy for stack" );
 
+    m_NoseOriginXFlag.Init( "NoseOriginXFlag", "Design", this, false, false, true );
+    m_NoseOriginXFlag.SetDescript( "Flag to place the stack's nose tip at the origin in X" );
+    m_NoseOriginYFlag.Init( "NoseOriginYFlag", "Design", this, false, false, true );
+    m_NoseOriginYFlag.SetDescript( "Flag to place the stack's nose tip at the origin in Y" );
+    m_NoseOriginZFlag.Init( "NoseOriginZFlag", "Design", this, false, false, true );
+    m_NoseOriginZFlag.SetDescript( "Flag to place the stack's nose tip at the origin in Z" );
+
     //==== rename capping controls for stack specific terminology ====//
     m_CapUMinOption.SetDescript("Type of End Cap on Stack Nose");
     m_CapUMinOption.Parm::Set(NO_END_CAP);
+    m_CapUMinOption.SetAllowedVals( BodyCapTypes() );
     m_CapUMinTess.SetDescript("Number of tessellated curves on Stack Nose and Tail");
     m_CapUMaxOption.SetDescript("Type of End Cap on Stack Tail");
     m_CapUMaxOption.Parm::Set(NO_END_CAP);
+    m_CapUMaxOption.SetAllowedVals( BodyCapTypes() );
 
     //==== Init Parms ====//
     m_TessU = 16;
@@ -256,6 +266,8 @@ void StackGeom::InitParms( int stack_type )
         nacelle_midplane.m_XDelta = -0.75;
         nacelle_midplane.m_AllSymFlag = 1;
         nacelle_midplane.m_TopLAngle = -180.0;
+        // InitXSecs swaps the sides of the first section, and the mid-origin loop starts here.
+        nacelle_midplane.m_TopRAngle = -180.0;
         nacelle_midplane.GetXSecCurve()->SetWidthHeight( 2.0, 2.0 );
 
         nacelle_inlet_face.m_XDelta = -0.75;
@@ -298,7 +310,9 @@ void StackGeom::InitParms( int stack_type )
 
                 m_EngineGeomIOType = ENGINE_GEOM_INLET_OUTLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWTHROUGH;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineGeomOutType = ENGINE_GEOM_TO_LIP;
+                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH;
+                m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
             }
@@ -323,7 +337,9 @@ void StackGeom::InitParms( int stack_type )
 
                 m_EngineGeomIOType = ENGINE_GEOM_INLET_OUTLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWTHROUGH;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineGeomOutType = ENGINE_GEOM_TO_LIP;
+                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH;
+                m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
             }
@@ -348,7 +364,9 @@ void StackGeom::InitParms( int stack_type )
 
                 m_EngineGeomIOType = ENGINE_GEOM_INLET_OUTLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWTHROUGH;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineGeomOutType = ENGINE_GEOM_TO_LIP;
+                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH;
+                m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
             }
@@ -569,7 +587,7 @@ void StackGeom::InitParms( int stack_type )
                 m_EngineInLipIndex = 1;
 
                 m_EngineGeomIOType = ENGINE_GEOM_INLET;
-                m_EngineGeomInType = ENGINE_GEOM_INLET;
+                m_EngineGeomInType = ENGINE_GEOM_TO_LIP;
                 m_EngineInModeType = ENGINE_MODE_TO_LIP;
 
                 break;
@@ -617,7 +635,7 @@ void StackGeom::InitParms( int stack_type )
                 m_EngineGeomIOType = ENGINE_GEOM_INLET_OUTLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWPATH;
                 m_EngineGeomOutType = ENGINE_GEOM_TO_FACE;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineInModeType = ENGINE_MODE_TO_LIP;
                 m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
@@ -652,7 +670,7 @@ void StackGeom::InitParms( int stack_type )
                 m_EngineGeomIOType = ENGINE_GEOM_INLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWPATH;
                 m_EngineGeomOutType = ENGINE_GEOM_TO_FACE;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineInModeType = ENGINE_MODE_TO_LIP;
                 m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
@@ -686,8 +704,8 @@ void StackGeom::InitParms( int stack_type )
 
                 m_EngineGeomIOType = ENGINE_GEOM_OUTLET;
                 m_EngineGeomInType = ENGINE_GEOM_FLOWPATH;
-                m_EngineGeomOutType = ENGINE_GEOM_TO_FACE;
-                m_EngineInModeType = ENGINE_MODE_FLOWTHROUGH_NEG;
+                m_EngineGeomOutType = ENGINE_GEOM_FLOWPATH;
+                m_EngineInModeType = ENGINE_MODE_TO_LIP;
                 m_EngineOutModeType = ENGINE_MODE_TO_LIP;
 
                 break;
@@ -708,8 +726,40 @@ void StackGeom::InitXSecs( vector < StackXSec* > stack_xs )
         if ( i == 0 )
         {
             xs->FlipLRSkinning();
+
+            // The first section starts at the origin, whatever placement the preset gave it.
+            xs->m_XDelta = 0.0;
+            xs->m_YDelta = 0.0;
+            xs->m_ZDelta = 0.0;
+            xs->m_XRotate = 0.0;
+            xs->m_YRotate = 0.0;
+            xs->m_ZRotate = 0.0;
+            xs->m_XAbs = 0.0;
+            xs->m_YAbs = 0.0;
+            xs->m_ZAbs = 0.0;
+            xs->m_XRotateAbs = 0.0;
+            xs->m_YRotateAbs = 0.0;
+            xs->m_ZRotateAbs = 0.0;
         }
     }
+    // A loop's first and last sections are one section.  A strength is scaled by the distance to
+    // the nearer neighbour, and an end section has a neighbour on one side only, so both are
+    // brought to the scale the section has in the middle of a loop: the nearer of the two.
+    int nxs = m_XSecSurf.NumXSec();
+    if ( m_OrderPolicy() == STACK_LOOP && nxs > 2 )
+    {
+        StackXSec* firstxs = ( StackXSec* ) m_XSecSurf.FindXSec( 0 );
+        StackXSec* lastxs = ( StackXSec* ) m_XSecSurf.FindXSec( nxs - 1 );
+        if ( firstxs && lastxs )
+        {
+            double sfirst = firstxs->GetScale();
+            double slast = lastxs->GetScale();
+            double sloop = std::min( sfirst, slast );
+            firstxs->ScaleTanStrengths( sloop / sfirst );
+            lastxs->ScaleTanStrengths( sloop / slast );
+        }
+    }
+
     // ValidateParms to update index parm upper limits
     ValidateParms();
 }
@@ -734,17 +784,36 @@ void StackGeom::UpdatePreTess()
 
     unsigned int nxsec = m_XSecSurf.NumXSec();
 
+    // One section is a surface of no length, tessellated with no points between its ends.
+    if ( nxsec == 1 )
+    {
+        m_TessUVec.assign( 1, 2 );
+        m_FwdClusterVec.assign( 1, 1.0 );
+        m_AftClusterVec.assign( 1, 1.0 );
+        return;
+    }
+
+    m_TessUVec.resize( nxsec - 1 );
+    m_FwdClusterVec.resize( nxsec - 1 );
+    m_AftClusterVec.resize( nxsec - 1 );
+
     for ( int i = 0 ; i < nxsec ; i++ )
     {
-        StackXSec* xs = ( StackXSec* ) m_XSecSurf.FindXSec( i );
-
-        if ( xs )
+        if ( i > 0 )
         {
-            if ( i > 0 )
+            StackXSec* xs = ( StackXSec* ) m_XSecSurf.FindXSec( i );
+
+            if ( xs )
             {
-                m_TessUVec.push_back( xs->m_SectTessU() );
-                m_FwdClusterVec.push_back( xs->m_FwdCluster() );
-                m_AftClusterVec.push_back( xs->m_AftCluster() );
+                m_TessUVec[ i - 1 ] = xs->m_SectTessU();
+                m_FwdClusterVec[ i - 1 ] = xs->m_FwdCluster();
+                m_AftClusterVec[ i - 1 ] = xs->m_AftCluster();
+            }
+            else
+            {
+                m_TessUVec[ i - 1 ] = 0;
+                m_FwdClusterVec[ i - 1 ] = 1;
+                m_AftClusterVec[ i - 1 ] = 1;
             }
         }
     }
@@ -753,6 +822,11 @@ void StackGeom::UpdatePreTess()
 //==== Update Fuselage And Cross Section Placement ====//
 void StackGeom::UpdateSurf()
 {
+    // One surface is skinned here.  UpdateEngine replaces it with as many as the engine
+    // representation needs -- none, one, or several -- so the count from the last update
+    // says nothing about this one.
+    m_MainSurfVec.resize( 1 );
+
     unsigned int nxsec = m_XSecSurf.NumXSec();
 
     if ( m_OrderPolicy() == STACK_LOOP )
@@ -776,8 +850,16 @@ void StackGeom::UpdateSurf()
     }
 
     //==== Cross Section Curves & joint info ====//
-    vector< rib_data_type > rib_vec;
-    rib_vec.resize( nxsec );
+    // One rib set per group of stations enforcing the same conditions.  When every station
+    // enforces the same thing there is a single group and one skin is enough.
+    vector< vector< rib_data_type > > rib_sets;
+    vector< double > station_w;
+    vector< vector< bool > > insets;
+    // Validation cascades the Set flags, and the grouping below keys on them.
+    PrepSkinRibs( nxsec );
+
+    vector< int > stationmap;
+    bool blend = BuildSkinRibSets( nxsec, rib_sets, station_w, insets, stationmap );
 
     //==== Update XSec Location/Rotation ====//
     for ( int i = 0 ; i < nxsec ; i++ )
@@ -788,22 +870,41 @@ void StackGeom::UpdateSurf()
         {
             EnforceOrder( xs, i, m_OrderPolicy() );
 
-            bool first = false;
-            bool last = false;
-
-            if( i == 0 ) first = true;
-            else if( i == (nxsec-1) ) last = true;
-
             //==== Reset Group Names ====//
             xs->SetGroupDisplaySuffix( i );
 
-            rib_vec[i] = xs->GetRib( first, last );
         }
     }
 
 
-    m_MainSurfVec[0].SkinRibs( rib_vec, false );
+    // Values a pass does not own now come from a pass that left them free, so the ribs
+    // cannot be filled until every XSec is placed.
+    StageSkinRibSets( nxsec, rib_sets, insets, stationmap, false );
+
+    // BuildSkinRibSets gives up without a station, which cannot happen for these Geoms -- but
+    // both branches below index the first set.
+    if ( rib_sets.empty() )
+    {
+        return;
+    }
+
+    if ( !blend )
+    {
+        // One group means every station enforces the same thing, which is the uniform
+        // structure this creator is built for -- and GetGroupRib leaves the regions off in
+        // that case, so there is nothing for it to be blind to.  It solves the whole quilt
+        // in one factored pass instead of one curve creator call per strip.
+        m_MainSurfVec[0].SkinRibsUniform( rib_sets[0], false );
+    }
+    else
+    {
+        m_MainSurfVec[0].SkinRibsBlended( rib_sets, station_w, insets, false );
+    }
     m_MainSurfVec[0].SetMagicVParm( false );
+
+    vec3d axis, up;
+    m_XSecSurf.GetBasicFrame( axis, up );
+    m_MainSurfVec[0].SetCapFrame( axis, up );
 
     for ( int i = 0 ; i < nxsec ; i++ )
     {
@@ -818,6 +919,18 @@ void StackGeom::UpdateSurf()
     {
         m_MainSurfVec[0].FlipNormal();
     }
+}
+
+void StackGeom::UpdateEndCaps()
+{
+    if ( m_CappingDone )
+    {
+        return;
+    }
+
+    GeomEngine::UpdateEndCaps();
+
+    ShiftNoseToOrigin( m_NoseOriginXFlag(), m_NoseOriginYFlag(), m_NoseOriginZFlag() );
 }
 
 void StackGeom::GetUWTess( const VspSurf &surf, bool capUMinSuccess, bool capUMaxSuccess, bool degen, vector< double > &utess, vector< double > &vtess, const int & n_ref ) const
@@ -951,126 +1064,37 @@ xmlNodePtr StackGeom::DecodeXml( xmlNodePtr & node )
     return fuselage_node;
 }
 
-//==== Override Geom Cut/Copy/Paste/Insert ====//
-void StackGeom::CutXSec( int index )
+//==== A Free Stack Can Grow Past Its Last Section ====//
+int StackGeom::LastInsertAfterXSec()
 {
-    m_XSecSurf.CutXSec( index );
-    // Set up flag so Update() knows to regenerate surface.
-    // Insert / split cases don't need this because Parms are added,
-    // which implicitly triggers this flag.
-    // However, cut deletes Parms - requiring an explicit flag.
-    m_SurfDirty = true;
-    Update();
-}
-void StackGeom::CopyXSec( int index )
-{
-    m_XSecSurf.CopyXSec( index );
-}
-void StackGeom::PasteXSec( int index )
-{
-    m_XSecSurf.PasteXSec( index );
-    Update();
-}
-void StackGeom::InsertXSec( int index, int type )
-{
-    m_ActiveXSec = index;
-    InsertXSec( type );
-}
-
-
-//==== Cut Active XSec ====//
-void StackGeom::CutActiveXSec()
-{
-    CutXSec( m_ActiveXSec() );
-    //m_XSecSurf.CutXSec( m_ActiveXSec );
-    //SetActiveXSecIndex( GetActiveXSecIndex() );
-    //m_XSecSurf.FindXSec( m_ActiveXSec )->SetLateUpdateFlag( true );
-    //Update();
-}
-
-//==== Copy Active XSec ====//
-void StackGeom::CopyActiveXSec()
-{
-    CopyXSec( m_ActiveXSec() );
-//    m_XSecSurf.CopyXSec( m_ActiveXSec );
-}
-
-//==== Paste Cut/Copied XSec To Active XSec ====//
-void StackGeom::PasteActiveXSec()
-{
-    PasteXSec( m_ActiveXSec() );
-    //m_XSecSurf.PasteXSec( m_ActiveXSec );
-    //m_XSecSurf.FindXSec( m_ActiveXSec )->SetLateUpdateFlag( true );
-    //Update();
-}
-
-//==== Insert XSec ====//
-void StackGeom::InsertXSec( )
-{
-    int xsec_lim = NumXSec() - 1; // STACK_LOOP
     if ( m_OrderPolicy() == STACK_FREE )
     {
-        xsec_lim = NumXSec();
+        return m_XSecSurf.NumXSec() - 1;
     }
-
-    if ( m_ActiveXSec() >= xsec_lim || m_ActiveXSec() < 0 )
-    {
-        return;
-    }
-
-    XSec* xs = GetXSec( m_ActiveXSec() );
-    if ( xs )
-    {
-        InsertXSec( xs->GetXSecCurve()->GetType() );
-    }
+    return m_XSecSurf.NumXSec() - 2;
 }
 
-//==== Insert XSec ====//
-void StackGeom::InsertXSec( int type )
+//==== A New Section Starts As The One Before It, One Step On ====//
+void StackGeom::InitInsertedXSec( int index )
 {
-    int xsec_lim = NumXSec() - 1; // STACK_LOOP
-    if ( m_OrderPolicy() == STACK_FREE )
+    StackXSec* prev_xs = ( StackXSec* ) GetXSec( index - 1 );
+    StackXSec* xs = ( StackXSec* ) GetXSec( index );
+
+    if ( xs && prev_xs )
     {
-        xsec_lim = NumXSec();
+        xs->CopyFrom( prev_xs );
+
+        if ( std::abs( xs->m_XDelta() ) < 0.0000001 )
+        {
+            xs->m_XDelta = 1.0;
+        }
     }
-
-    if ( m_ActiveXSec() >= xsec_lim || m_ActiveXSec() < 0 )
-    {
-        return;
-    }
-
-    StackXSec* xs = ( StackXSec* ) GetXSec( m_ActiveXSec() );
-
-    m_XSecSurf.InsertXSec( type, m_ActiveXSec() );
-    m_ActiveXSec = m_ActiveXSec() + 1;
-
-    StackXSec* inserted_xs = ( StackXSec* ) GetXSec( m_ActiveXSec() );
-
-    if ( inserted_xs )
-    {
-        inserted_xs->CopyFrom( xs );
-
-        if ( std::abs(inserted_xs->m_XDelta()) < 0.0000001 )
-            inserted_xs->m_XDelta = 1.0;
-
-        inserted_xs->SetLateUpdateFlag( true );
-    }
-    Update();
 }
 
-
-//==== Look Though All Parms and Load Linkable Ones ===//
-void StackGeom::AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id )
-{
-    Geom::AddLinkableParms( linkable_parm_vec );
-
-    m_XSecSurf.AddLinkableParms( linkable_parm_vec, m_ID  );
-}
 
 //==== Scale ====//
-void StackGeom::Scale()
+void StackGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     for ( int i = 0 ; i < m_XSecSurf.NumXSec() ; i++ )
     {
         XSec* xs = m_XSecSurf.FindXSec( i );
@@ -1085,7 +1109,6 @@ void StackGeom::Scale()
         m_ExtensionDistance.Set( m_ExtensionDistance() * currentScale );
     }
 
-    m_LastScale = m_Scale();
 }
 
 void StackGeom::AddDefaultSources( double base_len )
@@ -1095,18 +1118,11 @@ void StackGeom::AddDefaultSources( double base_len )
     case STACK_FREE:
     {
 
+        StackXSec* firstxs = (StackXSec*) m_XSecSurf.FindXSec( 0 );
         StackXSec* lastxs = (StackXSec*) m_XSecSurf.FindXSec( m_XSecSurf.NumXSec() - 1);
-        if( lastxs )
+        if( firstxs && lastxs )
         {
-            Matrix4d prevxform;
-            prevxform.loadIdentity();
-
-            prevxform.matMult( lastxs->GetTransform()->data() );
-
-            prevxform.affineInverse();
-            vec3d offset = prevxform.xform( vec3d( 0.0, 0.0, 0.0 ) );
-
-            double len = offset.mag();
+            double len = dist( lastxs->GetTransform()->getTranslation(), firstxs->GetTransform()->getTranslation() );
 
             AddDefaultSourcesXSec( base_len, len, 0 );
             AddDefaultSourcesXSec( base_len, len, m_XSecSurf.NumXSec() - 1 );
@@ -1120,20 +1136,13 @@ void StackGeom::AddDefaultSources( double base_len )
         int iback = -1;
         double dfront = -1.0;
 
+        StackXSec* firstxs = ( StackXSec* ) m_XSecSurf.FindXSec( 0 );
         for ( int i = 0 ; i < m_XSecSurf.NumXSec() ; i++ )
         {
             StackXSec* xs = ( StackXSec* ) m_XSecSurf.FindXSec( i );
-            if ( xs )
+            if ( xs && firstxs )
             {
-                Matrix4d prevxform;
-                prevxform.loadIdentity();
-
-                prevxform.matMult( xs->GetTransform()->data() );
-
-                prevxform.affineInverse();
-                vec3d offset = prevxform.xform( vec3d( 0.0, 0.0, 0.0 ) );
-
-                double len = offset.mag();
+                double len = dist( xs->GetTransform()->getTranslation(), firstxs->GetTransform()->getTranslation() );
 
                 if ( len > dfront )
                 {
@@ -1165,50 +1174,49 @@ void StackGeom::EnforceOrder( StackXSec* xs, int indx, int policy )
 {
     int nxsec = m_XSecSurf.NumXSec();
 
-    bool first = false;
     bool last = false;
-    bool nextlast = false;
-
-    if( indx == 0 ) first = true;
-    else if( indx == (nxsec-1) ) last = true;
-    else if( indx == (nxsec-2) ) nextlast = true;
-
-    // STACK_FREE implicit.
-    if ( first )
+    if ( indx > 0 && indx == nxsec - 1 )
     {
-        xs->m_XDelta.SetLowerUpperLimits( 0.0, 0.0 );
-        xs->m_YDelta.SetLowerUpperLimits( 0.0, 0.0 );
-        xs->m_ZDelta.SetLowerUpperLimits( 0.0, 0.0 );
-
-        xs->m_XRotate.SetLowerUpperLimits( 0.0, 0.0 );
-        xs->m_YRotate.SetLowerUpperLimits( 0.0, 0.0 );
-        xs->m_ZRotate.SetLowerUpperLimits( 0.0, 0.0 );
+        last = true;
     }
-    else
-    {
-        xs->m_XDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
-        xs->m_YDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
-        xs->m_ZDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
 
-        xs->m_XRotate.SetLowerUpperLimits( -180.0, 180.0 );
-        xs->m_YRotate.SetLowerUpperLimits( -180.0, 180.0 );
-        xs->m_ZRotate.SetLowerUpperLimits( -180.0, 180.0 );
-    }
+    // STACK_FREE implicit.  The first cross section is placed and rotated like any other; with
+    // nothing before it, its relative and absolute placement are the same thing.
+    xs->m_XDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+    xs->m_YDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+    xs->m_ZDelta.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+
+    xs->m_XRotate.SetLowerUpperLimits( -180.0, 180.0 );
+    xs->m_YRotate.SetLowerUpperLimits( -180.0, 180.0 );
+    xs->m_ZRotate.SetLowerUpperLimits( -180.0, 180.0 );
+
+    xs->m_XAbs.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+    xs->m_YAbs.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+    xs->m_ZAbs.SetLowerUpperLimits( -1.0e12, 1.0e12 );
+
+    xs->m_XRotateAbs.SetLowerUpperLimits( -180.0, 180.0 );
+    xs->m_YRotateAbs.SetLowerUpperLimits( -180.0, 180.0 );
+    xs->m_ZRotateAbs.SetLowerUpperLimits( -180.0, 180.0 );
 
     if( policy == STACK_LOOP )
     {
         if ( last )
         {
+            // The last cross section closes the loop onto the first, wherever that is.
             StackXSec* prevxs = (StackXSec*) m_XSecSurf.FindXSec( indx - 1);
-            if( prevxs )
+            StackXSec* firstxs = (StackXSec*) m_XSecSurf.FindXSec( 0 );
+            if( prevxs && firstxs )
             {
+                Matrix4d firstxform = *( firstxs->GetTransform() );
+
                 Matrix4d prevxform;
                 prevxform.loadIdentity();
 
                 prevxform.matMult( prevxs->GetTransform()->data() );
 
                 prevxform.affineInverse();
-                vec3d offset = prevxform.xform( vec3d( 0.0, 0.0, 0.0 ) );
+                prevxform.matMult( firstxform.data() );
+                vec3d offset = prevxform.getTranslation();
 
                 xs->m_XDelta.SetLowerUpperLimits( offset.x(), offset.x() );
                 xs->m_YDelta.SetLowerUpperLimits( offset.y(), offset.y() );
@@ -1226,6 +1234,32 @@ void StackGeom::EnforceOrder( StackXSec* xs, int indx, int policy )
                 xs->m_XRotate.Set( angle.x() );
                 xs->m_YRotate.Set( angle.y() );
                 xs->m_ZRotate.Set( angle.z() );
+
+                vec3d abs_offset = firstxform.getTranslation();
+                vec3d abs_angle = firstxform.getAngles();
+
+                xs->m_XAbs.SetLowerUpperLimits( abs_offset.x(), abs_offset.x() );
+                xs->m_YAbs.SetLowerUpperLimits( abs_offset.y(), abs_offset.y() );
+                xs->m_ZAbs.SetLowerUpperLimits( abs_offset.z(), abs_offset.z() );
+
+                xs->m_XAbs.Set( abs_offset.x() );
+                xs->m_YAbs.Set( abs_offset.y() );
+                xs->m_ZAbs.Set( abs_offset.z() );
+
+                xs->m_XRotateAbs.SetLowerUpperLimits( abs_angle.x(), abs_angle.x() );
+                xs->m_YRotateAbs.SetLowerUpperLimits( abs_angle.y(), abs_angle.y() );
+                xs->m_ZRotateAbs.SetLowerUpperLimits( abs_angle.z(), abs_angle.z() );
+
+                xs->m_XRotateAbs.Set( abs_angle.x() );
+                xs->m_YRotateAbs.Set( abs_angle.y() );
+                xs->m_ZRotateAbs.Set( abs_angle.z() );
+            }
+
+            if( firstxs )
+            {
+                xs->m_Spin = firstxs->m_Spin();
+                xs->m_VAlign = firstxs->m_VAlign();
+                xs->m_HAlign = firstxs->m_HAlign();
             }
         }
     }

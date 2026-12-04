@@ -145,21 +145,17 @@ SubSurface* SubSurfaceMgrSingleton::GetSubSurf( const string& subsurf_id )
     return ret_ptr;
 }
 
+// Numbered by group, from one: a group every kind has by the subsurface's place, the group of a kind among that
+// kind.
 void SubSurfaceMgrSingleton::ReSuffixGroupNames( const string& comp_id )
 {
     vector< SubSurface* > ss_vec = GetSubSurfs( comp_id );
 
-    unordered_map< int, int > t_map;
-
-    for ( int i = 0 ; i < vsp::SS_NUM_TYPES; i++ )
-    {
-        t_map[i] = 0;
-    }
+    unordered_map< string, int > group_count;
 
     for ( int i = 0; i < ( int )ss_vec.size() ; i++ )
     {
-        t_map[ ss_vec[i]->GetType() ]++;
-        ss_vec[i]->SetDisplaySuffix( t_map[ ss_vec[i]->GetType() ] );
+        ss_vec[i]->SetGroupDisplaySuffixes( group_count );
     }
 }
 
@@ -355,14 +351,25 @@ void SubSurfaceMgrSingleton::WriteVSPGEOMKeyFile( const string & file_name )
         return;
     }
 
-    int npart = 0;
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    vector < int > partvec;
+    MakePartList( partvec );
+
+    // A part indexes the component arrays as part - 1.  Anything that does not is dropped
+    // here, before the count is taken, so that the number written in the header and the
+    // number of lines written below cannot disagree -- the reader takes the header at its
+    // word and reads exactly that many.
+    vector < int > goodparts;
+    goodparts.reserve( partvec.size() );
+    for ( int i = 0 ; i < ( int )partvec.size() ; i++ )
     {
-        if ( m_TagKeys[i].size() == 1 )
+        if ( partvec[i] >= 1 && partvec[i] <= ( int )m_CompThick.size() )
         {
-            npart++;
+            goodparts.push_back( partvec[i] );
         }
     }
+    partvec = goodparts;
+
+    int npart = partvec.size();
 
     // Write Out Header Information
     fprintf( fid, "# VSPGEOM v3 Tag Key File\n" );
@@ -374,49 +381,32 @@ void SubSurfaceMgrSingleton::WriteVSPGEOMKeyFile( const string & file_name )
     fprintf( fid, "# part#,geom#,surf#,gname,gid,thick,plate,copy#,geomcopy#\n" );
 
 
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    // Walk the parts themselves.
+    //
+    // This used to walk the tag combos and keep the ones holding a single tag, on the
+    // assumption that every part owns some triangle carrying no subsurface.  A model whose
+    // subsurfaces cover a component completely has no such triangle, and that part went
+    // undeclared here while the tag section below still referred to it.  Nothing about a part
+    // requires a bare triangle to exist, so nothing here asks for one.
+    for ( int i = 0 ; i < npart ; i++ )
     {
-        if ( m_TagKeys[i].size() != 1 )
+        int part = partvec[i];
+
+        string gname, snum;
+        SplitCompName( GetPartName( part ), gname, snum );
+
+        // A part whose name carries no _Surf token has no surface number -- a CFDMesh wake,
+        // the symmetry plane and the far field are all named that way.  The field is written
+        // as zero rather than left empty, because the reader splits this line on commas with
+        // strtok, which runs empty fields together and would shift every later field along.
+        // Zero is what the reader already made of the value it used to be given here, which
+        // was a fragment of the name rather than a number at all.
+        if ( snum.empty() )
         {
-            continue;
+            snum = "0";
         }
 
-        int part = GetPart( m_TagKeys[i] );
-
-        string comp_list = GetTagNames( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        int spos = comp_list.find( "_Surf" );
-
-        string gname = comp_list.substr( 0, spos );
-
-        string snum, ssnames, ssids;
-
-        // Find position of first comma
-        int cpos = comp_list.find( ',' );
-        if ( cpos != std::string::npos )
-        {
-            snum = comp_list.substr( spos + 5, cpos - ( spos + 5 ) );
-            ssnames = comp_list.substr( cpos );
-        }
-        else
-        {
-            snum = comp_list.substr( spos + 5 );
-        }
-
-        string id_list = GetTagIDs( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        spos = id_list.find( "_Surf" );
-        string gid = id_list.substr( 0, spos );
-        string gid_bare = gid.substr( 0, 10 );
-
-        // Find position of first comma
-        cpos = id_list.find( ',' );
-        if ( cpos != std::string::npos )
-        {
-            ssids = id_list.substr( cpos );
-        }
+        string gid_bare = BareGeomID( GetPartID( part ) );
 
         // Lookup Geom number
         int gnum = FindGNum( gid_bare );
@@ -439,7 +429,7 @@ void SubSurfaceMgrSingleton::WriteVSPGEOMKeyFile( const string & file_name )
     }
 
     fprintf( fid, "\n" );
-    fprintf( fid, "%lu\n", m_SingleTagMap.size() - 1 ); // Total number of tags ( the minus 1 is from the dummy tags )
+    fprintf( fid, "%d\n", (int)( m_SingleTagMap.size() - 1 ) ); // Total number of tags ( the minus 1 is from the dummy tags )
     fprintf( fid, "\n" );
 
     fprintf( fid, "# tag#,part#,ssname1,ssname2,...,ssid1,ssid2,...\n" );
@@ -502,7 +492,7 @@ void SubSurfaceMgrSingleton::WriteTKeyFile(const string & file_name )
     // Write Out Header Information
     fprintf( fid, "# VSP Tag Key File\n" );
     fprintf( fid, "%s\n", file_name.c_str() ); // Write out the file that this key information is for
-    fprintf( fid, "%lu\n", m_SingleTagMap.size() - 1 ); // Total number of tags ( the minus 1 is from the dummy tags )
+    fprintf( fid, "%d\n", (int)( m_SingleTagMap.size() - 1 ) ); // Total number of tags ( the minus 1 is from the dummy tags )
     fprintf( fid, "\n" );
 
     for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
@@ -541,6 +531,54 @@ void SubSurfaceMgrSingleton::WriteNascartKeyFile( const string & filename )
         fclose( fp );
     }
 
+}
+
+string SubSurfaceMgrSingleton::GetPartName( int part )
+{
+    unordered_map< int, string >::iterator si = m_TagNames.find( part );
+
+    if ( si == m_TagNames.end() )
+    {
+        return string( "Error_Part" );
+    }
+
+    return si->second;
+}
+
+string SubSurfaceMgrSingleton::GetPartID( int part )
+{
+    unordered_map< int, string >::iterator si = m_TagIDs.find( part );
+
+    if ( si == m_TagIDs.end() )
+    {
+        return string( "Error_Part" );
+    }
+
+    return si->second;
+}
+
+void SubSurfaceMgrSingleton::SplitCompName( const string &str, string &gname, string &snum )
+{
+    string::size_type spos = str.find( "_Surf" );
+
+    if ( spos == string::npos )
+    {
+        gname = str;
+        snum.clear();
+        return;
+    }
+
+    gname = str.substr( 0, spos );
+    snum = str.substr( spos + 5 );
+}
+
+string SubSurfaceMgrSingleton::BareGeomID( const string &str )
+{
+    string::size_type spos = str.find( "_Surf" );
+
+    string gid = str.substr( 0, spos );         // npos takes the whole string
+
+    return gid.substr( 0, std::min( gid.size(), ( string::size_type )vsp::ID_LENGTH_PARMCONTAINER ) );
 }
 
 string SubSurfaceMgrSingleton::GetTagNames( const vector<int> & tags )
@@ -701,6 +739,24 @@ std::vector< int > SubSurfaceMgrSingleton::GetAllTags()
     return ret;
 }
 
+bool SubSurfaceMgrSingleton::MatchAnyPart( const vector < int > & tags, const vector < int > &parts )
+{
+    if ( !tags.empty() )
+    {
+        return vector_contains_val( parts, tags[0] );
+    }
+    return false;
+}
+
+bool SubSurfaceMgrSingleton::MatchAnyPart( int singletag, const vector < int > &parts ) const
+{
+    if ( m_TagKeys.size() >= singletag )
+    {
+        return MatchAnyPart( m_TagKeys[ singletag - 1 ], parts );
+    }
+    return false;
+}
+
 bool SubSurfaceMgrSingleton::MatchPartAndTag( const vector < int > & tags, int part, int tag )
 {
     if ( tags.size() > 0 )
@@ -763,46 +819,32 @@ void SubSurfaceMgrSingleton::GetPartData( vector < string > &gidvec, vector < in
     partvec.clear();
     surfvec.clear();
 
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    // Walk the parts themselves, for the same reason WriteVSPGEOMKeyFile does: a part whose
+    // subsurfaces cover it completely owns no single tag combo, and used to be missed here.
+    // That left it out of the control surface file as well as out of the key file.
+    vector < int > parts;
+    MakePartList( parts );
+
+    for ( int i = 0 ; i < ( int )parts.size() ; i++ )
     {
-        if ( m_TagKeys[i].size() != 1 )
-        {
-            continue;
-        }
+        int part = parts[i];
 
-        int part = GetPart( m_TagKeys[i] );
+        string gname, snum;
+        SplitCompName( GetPartName( part ), gname, snum );
 
-        string comp_list = GetTagNames( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        int spos = comp_list.find( "_Surf" );
-
-        string gname = comp_list.substr( 0, spos );
-
-        string snum, ssnames;
-
-        // Find position of first comma
-        int cpos = comp_list.find( ',' );
-        if ( cpos != std::string::npos )
-        {
-            snum = comp_list.substr( spos + 5, cpos - ( spos + 5 ) );
-            ssnames = comp_list.substr( cpos );
-        }
-        else
-        {
-            snum = comp_list.substr( spos + 5 );
-        }
-
-        string id_list = GetTagIDs( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        spos = id_list.find( "_Surf" );
-        string gid = id_list.substr( 0, spos );
-        string gid_bare = gid.substr( 0, 10 );
-
-
-        gidvec.push_back( gid_bare );
+        gidvec.push_back( BareGeomID( GetPartID( part ) ) );
         partvec.push_back( part );
-        surfvec.push_back( stoi( snum.c_str() ) );
+
+        int sn = -1;
+
+        try
+        {
+            sn = stoi( snum );
+        }
+        catch ( const std::exception &e )
+        {
+        }
+
+        surfvec.push_back( sn );
     }
 }

@@ -45,7 +45,14 @@ IF( VSP_LIBRARY_PATH )
 ENDIF( VSP_LIBRARY_PATH )
 
 IF(WIN32)
-    ADD_DEFINITIONS(/D _CRT_SECURE_NO_WARNINGS /D "NOMINMAX" /MP )
+    # _USE_MATH_DEFINES is what makes math.h declare M_PI and its neighbours on MSVC, and it
+    # has to be set before the first include of math.h anywhere in a translation unit.  A
+    # header cannot arrange that for itself: math.h has an include guard, so if anything
+    # earlier in the unit pulled it in already, a later define arrives too late and the
+    # #include is a no-op.  On the command line it is in force before the first token of
+    # every unit, which is the only place the guarantee holds.  Same species as NOMINMAX
+    # beside it.
+    ADD_DEFINITIONS(/D _CRT_SECURE_NO_WARNINGS /D "NOMINMAX" /D _USE_MATH_DEFINES /MP )
 ENDIF(WIN32)
 
 IF(WIN32)
@@ -86,10 +93,16 @@ INCLUDE_DIRECTORIES( ${VSP_BINARY_DIR} )
 
 INCLUDE( extLibraryFind )
 
+# Let the sources see VSP_NO_GRAPHICS too, not only the CMake scripts.
+IF( VSP_NO_GRAPHICS )
+	ADD_COMPILE_DEFINITIONS( VSP_NO_GRAPHICS )
+ENDIF()
+
 ADD_SUBDIRECTORY( external )
 
 IF( NOT VSP_NO_GRAPHICS )
 	SET ( GUI_AND_DRAW_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/gui_and_draw )
+	ADD_SUBDIRECTORY( vsp_text )
 	ADD_SUBDIRECTORY( vsp_graphic )
 ENDIF()
 
@@ -139,7 +152,6 @@ SET( VSP_COMMON_LIBRARIES
     ${LIBIGES_LIBRARIES}
     ${TRIANGLE_LIBRARIES}
     ${DELABELLA_LIBRARIES}
-    ${PINOCCHIO_LIBRARIES}
     ${CLIPPER2_LIBRARIES}
     OpenABF::OpenABF
 )
@@ -160,13 +172,17 @@ SET( VSP_JUST_G_LIBRARIES
     gui_interface_g
     gui_and_draw
     vsp_graphic
-    glfont2
+    vsp_text
+    dejavu
+    stb_truetype
+    ${GL2PS_LIBRARIES}
     ${EXPRPARSE_LIBRARY}
     cartesian
     ${GLEW_LIBRARY}
     fltk::gl
     fltk::images
     ${OPENGL_LIBRARIES}
+    ${OPENAXIS_LIBRARIES}
 )
 
 SET( VSP_G_LIBRARIES_API_FIRST
@@ -199,7 +215,39 @@ IF( NOT VSP_NO_API_WRAPPERS )
 
 
     IF( SWIG_FOUND )
-        FIND_PACKAGE( PythonLibsNew 3 )
+        # Find Python with CMake's FindPython3.  To choose an installation, set
+        # Python3_EXECUTABLE or Python3_ROOT_DIR (actions/setup-python sets the
+        # latter).  The older PYTHON_EXECUTABLE, PYTHON_LIBRARY and
+        # PYTHON_INCLUDE_DIR hints are still honored.  Otherwise the Python on the
+        # PATH is preferred over macOS frameworks and the Windows registry.
+        IF( PYTHON_EXECUTABLE AND NOT Python3_EXECUTABLE )
+            SET( Python3_EXECUTABLE ${PYTHON_EXECUTABLE} )
+        ENDIF()
+        IF( PYTHON_LIBRARY AND NOT Python3_LIBRARY )
+            SET( Python3_LIBRARY ${PYTHON_LIBRARY} )
+        ENDIF()
+        IF( PYTHON_INCLUDE_DIR AND NOT Python3_INCLUDE_DIR )
+            SET( Python3_INCLUDE_DIR ${PYTHON_INCLUDE_DIR} )
+        ENDIF()
+        IF( NOT DEFINED Python3_FIND_FRAMEWORK )
+            SET( Python3_FIND_FRAMEWORK LAST )
+        ENDIF()
+        IF( NOT DEFINED Python3_FIND_REGISTRY )
+            SET( Python3_FIND_REGISTRY LAST )
+        ENDIF()
+
+        FIND_PACKAGE( Python3 COMPONENTS Interpreter Development )
+
+        # Variables used by the rest of the build.
+        IF( Python3_FOUND )
+            SET( PYTHONLIBS_FOUND TRUE )
+            SET( PYTHON_EXECUTABLE ${Python3_EXECUTABLE} )
+            SET( PYTHON_INCLUDE_DIR ${Python3_INCLUDE_DIRS} )
+            SET( PYTHON_INCLUDE_PATH ${Python3_INCLUDE_DIRS} )
+            SET( PYTHON_LIBRARY ${Python3_LIBRARIES} )
+            SET( PYTHON_LIBRARIES ${Python3_LIBRARIES} )
+            SET( PYTHON_VERSION ${Python3_VERSION} )
+        ENDIF()
 
         if ( PYTHONLIBS_FOUND )
             execute_process(
@@ -412,6 +460,13 @@ ELSEIF ( ${VSP_CPACK_GEN} STREQUAL BUNDLE )
   ADD_CUSTOM_TARGET( openvsp_icns ALL DEPENDS ${ICNS_OUTPUT} )
 
   SET( CPACK_BUNDLE_ICON ${ICNS_OUTPUT} )
+
+  # Without a signature over the whole bundle, the launcher's own linker signature
+  # does not cover the bundle's resources, and Gatekeeper calls a downloaded copy
+  # damaged.  Sign it ad hoc unless a certificate is given.
+  IF( NOT CPACK_BUNDLE_APPLE_CERT_APP )
+    SET( CPACK_BUNDLE_APPLE_CERT_APP "-" )
+  ENDIF()
 ENDIF()
 
 IF( APPLE )
@@ -427,6 +482,16 @@ INSTALL( DIRECTORY ../examples/scripts/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${D
 INSTALL( DIRECTORY ../examples/textures/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${DATA_SUBDIR}textures )
 INSTALL( DIRECTORY ../examples/vspaero_ex/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${DATA_SUBDIR}vspaero_ex )
 INSTALL( FILES ../LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR} )
+IF( VSP_ENABLE_OPENAXIS AND NOT VSP_NO_GRAPHICS )
+    # Notices for the device support linked into OpenVSP.
+    INSTALL( FILES ${OPENAXIS_SOURCE_DIR}/LICENSE DESTINATION ${CMAKE_INSTALL_DOCDIR}/licenses/openaxis )
+    INSTALL( FILES ${OPENAXIS_SOURCE_DIR}/LEGAL.md DESTINATION ${CMAKE_INSTALL_DOCDIR}/licenses/openaxis )
+    INSTALL( FILES ${OPENAXIS_SOURCE_DIR}/cpp/third_party/ixwebsocket/LICENSE.txt DESTINATION ${CMAKE_INSTALL_DOCDIR}/licenses/ixwebsocket )
+    INSTALL( FILES ${NLOHMANN_JSON_SOURCE_DIR}/LICENSE.MIT DESTINATION ${CMAKE_INSTALL_DOCDIR}/licenses/nlohmann_json )
+    IF( NOT WIN32 )
+        INSTALL( FILES ${LIBRESSL_SOURCE_DIR}/COPYING DESTINATION ${CMAKE_INSTALL_DOCDIR}/licenses/libressl )
+    ENDIF()
+ENDIF()
 INSTALL( FILES ../README.md DESTINATION ${CMAKE_INSTALL_DOCDIR} )
 INSTALL( FILES ../CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR} )
 INSTALL( FILES ../vspIcon.png DESTINATION ${CMAKE_INSTALL_DOCDIR})

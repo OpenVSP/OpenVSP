@@ -2,17 +2,26 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.14" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>OpenVSP</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
     */
-    code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: min(4vw, 1.5em);}
-    div.column{flex: auto; overflow-x: auto;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
     div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
     /* The extra [class] is a hack that increases specificity enough to
        override a similar rule in reveal.js */
@@ -23,8 +32,27 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-  </style>
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -39,8 +67,87 @@ had no in-program documentation.</p>
 documentation is warranted. These in-program help files will be added as
 needed, but this also presents an opportunity for users to
 contribute.</p>
+<h2 id="using-openvsp">Using OpenVSP</h2>
+<ul>
+<li><a href="MouseKeyboard.html">Mouse and Keyboard</a></li>
+</ul>
+<h2 id="tools">Tools</h2>
 <ul>
 <li><a href="AdvLink.html">Advanced Parameter Linking</a></li>
+<li><a href="AttributeExplorer.html">Attribute Explorer</a></li>
+<li><a href="CFDMesh.html">CFD Mesh</a></li>
+<li><a href="POGS.html">OpenVSP for POGS</a></li>
+<li><a href="GeometryAnalysis.html">Geometry Analysis</a></li>
+<li><a href="ResultsViewer.html">Results Viewer</a></li>
+<li><a href="SetEdit.html">Set Editor</a></li>
+<li><a href="VSPAEROResults.html">VSPAERO Results</a></li>
+<li><a href="WaveDrag.html">Wave Drag</a></li>
+</ul>
+<h2 id="components">Components</h2>
+<p>OpenVSP geometry is described via a set of parametric components.
+Each serves a particular purpose and can be added to a model as
+needed.</p>
+<h3 id="assemblies-and-mechanisms">Assemblies and Mechanisms</h3>
+<ul>
+<li><a href="Blank.html">Blank</a></li>
+<li><a href="Hinge.html">Hinge</a></li>
+</ul>
+<h3 id="geometry">Geometry</h3>
+<ul>
+<li><a href="Wing.html">Wing</a></li>
+<li><a href="FuselageStack.html">Fuselage and Stack</a>
+<ul>
+<li><a href="EngineModel.html">Engine Model</a></li>
+<li><a href="StackPresets.html">Stack Presets</a></li>
+<li><a href="Chevron.html">Chevrons</a></li>
+</ul></li>
+<li><a href="Propeller.html">Propeller</a></li>
+<li><a href="Ellipsoid.html">Ellipsoid</a></li>
+<li><a href="Cobra.html">Cobra</a></li>
+<li><a href="Pod.html">Pod</a></li>
+<li><a href="BOR.html">Body of Revolution</a></li>
+<li><a href="Gear.html">Gear</a></li>
+<li><a href="Human.html">Human</a></li>
+</ul>
+<h3 id="scripted-components">Scripted Components</h3>
+<ul>
+<li><a href="Custom.html">Custom Components</a></li>
+</ul>
+<h3 id="datcom-components">DATCOM Components</h3>
+<p>These components lay out geometry the way the DATCOM input does.
+Their controls carry the names of its namelists' inputs.</p>
+<ul>
+<li><a href="MdcBod.html">MDC_BOD</a></li>
+<li><a href="MdcProtub.html">MDC_PROTUB</a></li>
+<li><a href="MdcInlet.html">MDC_INLET</a></li>
+<li><a href="MdcFin.html">MDC_FIN</a></li>
+</ul>
+<h3 id="special-geometry">Special Geometry</h3>
+<ul>
+<li><a href="Conformal.html">Conformal</a></li>
+<li><a href="Routing.html">Routing</a></li>
+<li><a href="Clone.html">Clone</a></li>
+<li><a href="Auxiliary.html">Auxiliary</a></li>
+</ul>
+<h3 id="meshes-and-imported-geometry">Meshes and Imported Geometry</h3>
+<ul>
+<li><a href="Mesh.html">Mesh</a></li>
+<li><a href="NGonMesh.html">NGon Mesh</a></li>
+<li><a href="PtCloud.html">Point Cloud</a></li>
+<li><a href="Wire.html">Wireframe</a></li>
+</ul>
+<h3 id="shared-capabilities">Shared Capabilities</h3>
+<ul>
+<li>Common Component Tabs
+<ul>
+<li><a href="GenTab.html">Gen Tab</a></li>
+<li><a href="XFormTab.html">XForm Tab</a></li>
+<li><a href="MassTab.html">Mass Tab</a></li>
+<li><a href="SubTab.html">Sub Tab</a></li>
+</ul></li>
+<li><a href="XSecCurves.html">Cross Section Curves</a></li>
+<li><a href="Airfoils.html">Airfoils</a></li>
+<li><a href="XSecSkinning.html">Cross Sections and Skinning</a></li>
 </ul>
 </body>
 </html>

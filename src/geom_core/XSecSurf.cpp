@@ -14,6 +14,8 @@
 #include "PropGeom.h"
 #include "StlHelper.h"
 #include "ParmContainer.h"
+#include "VehicleMgr.h"
+#include "Vehicle.h"
 
 using namespace vsp;
 
@@ -27,7 +29,6 @@ XSecSurf::XSecSurf()
     m_WidthShift = -1;
     m_FlipUD = false;
     m_CutMinNumXSecs = 2;
-    m_SavedXSecCurve = nullptr;
 
     // Assign default values different from -1 above.
     SetXSecType( XSEC_FUSE );
@@ -42,16 +43,6 @@ XSecSurf::XSecSurf()
 XSecSurf::~XSecSurf()
 {
     DeleteAllXSecs();
-}
-
-void XSecSurf::ChangeID( const string &id )
-{
-    ParmContainer::ChangeID( id );
-
-    for ( int i = 0 ; i < ( int )m_XSecPtrVec.size() ; i++ )
-    {
-        m_XSecPtrVec[i]->SetParentContainer( id );
-    }
 }
 
 //==== Find XSec Given ID ====//
@@ -87,9 +78,9 @@ const XSec* XSecSurf::FindConstXSec( int index ) const
 //==== Find XSec Index Given ID ====//
 int XSecSurf::FindXSecIndex( const string &ID ) const
 {
-    for( int i = 0; i < static_cast<int>( m_XSecIDDeque.size() ); i++ )
+    for( int i = 0; i < static_cast<int>( m_XSecIDVec.size() ); i++ )
     {
-        if( m_XSecIDDeque[i] == ID )
+        if( m_XSecIDVec[i] == ID )
         {
             return i;
         }
@@ -101,9 +92,9 @@ int XSecSurf::FindXSecIndex( const string &ID ) const
 string XSecSurf::GetXSecID( int index ) const
 {
     string id;
-    if ( index >= 0 && index < ( int )m_XSecIDDeque.size() )
+    if ( index >= 0 && index < ( int )m_XSecIDVec.size() )
     {
-        id = m_XSecIDDeque[index];
+        id = m_XSecIDVec[index];
     }
     return id;
 }
@@ -111,17 +102,12 @@ string XSecSurf::GetXSecID( int index ) const
 //==== Change XSecID ====//
 void XSecSurf::ChangeXSecID( const string &oldID, const string &newID )
 {
-    for( int i = 0; i < static_cast<int>( m_XSecIDDeque.size() ); i++ )
+    for( int i = 0; i < static_cast<int>( m_XSecIDVec.size() ); i++ )
     {
-        if( m_XSecIDDeque[i] == oldID )
+        if( m_XSecIDVec[i] == oldID )
         {
-            m_XSecIDDeque[i] = newID;
+            m_XSecIDVec[i] = newID;
         }
-    }
-
-    if( m_SavedXSec == oldID )
-    {
-        m_SavedXSec = newID;
     }
 }
 
@@ -236,6 +222,10 @@ XSec* XSecSurf::CreateXSec( int type )
         {
              xsec_ptr = ( XSec* ) new CustomXSec( xscrv_ptr );
         }
+        else if ( m_XSecType == XSEC_BARE )
+        {
+             xsec_ptr = ( XSec* ) new BareXSec( xscrv_ptr );
+        }
         else if ( m_XSecType == XSEC_PROP )
         {
              xsec_ptr = ( XSec* ) new PropXSec( xscrv_ptr );
@@ -247,7 +237,6 @@ XSec* XSecSurf::CreateXSec( int type )
         }
 
         xsec_ptr->SetParentContainer( GetID() );
-        m_XSecPtrVec.push_back( xsec_ptr );
     }
 
     return xsec_ptr;
@@ -263,13 +252,18 @@ void XSecSurf::DeleteAllXSecs()
     }
     m_XSecPtrVec.clear();
 
-    m_XSecIDDeque.clear();
-    m_SavedXSec.clear();
+    m_XSecIDVec.clear();
+}
 
-    if ( m_SavedXSecCurve )
+//==== Delete The XSecs From Index On ====//
+void XSecSurf::DeleteXSecsFrom( int index )
+{
+    while ( index >= 0 && ( int )m_XSecIDVec.size() > index )
     {
-        delete m_SavedXSecCurve;
-        m_SavedXSecCurve = nullptr;
+        XSec* xs = FindXSec( ( int )m_XSecIDVec.size() - 1 );
+        vector_remove_val( m_XSecPtrVec, xs );
+        m_XSecIDVec.pop_back();
+        delete xs;
     }
 }
 
@@ -282,14 +276,16 @@ string XSecSurf::InsertXSec( int type, int index )
 
     if ( xs )               // Valid XSec?
     {
+        m_XSecPtrVec.push_back( xs );
+
         id = xs->GetID();
-        if ( index < ( int )m_XSecIDDeque.size() )
+        if ( index < ( int )m_XSecIDVec.size() )
         {
-            m_XSecIDDeque.insert( m_XSecIDDeque.begin() + index + 1, xs->GetID() );
+            m_XSecIDVec.insert( m_XSecIDVec.begin() + index + 1, xs->GetID() );
         }
         else
         {
-            m_XSecIDDeque.push_back( xs->GetID() );
+            m_XSecIDVec.push_back( xs->GetID() );
         }
     }
     return id;
@@ -303,8 +299,10 @@ string XSecSurf::AddXSec( int type )
     XSec* xs = CreateXSec( type );
     if ( xs )
     {
+        m_XSecPtrVec.push_back( xs );
+
         id = xs->GetID();
-        m_XSecIDDeque.push_back( id );
+        m_XSecIDVec.push_back( id );
     }
     return id;
 }
@@ -316,10 +314,16 @@ string XSecSurf::AddXSecCopy( XSec* copy_xs )
     if ( copy_xs )
     {
         XSec* xs = CreateXSec( copy_xs->GetXSecCurve()->GetType() );
-        xs->CopyFrom( copy_xs );
-        xs->SetParentContainer( GetID() );
-        id = xs->GetID();
-        m_XSecIDDeque.push_back( id );
+
+        if ( xs )
+        {
+            m_XSecPtrVec.push_back( xs );
+
+            xs->CopyFrom( copy_xs );
+            xs->SetParentContainer( GetID() );
+            id = xs->GetID();
+            m_XSecIDVec.push_back( id );
+        }
     }
     return id;
 }
@@ -327,7 +331,7 @@ string XSecSurf::AddXSecCopy( XSec* copy_xs )
 //==== Cut XSec ====//
 void XSecSurf::CutXSec( int index )
 {
-    if ( (int)m_XSecIDDeque.size() <= m_CutMinNumXSecs )
+    if ( (int)m_XSecIDVec.size() <= m_CutMinNumXSecs )
     {
         return;
     }
@@ -341,7 +345,7 @@ void XSecSurf::CutXSec( int index )
     CopyXSec( index );
 
     vector_remove_val( m_XSecPtrVec, xs );
-    m_XSecIDDeque.erase( m_XSecIDDeque.begin() + index );
+    m_XSecIDVec.erase( m_XSecIDVec.begin() + index );
     delete xs;
 }
 
@@ -349,67 +353,206 @@ void XSecSurf::CutXSec( int index )
 void XSecSurf::CopyXSec( int index )
 {
     XSec* xs = FindXSec( index );
-    if ( !xs )
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !xs || !veh )
     {
         return;
     }
 
-    XSec* saved_xs = FindXSec( m_SavedXSec );
-
     //==== Create Saved XSec ====//
-    if ( saved_xs && ( saved_xs->GetType() != xs->GetType()
-            || saved_xs->GetXSecCurve()->GetType() != xs->GetXSecCurve()->GetType() ) )
+    if ( veh->GetSavedXSec() && ( veh->GetSavedXSec()->GetType() != xs->GetType()
+               || veh->GetSavedXSec()->GetXSecCurve()->GetType() != xs->GetXSecCurve()->GetType() ) )
     {
-        vector_remove_val( m_XSecPtrVec, saved_xs );
-        delete saved_xs;
-        saved_xs = nullptr;
+        veh->DeleteSavedXSec();
     }
 
     //==== Saved XSec ====//
-    if ( !saved_xs )
+    if ( !veh->GetSavedXSec() )
     {
-        saved_xs = CreateXSec( xs->GetXSecCurve()->GetType() );
+        veh->SetSavedXSec( CreateXSec( xs->GetXSecCurve()->GetType() ) );
+        // Do not add to m_XSecPtrVec or add ID to m_XSecIDVec
     }
 
     //==== Copy Data ====//
-    if ( saved_xs )
+    if ( veh->GetSavedXSec() )
     {
-        saved_xs->CopyFrom( xs );
-        saved_xs->SetParentContainer( "NONE" );
-        m_SavedXSec = saved_xs->GetID();
+        veh->GetSavedXSec()->CopyFrom( xs );
+        veh->GetSavedXSec()->SetParentContainer( "NONE" );
     }
 }
 
 //==== Paste XSec ====//
+// A Parm reference in an attribute, held as the Parm it names rather than by its ID.
+struct HeldParmRef
+{
+    NameValData* m_Attr;
+    int m_Index;
+    Parm* m_Parm;
+};
+
+static void HoldParmRefs( AttributeCollection* coll, const vector< string > & own, vector< HeldParmRef > & refs )
+{
+    if ( !coll )
+    {
+        return;
+    }
+
+    vector< NameValData* > attrs = coll->GetAllPtrs();
+    for ( int i = 0; i < ( int )attrs.size(); i++ )
+    {
+        NameValData* attr = attrs[i];
+        if ( !attr )
+        {
+            continue;
+        }
+
+        if ( attr->GetType() == vsp::PARM_REFERENCE_DATA )
+        {
+            vector< string > & ids = attr->GetParmIDData();
+            for ( int j = 0; j < ( int )ids.size(); j++ )
+            {
+                Parm* p = ParmMgr.FindParm( ids[j] );
+                if ( p && vector_contains_val( own, ids[j] ) )
+                {
+                    HeldParmRef ref;
+                    ref.m_Attr = attr;
+                    ref.m_Index = j;
+                    ref.m_Parm = p;
+                    refs.push_back( ref );
+                }
+            }
+        }
+        else if ( attr->GetType() == vsp::ATTR_COLLECTION_DATA )
+        {
+            HoldParmRefs( attr->GetAttributeCollectionPtr(), own, refs );
+        }
+    }
+}
+
+// Every Parm reference among the attributes on these containers and on their Parms that names
+// one of top's own Parms -- those of the containers beneath it included -- held as the Parm it
+// names, so it can be pointed back at that Parm once the IDs have traded places.
+static vector< HeldParmRef > HoldOwnParmRefs( ParmContainer* top, const vector< ParmContainer* > & holders )
+{
+    vector< string > own;
+    top->GetParmIDsUnder( own );
+
+    vector< HeldParmRef > refs;
+    for ( int i = 0; i < ( int )holders.size(); i++ )
+    {
+        HoldParmRefs( holders[i]->GetAttrCollection(), own, refs );
+    }
+    for ( int i = 0; i < ( int )own.size(); i++ )
+    {
+        Parm* p = ParmMgr.FindParm( own[i] );
+        if ( p )
+        {
+            HoldParmRefs( p->GetAttrCollection(), own, refs );
+        }
+    }
+    return refs;
+}
+
+static void ReleaseParmRefs( const vector< HeldParmRef > & refs )
+{
+    for ( int i = 0; i < ( int )refs.size(); i++ )
+    {
+        refs[i].m_Attr->GetParmIDData()[ refs[i].m_Index ] = refs[i].m_Parm->GetID();
+    }
+}
+
+// The containers of a section that hold attributes: the section, its curve and its spines.
+static vector< ParmContainer* > SectionHolders( XSec* xs )
+{
+    vector< ParmContainer* > holders;
+    holders.push_back( xs );
+    holders.push_back( xs->GetXSecCurve() );
+
+    SkinXSec* sxs = dynamic_cast < SkinXSec* > ( xs );
+    if ( sxs )
+    {
+        for ( int i = 0; i < sxs->NumSpines(); i++ )
+        {
+            if ( sxs->GetSpine( i ) )
+            {
+                holders.push_back( sxs->GetSpine( i ) );
+            }
+        }
+    }
+    return holders;
+}
+
+// Once a pasted section has taken the identity of the one it replaces, the Parm IDs have traded
+// places and the old section's Parms hold the copies of the source's attributes the paste made.
+// They go to the Parms that took each one's place.
+static void HandPastedAttributes( XSec* old, XSec* pasted )
+{
+    old->HandPairedAttributesTo( pasted );
+    old->GetXSecCurve()->HandPairedAttributesTo( pasted->GetXSecCurve() );
+
+    SkinXSec* sold = dynamic_cast < SkinXSec* > ( old );
+    SkinXSec* spasted = dynamic_cast < SkinXSec* > ( pasted );
+    if ( !sold || !spasted )
+    {
+        return;
+    }
+
+    for ( int i = 0; i < spasted->NumSpines(); i++ )
+    {
+        for ( int j = 0; j < sold->NumSpines(); j++ )
+        {
+            if ( spasted->GetSpine( i ) && sold->GetSpine( j ) &&
+                 sold->GetSpine( j )->GetSpineID() == spasted->GetSpine( i )->GetSpineID() )
+            {
+                sold->GetSpine( j )->HandPairedAttributesTo( spasted->GetSpine( i ) );
+                break;
+            }
+        }
+    }
+}
+
 void XSecSurf::PasteXSec( int index )
 {
     XSec* xs = FindXSec( index );
-    if ( !xs )
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !xs || !veh)
     {
         return;
     }
 
-    XSec* saved_xs = FindXSec( m_SavedXSec );
-    if ( !saved_xs )
+    // A section from a Geom of another type, or a curve alone, pastes as a curve.
+    if ( !veh->GetSavedXSec() || veh->GetSavedXSec()->GetType() != m_XSecType )
     {
+        PasteXSecCurve( index );
         return;
     }
 
-    string new_xs_id = InsertXSec( saved_xs->GetXSecCurve()->GetType(), index );
+    string new_xs_id = InsertXSec( veh->GetSavedXSec()->GetXSecCurve()->GetType(), index );
     XSec* new_xs = FindXSec( new_xs_id );
     if ( !new_xs )
     {
         return;
     }
 
+
     //==== Copy Data ====//
-    new_xs->CopyFrom( saved_xs );
+    new_xs->CopyFrom( veh->GetSavedXSec() );
     new_xs->SetParentContainer( GetID() );
 
     //==== Copy Position from xsec being replaced ====//
     new_xs->CopyBasePos( xs );
 
-    deque_remove_val( m_XSecIDDeque, xs->GetID() );
+    // The slot keeps its identity, and the pasted section keeps the copies of the
+    // source's attributes as well as the slot's own.  A copy that names one of the
+    // pasted section's Parms goes on naming it under the ID it takes.
+    vector< HeldParmRef > refs = HoldOwnParmRefs( new_xs, SectionHolders( new_xs ) );
+    new_xs->TakeIdentityOf( xs );
+    HandPastedAttributes( xs, new_xs );
+    ReleaseParmRefs( refs );
+
+    vector_remove_val( m_XSecIDVec, xs->GetID() );
     vector_remove_val( m_XSecPtrVec, xs );
 
     delete xs;
@@ -419,47 +562,49 @@ void XSecSurf::PasteXSec( int index )
 void XSecSurf::CopyXSecCurve( int index )
 {
     XSec* xs = FindXSec( index );
-    if ( !xs )
+    Vehicle * veh = VehicleMgr.GetVehicle();
+
+    if ( !xs || !veh)
     {
         return;
     }
 
-    if ( m_SavedXSecCurve && m_SavedXSecCurve->GetType() != xs->GetXSecCurve()->GetType() )
-    {
-        delete m_SavedXSecCurve;
-        m_SavedXSecCurve = nullptr;
-    }
-
-    if ( !m_SavedXSecCurve )
-    {
-        m_SavedXSecCurve = CreateXSecCurve( xs->GetXSecCurve()->GetType() );
-    }
-
-    if ( m_SavedXSecCurve )
-    {
-        m_SavedXSecCurve->CopyFrom( xs->GetXSecCurve() );
-    }
+    veh->SaveXSecCurve( xs->GetXSecCurve() );
 }
 
 //==== Paste XSec Curve====//
 void XSecSurf::PasteXSecCurve( int index )
 {
     XSec* xs = FindXSec( index );
-    if ( !xs )
-        return;
+    Vehicle * veh = VehicleMgr.GetVehicle();
 
-    if ( !m_SavedXSecCurve )
-        return;
-
-    XSecCurve* duplicate_saved_crv = CreateXSecCurve( m_SavedXSecCurve->GetType() );
-    if ( duplicate_saved_crv )
+    if ( !xs || !veh )
     {
-        duplicate_saved_crv->CopyFrom( m_SavedXSecCurve );
+        return;
     }
 
-    xs->SetXSecCurve( duplicate_saved_crv );
+    XSecCurve* source = veh->GetXSecCurveToPaste();
+    if ( !source )
+    {
+        return;
+    }
 
+    XSecCurve* duplicate_saved_crv = CreateXSecCurve( source->GetType() );
+    if ( duplicate_saved_crv )
+    {
+        duplicate_saved_crv->CopyFrom( source );
 
+        // The slot keeps its identity, and the pasted curve keeps the copies of the source's
+        // attributes as well as the slot's own.  A copy that names one of the pasted curve's
+        // Parms goes on naming it under the ID it takes.
+        vector< HeldParmRef > refs = HoldOwnParmRefs( duplicate_saved_crv,
+                                                      vector< ParmContainer* >( 1, duplicate_saved_crv ) );
+        duplicate_saved_crv->TakeIdentityOf( xs->GetXSecCurve() );
+        xs->GetXSecCurve()->HandPairedAttributesTo( duplicate_saved_crv );
+        ReleaseParmRefs( refs );
+
+        xs->SetXSecCurve( duplicate_saved_crv );
+    }
 }
 
 //==== Change XSec Type ====//
@@ -478,6 +623,8 @@ void XSecSurf::ChangeXSecShape( int index, int type )
 
     if ( nxs )
     {
+        m_XSecPtrVec.push_back( nxs );
+
         // Store XSec name before copy.
         string nxs_name =  ( ( ParmContainer* ) nxs->GetXSecCurve() )->GetName();
 
@@ -487,41 +634,15 @@ void XSecSurf::ChangeXSecShape( int index, int type )
         // Restore name.
         nxs->GetXSecCurve()->SetName( nxs_name );
 
-        // Swap all XSec ID's.
-        nxs->SwapIDs( xs );
+        // The copies of the old section's attributes go; the old section hands over its own
+        // along with every ID.
+        nxs->DeleteAttributes();
+        nxs->TakeIdentityOf( xs );
 
-        // Store first Width ID.
-        string waID = nxs->GetXSecCurve()->GetWidthParmID();
-
-        // Swap all XSecCurve ID's.
-        nxs->GetXSecCurve()->SwapIDs( xs->GetXSecCurve() );
-
-        // Width and height Parms need special treatment because they don't always exist (Point, Circle) and
-        // they are inconsistently named.
-        // Circle_Diameter, Ellipse_Width, Super_Width, RoundedRect_Width, Width, Chord, etc.
-        if ( waID == nxs->GetXSecCurve()->GetWidthParmID() ) // ID did not change.
-        {
-            Parm* wa = ParmMgr.FindParm( nxs->GetXSecCurve()->GetWidthParmID() );
-            Parm* ha = ParmMgr.FindParm( nxs->GetXSecCurve()->GetHeightParmID() );
-
-            Parm* wb = ParmMgr.FindParm( xs->GetXSecCurve()->GetWidthParmID() );
-            Parm* hb = ParmMgr.FindParm( xs->GetXSecCurve()->GetHeightParmID() );
-
-            if ( wb && wa )
-            {
-                ParmMgr.SwapIDs( wa->GetID(), wb->GetID() );
-            }
-
-            if ( hb && ha )
-            {
-                ParmMgr.SwapIDs( ha->GetID(), hb->GetID() );
-            }
-        }
-
-        m_XSecIDDeque.insert( m_XSecIDDeque.begin() + index, nxs->GetID() );
+        m_XSecIDVec.insert( m_XSecIDVec.begin() + index, nxs->GetID() );
 
         //==== Remove Old XSec ====//
-        m_XSecIDDeque.erase( m_XSecIDDeque.begin() + index + 1 );
+        m_XSecIDVec.erase( m_XSecIDVec.begin() + index + 1 );
         vector_remove_val( m_XSecPtrVec, xs );
         delete xs;
         
@@ -532,6 +653,25 @@ void XSecSurf::ChangeXSecShape( int index, int type )
             xsc->Update();
         }
     }
+}
+
+// The frame the surface is built in, in the surface's coordinates: axis along the principal direction, and up
+// square to it and to the width direction, the other way where the sections are flipped up for down, both
+// turned by the global transform.
+void XSecSurf::GetBasicFrame( vec3d &axis, vec3d &up )
+{
+    vec3d pdir, wdir;
+    pdir.v[ m_PrincipalDir ] = 1.0;
+    wdir.v[ m_WidthDir ] = 1.0;
+
+    vec3d updir = cross( pdir, wdir );
+    if ( m_FlipUD )
+    {
+        updir = -1.0 * updir;
+    }
+
+    axis = m_GlobalXForm.xformnorm( pdir );
+    up = m_GlobalXForm.xformnorm( updir );
 }
 
 void XSecSurf::GetBasicTransformation( double w, Matrix4d &mat )
@@ -687,21 +827,6 @@ void XSecSurf::ParmChanged( Parm* parm_ptr, int type )
         pc->ParmChanged( parm_ptr, type );
     }
 
-}
-
-//==== Look Though All Parms and Load Linkable Ones ===//
-void XSecSurf::AddLinkableParms( vector< string > & parm_vec, const string & link_container_id )
-{
-    ParmContainer::AddLinkableParms( parm_vec, link_container_id );
-
-    for ( int i = 0 ; i < NumXSec() ; i++ )
-    {
-        XSec* xsec = FindXSec( i );
-        if ( xsec  )
-        {
-            xsec->AddLinkableParms( parm_vec, link_container_id );
-        }
-    }
 }
 
 string XSecSurf::GetName() const

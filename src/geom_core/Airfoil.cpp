@@ -7,7 +7,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
+#include <algorithm>
 #include <cmath>
 
 #include "Airfoil.h"
@@ -670,7 +670,7 @@ SixSeries::SixSeries( ) : Airfoil( )
     m_Type = XS_SIX_SERIES;
     m_Name = "SixSeries";
 
-    m_Series.Init( "Series", m_GroupName, this, SERIES_63, SERIES_63, NUM_SERIES );
+    m_Series.Init( "Series", m_GroupName, this, SIX_SERIES_63, SIX_SERIES_63, NUM_SIX_SERIES - 1 );
     m_IdealCl.Init( "IdealCl", m_GroupName, this, 0.0, 0.0, 2.0 );
     m_A.Init( "A", m_GroupName, this, 1.0, 0.0, 1.0 );
     m_ThickChord.SetUpperLimit( 0.5 );
@@ -683,12 +683,12 @@ void SixSeries::UpdateCurve( bool updateParms )
     float cli = ( float )m_IdealCl();
     float toc = ( float )m_ThickChord();
     int sixser = 63;
-    if ( m_Series() <= SERIES_67 )
+    if ( m_Series() <= SIX_SERIES_67 )
     {
         sixser = m_Series() + 63;
         m_A.Activate();
     }
-    else if ( m_Series() < NUM_SERIES )
+    else if ( m_Series() < NUM_SIX_SERIES )
     {
         m_A = 0.8;
         m_A.Deactivate();
@@ -786,11 +786,11 @@ string SixSeries::GetAirfoilName()
     float fa = int( m_A() * 10.0 + 0.5f ) / 10.0;
 
     int sixser = 63;
-    if ( m_Series() <= SERIES_67 )
+    if ( m_Series() <= SIX_SERIES_67 )
     {
         sixser = m_Series() + 63;
     }
-    else if ( m_Series() < NUM_SERIES )
+    else if ( m_Series() < NUM_SIX_SERIES )
     {
         sixser = -( m_Series() + 58 );
     }
@@ -848,58 +848,531 @@ Biconvex::Biconvex( ) : Airfoil( )
 {
     m_Type = XS_BICONVEX;
     m_Name = "BiConvex";
+
+    m_ThickFracUp.Init( "ThickFracUp", m_GroupName, this, 0.5, 0.0, 1.0 );
+    m_ThickFracUp.SetDescript( "Fraction of the thickness above the chord line." );
+
+    m_ThickLoc.Init( "ThickLoc", m_GroupName, this, 0.5, 0.0, 1.0 );
+    m_ThickLoc.SetDescript( "X/C location of the upper surface's maximum thickness." );
+
+    m_ThickLocLow.Init( "ThickLocLow", m_GroupName, this, 0.5, 0.0, 1.0 );
+    m_ThickLocLow.SetDescript( "X/C location of the lower surface's maximum thickness." );
+
+    m_UseCircleArc.Init( "UseCircleArc", m_GroupName, this, false, 0, 1 );
+    m_UseCircleArc.SetDescript( "Flag to build each side from circular arcs rather than parabolas." );
+
+    m_LERadius.Init( "LERadius", m_GroupName, this, 0.0, 0.0, 0.5 );
+    m_LERadius.SetDescript( "Leading edge radius divided by chord." );
+
+    m_LERadiusType.Init( "LERadiusType", m_GroupName, this, vsp::LE_RADIUS_KEEP_CREST, vsp::LE_RADIUS_KEEP_CREST,
+                         vsp::NUM_LE_RADIUS_TYPE - 1 );
+    m_LERadiusType.SetDescript( "What the section keeps when its leading edge is rounded." );
+}
+
+void Airfoil::Arc( vector< vec3d > & cp, vector< double > & dt, const vec3d & c, double r, double th0, double sweep )
+{
+    // At most a quarter circle a segment, each the cubic whose inner control points are k r along the end tangents,
+    // k as Code-Eli takes it for a circle.
+    int nseg = ( int )ceil( std::abs( sweep ) / ( 0.5 * M_PI ) - 1.0e-9 );
+    nseg = std::max( nseg, 1 );
+    double dth = sweep / nseg;
+    double k = eli::constants::math< double >::cubic_bezier_circle_const() * tan( std::abs( dth ) / 4.0 ) * r;
+    double sgn = 1.0;
+    if ( dth < 0.0 )
+    {
+        sgn = -1.0;
+    }
+    for ( int i = 0; i < nseg; i++ )
+    {
+        double t0 = th0 + i * dth;
+        double t1 = t0 + dth;
+        vec3d p0 = c + vec3d( r * cos( t0 ), r * sin( t0 ), 0.0 );
+        vec3d p3 = c + vec3d( r * cos( t1 ), r * sin( t1 ), 0.0 );
+        vec3d d0( -sin( t0 ) * sgn, cos( t0 ) * sgn, 0.0 );
+        vec3d d1( -sin( t1 ) * sgn, cos( t1 ) * sgn, 0.0 );
+        if ( cp.empty() )
+        {
+            cp.push_back( p0 );
+        }
+        cp.push_back( p0 + d0 * k );
+        cp.push_back( p3 - d1 * k );
+        cp.push_back( p3 );
+        dt.push_back( r * std::abs( dth ) );
+    }
+}
+
+// The sweep from th0 to th1 the way sgn turns, positive counterclockwise, between zero and a full turn.
+static double ArcSweep( double th0, double th1, double sgn )
+{
+    double sweep = th1 - th0;
+    while ( sweep * sgn < 0.0 )
+    {
+        sweep += sgn * 2.0 * M_PI;
+    }
+    while ( sweep * sgn > 2.0 * M_PI )
+    {
+        sweep -= sgn * 2.0 * M_PI;
+    }
+    return sweep;
+}
+
+bool Airfoil::NoseSweep( double r, const vec3d & t, bool upper, double & sweep )
+{
+    double sgn = 1.0;
+    if ( upper )
+    {
+        sgn = -1.0;
+    }
+    sweep = ArcSweep( M_PI, atan2( t.y(), t.x() - r ), sgn );
+    return std::abs( sweep ) > 1.0e-9 && std::abs( sweep ) < 0.5 * M_PI;
+}
+
+bool Airfoil::NoseArc( vector< vec3d > & cp, vector< double > & dt, double r, const vec3d & t, bool upper )
+{
+    double sweep = 0.0;
+    if ( !NoseSweep( r, t, upper, sweep ) )
+    {
+        return false;
+    }
+    Arc( cp, dt, vec3d( r, 0.0, 0.0 ), r, M_PI, sweep );
+    return true;
+}
+
+// Scales the segments' lengths to shares of a side's parameter length 2.
+static void SideShares( vector< double > & dt )
+{
+    double total = 0.0;
+    for ( int i = 0; i < ( int )dt.size(); i++ )
+    {
+        total += dt[i];
+    }
+    for ( int i = 0; i < ( int )dt.size(); i++ )
+    {
+        dt[i] = 2.0 * dt[i] / total;
+    }
+}
+
+// Appends the quadratic Bezier a, b, c to cp as a cubic, and its length, from a polyline of it, to dt.
+static void AppendQuad( vector< vec3d > & cp, vector< double > & dt, const vec3d & a, const vec3d & b, const vec3d & c )
+{
+    double len = 0.0;
+    vec3d prev = a;
+    for ( int j = 1; j <= 32; j++ )
+    {
+        double t = j / 32.0;
+        vec3d p = a * ( ( 1.0 - t ) * ( 1.0 - t ) ) + b * ( 2.0 * t * ( 1.0 - t ) ) + c * ( t * t );
+        len += dist( p, prev );
+        prev = p;
+    }
+    if ( cp.empty() )
+    {
+        cp.push_back( a );
+    }
+    cp.push_back( a + ( b - a ) * ( 2.0 / 3.0 ) );
+    cp.push_back( c + ( b - c ) * ( 2.0 / 3.0 ) );
+    cp.push_back( c );
+    dt.push_back( len );
+}
+
+void Biconvex::CircleSide( vector< vec3d > & cp, vector< double > & dt, double h, double xm )
+{
+    cp.clear();
+    dt.clear();
+
+    // A side with no height is the chord line.
+    if ( std::abs( h ) < 1.0e-12 )
+    {
+        cp.push_back( vec3d( 0.0, 0.0, 0.0 ) );
+        cp.push_back( vec3d( 1.0 / 3.0, 0.0, 0.0 ) );
+        cp.push_back( vec3d( 2.0 / 3.0, 0.0, 0.0 ) );
+        cp.push_back( vec3d( 1.0, 0.0, 0.0 ) );
+        dt.push_back( 2.0 );
+        return;
+    }
+
+    // Each arc is level at the peak, on a circle centered below it for a side above the chord line, above it for
+    // one below, of radius ( d^2 + h^2 ) / 2h for a run d along the chord.  It turns clockwise above, counterclockwise
+    // below.
+    double sgn = -1.0;
+    double thpeak = 0.5 * M_PI;
+    if ( h < 0.0 )
+    {
+        sgn = 1.0;
+        thpeak = -0.5 * M_PI;
+    }
+
+    double rf = ( xm * xm + h * h ) / ( 2.0 * std::abs( h ) );
+    vec3d cf( xm, h + sgn * rf, 0.0 );
+    double th0 = atan2( -cf.y(), -cf.x() );
+    Arc( cp, dt, cf, rf, th0, ArcSweep( th0, thpeak, sgn ) );
+
+    double d = 1.0 - xm;
+    double rb = ( d * d + h * h ) / ( 2.0 * std::abs( h ) );
+    vec3d cb( xm, h + sgn * rb, 0.0 );
+    double th1 = atan2( -cb.y(), 1.0 - cb.x() );
+    Arc( cp, dt, cb, rb, thpeak, ArcSweep( thpeak, th1, sgn ) );
+
+    double total = 0.0;
+    for ( int i = 0; i < ( int )dt.size(); i++ )
+    {
+        total += dt[i];
+    }
+    for ( int i = 0; i < ( int )dt.size(); i++ )
+    {
+        dt[i] = 2.0 * dt[i] / total;
+    }
+}
+
+void Biconvex::ParabolaSide( vector< vec3d > & cp, vector< double > & dt, double h, double xm )
+{
+    // Quadratic Bezier segments: each parabola's control point is where its end tangents meet.
+    vector< vec3d > q;
+    if ( xm > 0.0 )
+    {
+        q.push_back( vec3d( 0.0, 0.0, 0.0 ) );
+        q.push_back( vec3d( 0.5 * xm, h, 0.0 ) );
+        q.push_back( vec3d( xm, h, 0.0 ) );
+    }
+    else
+    {
+        q.push_back( vec3d( 0.0, 0.0, 0.0 ) );
+        q.push_back( vec3d( 0.0, 0.5 * h, 0.0 ) );
+        q.push_back( vec3d( 0.0, h, 0.0 ) );
+    }
+    if ( xm < 1.0 )
+    {
+        q.push_back( vec3d( xm, h, 0.0 ) );
+        q.push_back( vec3d( 0.5 * ( 1.0 + xm ), h, 0.0 ) );
+        q.push_back( vec3d( 1.0, 0.0, 0.0 ) );
+    }
+    else
+    {
+        q.push_back( vec3d( 1.0, h, 0.0 ) );
+        q.push_back( vec3d( 1.0, 0.5 * h, 0.0 ) );
+        q.push_back( vec3d( 1.0, 0.0, 0.0 ) );
+    }
+
+    cp.clear();
+    dt.clear();
+    double total = 0.0;
+    for ( int i = 0; i < ( int )q.size(); i += 3 )
+    {
+        const vec3d & a = q[i];
+        const vec3d & b = q[i + 1];
+        const vec3d & c = q[i + 2];
+
+        // The arc length, from a polyline of the segment.
+        double len = 0.0;
+        vec3d prev = a;
+        for ( int j = 1; j <= 32; j++ )
+        {
+            double t = j / 32.0;
+            vec3d p = a * ( ( 1.0 - t ) * ( 1.0 - t ) ) + b * ( 2.0 * t * ( 1.0 - t ) ) + c * ( t * t );
+            len += dist( p, prev );
+            prev = p;
+        }
+
+        // A segment of no length, the line at an edge of a flat side, is left out.
+        if ( len < 1.0e-12 )
+        {
+            continue;
+        }
+        if ( cp.empty() )
+        {
+            cp.push_back( a );
+        }
+        cp.push_back( a + ( b - a ) * ( 2.0 / 3.0 ) );
+        cp.push_back( c + ( b - c ) * ( 2.0 / 3.0 ) );
+        cp.push_back( c );
+        dt.push_back( len );
+        total += len;
+    }
+
+    for ( int i = 0; i < ( int )dt.size(); i++ )
+    {
+        dt[i] = 2.0 * dt[i] / total;
+    }
+}
+
+void Biconvex::Side( vector< vec3d > & cp, vector< double > & dt, double h, double xm ) const
+{
+    if ( m_UseCircleArc() )
+    {
+        CircleSide( cp, dt, h, xm );
+    }
+    else
+    {
+        ParabolaSide( cp, dt, h, xm );
+    }
+}
+
+bool Biconvex::CircleRoundSide( vector< vec3d > & cp, vector< double > & dt, double h, double xm, double r, int type )
+{
+    cp.clear();
+    dt.clear();
+
+    double ah = std::abs( h );
+    if ( ah <= r )
+    {
+        return false;
+    }
+
+    // As in CircleSide: centers below the peak above the chord line, turning clockwise; the reverse below.
+    double sgn = -1.0;
+    double thpeak = 0.5 * M_PI;
+    bool upper = true;
+    if ( h < 0.0 )
+    {
+        sgn = 1.0;
+        thpeak = -0.5 * M_PI;
+        upper = false;
+    }
+
+    // The forward arc, level at the peak ( xp, h ), touches the nose circle about n, which lies inside it, so its
+    // center is R - r from n.  Keeping the crest, xp stays and R grows; keeping the angle, R stays and the arc slides
+    // forward.
+    vec3d n( r, 0.0, 0.0 );
+    double xp = xm;
+    double rf = 0.0;
+    if ( type == vsp::LE_RADIUS_KEEP_ANGLE )
+    {
+        rf = ( xm * xm + h * h ) / ( 2.0 * ah );
+        double q = ( rf - r ) * ( rf - r ) - ( ah - rf ) * ( ah - rf );
+        if ( q < 0.0 )
+        {
+            return false;
+        }
+        xp = r + sqrt( q );
+    }
+    else
+    {
+        rf = ( ( xm - r ) * ( xm - r ) + h * h - r * r ) / ( 2.0 * ( ah - r ) );
+    }
+    if ( rf <= r || xp >= 1.0 )
+    {
+        return false;
+    }
+
+    vec3d cf( xp, h + sgn * rf, 0.0 );
+    vec3d d = n - cf;
+    if ( d.mag() < 1.0e-12 )
+    {
+        return false;
+    }
+    vec3d t = cf + d * ( rf / d.mag() );
+    if ( t.x() >= xp )
+    {
+        return false;
+    }
+
+    if ( !NoseArc( cp, dt, r, t, upper ) )
+    {
+        return false;
+    }
+
+    double th0 = atan2( t.y() - cf.y(), t.x() - cf.x() );
+    Arc( cp, dt, cf, rf, th0, ArcSweep( th0, thpeak, sgn ) );
+
+    double run = 1.0 - xp;
+    double rb = ( run * run + h * h ) / ( 2.0 * ah );
+    vec3d cb( xp, h + sgn * rb, 0.0 );
+    double th1 = atan2( -cb.y(), 1.0 - cb.x() );
+    Arc( cp, dt, cb, rb, thpeak, ArcSweep( thpeak, th1, sgn ) );
+
+    SideShares( dt );
+    return true;
+}
+
+// For a parabola level at its peak h high, reaching the chord line a run L ahead of it: where the curve r inside it,
+// toward the chord line, crosses the chord line.  v is how far ahead of the peak the parabola's point is, and dx how
+// far the crossing is behind the peak's chord fraction ( negative when it is ahead ).  False if it does not cross.
+static bool ParabolaInside( double h, double L, double r, double & v, double & dx )
+{
+    double ah = std::abs( h );
+    double lo = 0.0;
+    double hi = L;
+    for ( int i = 0; i < 60; i++ )
+    {
+        double mid = 0.5 * ( lo + hi );
+        double w = 2.0 * ah * mid / ( L * L );
+        double g = ah * ( 1.0 - mid * mid / ( L * L ) ) - r / sqrt( 1.0 + w * w );
+        if ( g > 0.0 )
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid;
+        }
+    }
+    v = 0.5 * ( lo + hi );
+    if ( v <= 0.0 || v >= L )
+    {
+        return false;
+    }
+    double w = 2.0 * ah * v / ( L * L );
+    dx = -v + r * w / sqrt( 1.0 + w * w );
+    return true;
+}
+
+bool Biconvex::ParabolaRoundSide( vector< vec3d > & cp, vector< double > & dt, double h, double xm, double r,
+                                  int type )
+{
+    cp.clear();
+    dt.clear();
+
+    if ( std::abs( h ) <= r || xm <= 0.0 )
+    {
+        return false;
+    }
+
+    // The forward parabola touches the nose circle where the curve r inside it crosses the chord line at the
+    // circle's center, x = r.  Keeping the crest, its run L grows until that is so; keeping the angle, it keeps the
+    // run xm and slides forward.
+    double v = 0.0;
+    double dx = 0.0;
+    double xp = xm;
+    double L = xm;
+    if ( type == vsp::LE_RADIUS_KEEP_ANGLE )
+    {
+        if ( !ParabolaInside( h, L, r, v, dx ) )
+        {
+            return false;
+        }
+        xp = r - dx;
+    }
+    else
+    {
+        if ( !ParabolaInside( h, L, r, v, dx ) || xm + dx < r )
+        {
+            return false;
+        }
+        double lo = xm;
+        double hi = 2.0 * xm;
+        int ngrow = 0;
+        while ( ParabolaInside( h, hi, r, v, dx ) && xm + dx > r && ngrow < 40 )
+        {
+            lo = hi;
+            hi *= 2.0;
+            ngrow++;
+        }
+        for ( int i = 0; i < 60; i++ )
+        {
+            double mid = 0.5 * ( lo + hi );
+            if ( ParabolaInside( h, mid, r, v, dx ) && xm + dx > r )
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+        L = 0.5 * ( lo + hi );
+        if ( !ParabolaInside( h, L, r, v, dx ) )
+        {
+            return false;
+        }
+    }
+    if ( xp >= 1.0 )
+    {
+        return false;
+    }
+
+    vec3d t( xp - v, h * ( 1.0 - v * v / ( L * L ) ), 0.0 );
+    if ( !NoseArc( cp, dt, r, t, h > 0.0 ) )
+    {
+        return false;
+    }
+
+    // A piece of a parabola is a parabola: its control point is halfway along in x, level with the peak.
+    AppendQuad( cp, dt, t, vec3d( 0.5 * ( t.x() + xp ), h, 0.0 ), vec3d( xp, h, 0.0 ) );
+    AppendQuad( cp, dt, vec3d( xp, h, 0.0 ), vec3d( 0.5 * ( 1.0 + xp ), h, 0.0 ), vec3d( 1.0, 0.0, 0.0 ) );
+
+    SideShares( dt );
+    return true;
+}
+
+bool Biconvex::RoundSide( vector< vec3d > & cp, vector< double > & dt, double h, double xm, double r, int type ) const
+{
+    if ( m_UseCircleArc() )
+    {
+        return CircleRoundSide( cp, dt, h, xm, r, type );
+    }
+    return ParabolaRoundSide( cp, dt, h, xm, r, type );
+}
+
+double Biconvex::MaxLERadius() const
+{
+    double hup = m_ThickFracUp() * m_ThickChord();
+    double hlow = ( m_ThickFracUp() - 1.0 ) * m_ThickChord();
+    int type = m_LERadiusType();
+    vector< vec3d > cp;
+    vector< double > dt;
+
+    // No side can be rounded to more than its height, and usually it can be rounded to just short of it.
+    double lo = 0.0;
+    double hi = std::min( std::abs( hup ), std::abs( hlow ) );
+    double nearly = hi * ( 1.0 - 1.0e-9 );
+    if ( RoundSide( cp, dt, hup, m_ThickLoc(), nearly, type ) &&
+         RoundSide( cp, dt, hlow, m_ThickLocLow(), nearly, type ) )
+    {
+        return nearly;
+    }
+    for ( int i = 0; i < 50; i++ )
+    {
+        double mid = 0.5 * ( lo + hi );
+        if ( RoundSide( cp, dt, hup, m_ThickLoc(), mid, type ) &&
+             RoundSide( cp, dt, hlow, m_ThickLocLow(), mid, type ) )
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid;
+        }
+    }
+    return lo;
 }
 
 //==== Update ====//
 void Biconvex::UpdateCurve( bool updateParms )
 {
-    double x, xu, yu;
+    vector< vec3d > ucp;
+    vector< double > udt;
+    vector< vec3d > lcp;
+    vector< double > ldt;
+    double hup = m_ThickFracUp() * m_ThickChord();
+    double hlow = ( m_ThickFracUp() - 1.0 ) * m_ThickChord();
 
-    unsigned int nbase = 21;
-
-    //==== Initialize Array For Points ====//
-    vector< vec3d > upnts( nbase );
-    vector< vec3d > lpnts( nbase );
-
-    //==== Generate Airfoil ====//
-    for ( int i = 0 ; i < nbase ; i++ )
+    m_LERadius.SetUpperLimit( MaxLERadius() );
+    double r = m_LERadius();
+    int type = m_LERadiusType();
+    if ( r <= 0.0 || !RoundSide( ucp, udt, hup, m_ThickLoc(), r, type ) ||
+         !RoundSide( lcp, ldt, hlow, m_ThickLocLow(), r, type ) )
     {
-        //==== More Points At Leading Edge
-        x = ( double )i / ( double )( nbase - 1 );
-
-        //==== Compute Upper Surface Points ====//
-        xu = x;
-        yu = 2.0 * m_ThickChord() * x * ( 1.0 - x );
-        upnts[i] = vec3d( xu, yu, 0.0 );
-
-        //==== Compute Lower Surface Points ====//
-        lpnts[nbase - 1 - i] = vec3d( xu, -yu, 0.0 );
+        Side( ucp, udt, hup, m_ThickLoc() );
+        Side( lcp, ldt, hlow, m_ThickLocLow() );
     }
 
-    vector< double > uarclen( nbase );
-    vector< double > larclen( nbase );
-    uarclen[0] = 0.0;
-    larclen[0] = 0.0;
-    for ( int i = 1 ; i < nbase ; i++ )
+    // The lower side from the trailing edge to the leading edge, then the upper side back.
+    std::reverse( lcp.begin(), lcp.end() );
+    std::reverse( ldt.begin(), ldt.end() );
+    vector< vec3d > cp = lcp;
+    cp.insert( cp.end(), ucp.begin() + 1, ucp.end() );
+    vector< double > dt = ldt;
+    dt.insert( dt.end(), udt.begin(), udt.end() );
+
+    // A parameter for every control point; only those at the segments' ends are used.
+    vector< double > param( cp.size(), 0.0 );
+    for ( int i = 0; i < ( int )dt.size(); i++ )
     {
-        uarclen[ i ] = uarclen[ i - 1 ] + dist( upnts[ i ], upnts[ i - 1 ] );
-        larclen[ i ] = larclen[ i - 1 ] + dist( lpnts[ i ], lpnts[ i - 1 ] );
+        for ( int j = 1; j <= 3; j++ )
+        {
+            param[3 * i + j] = param[3 * i] + dt[i] * j / 3.0;
+        }
     }
-
-    double lenscale = 2.0 / uarclen.back();
-
-    for ( int i = 0 ; i < nbase ; i++ )
-    {
-        uarclen[ i ] = uarclen[ i ] * lenscale;
-        larclen[ i ] = larclen[ i ] * lenscale;
-    }
-
-    VspCurve upcrv;
-    upcrv.InterpolatePCHIP( upnts, uarclen, false );
-
-    m_Curve.InterpolatePCHIP( lpnts, larclen, false );
-
-    m_Curve.Append( upcrv );
+    m_Curve.SetCubicControlPoints( cp, param );
 
     Airfoil::UpdateCurve( updateParms );
 }
@@ -907,6 +1380,23 @@ void Biconvex::UpdateCurve( bool updateParms )
 //==========================================================================//
 //==========================================================================//
 //==========================================================================//
+
+// Interpolate all parameters of like-type XSecCurves -- except width, height, and cli.
+void Biconvex::Interp( XSecCurve *start, XSecCurve *end, double frac )
+{
+    Biconvex *s = dynamic_cast< Biconvex* > ( start );
+    Biconvex *e = dynamic_cast< Biconvex* > ( end );
+
+    if ( s && e )
+    {
+        INTERP_PARM( s, e, frac, m_ThickFracUp );
+        INTERP_PARM( s, e, frac, m_ThickLoc );
+        INTERP_PARM( s, e, frac, m_ThickLocLow );
+        INTERP_PARM( s, e, frac, m_LERadius );
+        m_UseCircleArc = s->m_UseCircleArc();
+    }
+    XSecCurve::Interp( start, end, frac );
+}
 
 //==== Constructor ====//
 Wedge::Wedge( ) : Airfoil( )
@@ -940,6 +1430,193 @@ Wedge::Wedge( ) : Airfoil( )
 
     m_SymmThick.Init( "SymmThick", m_GroupName, this, true, 0, 1 );
     m_SymmThick.SetDescript( "Flag to set symmetrical thickness distribution parameters." );
+
+    m_LERadius.Init( "LERadius", m_GroupName, this, 0.0, 0.0, 0.5 );
+    m_LERadius.SetDescript( "Leading edge radius divided by chord." );
+
+    m_LERadiusType.Init( "LERadiusType", m_GroupName, this, vsp::LE_RADIUS_KEEP_CREST, vsp::LE_RADIUS_KEEP_CREST,
+                         vsp::NUM_LE_RADIUS_TYPE - 1 );
+    m_LERadiusType.SetDescript( "What the section keeps when its leading edge is rounded." );
+}
+
+bool Wedge::NoseLine( double r, int type, const vec3d & crest, bool upper, vec3d & t, vec3d & newcrest )
+{
+    vec3d n( r, 0.0, 0.0 );
+    if ( type == vsp::LE_RADIUS_KEEP_ANGLE )
+    {
+        // The side keeps the direction from the leading edge to the crest, moved out to touch the circle; the crest
+        // is where it reaches the crest's height.
+        double len = crest.mag();
+        if ( len < 1.0e-12 )
+        {
+            return false;
+        }
+        vec3d dir = crest / len;
+        if ( std::abs( dir.y() ) < 1.0e-12 )
+        {
+            return false;
+        }
+        vec3d out( dir.y(), -dir.x(), 0.0 );
+        if ( upper )
+        {
+            out = vec3d( -dir.y(), dir.x(), 0.0 );
+        }
+        t = n + out * r;
+        double along = ( crest.y() - t.y() ) / dir.y();
+        if ( along <= 0.0 )
+        {
+            return false;
+        }
+        newcrest = t + dir * along;
+    }
+    else
+    {
+        // The side runs from the crest to the circle, touching it.
+        vec3d d = crest - n;
+        double len = d.mag();
+        if ( len <= r * ( 1.0 + 1.0e-12 ) )
+        {
+            return false;
+        }
+        double th = atan2( d.y(), d.x() );
+        double turn = acos( r / len );
+        if ( upper )
+        {
+            th += turn;
+        }
+        else
+        {
+            th -= turn;
+        }
+        t = n + vec3d( r * cos( th ), r * sin( th ), 0.0 );
+        newcrest = crest;
+    }
+
+    double sweep = 0.0;
+    return t.x() < newcrest.x() && newcrest.x() < 1.0 && NoseSweep( r, t, upper, sweep );
+}
+
+double Wedge::MaxLERadius( const vec3d & crestup, const vec3d & crestlow ) const
+{
+    int type = m_LERadiusType();
+    vec3d t;
+    vec3d c;
+
+    // No nose is wider than the chord.
+    double lo = 0.0;
+    double hi = 0.5;
+    if ( NoseLine( hi, type, crestup, true, t, c ) && NoseLine( hi, type, crestlow, false, t, c ) )
+    {
+        return hi;
+    }
+    for ( int i = 0; i < 50; i++ )
+    {
+        double mid = 0.5 * ( lo + hi );
+        if ( NoseLine( mid, type, crestup, true, t, c ) && NoseLine( mid, type, crestlow, false, t, c ) )
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
+// Appends to cp a line from its last point to p as a cubic, and to uend its parameter there.
+static void AppendLine( vector< vec3d > & cp, vector< double > & uend, const vec3d & p, double u )
+{
+    vec3d a = cp.back();
+    cp.push_back( a + ( p - a ) / 3.0 );
+    cp.push_back( a + ( p - a ) * ( 2.0 / 3.0 ) );
+    cp.push_back( p );
+    uend.push_back( u );
+}
+
+// Appends to cp the cubic segments of acp, which start at cp's last point, and to uend their parameters, from u0 to u1
+// in shares of their lengths adt.
+static void AppendSegments( vector< vec3d > & cp, vector< double > & uend, const vector< vec3d > & acp,
+                            const vector< double > & adt, double u0, double u1 )
+{
+    double total = 0.0;
+    for ( int i = 0; i < ( int )adt.size(); i++ )
+    {
+        total += adt[i];
+    }
+    double sofar = 0.0;
+    for ( int i = 0; i < ( int )adt.size(); i++ )
+    {
+        cp.push_back( acp[3 * i + 1] );
+        cp.push_back( acp[3 * i + 2] );
+        cp.push_back( acp[3 * i + 3] );
+        sofar += adt[i];
+        uend.push_back( u0 + ( u1 - u0 ) * sofar / total );
+    }
+}
+
+void Wedge::RoundedCurve( double r, const vec3d & clow, const vec3d & tlow, const vec3d & cup, const vec3d & tup,
+                          bool flatlow, bool flatup )
+{
+    // The nose from the leading edge to each side, the lower one turned to run toward the leading edge.
+    vector< vec3d > lowarc;
+    vector< double > lowdt;
+    NoseArc( lowarc, lowdt, r, tlow, false );
+    std::reverse( lowarc.begin(), lowarc.end() );
+    std::reverse( lowdt.begin(), lowdt.end() );
+    vector< vec3d > uparc;
+    vector< double > updt;
+    NoseArc( uparc, updt, r, tup, true );
+
+    double lowlen = 0.0;
+    for ( int i = 0; i < ( int )lowdt.size(); i++ )
+    {
+        lowlen += lowdt[i];
+    }
+    double uplen = 0.0;
+    for ( int i = 0; i < ( int )updt.size(); i++ )
+    {
+        uplen += updt[i];
+    }
+
+    // The corners keep their U; each side's run from its crest to the leading edge is shared by line and arc length.
+    double ucl = m_UForeLow() * 4.0;
+    double ucu = m_UForeUp() * 4.0;
+    double linelow = dist( clow, tlow );
+    double lineup = dist( cup, tup );
+    double utlow = ucl + ( 2.0 - ucl ) * linelow / ( linelow + lowlen );
+    double utup = 2.0 + ( ucu - 2.0 ) * uplen / ( uplen + lineup );
+
+    vector< vec3d > cp;
+    vector< double > uend;
+    cp.push_back( vec3d( 1, 0, 0 ) );
+    if ( flatlow )
+    {
+        AppendLine( cp, uend, vec3d( clow.x() + m_FlatLow(), clow.y(), 0 ), ( m_UForeLow() - m_DuLow() ) * 4.0 );
+    }
+    AppendLine( cp, uend, clow, ucl );
+    AppendLine( cp, uend, tlow, utlow );
+    AppendSegments( cp, uend, lowarc, lowdt, utlow, 2.0 );
+    AppendSegments( cp, uend, uparc, updt, 2.0, utup );
+    AppendLine( cp, uend, cup, ucu );
+    if ( flatup )
+    {
+        AppendLine( cp, uend, vec3d( cup.x() + m_FlatUp(), cup.y(), 0 ), ( m_UForeUp() + m_DuUp() ) * 4.0 );
+    }
+    AppendLine( cp, uend, vec3d( 1, 0, 0 ), 4.0 );
+
+    // A parameter for every control point; only those at the segments' ends are used.
+    vector< double > param( cp.size(), 0.0 );
+    double u0 = 0.0;
+    for ( int i = 0; i < ( int )uend.size(); i++ )
+    {
+        for ( int j = 1; j <= 3; j++ )
+        {
+            param[3 * i + j] = u0 + ( uend[i] - u0 ) * j / 3.0;
+        }
+        u0 = uend[i];
+    }
+    m_Curve.SetCubicControlPoints( cp, param );
 }
 
 //==== Update ====//
@@ -973,6 +1650,22 @@ void Wedge::UpdateCurve( bool updateParms )
     {
         flatup = true;
         npt++;
+    }
+
+    vec3d crestup( m_ThickLoc(), halfthick + m_ZCamber(), 0 );
+    vec3d crestlow( m_ThickLocLow(), -halfthick + m_ZCamber(), 0 );
+    m_LERadius.SetUpperLimit( MaxLERadius( crestup, crestlow ) );
+    double r = m_LERadius();
+    int type = m_LERadiusType();
+    vec3d tup;
+    vec3d cup;
+    vec3d tlow;
+    vec3d clow;
+    if ( r > 0.0 && NoseLine( r, type, crestup, true, tup, cup ) && NoseLine( r, type, crestlow, false, tlow, clow ) )
+    {
+        RoundedCurve( r, clow, tlow, cup, tup, flatlow, flatup );
+        Airfoil::UpdateCurve( updateParms );
+        return;
     }
 
     vector<vec3d> pt( npt );
@@ -1031,6 +1724,15 @@ void Wedge::Interp( XSecCurve *start, XSecCurve *end, double frac )
     if ( s && e )
     {
         INTERP_PARM( s, e, frac, m_ThickLoc );
+        INTERP_PARM( s, e, frac, m_ThickLocLow );
+        INTERP_PARM( s, e, frac, m_FlatUp );
+        INTERP_PARM( s, e, frac, m_FlatLow );
+        INTERP_PARM( s, e, frac, m_ZCamber );
+        INTERP_PARM( s, e, frac, m_UForeUp );
+        INTERP_PARM( s, e, frac, m_DuUp );
+        INTERP_PARM( s, e, frac, m_UForeLow );
+        INTERP_PARM( s, e, frac, m_DuLow );
+        INTERP_PARM( s, e, frac, m_LERadius );
     }
     XSecCurve::Interp( start, end, frac );
 }
@@ -1085,7 +1787,11 @@ void FileAirfoil::MakeCurve()
     for ( int i = 1 ; i < npts ; i++ )
     {
         double ds = dist( pnts[i], pnts[i-1] );
-        if ( ds < 1e-8 )
+        if ( pnts[i] == pnts[i-1] )
+        {
+            ds = 0.0; // Repeated point, a corner.
+        }
+        else if ( ds < 1e-8 )
         {
             ds = 1.0/npts;
         }
@@ -1109,10 +1815,21 @@ void FileAirfoil::MakeCurve()
         arclen[i] = 2.0 + ( arclen[i] - lenlower) * upperscale;
     }
 
+    // The copies of a repeated point share one parameter.
+    vector< double > tcorner;
+    for ( i = npts - 1; i > 0; i-- )
+    {
+        if ( pnts[i] == pnts[i-1] )
+        {
+            arclen[i-1] = arclen[i];
+            tcorner.push_back( arclen[i] );
+        }
+    }
+
     VspCurve BaseCurve;
     BaseCurve.InterpolatePCHIP( pnts, arclen, false );
 
-    double toc = BaseCurve.Decompose( m_CamberCurve, m_HalfThickCurve );
+    double toc = BaseCurve.Decompose( m_CamberCurve, m_HalfThickCurve, tcorner );
 
     m_Curve.Compose( m_CamberCurve, m_HalfThickCurve, 1.0 );
 
@@ -1209,7 +1926,11 @@ bool FileAirfoil::ReadFile( const string &file_name )
     char buff[256];
     string line;
 
-    fgets( buff, 255, file_id );
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        fclose( file_id );
+        return false;
+    }
     line.assign( buff );
 
     size_t found = line.find( "AIRFOIL FILE" );
@@ -1226,8 +1947,10 @@ bool FileAirfoil::ReadFile( const string &file_name )
     }
     else
     {
-        fgets( buff, 255, file_id );                        // Name
-        valid_file = ReadVspAirfoil( file_id );             // VSP Format
+        if ( fgets( buff, 255, file_id ) )                  // Name
+        {
+            valid_file = ReadVspAirfoil( file_id );         // VSP Format
+        }
     }
 
     if ( !valid_file )
@@ -1343,32 +2066,49 @@ bool FileAirfoil::ReadLednicerAirfoil( FILE* file_id )
 
     rewind( file_id );
 
-    fgets( buff, 255, file_id );
-    fgets( buff, 255, file_id );
-    sscanf( buff, "%f %f", &x, &y );
-    int num_pnts_upper = ( int )( x + 0.5 );
-    int num_pnts_lower = ( int )( y + 0.5 );
-
-    if ( num_pnts_upper < 3 || num_pnts_lower < 3 )
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        return false;
+    }
+    if ( !fgets( buff, 255, file_id ) || sscanf( buff, "%f %f", &x, &y ) != 2 )
     {
         return false;
     }
 
+    // The counts are numbers of points, so anything past a million is not a Lednicer header.
+    if ( !( x >= 2.5f && y >= 2.5f && x < 1.0e6f && y < 1.0e6f ) )
+    {
+        return false;
+    }
+    int num_pnts_upper = ( int )( x + 0.5 );
+    int num_pnts_lower = ( int )( y + 0.5 );
+
     m_UpperPnts.clear();
     m_LowerPnts.clear();
 
-    fgets( buff, 255, file_id );
+    // Every point line must hold two numbers; a file that ends early is not a Lednicer airfoil.
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        return false;
+    }
     for ( int i = 0 ; i < num_pnts_upper ; i++ )
     {
-        fgets( buff, 255, file_id );
-        sscanf( buff, "%f %f", &x, &y );
+        if ( !fgets( buff, 255, file_id ) || sscanf( buff, "%f %f", &x, &y ) != 2 )
+        {
+            return false;
+        }
         m_UpperPnts.push_back( vec3d( x, y, 0.0 ) );
     }
-    fgets( buff, 255, file_id );
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        return false;
+    }
     for ( int i = 0 ; i < num_pnts_lower ; i++ )
     {
-        fgets( buff, 255, file_id );
-        sscanf( buff, "%f %f", &x, &y );
+        if ( !fgets( buff, 255, file_id ) || sscanf( buff, "%f %f", &x, &y ) != 2 )
+        {
+            return false;
+        }
         m_LowerPnts.push_back( vec3d( x, y, 0.0 ) );
     }
 
@@ -1385,10 +2125,16 @@ bool FileAirfoil::ReadVspAirfoil( FILE* file_id )
     int num_pnts_upper, num_pnts_lower;
     float x, y;
 
-    fgets( buff, 255, file_id );
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        return false;
+    }
     sscanf( buff, "%d", &sym_flag );
 
-    fgets( buff, 255, file_id );
+    if ( !fgets( buff, 255, file_id ) )
+    {
+        return false;
+    }
     sscanf( buff, "%d", &num_pnts_upper );
 
     if ( sym_flag )
@@ -1397,7 +2143,10 @@ bool FileAirfoil::ReadVspAirfoil( FILE* file_id )
     }
     else
     {
-        fgets( buff, 255, file_id );
+        if ( !fgets( buff, 255, file_id ) )
+        {
+            return false;
+        }
         sscanf( buff, "%d", &num_pnts_lower );
     }
 
@@ -1405,7 +2154,10 @@ bool FileAirfoil::ReadVspAirfoil( FILE* file_id )
     m_LowerPnts.clear();
     for ( i = 0 ; i < num_pnts_upper ; i++ )
     {
-        fgets( buff, 255, file_id );
+        if ( !fgets( buff, 255, file_id ) )
+        {
+            return false;
+        }
         sscanf( buff, "%f %f", &x, &y );
 
         m_UpperPnts.push_back( vec3d( x, y, 0.0 ) );
@@ -1415,13 +2167,19 @@ bool FileAirfoil::ReadVspAirfoil( FILE* file_id )
             m_LowerPnts.push_back( vec3d( x, -y, 0.0 ) );
         }
     }
-    fgets( buff, 255, file_id );
-
     if ( !sym_flag )
     {
+        // Blank line between the upper and lower points.
+        if ( !fgets( buff, 255, file_id ) )
+        {
+            return false;
+        }
         for ( i = 0 ; i < num_pnts_lower ; i++ )
         {
-            fgets( buff, 255, file_id );
+            if ( !fgets( buff, 255, file_id ) )
+            {
+                return false;
+            }
             sscanf( buff, "%f %f", &x, &y );
             m_LowerPnts.push_back( vec3d( x, y, 0.0 ) );
         }
@@ -1710,23 +2468,38 @@ void CSTAirfoil::FitCurve( const VspCurve &c, int deg )
 
     cst_fitter.create( cst, transform_out, translate_out, actual_leading_edge_t );
 
-    m_Scale = 1.0 / transform_out(2,2);
-    m_Theta = std::asin( -transform_out(1,0) * m_Scale() ) * 180.0 / M_PI;
+    // The fit's scale, rotation and shift carry the CST shape onto the curve fitted.
+    double fit_scale = 1.0 / transform_out(2,2);
+    double fit_theta = std::atan2( -transform_out(1,0), transform_out(0,0) );
 
-    translate_out = (translate_out*m_Scale())*transform_out*m_Scale();
-    m_DeltaX = -translate_out.x();
-    m_DeltaY = -translate_out.y();
+    translate_out = (translate_out*fit_scale)*transform_out*fit_scale;
+    double fit_dx = -translate_out.x();
+    double fit_dy = -translate_out.y();
 
+    double fit_shift;
     if ( actual_leading_edge_t < 0 )
     {
-        m_ShiftLE = -2.0 * sqrt( -actual_leading_edge_t );
+        fit_shift = -2.0 * sqrt( -actual_leading_edge_t );
     }
     else
     {
-        m_ShiftLE = 2.0 * sqrt( actual_leading_edge_t );
+        fit_shift = 2.0 * sqrt( actual_leading_edge_t );
     }
 
-    double dte = cst.get_trailing_edge_thickness() * m_Scale();
+    // The section's own scale, rotation and shift then apply to the fitted curve, as RotTransScale
+    // applies them: x' = scale * R( theta ) * x + delta.
+    double scale = m_Scale();
+    double theta = m_Theta() * M_PI / 180.0;
+    double ct = std::cos( theta );
+    double st = std::sin( theta );
+
+    m_DeltaX = scale * ( ct * fit_dx - st * fit_dy ) + m_DeltaX();
+    m_DeltaY = scale * ( st * fit_dx + ct * fit_dy ) + m_DeltaY();
+    m_Scale = scale * fit_scale;
+    m_Theta = clampCyclic( ( theta + fit_theta ) * 180.0 / M_PI, -180.0, 180.0 );
+    m_ShiftLE = m_ShiftLE() + fit_shift;
+
+    double dte = cst.get_trailing_edge_thickness() * fit_scale;
 
     if ( std::abs( dte ) > 1e-6 )
     {

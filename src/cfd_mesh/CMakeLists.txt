@@ -8,7 +8,8 @@ if ( MSVC )
     add_compile_options( /Zc:__cplusplus )
 endif()
 
-INCLUDE_DIRECTORIES( 
+INCLUDE_DIRECTORIES(
+    ${DELABELLA_INCLUDE_DIR}
     ${NANOFLANN_INCLUDE_DIR}
     ${UTIL_INCLUDE_DIR}
     ${UTIL_API_INCLUDE_DIR}
@@ -17,7 +18,6 @@ INCLUDE_DIRECTORIES(
     ${GEOM_CORE_INCLUDE_DIR}
     ${XMLVSP_INCLUDE_DIR}
     ${TRIANGLE_INCLUDE_DIR}
-    ${EIGEN3_INCLUDE_DIR}
     ${CodeEli_INCLUDE_DIRS}
     ${TRITRI_INCLUDE_DIR}
     ${GEOM_API_INCLUDE_DIR}
@@ -35,7 +35,9 @@ FeaMesh.cpp
 FeaMeshMgr.cpp
 ICurve.cpp
 IntersectPatch.cpp
+IsectAdapt.cpp
 ISegChain.cpp
+MapSource.cpp
 Mesh.cpp
 MeshAnalysis.cpp
 NURBS.cpp
@@ -47,6 +49,7 @@ Surf.cpp
 SurfaceIntersectionMgr.cpp
 SurfCore.cpp
 SurfPatch.cpp
+SurfPatchPool.cpp
 TwoDNN.cpp
 BezierCurve.h
 CfdMeshMgr.h
@@ -56,6 +59,7 @@ FeaMesh.h
 FeaMeshMgr.h
 ICurve.h
 IntersectPatch.h
+IsectAdapt.h
 ISegChain.h
 MapSource.h
 Mesh.h
@@ -69,9 +73,12 @@ Surf.h
 SurfaceIntersectionMgr.h
 SurfCore.h
 SurfPatch.h
+SurfPatchPool.h
 TwoDNN.h
 )
 
 ADD_DEPENDENCIES( cfd_mesh
 util
 )
+
+target_link_libraries( cfd_mesh Eigen3::Eigen )

@@ -12,7 +12,7 @@
 #include "APIDefines.h"
 
 //==== Constructor ====//
-RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Routing", string(""), false )
+RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Routing", "Routing.html", false )
 {
 
     m_MassPropLayout.AddYGap();
@@ -64,6 +64,7 @@ RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Rou
 
     m_RoutingPointBrowser = m_PointBrowserLayout.AddColResizeBrowser( col_widths, 3, browser_h );
     m_RoutingPointBrowser->Init( this, m_PointBrowserLayout.GetGroup() );
+    m_RoutingPointBrowser->type( FL_MULTI_BROWSER );
 
     m_DesignLayout.SetX( start_x );
 
@@ -191,12 +192,7 @@ RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Rou
 
     m_DesignLayout.SetButtonWidth( normalButtonWidth );
 
-    char eta[5];
-    int indx = 0;
-    indx += fl_utf8encode( 951, &eta[ indx ] ); // Greek character eta
-    eta[ indx ] = 0;
-
-    m_DesignLayout.AddSlider( m_RoutePtCoordEtaSlider, eta, 1, " %7.6f" );
+    m_DesignLayout.AddSlider( m_RoutePtCoordEtaSlider, "$\\eta$", 1, " %7.6f" );
 
     m_DesignLayout.AddSlider( m_RoutePtCoordMSlider, "M", 1, " %7.6f" );
     m_DesignLayout.AddSlider( m_RoutePtCoordNSlider, "N", 1, " %7.6f" );
@@ -228,7 +224,7 @@ RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Rou
 
 
     m_DesignLayout.AddYGap();
-    m_DesignLayout.AddDividerBox( "Offset" );
+    m_DesignLayout.AddDividerBox( "Corner" );
 
     m_DesignLayout.AddSlider( m_RoutePtRadiusSlider, "Radius", 1, " %7.6f" );
 
@@ -238,12 +234,12 @@ RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Rou
 
     m_DesignLayout.SetSameLineFlag( true );
     m_DesignLayout.AddOutput( m_LengthOutput, "Length", " %7.6f", m_DesignLayout.GetW() * 0.5 );
-    m_DesignLayout.AddOutput( m_SymmLengthOutput, "Symm Length", " %7.6f" );
+    m_DesignLayout.AddOutput( m_SymmLengthOutput, "Symm Length", " %7.6f", m_DesignLayout.GetX() - m_DesignLayout.GetStartX() );
 
     m_DesignLayout.ForceNewLine();
 
     m_DesignLayout.AddOutput( m_MassOutput, "Mass", " %7.6f", m_DesignLayout.GetW() * 0.5 );
-    m_DesignLayout.AddOutput( m_SymmMassOutput, "Symm Mass", " %7.6f" );
+    m_DesignLayout.AddOutput( m_SymmMassOutput, "Symm Mass", " %7.6f", m_DesignLayout.GetX() - m_DesignLayout.GetStartX() );
 
     m_SelectionFlag = false;
     m_AddMultipleFlag = false;
@@ -304,8 +300,8 @@ bool RoutingScreen::Update()
 
                 if ( parent )
                 {
-                    WingGeom* wing_ptr = dynamic_cast< WingGeom* >( parent );
-                    if ( wing_ptr )
+                    WingGeom* behavior_wing = dynamic_cast< WingGeom* >( parent->GetBehaviorGeom() );
+                    if ( behavior_wing )
                     {
                         wing_parent = true;
                     }
@@ -479,28 +475,62 @@ void RoutingScreen::UpdateBrowser()
 
         for ( int i = 0 ; i < (int)pt_vec.size() ; i++ )
         {
+            // every point needs a row, even with no parent, so rows stay aligned with pt_vec
+            string parent_name;
             Geom* parent_geom = vPtr->FindGeom( pt_vec[i]->GetParentID() );
 
             if ( parent_geom )
             {
-                snprintf( str, sizeof( str ),  "%s:%s:%d\n", pt_vec[i]->GetName().c_str(), parent_geom->GetName().c_str(), pt_vec[i]->m_SurfIndx() );
-                m_RoutingPointBrowser->add( str );
+                parent_name = parent_geom->GetName();
             }
+
+            snprintf( str, sizeof( str ),  "%s:%s:%d\n", pt_vec[i]->GetName().c_str(), parent_name.c_str(), pt_vec[i]->m_SurfIndx() );
+            m_RoutingPointBrowser->add( str );
+            m_RoutingPointBrowser->addCopyText( pt_vec[i]->GetName() );
         }
 
+        // A selection made on another routing geom does not carry over
+        if ( routing_ptr->GetID() != m_RoutingPointSelGeomID )
+        {
+            m_RoutingPointSelVec.clear();
+            m_RoutingPointSelGeomID = routing_ptr->GetID();
+        }
+
+        //==== Sync selection with active point, which may be changed outside this browser ====//
         if ( routing_ptr->m_ActivePointIndex >= 0 && routing_ptr->m_ActivePointIndex < (int)pt_vec.size() )
         {
-            m_RoutingPointBrowser->select( routing_ptr->m_ActivePointIndex + 2 );
+            if ( m_RoutingPointSelVec.size() != 1 || m_RoutingPointSelVec[0] != routing_ptr->m_ActivePointIndex )
+            {
+                m_RoutingPointSelVec.clear();
+                m_RoutingPointSelVec.push_back( routing_ptr->m_ActivePointIndex );
+            }
         }
         else
         {
             routing_ptr->m_ActivePointIndex = -1;
+            if ( m_RoutingPointSelVec.size() == 1 )
+            {
+                m_RoutingPointSelVec.clear();
+            }
+        }
+
+        //==== Repopulate browser with existing selection ====//
+        for ( int i = 0; i < ( int )m_RoutingPointSelVec.size(); i++ )
+        {
+            if ( m_RoutingPointSelVec[i] >= 0 && m_RoutingPointSelVec[i] < (int)pt_vec.size() )
+            {
+                // offset by +2 to convert to browser indexing past header row
+                m_RoutingPointBrowser->select( m_RoutingPointSelVec[i] + 2 );
+            }
         }
 
         m_RoutingPointBrowser->hposition( input_h_pos );
         m_RoutingPointBrowser->vposition( input_v_pos );
-
-
+        //==== Scroll to selected item if only one is selected ====//
+        if ( m_RoutingPointSelVec.size() == 1 )
+        {
+            m_RoutingPointBrowser->ScrollToLine( m_RoutingPointSelVec[0] + 2 );
+        }
 
         m_SurfChoice.ClearItems();
         RoutingPoint* rpt = routing_ptr->GetPt( routing_ptr->m_ActivePointIndex );
@@ -527,16 +557,10 @@ void RoutingScreen::UpdateBrowser()
                 m_SurfChoice.SetVal( rpt->m_SurfIndx() );
 
 
-                WingGeom* wing_parent = dynamic_cast < WingGeom * > ( parent_geom );
-                if ( wing_parent )
+                WingGeom* behavior_wing = dynamic_cast < WingGeom * > ( parent_geom->GetBehaviorGeom() );
+                if ( behavior_wing )
                 {
-                    char etaMN[7];
-                    int indx = 0;
-                    indx += fl_utf8encode( 951, &etaMN[ indx ] ); // Greek character eta
-                    etaMN[ indx ] = 'M';
-                    etaMN[ indx + 1 ] = 'N';
-                    etaMN[ indx + 2 ] = 0;
-                    m_RoutePtCoordChoice.AddItem( etaMN, vsp::ROUTE_PT_EtaMN );
+                    m_RoutePtCoordChoice.AddItem( "$\\eta$MN", vsp::ROUTE_PT_EtaMN );
                 }
             }
         }
@@ -568,7 +592,26 @@ void RoutingScreen::CallBack( Fl_Widget *w )
         }
 
         // change index of browser
-        routing_ptr->m_ActivePointIndex = m_RoutingPointBrowser->value() - 2;
+        m_RoutingPointBrowser->GetSelected( m_RoutingPointSelVec );
+        for ( int i = ( int )m_RoutingPointSelVec.size() - 1; i >= 0; i-- )
+        {
+            if ( m_RoutingPointSelVec[i] > 0 )
+            {
+                // offset by -1 to skip header row
+                m_RoutingPointSelVec[i]--;
+            }
+            else
+            {
+                // erase index if <= 0 as this is at or below header row
+                m_RoutingPointSelVec.erase( m_RoutingPointSelVec.begin() + i );
+            }
+        }
+
+        routing_ptr->m_ActivePointIndex = -1;
+        if ( m_RoutingPointSelVec.size() == 1 )
+        {
+            routing_ptr->m_ActivePointIndex = m_RoutingPointSelVec[0];
+        }
 
         // insert new popup
         if ( m_RoutingPointBrowser->GetCBReason() == BROWSER_CALLBACK_POPUP_OPEN )
@@ -619,13 +662,21 @@ void RoutingScreen::GuiDeviceCallBack( GuiDevice* gui_device )
     }
     else if ( gui_device == &m_DelRoutingPoint )
     {
-        if ( routing_ptr )
+        if ( routing_ptr && !m_RoutingPointSelVec.empty() )
         {
-            routing_ptr->DelPt( routing_ptr->m_ActivePointIndex );
-            if ( routing_ptr->m_ActivePointIndex > routing_ptr->GetNumPt() - 1 )
+            // delete in descending index order so remaining selected indices stay valid
+            for ( int i = ( int )m_RoutingPointSelVec.size() - 1; i >= 0; i-- )
             {
-                routing_ptr->m_ActivePointIndex = routing_ptr->GetNumPt() - 1;
-                m_LiveIndex = routing_ptr->m_ActivePointIndex;
+                routing_ptr->DelPt( m_RoutingPointSelVec[i] );
+            }
+
+            // select the point that shifts into the first deleted slot, or the new last point
+            routing_ptr->m_ActivePointIndex = min( m_RoutingPointSelVec[0], routing_ptr->GetNumPt() - 1 );
+            m_LiveIndex = routing_ptr->m_ActivePointIndex;
+            m_RoutingPointSelVec.clear();
+            if ( routing_ptr->m_ActivePointIndex > -1 )
+            {
+                m_RoutingPointSelVec.push_back( routing_ptr->m_ActivePointIndex );
             }
             routing_ptr->Update();
         }
@@ -636,6 +687,7 @@ void RoutingScreen::GuiDeviceCallBack( GuiDevice* gui_device )
         {
             routing_ptr->DelAllPt();
             routing_ptr->Update();
+            m_RoutingPointSelVec.clear();
         }
     }
     else if ( gui_device == &m_PtNameInput )
@@ -824,6 +876,7 @@ void RoutingScreen::Set( const vec3d &placement, const std::string &targetGeomId
                     uprm = u;
                 }
 
+                rpt->m_CoordType = vsp::ROUTE_PT_UV;
                 rpt->m_U = uprm;
                 rpt->m_W = w;
 
@@ -939,6 +992,18 @@ void RoutingScreen::UpdatePickList()
                 currDrawObj->m_Routing.LiveIndex = m_LiveIndex;
             }
         }
+    }
+}
+
+// Selects the first routing point, so its panel is filled
+void RoutingScreen::PrepareDump()
+{
+    GeomScreen::PrepareDump();
+
+    RoutingGeom* routing_ptr = dynamic_cast< RoutingGeom* >( m_ScreenMgr->GetCurrGeom() );
+    if ( routing_ptr && routing_ptr->GetNumPt() > 0 )
+    {
+        routing_ptr->m_ActivePointIndex = 0;
     }
 }
 

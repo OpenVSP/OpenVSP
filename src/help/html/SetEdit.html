@@ -2,17 +2,26 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.14" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Set Editor Window</title>
+  <title>Set Editor</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
     */
-    code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: min(4vw, 1.5em);}
-    div.column{flex: auto; overflow-x: auto;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
     div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
     /* The extra [class] is a hack that increases specificity enough to
        override a similar rule in reveal.js */
@@ -23,14 +32,34 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-  </style>
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">Set Editor Window</h1>
+<h1 class="title">Set Editor</h1>
 </header>
+<p><a href="index.html">Contents</a></p>
 <p>OpenVSP Sets enable a user to group components together and perform a
 wide range of actions or functions. Examples include show/hide, export,
 and analyses. The Set Editor GUI allows a user to quickly add, remove,
@@ -40,7 +69,7 @@ be selected from within the Set Editor.</p>
 <p>The Set Editor can be access via the Model menu and looks like
 this:</p>
 <p><img src="images/SetEditor_window.png" title="Set Editor GUI"
-alt="Set Editor Window" /></p>
+style="max-width: none" width="226" alt="Set Editor Window" /></p>
 <h2 id="set-editor-header">Set Editor Header</h2>
 <p>The Set Editor header contains two elements:
 <code>Num User Sets</code> and <code>Set Name:</code>. A user may
@@ -50,7 +79,7 @@ the set editor is selected, and allows the user to rename the selected
 set using a string input. Note, sets "Shown" and "Not_Shown" are
 protected and may not be renamed.</p>
 <p><img src="images/SetEditor_header.png" title="Set Editor Header"
-alt="Set Editor Header" /></p>
+style="max-width: none" width="226" alt="Set Editor Header" /></p>
 <h2 id="set-editor-body">Set Editor Body</h2>
 <p>Users may select sets in the Sets window of the Set Editor body and
 view the model components that are contained in the set via the Geom in
@@ -61,7 +90,7 @@ next to the component name in the Geom in Set window.</p>
 selected and the components "Wing", "HT", and "VT" are included in the
 selected set.</p>
 <p><img src="images/SetEditor_body.png" title="Set Editor Body"
-alt="Set Editor Body" /></p>
+style="max-width: none" width="226" alt="Set Editor Body" /></p>
 <h2 id="set-editor-footer">Set Editor Footer</h2>
 <p>A set of buttons in the footer of the Set Editor enables users to
 Copy and Paste set component members between different sets, or
@@ -76,6 +105,6 @@ example, the "Wing" component can be copied and pasted within the
 OpenVSP model and the new wing will, when enabled, retain membership in
 the "LiftSurf" set.</p>
 <p><img src="images/SetEditor_footer.png" title="Set Editor Footer"
-alt="Set Editor Body" /></p>
+style="max-width: none" width="225" alt="Set Editor Body" /></p>
 </body>
 </html>

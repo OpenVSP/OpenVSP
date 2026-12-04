@@ -10,6 +10,8 @@
 #endif
 
 #include "GuiDevice.h"
+#include "ResultsPlotCanvas.h"
+#include "MathLabel.h"
 #include "ParmMgr.h"
 #include "ScreenBase.h"
 #include "ScreenMgr.h"
@@ -19,6 +21,8 @@
 #include "VspUtil.h"
 #include "StringUtil.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <FL/fl_draw.H>
+#include <FL/Fl_Rect.H>
 
 // Xlib.h does a horrible '#define Status int' which causes problems for exprparse.
 // This should clean it up locally.
@@ -96,6 +100,452 @@ int VspButton::handle(int event)
     }
 
     return ret;
+}
+
+//==== Screen Points Of Motion Before A Press Becomes A Scrub ====//
+static const int ScrubThreshold = 3;
+
+//==== The Modifier Keys A Scrub Watches, And How Often A Press Looks For Their Release ====//
+static const int ScrubModifiers = FL_SHIFT | FL_CTRL | FL_META | FL_ALT;
+static const double ModifierPollTime = 0.03;
+
+//==== The Event State Bit Of A Modifier Key, Zero For Other Keys ====//
+static int ModifierBit( int key )
+{
+    if ( key == FL_Shift_L || key == FL_Shift_R )
+    {
+        return FL_SHIFT;
+    }
+    if ( key == FL_Control_L || key == FL_Control_R )
+    {
+        return FL_CTRL;
+    }
+    if ( key == FL_Meta_L || key == FL_Meta_R )
+    {
+        return FL_META;
+    }
+    if ( key == FL_Alt_L || key == FL_Alt_R )
+    {
+        return FL_ALT;
+    }
+    return 0;
+}
+
+VspDragInput* VspDragInput::m_ScrubInput = nullptr;
+
+VspDragInput::VspDragInput( int X, int Y, int W, int H, const char *L ) : Fl_Input( X, Y, W, H, L )
+{
+    m_Device = nullptr;
+    m_DragState = DRAG_NONE;
+    m_PressX = 0;
+    m_LastX = 0;
+    m_BaseX = 0;
+    m_PressVal = 0.0;
+    m_BaseVal = 0.0;
+    m_Step = 0.0;
+    m_Sensitivity = 1.0;
+    m_SensitivityPartner = nullptr;
+    m_LowerLimit = 0.0;
+    m_UpperLimit = 0.0;
+    m_ValChanged = false;
+    m_PressButton = 0;
+    m_ModState = 0;
+    m_CursorSet = false;
+    m_PushFocus = false;
+}
+
+VspDragInput::~VspDragInput()
+{
+    Fl::remove_timeout( ModifierPollCB, this );
+    if ( m_CursorSet && window() )
+    {
+        window()->cursor( FL_CURSOR_DEFAULT );
+    }
+    if ( m_ScrubInput == this )
+    {
+        m_ScrubInput = nullptr;
+    }
+    if ( m_SensitivityPartner )
+    {
+        m_SensitivityPartner->m_SensitivityPartner = nullptr;
+    }
+}
+
+//==== Two Boxes That Share One Sensitivity ====//
+void VspDragInput::PairSensitivity( VspDragInput* partner )
+{
+    m_SensitivityPartner = partner;
+    partner->m_SensitivityPartner = this;
+    partner->m_Sensitivity = m_Sensitivity;
+}
+
+int VspDragInput::handle( int event )
+{
+    switch ( event )
+    {
+    case FL_PUSH:
+        if ( m_DragState != DRAG_NONE )
+        {
+            return 1;
+        }
+        if ( m_Device && ( Fl::event_button() == FL_RIGHT_MOUSE ||
+                           ( Fl::event_button() == FL_LEFT_MOUSE && Fl::event_state( FL_ALT ) ) ) )
+        {
+            m_DragState = DRAG_PRESSED;
+            m_PressX = Fl::event_x();
+            m_PressButton = Fl::event_button();
+            m_ModState = Fl::event_state() & ScrubModifiers;
+            Fl::add_timeout( ModifierPollTime, ModifierPollCB, this );
+            return 1;
+        }
+        return PushToInput();
+
+    case FL_DRAG:
+        if ( m_DragState != DRAG_NONE )
+        {
+            if ( PressLost() )
+            {
+                EndPress( false );
+                return 1;
+            }
+            m_ModState = Fl::event_state() & ScrubModifiers;
+        }
+
+        if ( m_DragState == DRAG_PRESSED )
+        {
+            if ( std::abs( Fl::event_x() - m_PressX ) > ScrubThreshold )
+            {
+                StartScrub();
+            }
+            return 1;
+        }
+        else if ( m_DragState == DRAG_SCRUB )
+        {
+            Scrub();
+            return 1;
+        }
+        else if ( m_DragState == DRAG_DONE )
+        {
+            return 1;
+        }
+        break;
+
+    case FL_RELEASE:
+        if ( m_DragState == DRAG_PRESSED )
+        {
+            // A press that never became a scrub is a plain click; a right click
+            // opens the Fl_Input menu here.
+            m_DragState = DRAG_NONE;
+            Fl::remove_timeout( ModifierPollCB, this );
+            PushToInput();
+            return Fl_Input::handle( FL_RELEASE );
+        }
+        else if ( m_DragState != DRAG_NONE )
+        {
+            EndPress( Fl::event_inside( this ) );
+            return 1;
+        }
+        break;
+
+    case FL_KEYBOARD:
+    case FL_SHORTCUT:
+        if ( m_DragState != DRAG_NONE && PressLost() )
+        {
+            EndPress( false );
+        }
+
+        // A press takes every key, so no shortcut runs during it.
+        if ( m_DragState != DRAG_NONE )
+        {
+            if ( Fl::event_key() == FL_Escape )
+            {
+                if ( m_DragState == DRAG_SCRUB )
+                {
+                    CancelScrub();
+                }
+            }
+            else if ( m_DragState != DRAG_DONE )
+            {
+                SensitivityTap( Fl::event_key() );
+            }
+            return 1;
+        }
+        else if ( Fl::event_key() == FL_Alt_L || Fl::event_key() == FL_Alt_R )
+        {
+            int ret = Fl_Input::handle( event );
+            UpdateCursor( Fl::belowmouse() == this );
+            return ret;
+        }
+        break;
+
+    case FL_KEYUP:
+        if ( m_DragState != DRAG_NONE )
+        {
+            m_ModState &= ~ModifierBit( Fl::event_key() );
+        }
+        if ( Fl::event_key() == FL_Alt_L || Fl::event_key() == FL_Alt_R )
+        {
+            int ret = Fl_Input::handle( event );
+            UpdateCursor( Fl::belowmouse() == this );
+            return ret;
+        }
+        break;
+
+    case FL_ENTER:
+    case FL_MOVE:
+    {
+        int ret = Fl_Input::handle( event );
+        UpdateCursor( true );
+        return ret;
+    }
+
+    case FL_LEAVE:
+        // Fl_Input restores the cursor.
+        m_CursorSet = false;
+        break;
+
+    case FL_HIDE:
+    case FL_DEACTIVATE:
+        EndPress( false );
+        break;
+
+    case FL_FOCUS:
+    {
+        int ret = Fl_Input::handle( event );
+        // Editing starts at the end, where an expression like *12 applies.  A
+        // press has placed the cursor, Fl_Input keeps a Tab's select all, and
+        // arrow key navigation enters from the side it came from.
+        int key = Fl::event_key();
+        bool arrow = Fl::event() == FL_KEYBOARD &&
+                     ( key == FL_Left || key == FL_Right || key == FL_Up || key == FL_Down );
+        if ( !m_PushFocus && !arrow && insert_position() == mark() )
+        {
+            insert_position( size() );
+        }
+        return ret;
+    }
+
+    case FL_UNFOCUS:
+    {
+        int ret = Fl_Input::handle( event );
+        insert_position( 0 );
+        return ret;
+    }
+
+    default:
+        break;
+    }
+
+    return Fl_Input::handle( event );
+}
+
+//==== Draw The Start Of The Text Unless The Box Is Being Edited ====//
+void VspDragInput::draw()
+{
+    ShowStart();
+    Fl_Input::draw();
+}
+
+//==== Pass A Press To Fl_Input, Which Places The Cursor At It ====//
+int VspDragInput::PushToInput()
+{
+    m_PushFocus = true;
+    int ret = Fl_Input::handle( FL_PUSH );
+    m_PushFocus = false;
+    return ret;
+}
+
+//==== Show The Most Significant Digits Of A Box Without Focus ====//
+// Fl_Input scrolls to keep the cursor in view, and value() puts the cursor at
+// the end, so a number wider than the box would show its last digits.
+void VspDragInput::ShowStart()
+{
+    if ( Fl::focus() != this )
+    {
+        insert_position( 0 );
+    }
+}
+
+//==== Begin A Scrub From The Device's Value At The Press ====//
+void VspDragInput::StartScrub()
+{
+    if ( !m_Device->GetScrubStart( this, m_PressVal, m_LowerLimit, m_UpperLimit, m_Step ) )
+    {
+        m_DragState = DRAG_DONE;
+        return;
+    }
+
+    m_DragState = DRAG_SCRUB;
+    m_ScrubInput = this;
+    m_ScrubParmID = m_Device->GetParmID();
+    m_BaseVal = m_PressVal;
+    m_BaseX = m_PressX;
+    m_LastX = m_PressX;
+    m_ValChanged = false;
+
+    UpdateCursor( true );
+    Scrub();
+}
+
+//==== Set The Value From The Motion Since The Last Re-Base ====//
+void VspDragInput::Scrub()
+{
+    int x = Fl::event_x();
+    m_LastX = x;
+
+    double val = m_BaseVal + ( x - m_BaseX ) * m_Step * m_Sensitivity;
+
+    // Re-base at a limit so motion back moves the value at once.
+    if ( val < m_LowerLimit )
+    {
+        val = m_LowerLimit;
+        m_BaseVal = val;
+        m_BaseX = x;
+    }
+    else if ( val > m_UpperLimit )
+    {
+        val = m_UpperLimit;
+        m_BaseVal = val;
+        m_BaseX = x;
+    }
+
+    SetScrubVal( val );
+}
+
+//==== End A Press Or Scrub, Keeping The Value It Reached ====//
+void VspDragInput::EndPress( bool inside )
+{
+    m_DragState = DRAG_NONE;
+    Fl::remove_timeout( ModifierPollCB, this );
+    if ( m_ScrubInput == this )
+    {
+        m_ScrubInput = nullptr;
+    }
+    UpdateCursor( inside );
+}
+
+//==== Clear The Modifier Keys Let Go During A Press ====//
+// FLTK sends a key's release only to the focus widget, but every event keeps the state.
+void VspDragInput::ModifierPollCB( void* data )
+{
+    VspDragInput* drag_input = static_cast< VspDragInput* >( data );
+    drag_input->m_ModState &= Fl::event_state();
+    Fl::repeat_timeout( ModifierPollTime, ModifierPollCB, data );
+}
+
+//==== True If The Press Has Lost Its Mouse Button Or Its Grab ====//
+bool VspDragInput::PressLost()
+{
+    return Fl::pushed() != this || !Fl::event_state( FL_BUTTON( m_PressButton ) );
+}
+
+//==== Shift Halves The Sensitivity, Ctrl Or Meta Doubles It, Alt Resets It; False For Other Keys ====//
+// A key already down, such as an Alt held from the press or a key repeat, is not a tap.
+bool VspDragInput::SensitivityTap( int key )
+{
+    int bit = ModifierBit( key );
+    if ( bit == 0 )
+    {
+        return false;
+    }
+
+    bool held = ( m_ModState & bit ) != 0;
+    m_ModState |= bit;
+    if ( held )
+    {
+        return true;
+    }
+
+    if ( key == FL_Shift_L || key == FL_Shift_R )
+    {
+        SetSensitivity( 0.5 * m_Sensitivity );
+    }
+    else if ( key == FL_Control_L || key == FL_Control_R || key == FL_Meta_L || key == FL_Meta_R )
+    {
+        SetSensitivity( 2.0 * m_Sensitivity );
+    }
+    else if ( key == FL_Alt_L || key == FL_Alt_R )
+    {
+        SetSensitivity( 1.0 );
+    }
+    else
+    {
+        return false;
+    }
+    return true;
+}
+
+//==== Set The Sensitivity, Re-Basing A Scrub At The Last Pointer Position ====//
+void VspDragInput::SetSensitivity( double sensitivity )
+{
+    if ( m_DragState == DRAG_SCRUB )
+    {
+        m_BaseVal += ( m_LastX - m_BaseX ) * m_Step * m_Sensitivity;
+        m_BaseX = m_LastX;
+    }
+
+    m_Sensitivity = sensitivity;
+    if ( m_SensitivityPartner )
+    {
+        m_SensitivityPartner->m_Sensitivity = sensitivity;
+    }
+}
+
+//==== Restore The Value From The Press, Taking Back The Scrub's Undo Entry ====//
+void VspDragInput::CancelScrub()
+{
+    if ( SetScrubVal( m_PressVal ) && m_ValChanged )
+    {
+        ParmMgr.DropLastUndo();
+    }
+    m_DragState = DRAG_DONE;
+    m_ScrubInput = nullptr;
+}
+
+//==== Set The Device Value; Only The First Change Of A Scrub Makes An Undo Entry ====//
+// A device showing another Parm ends the scrub; false then, as nothing was set.
+bool VspDragInput::SetScrubVal( double val )
+{
+    if ( m_Device->GetParmID() != m_ScrubParmID )
+    {
+        m_DragState = DRAG_DONE;
+        m_ScrubInput = nullptr;
+        return false;
+    }
+
+    if ( m_Device->ScrubCB( this, val, m_ValChanged ) )
+    {
+        m_ValChanged = true;
+    }
+    return true;
+}
+
+//==== Scrub Cursor While Scrubbing Or While Alt Is Held Over The Box ====//
+// Only a box that set the cursor puts it back.
+void VspDragInput::UpdateCursor( bool inside )
+{
+    if ( !window() )
+    {
+        return;
+    }
+
+    if ( active_r() && m_Device && ( m_DragState == DRAG_SCRUB || ( inside && Fl::event_state( FL_ALT ) ) ) )
+    {
+        window()->cursor( FL_CURSOR_WE );
+        m_CursorSet = true;
+    }
+    else if ( m_CursorSet )
+    {
+        if ( inside && active_r() )
+        {
+            window()->cursor( FL_CURSOR_INSERT );
+        }
+        else
+        {
+            window()->cursor( FL_CURSOR_DEFAULT );
+        }
+        m_CursorSet = false;
+    }
 }
 
 Vsp_Group::Vsp_Group( int x, int y, int w, int h ) : Fl_Group( x, y, w, h )
@@ -368,6 +818,74 @@ void GuiDevice::OffsetX( int x )
 //======================           Input         ======================//
 //=====================================================================//
 
+//==== FractionParm Whose Result An Input Displays, Or Null ====//
+static FractionParm* InputResultParm( Parm* parm_ptr )
+{
+    if ( parm_ptr->GetType() == vsp::PARM_FRACTION_TYPE )
+    {
+        FractionParm* fp = dynamic_cast<FractionParm*>( parm_ptr );
+        if ( fp )
+        {
+            if ( fp->GetDisplayResultsFlag() )
+            {
+                return fp;
+            }
+        }
+    }
+    return nullptr;
+}
+
+//==== Value An Input Displays For A Parm ====//
+static double InputDisplayVal( Parm* parm_ptr )
+{
+    FractionParm* fp = InputResultParm( parm_ptr );
+    if ( fp )
+    {
+        return fp->GetResult();
+    }
+    return parm_ptr->Get();
+}
+
+//==== Set A Parm From The Value An Input Displays ====//
+static void InputSetFromDisplay( Parm* parm_ptr, double val, bool drag_flag )
+{
+    FractionParm* fp = InputResultParm( parm_ptr );
+    if ( fp )
+    {
+        val /= fp->GetRefVal(); // Unscale result to set m_Val
+    }
+    parm_ptr->SetFromDevice( val, drag_flag );
+}
+
+//==== FractionParm Limits In Result Units ====//
+static void ResultLimits( FractionParm* fp, double & lower, double & upper )
+{
+    lower = fp->GetLowerLimit() * fp->GetRefVal();
+    upper = fp->GetUpperLimit() * fp->GetRefVal();
+    if ( lower > upper )
+    {
+        std::swap( lower, upper );
+    }
+}
+
+//==== Parm Limits In The Units An Input Displays ====//
+static void InputDisplayLimits( Parm* parm_ptr, double & lower, double & upper )
+{
+    FractionParm* fp = InputResultParm( parm_ptr );
+    if ( fp )
+    {
+        ResultLimits( fp, lower, upper );
+    }
+    else
+    {
+        lower = parm_ptr->GetLowerLimit();
+        upper = parm_ptr->GetUpperLimit();
+    }
+}
+
+//==== Points Of Motion A Value Box Without A Slider Takes To Scrub Through Its Span, About A Slider's Width ====//
+static const double LoneInputScrubWidth = 200.0;
+
 //==== Constructor ====//
 Input::Input() : GuiDevice()
 {
@@ -375,10 +893,14 @@ Input::Input() : GuiDevice()
     m_Input = nullptr;
     m_Format = string( " %7.5f" );
     m_ParmButtonFlag = false;
+    m_ScrubSlider = nullptr;
+    m_ScrubRange = 10.0;
+    m_ScrubPressVal = 0.0;
+    m_ScrubPressParmVal = 0.0;
 }
 
 //==== Init ====//
-void Input::Init( VspScreen* screen, Fl_Input* input, const char* format, VspButton* parm_button )
+void Input::Init( VspScreen* screen, Fl_Input* input, const char* format, VspButton* parm_button, double range )
 {
     assert( input );
     GuiDevice::Init( screen );
@@ -386,9 +908,16 @@ void Input::Init( VspScreen* screen, Fl_Input* input, const char* format, VspBut
     AddWidget( input, true );
 
     SetFormat( format );
+    m_ScrubRange = range;
     m_Input = input;
     m_Input->when( FL_WHEN_ENTER_KEY | FL_WHEN_RELEASE );
     m_Input->callback( StaticDeviceCB, this );
+
+    VspDragInput* drag_input = dynamic_cast< VspDragInput* >( m_Input );
+    if ( drag_input )
+    {
+        drag_input->SetDevice( this );
+    }
 
     m_ParmButtonFlag = false;
     if ( parm_button )
@@ -402,20 +931,7 @@ void Input::Init( VspScreen* screen, Fl_Input* input, const char* format, VspBut
 void Input::SetValAndLimits( Parm* parm_ptr )
 {
     assert( m_Input );
-    double new_val = parm_ptr->Get();
-
-    if ( parm_ptr->GetType() == vsp::PARM_FRACTION_TYPE )
-    {
-        FractionParm* fp = dynamic_cast<FractionParm*>( parm_ptr );
-
-        if ( fp )
-        {
-            if ( fp->GetDisplayResultsFlag() )
-            {
-                new_val = fp->GetResult();
-            }
-        }
-    }
+    double new_val = InputDisplayVal( parm_ptr );
 
     if ( CheckValUpdate( new_val ) )
     {
@@ -457,24 +973,119 @@ void Input::DeviceCB( Fl_Widget* w )
         if (stat == exprparse::Status::SUCCESS)
         {
 #endif
-            if ( parm_ptr->GetType() == vsp::PARM_FRACTION_TYPE )
-            {
-                FractionParm* fp = dynamic_cast<FractionParm*>( parm_ptr );
-                if ( fp )
-                {
-                    if ( fp->GetDisplayResultsFlag() )
-                    {
-                        new_val /= fp->GetRefVal(); // Unscale result to set m_Val
-                    }
-                }
-            }
-            parm_ptr->SetFromDevice(new_val);
+            InputSetFromDisplay( parm_ptr, new_val, false );
 #ifndef NOREGEXP
         }
 #endif
     }
 
     m_Screen->GuiDeviceCallBack( this );
+}
+
+//==== Scrub Start: Shown Value, Limits And Step Per Point ====//
+bool Input::GetScrubStart( Fl_Widget* w, double & val, double & lower, double & upper, double & step )
+{
+    if ( m_Screen->GetScreenMgr()->IsGUIElementDisabled( m_Type ) )
+    {
+        return false;
+    }
+
+    Parm* parm_ptr = SetParmID( m_ParmID );
+    if ( !parm_ptr )
+    {
+        return false;
+    }
+
+    // A result shown for a reference value of zero cannot set the Parm.
+    FractionParm* fp = InputResultParm( parm_ptr );
+    if ( fp && std::abs( fp->GetRefVal() ) <= DBL_EPSILON )
+    {
+        return false;
+    }
+
+    val = InputDisplayVal( parm_ptr );
+    InputDisplayLimits( parm_ptr, lower, upper );
+
+    if ( m_ScrubSlider )
+    {
+        // The scale of the slider's widget, in the widget's own (log) coordinate.
+        step = m_ScrubSlider->GetScrubStep();
+
+        if ( m_ScrubSlider->GetLogWidgetFlag() )
+        {
+            if ( val <= 0.0 || upper <= 0.0 )
+            {
+                return false;
+            }
+
+            val = log10( val );
+            upper = log10( upper );
+            if ( lower > 0.0 )
+            {
+                lower = log10( lower );
+            }
+            else
+            {
+                lower = -DBL_MAX;
+            }
+        }
+    }
+    else
+    {
+        // Twice the range across a slider's width, the Parm's range shown as its result.
+        step = 2.0 * std::abs( m_ScrubRange ) / LoneInputScrubWidth;
+
+        if ( fp )
+        {
+            step *= std::abs( fp->GetRefVal() );
+        }
+    }
+
+    // A zero or undefined step scrubs nothing.
+    if ( !( step > 0.0 ) )
+    {
+        return false;
+    }
+
+    m_ScrubPressVal = val;
+    m_ScrubPressParmVal = parm_ptr->Get();
+    return true;
+}
+
+//==== Scrub CallBack: Set The Parm From A Shown Value, True If It Changed ====//
+bool Input::ScrubCB( Fl_Widget* w, double val, bool drag_flag )
+{
+    if ( m_Screen->GetScreenMgr()->IsGUIElementDisabled( m_Type ) )
+    {
+        return false;
+    }
+
+    Parm* parm_ptr = SetParmID( m_ParmID );
+    if ( !parm_ptr )
+    {
+        return false;
+    }
+
+    double old_val = parm_ptr->Get();
+
+    // The value from the press sets the Parm's own value from then, exactly.
+    if ( val == m_ScrubPressVal )
+    {
+        parm_ptr->SetFromDevice( m_ScrubPressParmVal, drag_flag );
+    }
+    else
+    {
+        if ( m_ScrubSlider && m_ScrubSlider->GetLogWidgetFlag() )
+        {
+            val = pow( 10.0, val );
+        }
+        InputSetFromDisplay( parm_ptr, val, drag_flag );
+    }
+    bool changed = ( parm_ptr->Get() != old_val );
+
+    m_Screen->GuiDeviceCallBack( this );
+
+    return changed;
 }
 
 //=====================================================================//
@@ -550,7 +1161,7 @@ Slider::Slider( ) : GuiDevice()
 {
     m_Type = vsp::GDEV_SLIDER;
     m_Slider = nullptr;
-    m_Range = 10.0;
+    m_HalfRange = 10.0;
     m_MinBound = 0.0;
     m_MaxBound = 0.0;
 }
@@ -570,6 +1181,16 @@ void Slider::Init( VspScreen* screen, VspSlider* sw, double range, bool log_slid
 
 }
 
+//==== Change In The Slider's Value Per Screen Point Of Its Widget ====//
+double Slider::GetScrubStep()
+{
+    if ( m_Slider->w() <= 0 )
+    {
+        return 0.0;
+    }
+    return std::abs( m_Slider->maximum() - m_Slider->minimum() ) / m_Slider->w();
+}
+
 //==== Set Slider Value and Limits =====//
 void Slider::SetValAndLimits( Parm* parm_ptr )
 {
@@ -580,8 +1201,8 @@ void Slider::SetValAndLimits( Parm* parm_ptr )
 
     if ( m_NewParmFlag || new_val < ( m_MinBound - m_Tol ) || new_val > ( m_MaxBound + m_Tol ) )
     {
-        m_MinBound = max( new_val - m_Range, parm_ptr->GetLowerLimit() );
-        m_MaxBound = min( new_val + m_Range, parm_ptr->GetUpperLimit() );
+        m_MinBound = max( new_val - m_HalfRange, parm_ptr->GetLowerLimit() );
+        m_MaxBound = min( new_val + m_HalfRange, parm_ptr->GetUpperLimit() );
 
         if ( m_LogSliderFlag )
         {
@@ -708,8 +1329,8 @@ void SliderAdjRange::SetValAndLimits( Parm* parm_ptr )
             m_MaxStopState = SAR_ABS_STOP;
         }
 
-        m_MinBound = max( new_val - m_Range, parm_ptr->GetLowerLimit() );
-        m_MaxBound = min( new_val + m_Range, parm_ptr->GetUpperLimit() );
+        m_MinBound = max( new_val - m_HalfRange, parm_ptr->GetLowerLimit() );
+        m_MaxBound = min( new_val + m_HalfRange, parm_ptr->GetUpperLimit() );
     }
 
     double scale = 1;
@@ -839,16 +1460,16 @@ void SliderAdjRange::MinButtonCB( Parm* parm_ptr )
 
     if ( m_MinStopState == SAR_STOP )
     {
-        m_MinBound =  m_MinBound - 0.5 * ( m_MaxBound - m_MinBound );
-        m_Range = m_MaxBound - m_MinBound;
+        m_MinBound = max( m_MinBound - ( m_MaxBound - m_MinBound ), parm_ptr->GetLowerLimit() );
+        m_HalfRange = 0.5 * ( m_MaxBound - m_MinBound );
         parm_ptr->SetFromDevice( m_MinBound );
     }
     else
     {
         double val = parm_ptr->Get();
-        m_Range *= 0.5;
-        m_MinBound = max( val - m_Range, parm_ptr->GetLowerLimit() );
-        m_MaxBound = min( val + m_Range, parm_ptr->GetUpperLimit() );
+        m_HalfRange *= 0.5;
+        m_MinBound = max( val - m_HalfRange, parm_ptr->GetLowerLimit() );
+        m_MaxBound = min( val + m_HalfRange, parm_ptr->GetUpperLimit() );
     }
     m_Slider->bounds( m_MinBound, m_MaxBound );
 }
@@ -863,16 +1484,16 @@ void SliderAdjRange::MaxButtonCB( Parm* parm_ptr )
 
     if ( m_MaxStopState == SAR_STOP )
     {
-        m_MaxBound =  m_MaxBound + 0.5 * ( m_MaxBound - m_MinBound );
-        m_Range = m_MaxBound - m_MinBound;
+        m_MaxBound = min( m_MaxBound + ( m_MaxBound - m_MinBound ), parm_ptr->GetUpperLimit() );
+        m_HalfRange = 0.5 * ( m_MaxBound - m_MinBound );
         parm_ptr->SetFromDevice( m_MaxBound );
     }
     else
     {
         double val = parm_ptr->Get();
-        m_Range *= 0.5;
-        m_MinBound = max( val - m_Range, parm_ptr->GetLowerLimit() );
-        m_MaxBound = min( val + m_Range, parm_ptr->GetUpperLimit() );
+        m_HalfRange *= 0.5;
+        m_MinBound = max( val - m_HalfRange, parm_ptr->GetLowerLimit() );
+        m_MaxBound = min( val + m_HalfRange, parm_ptr->GetUpperLimit() );
     }
     m_Slider->bounds( m_MinBound, m_MaxBound );
 }
@@ -901,7 +1522,8 @@ void SliderInput::Init( VspScreen* screen, VspSlider* slider, Fl_Input* input,
 
     m_Slider.Init( screen, slider, range, log_slider );
 
-    m_Input.Init( screen, input, format );
+    m_Input.Init( screen, input, format, nullptr, range );
+    m_Input.SetScrubSlider( &m_Slider );
 
     ClearAllWidgets();
     AddWidget( parm_button );
@@ -946,7 +1568,8 @@ void SliderAdjRangeInput::Init( VspScreen* screen, VspSlider* slider, Fl_Button*
     }
 
     m_Slider.Init( screen, slider, lbutton, rbutton, range, log_slider );
-    m_Input.Init( screen, input, format );
+    m_Input.Init( screen, input, format, nullptr, range );
+    m_Input.SetScrubSlider( &m_Slider );
 
     ClearAllWidgets();
     AddWidget( parm_button );
@@ -973,6 +1596,7 @@ void SliderAdjRangeInput::Update( const string& parm_id )
 
 SliderAdjRange2Input::SliderAdjRange2Input()
 {
+    m_Type = vsp::GDEV_SLIDER_ADJ_RANGE_TWO_INPUT;
     m_ParmButtonFlag = false;
 }
 
@@ -980,6 +1604,7 @@ void SliderAdjRange2Input::Init( VspScreen* screen, VspSlider* slider, Fl_Button
                                  Fl_Button* rbutton, Fl_Input* input1, Fl_Input* input2,
                                  double range, const char* format, VspButton* parm_button )
 {
+    m_Type = vsp::GDEV_SLIDER_ADJ_RANGE_TWO_INPUT;
     m_ParmButtonFlag = false;
     if ( parm_button )
     {
@@ -988,9 +1613,24 @@ void SliderAdjRange2Input::Init( VspScreen* screen, VspSlider* slider, Fl_Button
     }
 
     m_Slider.Init( screen, slider, lbutton, rbutton, range );
-    m_Input1.Init( screen, input1, format );
-    m_Input2.Init( screen, input2, format );
+    m_Input1.Init( screen, input1, format, nullptr, range );
+    m_Input2.Init( screen, input2, format, nullptr, range );
+    m_Input1.SetScrubSlider( &m_Slider );
+    m_Input2.SetScrubSlider( &m_Slider );
 
+    ClearAllWidgets();
+    AddWidget( parm_button );
+    AddWidget( lbutton );
+    AddWidget( slider, true );
+    AddWidget( rbutton );
+    AddWidget( input1 );
+    AddWidget( input2 );
+}
+
+// The device shows two Parms, so one alone leaves it inactive.
+void SliderAdjRange2Input::Update( const string& parm_id )
+{
+    Deactivate();
 }
 
 void SliderAdjRange2Input::Update( int slider_id, const string& parm_id_in1, const string& parm_id_in2 )
@@ -1070,9 +1710,12 @@ void SliderAdjRange3Input::Init( VspScreen* screen, VspSlider* slider, Fl_Button
     }
 
     m_Slider.Init( screen, slider, lbutton, rbutton, range );
-    m_Input1.Init( screen, input1, format );
-    m_Input2.Init( screen, input2, format );
-    m_Input3.Init( screen, input3, format );
+    m_Input1.Init( screen, input1, format, nullptr, range );
+    m_Input2.Init( screen, input2, format, nullptr, range );
+    m_Input1.SetScrubSlider( &m_Slider );
+    m_Input2.SetScrubSlider( &m_Slider );
+    m_Input3.Init( screen, input3, format, nullptr, range );
+    m_Input3.SetScrubSlider( &m_Slider );
 
 }
 
@@ -1495,7 +2138,7 @@ void RadioButton::SetValAndLimits( Parm* p )
     BoolParm* bparm = dynamic_cast< BoolParm* >( p );
     if ( bparm )
     {
-        if (bparm->Get() == m_value )
+        if (bparm->Get() == (bool)m_value )
         {
             m_Button->setonly();
         }
@@ -1851,7 +2494,7 @@ void Counter::Init( VspScreen* screen, Fl_Counter* counter, VspButton* parm_butt
     AddWidget(counter, true);
  }
 
-//==== Set Counter Value ====//
+//==== Set Counter Value and Limits ====//
 void Counter::SetValAndLimits( Parm* p )
 {
     assert( m_Counter );
@@ -1859,7 +2502,13 @@ void Counter::SetValAndLimits( Parm* p )
     {
         return;
     }
+    m_Counter->bounds( p->GetLowerLimit(), p->GetUpperLimit() );
     m_Counter->value( p->Get() );
+
+    if ( m_ParmButtonFlag )
+    {
+        m_ParmButton.Update( p->GetID() );
+    }
 }
 
 //==== Callback ====//
@@ -2028,6 +2677,7 @@ void Choice::UpdateItems( bool keepsetting )
             // short circuits that.
             m_Choice->add( dummymenuentry.c_str(), 0, 0, 0, m_Flags[i] );
             m_Choice->replace( i, m_Items[i].c_str() );
+            SetMathLabel( const_cast < Fl_Menu_Item* > ( &m_Choice->menu()[i] ) );
         }
 
         if( keepsetting )
@@ -2120,6 +2770,8 @@ FractParmSlider::FractParmSlider() : GuiDevice()
     m_Type = vsp::GDEV_FRACT_PARM_SLIDER;
     m_ResultFlInput = nullptr;
     m_Format = string( " %7.5f" );
+    m_ScrubPressResult = 0.0;
+    m_ScrubPressParmVal = 0.0;
 }
 
 //==== Init ====//
@@ -2136,9 +2788,26 @@ void FractParmSlider::Init( VspScreen* screen, VspSlider* slider, Fl_Button* lbu
     }
 
     m_Slider.Init( screen, slider, lbutton, rbutton, range );
-    m_FractInput.Init( screen, fract_input, format );
+    m_FractInput.Init( screen, fract_input, format, nullptr, range );
+    m_FractInput.SetScrubSlider( &m_Slider );
     m_ResultFlInput = result_input;
     m_ResultFlInput->callback( StaticDeviceCB, this );
+
+    // Both boxes scrub at the step of the result and share one sensitivity.
+    VspDragInput* drag_input = dynamic_cast< VspDragInput* >( fract_input );
+    if ( drag_input )
+    {
+        drag_input->SetDevice( this );
+    }
+    VspDragInput* result_drag_input = dynamic_cast< VspDragInput* >( result_input );
+    if ( result_drag_input )
+    {
+        result_drag_input->SetDevice( this );
+        if ( drag_input )
+        {
+            drag_input->PairSensitivity( result_drag_input );
+        }
+    }
 
     ClearAllWidgets();
     AddWidget( parm_button );
@@ -2259,6 +2928,83 @@ void FractParmSlider::DeviceCB( Fl_Widget* w )
     m_Screen->GuiDeviceCallBack( this );
 }
 
+//==== Scrub Start: The Fraction Box Steps At The Slider's Scale, The Result Box At That Times The Ref ====//
+bool FractParmSlider::GetScrubStart( Fl_Widget* w, double & val, double & lower, double & upper, double & step )
+{
+    if ( m_Screen->GetScreenMgr()->IsGUIElementDisabled( m_Type ) )
+    {
+        return false;
+    }
+
+    FractionParm* fract_parm_ptr = dynamic_cast< FractionParm* > ( SetParmID( m_ParmID ) );
+    if ( !fract_parm_ptr )
+    {
+        return false;
+    }
+
+    if ( w != m_ResultFlInput )
+    {
+        return m_FractInput.GetScrubStart( w, val, lower, upper, step );
+    }
+
+    double ref = fract_parm_ptr->GetRefVal();
+    if ( std::abs( ref ) <= DBL_EPSILON )
+    {
+        return false;
+    }
+
+    double fract_val, fract_lower, fract_upper, fract_step;
+    if ( !m_FractInput.GetScrubStart( w, fract_val, fract_lower, fract_upper, fract_step ) )
+    {
+        return false;
+    }
+
+    val = fract_parm_ptr->GetResult();
+    ResultLimits( fract_parm_ptr, lower, upper );
+    step = fract_step * std::abs( ref );
+
+    m_ScrubPressResult = val;
+    m_ScrubPressParmVal = fract_parm_ptr->Get();
+    return true;
+}
+
+//==== Scrub CallBack: The Result Box Sets The Result, The Fraction Box Its Input ====//
+bool FractParmSlider::ScrubCB( Fl_Widget* w, double val, bool drag_flag )
+{
+    if ( w != m_ResultFlInput )
+    {
+        return m_FractInput.ScrubCB( w, val, drag_flag );
+    }
+
+    if ( m_Screen->GetScreenMgr()->IsGUIElementDisabled( m_Type ) )
+    {
+        return false;
+    }
+
+    FractionParm* fract_parm_ptr = dynamic_cast< FractionParm* > ( SetParmID( m_ParmID ) );
+    if ( !fract_parm_ptr )
+    {
+        return false;
+    }
+
+    double old_val = fract_parm_ptr->Get();
+
+    // The result from the press sets the Parm's own value from then, exactly.
+    if ( val == m_ScrubPressResult )
+    {
+        fract_parm_ptr->SetFromDevice( m_ScrubPressParmVal, drag_flag );
+    }
+    else
+    {
+        fract_parm_ptr->SetResultFromDevice( val, drag_flag );
+    }
+    bool changed = ( fract_parm_ptr->Get() != old_val );
+
+    m_Screen->GuiDeviceCallBack( this );
+
+    return changed;
+}
+
 ////=====================================================================//
 ////===============       Radio Button Group      =======================//
 ////=====================================================================//
@@ -2307,9 +3053,10 @@ void FractParmSlider::DeviceCB( Fl_Widget* w )
 //===========      String Input                             ===========//
 //=====================================================================//
 
-void StringInput::Init( VspScreen* screen, Fl_Input* input )
+void StringInput::Init( VspScreen* screen, Fl_Input* input, VspButton* parm_button )
 {
     GuiDevice::Init( screen );
+    AddWidget( parm_button );
     AddWidget(input);
     m_Type = vsp::GDEV_STRING_INPUT;
     GuiDevice::Init( screen );
@@ -2615,10 +3362,18 @@ void ColorPicker::Init( VspScreen* screen, Fl_Button* title, Fl_Button* result,
     for ( int i = 0 ; i < ( int )m_ColorButtons.size() ; i++ )
     {
         m_ColorButtons[i]->callback( StaticDeviceCB, this );
+        AddWidget( m_ColorButtons[i] );
     }
     m_RGB_Sliders[0]->callback( StaticDeviceCB, this );
     m_RGB_Sliders[1]->callback( StaticDeviceCB, this );
     m_RGB_Sliders[2]->callback( StaticDeviceCB, this );
+
+    // Registered so Deactivate reaches them.
+    AddWidget( m_RGB_Sliders[0] );
+    AddWidget( m_RGB_Sliders[1] );
+    AddWidget( m_RGB_Sliders[2] );
+    AddWidget( m_ColorResult );
+    AddWidget( title );
 }
 
 vec3d ColorPicker::GetIndexRGB( int index )
@@ -2764,11 +3519,6 @@ void ParmPicker::Update( )
 
     int i;
     char str[256];
-
-    if ( ParmMgr.GetDirtyFlag() )
-    {
-        LinkMgr.BuildLinkableParmData();
-    }
 
     if( m_ParmIDChoice.size() == 0 )
     {
@@ -3192,11 +3942,6 @@ void ParmTreePicker::UpdateParmTree()
 
     ResetFlag( true );
 
-    if ( ParmMgr.GetDirtyFlag() )
-    {
-        LinkMgr.BuildLinkableParmData();
-    }
-
     vector< string > containerVec;
     LinkMgr.GetAllContainerVec( containerVec );
 
@@ -3226,7 +3971,7 @@ void ParmTreePicker::UpdateParmTree()
             }
 
             vector< string > parms;
-            pc->AddLinkableParms( parms );
+            pc->GetParmIDsUnder( parms );
             // Verify tree group names for active parms are correct.
             ParmTreeIt pit;
             for ( j = 0; j < ( int ) parms.size() ; j++ )
@@ -3558,8 +4303,10 @@ void SkinControl::Init( VspScreen* screen,
     m_SliderL.Init( screen, sliderL, minButtonL, maxButtonL, range );
     m_SliderR.Init( screen, sliderR, minButtonR, maxButtonR, range );
 
-    m_InputL.Init( screen, inputL, format );
-    m_InputR.Init( screen, inputR, format );
+    m_InputL.Init( screen, inputL, format, nullptr, range );
+    m_InputR.Init( screen, inputR, format, nullptr, range );
+    m_InputL.SetScrubSlider( &m_SliderL );
+    m_InputR.SetScrubSlider( &m_SliderR );
 
     m_ParmButtonL.Init( screen, parm_button_L );
     m_ParmButtonR.Init( screen, parm_button_R );
@@ -3702,13 +4449,13 @@ void SkinHeader::Init( VspScreen* screen,
 
 void SkinHeader::Activate()
 {
-    if ( !m_ContChoice )
+    // A header built without a continuity choice still has its Set and Equal buttons, and
+    // they are the whole of it -- returning early on the missing choice left them live.  The
+    // spine header is built that way, so both of its calls were doing nothing at all.
+    if ( m_ContChoice )
     {
-        return;
+        m_ContChoice->Activate();
     }
-
-    assert( m_ContChoice );
-    m_ContChoice->Activate();
 
     for( int i = 0; i < (int)m_Buttons.size(); i++ )
     {
@@ -3719,13 +4466,13 @@ void SkinHeader::Activate()
 
 void SkinHeader::Deactivate()
 {
-    if ( !m_ContChoice )
+    // A header built without a continuity choice still has its Set and Equal buttons, and
+    // they are the whole of it -- returning early on the missing choice left them live.  The
+    // spine header is built that way, so both of its calls were doing nothing at all.
+    if ( m_ContChoice )
     {
-        return;
+        m_ContChoice->Deactivate();
     }
-
-    assert( m_ContChoice );
-    m_ContChoice->Deactivate();
 
     for( int i = 0; i < (int)m_Buttons.size(); i++ )
     {
@@ -3796,6 +4543,7 @@ GeomPicker::GeomPicker()
 {
     m_Screen = nullptr;
     m_Vehicle = VehicleMgr.GetVehicle();
+    m_IncludeNone = false;
 }
 
 void GeomPicker::Init( VspScreen* screen, Fl_Choice* geom_choice )
@@ -3822,11 +4570,14 @@ bool GeomPicker::ValidGeom( const string &gid )
     Geom* g = m_Vehicle->FindGeom( gid );
     if ( g )
     {
+        // Filter on behavior, so a Clone of a wing is accepted wherever a wing is.
+        int gtype = g->GetBehaviorType();
+
         bool excludematch = false;
 
         for ( int j = 0; j < m_ExcludeTypes.size(); j++ )
         {
-            if ( g->GetType().m_Type == m_ExcludeTypes[j] )
+            if ( gtype == m_ExcludeTypes[j] )
             {
                 excludematch = true;
                 break;
@@ -3841,7 +4592,7 @@ bool GeomPicker::ValidGeom( const string &gid )
             {
                 for ( int j = 0; j < m_IncludeTypes.size(); j++ )
                 {
-                    if ( g->GetType().m_Type == m_IncludeTypes[j] )
+                    if ( gtype == m_IncludeTypes[j] )
                     {
                         includematch = true;
                         break;
@@ -3871,6 +4622,14 @@ void GeomPicker::Update( )
     m_GeomVec.clear();
     m_GeomChoice->clear();
     int add_count = 0;
+
+    if ( m_IncludeNone )
+    {
+        m_GeomVec.push_back( "" );
+        m_GeomChoice->add( "NONE" );
+        add_count++;
+    }
+
     for ( int i = 0 ; i < ( int )allGeomVec.size() ; i++ )
     {
         if ( ValidGeom( allGeomVec[i] ) )
@@ -3881,7 +4640,7 @@ void GeomPicker::Update( )
             if ( g )
             {
                 char str[256];
-                snprintf( str, sizeof( str ), "%d_%s", i, g->GetName().c_str() );
+                snprintf( str, sizeof( str ), "%d_%s", add_count, g->GetName().c_str() );
                 m_GeomChoice->add( dummymenuentry.c_str(), 0, 0, 0, 0 );
                 m_GeomChoice->replace( add_count, str );
                 add_count++;
@@ -3973,6 +4732,12 @@ PCurveEditor::PCurveEditor()
     m_DeleteActive = false;
     m_SplitActive = false;
 
+    m_Zoomed = false;
+    m_ZoomXMin = m_ZoomYMin = 0;
+    m_ZoomXMax = m_ZoomYMax = 1;
+    m_AutoYMin = 0;
+    m_AutoYMax = 1;
+
     m_CallbackFlag = false;
     m_UpdateIndexSelector = false;
 
@@ -4002,7 +4767,13 @@ void PCurveEditor::Init( VspScreen* screen, Vsp_Canvas* canvas, Fl_Scroll* ptscr
     m_SplitPickButton = splitpickbutton;
     m_PtLayout = ptlayout;
 
-    m_canvas->callback( StaticDeviceCB, this );
+    // The plot zooms and pans as Results plots do, and offers each press here first.
+    ResultsPlotCanvas* plot_canvas = dynamic_cast < ResultsPlotCanvas* > ( m_canvas );
+    if ( plot_canvas )
+    {
+        plot_canvas->SetPressCallback( StaticPressCB, this );
+        plot_canvas->SetLimitsCallback( StaticLimitsCB, this );
+    }
     m_SplitButton->callback( StaticDeviceCB, this );
     m_DelButton->callback( StaticDeviceCB, this );
     m_DelPickButton->callback( StaticDeviceCB, this );
@@ -4018,7 +4789,7 @@ void PCurveEditor::PlotData( vector< double > x_data, vector < double > y_data, 
 
     if ( curve_type != vsp::CEDIT )
     {
-        AddPoint( x_data, y_data, FL_BLACK, 4, CA_DIAMOND );
+        AddPoint( x_data, y_data, FL_BLACK, 4, CA_DIAMOND | CA_BORDER );
     }
     else
     {
@@ -4073,15 +4844,15 @@ void PCurveEditor::PlotData( vector< double > x_data, vector < double > y_data, 
             }
         }
 
-        AddPoint( xend, yend, FL_BLACK, 4, CA_DIAMOND );
-        AddPoint( xmid, ymid, FL_GREEN, 4, CA_ROUND );
+        AddPoint( xend, yend, FL_BLACK, 4, CA_DIAMOND | CA_BORDER );
+        AddPoint( xmid, ymid, FL_GREEN, 4, CA_ROUND | CA_BORDER );
     }
 
     // Identify the selected point
     int selected_id = m_PntSelector.GetIndex();
     if ( selected_id >= 0 && selected_id < ndata )
     {
-        AddPoint( x_data[selected_id], y_data[selected_id], highlight_color, 4, CA_SQUARE );
+        AddPoint( x_data[selected_id], y_data[selected_id], highlight_color, 4, CA_SQUARE | CA_BORDER );
     }
 }
 
@@ -4158,6 +4929,9 @@ void PCurveEditor::RedrawXYSliders( int num_pts, int curve_type )
     m_EnforceG1Vec.clear();
     m_EnforceG1Vec.resize( num_pts );
 
+    m_G0Vec.clear();
+    m_G0Vec.resize( num_pts );
+
     int gap_w = 4;
     int input_w = 50+10;
     int range_button_w = 10;
@@ -4197,11 +4971,15 @@ void PCurveEditor::RedrawXYSliders( int num_pts, int curve_type )
     }
     else
     {
-        int slider_w = ( m_PtLayout->GetW() - ( scroll_w + num_sliders * button_w + 2 * num_sliders * range_button_w + num_sliders * gap_w + num_sliders * input_w ) ) / num_sliders;
+        // G0 ties the next point to this one, where Cubic Bezier has G1.
+        int check_button_w = 45;
+        int slider_w = ( m_PtLayout->GetW() - ( scroll_w + check_button_w + num_sliders * button_w + 2 * num_sliders * range_button_w + num_sliders * gap_w + num_sliders * input_w ) ) / num_sliders;
         m_PtLayout->SetSliderWidth( slider_w );
 
         for ( int n = 0; n < num_pts; n++ )
         {
+            m_PtLayout->SetButtonWidth( button_w );
+
             for ( int i = 0; i < num_sliders; i++ )
             {
                 m_PtLayout->AddSlider( m_SliderVecVec[i][n], "AUTO_UPDATE", 2, "%11.6f" );
@@ -4211,7 +4989,9 @@ void PCurveEditor::RedrawXYSliders( int num_pts, int curve_type )
                     m_PtLayout->AddX( gap_w );
                 }
             }
-            
+
+            m_PtLayout->SetButtonWidth( check_button_w );
+            m_PtLayout->AddButton( m_G0Vec[n], "G0" );
             m_PtLayout->ForceNewLine();
         }
     }
@@ -4284,66 +5064,7 @@ void PCurveEditor::DeviceCB( Fl_Widget* w )
         return;
     }
 
-    if ( Fl::event_inside( m_canvas ) )
-    {
-    }
-
-    if ( w == m_canvas )
-    {
-        int x = Fl::event_x();
-        int y = Fl::event_y();
-
-        if ( Fl::event() == FL_PUSH )
-        {
-            m_UpdateIndexSelector = false; // Don't update the index selector if a point on the canvas is selected
-
-            m_LastHit = ihit( x, y, 5 );
-
-            if ( m_LastHit != -1 )
-            {
-                m_Curve->SetSelectPntID( m_LastHit );
-                m_PntSelector.SetIndex( m_LastHit );
-            }
-
-            if ( m_DeleteActive )
-            {
-                m_DeleteActive = false;
-
-                if ( m_LastHit >= 0 )
-                {
-                    m_Curve->DeletePt( m_LastHit );
-                }
-            }
-
-            if ( m_SplitActive )
-            {
-                m_SplitActive = false;
-
-                double sx = m_canvas->current_x()->value( x );
-
-                if ( sx > m_Curve->GetRFirst() && sx < m_Curve->GetRLast() )
-                {
-                    m_Curve->m_SplitPt = sx;
-                    int new_pnt = m_Curve->Split();
-                    m_PntSelector.SetMinMaxLimits( 0, m_Curve->GetNumPts() - 1 );
-                    m_PntSelector.SetIndex( new_pnt );
-                }
-            }
-        }
-
-        if ( Fl::event() == FL_DRAG && m_LastHit != -1 )
-        {
-            m_Curve->SetPt( m_canvas->current_x()->value( x ), m_canvas->current_y()->value( y ), m_LastHit );
-            m_FreezeAxis = true;
-        }
-
-        if ( Fl::event() == FL_RELEASE )
-        {
-            m_FreezeAxis = false;
-            m_Curve->ParmChanged( nullptr, Parm::SET_FROM_DEVICE ); // Force update the parent Geom once the point is released
-        }
-    }
-    else if ( w == m_SplitButton )
+    if ( w == m_SplitButton )
     {
         int new_pnt = m_Curve->Split();
         m_PntSelector.SetMinMaxLimits( 0, m_Curve->GetNumPts() - 1 );
@@ -4379,8 +5100,95 @@ void PCurveEditor::DeviceCB( Fl_Widget* w )
     m_Screen->GuiDeviceCallBack( this );
 }
 
+bool PCurveEditor::PressCB( int event, int mx, int my )
+{
+    if ( !m_Curve || m_Screen->GetScreenMgr()->IsGUIElementDisabled( m_Type ) )
+    {
+        return false;
+    }
+
+    if ( event == FL_PUSH )
+    {
+        // The canvas offers only a press that goes to a point first.
+        int hit = ihit( mx, my, 5 );
+        if ( hit == -1 && !m_DeleteActive && !m_SplitActive )
+        {
+            return false;
+        }
+
+        m_UpdateIndexSelector = false; // Don't update the index selector if a point on the canvas is selected
+
+        m_LastHit = hit;
+
+        if ( m_LastHit != -1 )
+        {
+            m_Curve->SetSelectPntID( m_LastHit );
+            m_PntSelector.SetIndex( m_LastHit );
+        }
+
+        if ( m_DeleteActive )
+        {
+            m_DeleteActive = false;
+
+            if ( m_LastHit >= 0 )
+            {
+                m_Curve->DeletePt( m_LastHit );
+            }
+            m_LastHit = -1;
+        }
+
+        if ( m_SplitActive )
+        {
+            m_SplitActive = false;
+
+            double sx = m_canvas->current_x()->value( mx );
+
+            if ( sx > m_Curve->GetRFirst() && sx < m_Curve->GetRLast() )
+            {
+                m_Curve->m_SplitPt = sx;
+                int new_pnt = m_Curve->Split();
+                m_PntSelector.SetMinMaxLimits( 0, m_Curve->GetNumPts() - 1 );
+                m_PntSelector.SetIndex( new_pnt );
+            }
+            m_LastHit = -1;
+        }
+    }
+    else if ( event == FL_DRAG && m_LastHit != -1 )
+    {
+        m_Curve->SetPt( m_canvas->current_x()->value( mx ), m_canvas->current_y()->value( my ), m_LastHit );
+        m_FreezeAxis = true;
+    }
+    else if ( event == FL_RELEASE )
+    {
+        m_LastHit = -1;
+        m_FreezeAxis = false;
+        m_Curve->ParmChanged( nullptr, Parm::SET_FROM_DEVICE ); // Force update the parent Geom once the point is released
+    }
+
+    m_CallbackFlag = true;
+
+    m_Screen->GuiDeviceCallBack( this );
+    return true;
+}
+
+void PCurveEditor::LimitsCB( double xmin, double xmax, double ymin, double ymax, bool reset )
+{
+    m_Zoomed = !reset;
+    m_ZoomXMin = xmin;
+    m_ZoomXMax = xmax;
+    m_ZoomYMin = ymin;
+    m_ZoomYMax = ymax;
+    Update();
+    m_canvas->redraw();
+}
+
 void PCurveEditor::Update( PCurve *curve, PCurve *curveb, const string &labelb )
 {
+    // Another curve starts from its own limits.
+    if ( curve != m_Curve )
+    {
+        m_Zoomed = false;
+    }
     m_Curve = curve;
     m_CurveB = curveb;
     m_LabelB = labelb;
@@ -4390,6 +5198,10 @@ void PCurveEditor::Update( PCurve *curve, PCurve *curveb, const string &labelb )
 
 void PCurveEditor::Update( PCurve *curve )
 {
+    if ( curve != m_Curve )
+    {
+        m_Zoomed = false;
+    }
     m_Curve = curve;
     m_CurveB = nullptr;
     Update();
@@ -4471,9 +5283,38 @@ void PCurveEditor::Update()
             all_y_data.insert( all_y_data.end(), ydata.begin(), ydata.end() );
 
             UpdateAxisLimits( all_x_data, all_y_data );
+            m_AutoYMin = m_canvas->current_y()->minimum();
+            m_AutoYMax = m_canvas->current_y()->maximum();
 
             m_canvas->current_x()->copy_label( m_Curve->GetXDsipName().c_str() );
             m_canvas->current_y()->copy_label( m_Curve->GetYDsipName().c_str() );
+        }
+
+        if ( m_Zoomed )
+        {
+            m_canvas->current_x()->minimum( m_ZoomXMin );
+            m_canvas->current_x()->maximum( m_ZoomXMax );
+            m_canvas->current_y()->minimum( m_ZoomYMin );
+            m_canvas->current_y()->maximum( m_ZoomYMax );
+
+            // The second axis takes the same part of its own range.
+            if ( m_CurveB && m_AutoYMax > m_AutoYMin )
+            {
+                double smax = m_canvas->m_Ysecondary->maximum();
+                double smin = m_canvas->m_Ysecondary->minimum();
+                double k = ( smax - smin ) / ( m_AutoYMax - m_AutoYMin );
+                m_canvas->m_Ysecondary->minimum( smin + ( m_ZoomYMin - m_AutoYMin ) * k );
+                m_canvas->m_Ysecondary->maximum( smin + ( m_ZoomYMax - m_AutoYMin ) * k );
+            }
+        }
+
+        // The readout gives the control points.
+        ResultsPlotCanvas* plot_canvas = dynamic_cast < ResultsPlotCanvas* > ( m_canvas );
+        if ( plot_canvas )
+        {
+            plot_canvas->ClearSeriesPoints();
+            plot_canvas->AddSeriesPoints( xdata, ydata );
+            plot_canvas->NameNewSeries( m_Curve->GetYDsipName() );
         }
 
         unsigned int n = m_Curve->GetNumPts();
@@ -4521,6 +5362,14 @@ void PCurveEditor::Update()
                 {
                     m_EnforceG1Vec[i].Update( bp->GetID() );
                     //m_EnforceG1Vec[i].UpdateLabel( "G1" );
+                }
+            }
+            else
+            {
+                BoolParm* bp = m_Curve->m_G0Vec[i];
+                if ( bp )
+                {
+                    m_G0Vec[i].Update( bp->GetID() );
                 }
             }
 
@@ -4572,8 +5421,12 @@ VspBrowser::VspBrowser( int X, int Y, int W, int H, const char* L ) : Fl_Browser
     m_PopupIndex = 0;
     m_PopupCol = 0;
 
+    m_ScrollLine = -1;
+
     m_DoubleClickFlag = true;
     m_HotKeyFlag = true;
+
+    m_CheckToggled = false;
 
     m_CBReason = BROWSER_CALLBACK_UNKNOWN;
 }
@@ -4731,6 +5584,67 @@ void VspBrowser::GetItemDims( int &X, int &Y, int &W, int &H, int index, int col
     Y -= vposition();
 }
 
+void VspBrowser::GetSelected( vector < int > &int_vec )
+{
+    int k = 0;
+    int_vec.clear();
+    for ( void *i=item_first(); i; i=item_next(i) )
+    {
+        if ( item_selected(i) )
+        {
+            int_vec.push_back(k);
+        }
+        k++;
+    }
+}
+
+// Scroll the minimum amount needed to fit line (1-based) in view, clamped to the scroll limits
+// make_visible() is not used because it centers lines that are out of view
+void VspBrowser::ScrollToLine( int line )
+{
+    void* item = item_at( line );
+    if ( !item )
+    {
+        return;
+    }
+
+    // Only a change of line, or of what the line holds, moves the view.
+    string line_text;
+    if ( text( line ) )
+    {
+        line_text = text( line );
+    }
+    if ( line == m_ScrollLine && line_text == m_ScrollText )
+    {
+        return;
+    }
+    m_ScrollLine = line;
+    m_ScrollText = line_text;
+
+    int X, Y, W, H;
+    bbox( X, Y, W, H );
+
+    int item_top = 0;
+    for ( void* i = item_first(); i && i != item; i = item_next( i ) )
+    {
+        item_top += item_height( i ) + linespacing();
+    }
+    int item_bot = item_top + item_height( item ) + linespacing();
+
+    int pos = vposition();
+    if ( item_top < pos )
+    {
+        pos = item_top;
+    }
+    else if ( item_bot > pos + H )
+    {
+        pos = item_bot - H;
+    }
+    pos = min( pos, full_height() - H );
+    pos = max( pos, 0 );
+    vposition( pos );
+}
+
 void VspBrowser::BrowserCB( Fl_Widget* w )
 {
     // BrowserCB is tied to 3 events;
@@ -4742,7 +5656,12 @@ void VspBrowser::BrowserCB( Fl_Widget* w )
     // init to reason "unknown"
     m_CBReason = BROWSER_CALLBACK_UNKNOWN;
 
-    if ( Fl::callback_reason() == FL_REASON_USER )
+    if ( m_CheckToggled )
+    {
+        m_CheckToggled = false;
+        m_CBReason = BROWSER_CALLBACK_CHECK;
+    }
+    else if ( Fl::callback_reason() == FL_REASON_USER )
     {
         // "open" reason only possible from VspBrowser::handle()
         m_CBReason = BROWSER_CALLBACK_POPUP_OPEN;
@@ -5042,4 +5961,167 @@ int ColResizeBrowser::copy( int clipboard )
         return 1;
     }
     return 0;
+}
+
+//=====================================================================//
+//===================         ColCheckBrowser       ===================//
+//=====================================================================//
+
+ColCheckBrowser::ColCheckBrowser( int X, int Y, int W, int H, const char* L ) : ColResizeBrowser( X, Y, W, H, L )
+{
+    m_PushOnCheck = false;
+    m_ToggledLine = 0;
+}
+
+void ColCheckBrowser::clear()
+{
+    ColResizeBrowser::clear();
+    m_Checked.clear();
+}
+
+void ColCheckBrowser::AddLine( const string & text, bool checked )
+{
+    string line = string( 1, column_char() ) + text;
+    add( line.c_str() );
+    if ( checked )
+    {
+        m_Checked.push_back( 1 );
+    }
+    else
+    {
+        m_Checked.push_back( 0 );
+    }
+}
+
+void ColCheckBrowser::AddHeader( const string & text )
+{
+    string line = string( 1, column_char() ) + text;
+    add( line.c_str() );
+    m_Checked.push_back( -1 );
+}
+
+bool ColCheckBrowser::IsChecked( int line ) const
+{
+    if ( line < 1 || line > ( int ) m_Checked.size() )
+    {
+        return false;
+    }
+    return m_Checked[ line - 1 ] == 1;
+}
+
+void ColCheckBrowser::SetChecked( int line, bool checked )
+{
+    if ( line < 1 || line > ( int ) m_Checked.size() || m_Checked[ line - 1 ] < 0 )
+    {
+        return;
+    }
+    if ( checked )
+    {
+        m_Checked[ line - 1 ] = 1;
+    }
+    else
+    {
+        m_Checked[ line - 1 ] = 0;
+    }
+    redraw();
+}
+
+void ColCheckBrowser::Toggle( int line )
+{
+    SetChecked( line, !IsChecked( line ) );
+    m_ToggledLine = line;
+    m_CheckToggled = true;
+    do_callback( FL_REASON_CHANGED );
+}
+
+// The line whose check box is under the mouse, or 0.
+int ColCheckBrowser::CheckLineAtMouse()
+{
+    int X, Y, W, H;
+    Fl_Browser::bbox( X, Y, W, H );
+    if ( !Fl::event_inside( X, Y, W, H ) || !column_widths() || column_widths()[0] <= 0 )
+    {
+        return 0;
+    }
+
+    // The column's right edge is left for resizing, measured from x() as which_col_near_mouse does.
+    int colx = x() - hposition();
+    if ( Fl::event_x() < colx || Fl::event_x() >= colx + column_widths()[0] - 4 )
+    {
+        return 0;
+    }
+
+    void* item = find_item( Fl::event_y() );
+    if ( !item )
+    {
+        return 0;
+    }
+
+    int line = lineno( item );
+    if ( line < 1 || line > ( int ) m_Checked.size() || m_Checked[ line - 1 ] < 0 )
+    {
+        return 0;
+    }
+    return line;
+}
+
+int ColCheckBrowser::handle( int e )
+{
+    // An open name input takes the click, as in other browsers.
+    if ( e == FL_PUSH && !GetPopupState() && Fl::event_button() == FL_LEFT_MOUSE )
+    {
+        int line = CheckLineAtMouse();
+        if ( line > 0 )
+        {
+            m_PushOnCheck = true;
+            Toggle( line );
+            return 1;
+        }
+    }
+    else if ( ( e == FL_DRAG || e == FL_RELEASE ) && m_PushOnCheck )
+    {
+        if ( e == FL_RELEASE )
+        {
+            m_PushOnCheck = false;
+        }
+        return 1;
+    }
+    else if ( e == FL_KEYBOARD && Fl::event_key() == ' ' && !GetPopupState() )
+    {
+        if ( value() > 0 && value() <= ( int ) m_Checked.size() && m_Checked[ value() - 1 ] >= 0 )
+        {
+            Toggle( value() );
+            return 1;
+        }
+    }
+
+    return ColResizeBrowser::handle( e );
+}
+
+void ColCheckBrowser::item_draw( void* item, int X, int Y, int W, int H ) const
+{
+    ColResizeBrowser::item_draw( item, X, Y, W, H );
+
+    int line = lineno( item );
+    if ( line < 1 || line > ( int ) m_Checked.size() || m_Checked[ line - 1 ] < 0 )
+    {
+        return;
+    }
+
+    int size = std::min( textsize(), H - 2 );
+    int bx = X + 4;
+    int by = Y + ( H - size ) / 2;
+
+    Fl_Color c = FL_FOREGROUND_COLOR;
+    if ( !active_r() )
+    {
+        c = fl_inactive( c );
+    }
+    fl_color( c );
+    fl_loop( bx, by, bx, by + size, bx + size, by + size, bx + size, by );
+
+    if ( m_Checked[ line - 1 ] == 1 )
+    {
+        fl_draw_check( Fl_Rect( bx + 1, by + 1, size - 1, size - 1 ), c );
+    }
 }

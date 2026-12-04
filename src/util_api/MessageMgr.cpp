@@ -2,12 +2,14 @@
 // This file is released under the terms of the NASA Open Source Agreement (NOSA)
 // version 1.3 as detailed in the LICENSE file which accompanies this software.
 //
+#include <algorithm>
 #include <cassert>
 
 #include "MessageMgr.h"
+
 using std::unordered_map;
 using std::string;
-using std::deque;
+using std::vector;
 
 //==== Message Data ====//
 MessageData::MessageData()
@@ -23,6 +25,15 @@ MessageBase::MessageBase()
 //==== Message Base ====//
 MessageBase::~MessageBase()
 {
+    // A listener that is destroyed while still registered leaves a dangling
+    // pointer in the registry, and the next SendAll() makes a virtual call
+    // through it.  Unregistering here means a listener cannot outlive its
+    // registration no matter how it is destroyed.
+    //
+    // MessageMgr is safe to touch from here.  Every listener registers from its
+    // own constructor, so the MessageMgr instance finishes construction inside
+    // that of the first listener and is therefore destroyed after all of them.
+    MessageMgr::getInstance().UnRegister( this );
 }
 
 /** @brief Register this MessageBase listener.
@@ -66,11 +77,33 @@ void MessageMgr::Register( MessageBase* msg_base )
 
 /** @brief UnRegister MessageBase listener.
  *
+ * Removes only the listener asked for.  Other listeners that happen to share
+ * its name stay registered.  Every bucket is searched rather than only the one
+ * matching the current name, so a listener that was renamed after it
+ * registered is still removed.  Buckets left empty are dropped so that Send()
+ * does not have to consider them.
+ *
  * @param[in] msg_base Listener to unregister.
  */
 void MessageMgr::UnRegister( MessageBase* msg_base )
 {
-    m_MessageRegMap.erase( msg_base->GetName() );
+    unordered_map< string, vector< MessageBase* > >::iterator iter = m_MessageRegMap.begin();
+
+    while ( iter != m_MessageRegMap.end() )
+    {
+        vector< MessageBase* > & listeners = iter->second;
+
+        listeners.erase( std::remove( listeners.begin(), listeners.end(), msg_base ), listeners.end() );
+
+        if ( listeners.empty() )
+        {
+            iter = m_MessageRegMap.erase( iter );
+        }
+        else
+        {
+            ++iter;
+        }
+    }
 }
 
 /** @brief Send string message to designated receiver, from undesignated sender.
@@ -103,7 +136,7 @@ void MessageMgr::Send( const string& to_name, const MessageData& data )
  */
 void MessageMgr::Send( const string& to_name, const MessageBase* from_base, const MessageData& data  )
 {
-    unordered_map< string, deque< MessageBase* > >::iterator iter;
+    unordered_map< string, vector< MessageBase* > >::iterator iter;
 
     iter = m_MessageRegMap.find( to_name );
     if ( iter != m_MessageRegMap.end() )
@@ -142,7 +175,7 @@ void MessageMgr::SendAll( const MessageData& data )
  */
 void MessageMgr::SendAll( const MessageBase* from_base, const MessageData& data  )
 {
-    unordered_map< string, deque< MessageBase* > >::iterator iter;
+    unordered_map< string, vector< MessageBase* > >::iterator iter;
 
     for ( iter = m_MessageRegMap.begin(); iter != m_MessageRegMap.end(); ++iter )
     {
@@ -151,4 +184,15 @@ void MessageMgr::SendAll( const MessageBase* from_base, const MessageData& data 
             iter->second[i]->MessageCallback( from_base, data );
         }
     }
+}
+
+void MessageMgr::SendError( const char* msg, const char* func, const char* file, int line, string stackdump )
+{
+    MessageData errMsgData;
+    errMsgData.m_String = "Error";
+    errMsgData.m_IntVec.push_back( -1 ); // vsp::VSP_UNKNOWN
+    string message = string( msg ) + "\nIn: " + func + "\nOn Line: " + std::to_string( line ) + "\nIn File: " + file + "\n\n" + stackdump.c_str();
+    errMsgData.m_StringVec.push_back( message );
+
+    SendAll( errMsgData );
 }

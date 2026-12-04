@@ -7,7 +7,6 @@
 //
 //////////////////////////////////////////////////////////////////////
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 
@@ -50,6 +49,17 @@ void Node::RemoveConnectEdge( Edge* e )
     }
 }
 
+void Node::MarkEdgesDirty()
+{
+    for ( int i = 0 ; i < ( int )edgeVec.size() ; i++ )
+    {
+        if ( edgeVec[i] )
+        {
+            edgeVec[i]->SetLengthDirty();
+        }
+    }
+}
+
 void Node::GetConnectNodes( vector< Node* > & cnVec )
 {
     cnVec.resize( edgeVec.size() );
@@ -64,6 +74,9 @@ void Node::GetConnectFaces( vector< Face* > & cfVec )
 {
 //jrg speed this up!!!!
     cfVec.clear();
+    // Distinct connected faces are bounded by the edge count: each incident face is
+    // shared by two of this node's edges, so there are at most edgeVec.size() of them.
+    cfVec.reserve( edgeVec.size() );
     for ( int i = 0 ; i < ( int )edgeVec.size() ; i++ )
     {
         if( edgeVec[i] )
@@ -168,15 +181,30 @@ void Node::LaplacianSmooth( Surf* surfPtr )
 
     uw = uw + ( close_uw - uw ) * 0.1;
     pnt = surfPtr->CompPnt( uw.x(), uw.y() );
+    MarkEdgesDirty();
 
 }
 
-void Node::AreaWeightedLaplacianSmooth( Surf* surfPtr )
+// Does this face face the same way as the surface it sits on?
+//
+// The same question Mesh::FaceReversed asks, with the surface's normal handed in rather than
+// looked up, so that a caller trying several positions for one node pays for it once.
+static bool FaceOutward( Face* f, const vec3d &nsurf, Surf* surfPtr )
 {
-    vector< Face* > connectFaces;
+    double dprod = dot( f->Normal(), nsurf );
+
+    if ( surfPtr->GetFlipFlag() )
+    {
+        dprod = -dprod;
+    }
+
+    return dprod >= 0.0;
+}
+
+void Node::AreaWeightedLaplacianSmooth( Surf* surfPtr, vector< Face* > &connectFaces, vector< double > &areas, vector< char > &wasgood )
+{
     GetConnectFaces( connectFaces );
 
-    vector< double > areas;
     areas.resize( connectFaces.size() );
 
     double sum_area = 0.0;
@@ -192,7 +220,6 @@ void Node::AreaWeightedLaplacianSmooth( Surf* surfPtr )
     }
 
     vec3d movePnt = vec3d( 0, 0, 0 );
-    vec2d moveUW  = vec2d( 0, 0 );
     double k2 = 1.0 / ( 3.0 * sum_area );
     for ( int i = 0 ; i < ( int )connectFaces.size() ; i++ )
     {
@@ -200,21 +227,128 @@ void Node::AreaWeightedLaplacianSmooth( Surf* surfPtr )
         {
             double k = k2 * areas[i];
             movePnt = movePnt + ( connectFaces[i]->n0->pnt + connectFaces[i]->n1->pnt + connectFaces[i]->n2->pnt ) * k;
-            moveUW = moveUW + ( connectFaces[i]->n0->uw + connectFaces[i]->n1->uw + connectFaces[i]->n2->uw ) * k;
         }
     }
 
-    // TODO:  This routine calculates an area weighted smoothed point to high precision.
-    // it then moves 1/10th the way from the old point to the new point (in UW terms).
-    // This is likely a remnant from the v2 code that searched much less precisely.
-    // Consider a (much) less precise search, discarding (or tuning) the 1/10th lag, or
-    // performing the 1/10th step in x,y,z space before performing the surface search.
-    // Profiling shows this routine is one of the most expensive parts of Remesh.
-    vec2d close_uw = surfPtr->ClosestUW( movePnt, moveUW.x(),  moveUW.y() );
+    // Where the ring wants this node is a question about space, so it is asked in space: the
+    // area weighted average of the surrounding triangles' corners.  That point is not on the
+    // surface, and the node has to stay on it, so the node steps toward it along the surface.
+    //
+    // The step is a single linear one, taken through the surface's own derivatives.  A full
+    // nonlinear projection of the same target converges to a point that only a tenth of a
+    // relaxation step is taken toward anyway, and the next pass redoes it.
+    //
+    // Averaging in the surface's parameters and skipping the step entirely is cheaper still, and
+    // holds up wherever a step in u moves about as far in space as the next one does.  Where it
+    // does not hold up is a cap whose patch has collapsed to a line along part of its u range:
+    // half the parameter range there covers almost no surface, so a parametric midpoint sits
+    // nowhere near the middle of anything, and the mesh at the base of such a cap comes out
+    // skewed.
+    vec2d target = uw;
+    surfPtr->GetSurfCore()->TangentStep( target.v[0], target.v[1], movePnt );
 
-    uw = uw + ( close_uw - uw ) * 0.1;
-    pnt = surfPtr->CompPnt( uw.x(), uw.y() );
+    // Keep the step inside the ring the node already sits in.
+    //
+    // Nothing bounds the linear solve on its own.  Where the patch has collapsed the two
+    // parametric directions stop being independent, and a solve asked to reach a point in
+    // space can answer with an arbitrarily long step along the direction that has almost no
+    // length in space.  The direction is still the right one; only the distance is not to be
+    // trusted, so it is held to the distance the node's own neighbours already are.
+    //
+    // Without it a node thrown clear of its own ring is clamped onto the edge of the patch,
+    // where it can only do harm, and the trials below would spend themselves halving a step
+    // that was far too long to begin with.  It bites seldom and gently.
+    double rmax = 0.0;
+    for ( int i = 0 ; i < ( int )connectFaces.size() ; i++ )
+    {
+        if ( connectFaces[i]->n0 && connectFaces[i]->n1 && connectFaces[i]->n2 )
+        {
+            rmax = std::max( rmax, dist( connectFaces[i]->n0->uw, uw ) );
+            rmax = std::max( rmax, dist( connectFaces[i]->n1->uw, uw ) );
+            rmax = std::max( rmax, dist( connectFaces[i]->n2->uw, uw ) );
+        }
+    }
 
+    double step = dist( target, uw );
+
+    if ( step > rmax && step > 0.0 )
+    {
+        target = uw + ( target - uw ) * ( rmax / step );
+    }
+
+    // What the faces around the node look like before it moves.
+    //
+    // A face is fit to keep if it faces the same way as the surface and still has a shape.
+    // Both are recorded now so that each trial position can be judged against the state the
+    // node found, rather than against some absolute standard the mesh may not have met.
+    //
+    // One surface normal is read, at the node itself, and stood for the whole ring: the faces
+    // around a node cover a patch small enough that they all face much the same way, and this
+    // is a question about sign, not about angle.  Reading it per face, at each face's centre,
+    // costs six surface evaluations a node where the pass as a whole wants one.  It is read
+    // before the move and reused across the trials -- over a step this small it is the face
+    // that turns over, not the surface underneath it.
+    vec3d nsurf = surfPtr->CompNorm( uw.x(), uw.y() );
+
+    wasgood.resize( connectFaces.size() );
+
+    for ( int i = 0 ; i < ( int )connectFaces.size() ; i++ )
+    {
+        // A face short of a corner is judged on nothing and vetoes nothing.  The loops above
+        // already decline to take such a face's centroid; asking it for a normal or an angle
+        // would read through the corner that is not there.
+        wasgood[i] = connectFaces[i]->n0 && connectFaces[i]->n1 && connectFaces[i]->n2 &&
+                     FaceOutward( connectFaces[i], nsurf, surfPtr ) &&
+                     !connectFaces[i]->Degenerate();
+    }
+
+    // Take as much of the step as the surrounding mesh can stand.
+    //
+    // The direction is worth keeping but the distance is not worth insisting on.  A node that
+    // oversteps drags a triangle inside out, or squeezes one to a splinter, and either has to
+    // be collapsed away afterwards; it is that collapsing, not the skewed triangles
+    // themselves, that leaves the assembled mesh with edges held by more than two triangles.
+    //
+    // So each trial position is put to the ring, and if any face that was fit to keep no
+    // longer is, the step is halved and asked again.  The node still moves -- it moves as far
+    // as it can without ruining anything, which is what its neighbours are entitled to.
+    //
+    // It is held still only if even the smallest trial spoils something, and then only for
+    // this pass.  The next pass asks again from wherever the neighbours have since moved to,
+    // so nothing is frozen; it is merely asked to wait its turn.
+    vec2d uw0 = uw;
+    vec3d pnt0 = pnt;
+    double frac = 0.1;
+
+    for ( int trial = 0 ; trial < 5 ; trial++ )
+    {
+        uw = uw0 + ( target - uw0 ) * frac;
+        pnt = surfPtr->CompPnt( uw.x(), uw.y() );
+        MarkEdgesDirty();
+
+        bool turned = false;
+        for ( int i = 0 ; i < ( int )connectFaces.size() && !turned ; i++ )
+        {
+            // A face that was already inside out is not held against this node.  It is not
+            // this node's doing, and standing still would only leave it that way.
+            if ( wasgood[i] && ( !FaceOutward( connectFaces[i], nsurf, surfPtr ) ||
+                                 connectFaces[i]->Degenerate() ) )
+            {
+                turned = true;
+            }
+        }
+
+        if ( !turned )
+        {
+            return;
+        }
+
+        frac = frac * 0.5;
+    }
+
+    uw = uw0;
+    pnt = pnt0;
+    MarkEdgesDirty();
 }
 
 void Node::LaplacianSmooth()
@@ -235,6 +369,7 @@ void Node::LaplacianSmooth()
     movePnt = movePnt * ( 1.0 / ( double )connectNodes.size() );
 
     pnt = pnt + ( movePnt - pnt ) * 0.1;
+    MarkEdgesDirty();
 }
 
 
@@ -299,6 +434,7 @@ void Node::OptSmooth()
         vec3d target_pos = ( far_edge->n0->pnt + far_edge->n1->pnt ) * 0.5 + dir * len;
 
         pnt = pnt + ( target_pos - pnt ) * 0.02;            // Move 1% Towards Target
+        MarkEdgesDirty();
 
         bool move_back = false;
         for ( int i = 0 ; i < ( int )connectFaces.size() ; i++ )
@@ -315,6 +451,7 @@ void Node::OptSmooth()
         if ( move_back )
         {
             pnt = orig_pos;
+            MarkEdgesDirty();
         }
     }
 }
@@ -322,43 +459,14 @@ void Node::OptSmooth()
 //////////////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////
 
+// Take on a face, unless the edge already holds the two it may have.  The third face is the
+// one that does not belong, so the edge keeps the pair it has: swapping one of them out for
+// the newcomer would leave a face that is part of the mesh with no edge pointing at it.
 bool Edge::SetFace( Face* f )
 {
     if ( f0 && f1 )
     {
-        printf( "Edge: More Than 2 Faces %16.10f %16.10f %16.10f\n",
-//          f0->ComputeQual(), f1->ComputeQual(), f->ComputeQual() );
-                f0->Area(), f1->Area(), f->Area() );
-        Face* badface = f;
-        if ( f0->Area() < badface->Area() )
-        {
-            f0 = badface;
-        }
-        if ( f1->Area() < badface->Area() )
-        {
-            f1 = badface;
-        }
-
-        printf( "     vertex %f %f %f\n", f0->n0->pnt.x(), f0->n0->pnt.y(), f0->n0->pnt.z() );
-        printf( "     vertex %f %f %f\n", f0->n1->pnt.x(), f0->n1->pnt.y(), f0->n1->pnt.z() );
-        printf( "     vertex %f %f %f\n", f0->n2->pnt.x(), f0->n2->pnt.y(), f0->n2->pnt.z() );
-
-        printf( "     vertex %f %f %f\n", f1->n0->pnt.x(), f1->n0->pnt.y(), f1->n0->pnt.z() );
-        printf( "     vertex %f %f %f\n", f1->n1->pnt.x(), f1->n1->pnt.y(), f1->n1->pnt.z() );
-        printf( "     vertex %f %f %f\n", f1->n2->pnt.x(), f1->n2->pnt.y(), f1->n2->pnt.z() );
-
-        printf( "     vertex %f %f %f\n", f->n0->pnt.x(), f->n0->pnt.y(), f->n0->pnt.z() );
-        printf( "     vertex %f %f %f\n", f->n1->pnt.x(), f->n1->pnt.y(), f->n1->pnt.z() );
-        printf( "     vertex %f %f %f\n", f->n2->pnt.x(), f->n2->pnt.y(), f->n2->pnt.z() );
-
-        printf( "   Face = %f %f %f\n        %f %f %f\n        %f %f %f \n",
-                badface->n0->pnt.x(), badface->n0->pnt.y(), badface->n0->pnt.z(),
-                badface->n1->pnt.x(), badface->n1->pnt.y(), badface->n1->pnt.z(),
-                badface->n2->pnt.x(), badface->n2->pnt.y(), badface->n2->pnt.z() );
-
-        printf( "   Border %d %d %d\n", badface->e0->border, badface->e1->border, badface->e2->border );
-
-
+        printf( "Edge: More Than 2 Faces\n" );
         return false;
     }
     if ( f0 )
@@ -373,13 +481,17 @@ bool Edge::SetFace( Face* f )
     return true;
 }
 
+// Forget the face given, and only that one.  An edge asked to forget a face it never held
+// keeps the face it does have -- which matters where a surface is laid against itself and the
+// mesher builds the same triangle twice, since an edge left pointing at a removed face reads
+// it after the next DumpGarbage.  ReplaceFace, just below, checks both the same way.
 void Edge::RemoveFace( Face* f )
 {
     if ( f0 == f )
     {
         f0 = nullptr;
     }
-    else
+    else if ( f1 == f )
     {
         f1 = nullptr;
     }
@@ -453,6 +565,8 @@ Node* Edge::OtherNode( Node* n )
 
 void Edge::ReplaceNode( Node* curr_node, Node* replace_node )
 {
+    m_LengthDirty = true;
+
     if ( n0 == curr_node )
     {
         n0 = replace_node;
@@ -724,6 +838,30 @@ void Face::ReplaceEdge( Edge* curr_edge, Edge* replace_edge )
     }
 }
 
+// Below this smallest angle a triangle has no usable shape left: no normal worth reading and
+// nothing downstream able to orient it.  The cutoff sits far below anything the mesher aims
+// for, so this catches only faces that are past saving and leaves ordinary poor ones to be
+// improved by smoothing and swapping.
+static const double MIN_TRI_ANGLE = 0.5 * M_PI / 180.0;
+static const double COS_MIN_TRI_ANGLE = cos( MIN_TRI_ANGLE );
+
+bool Face::Degenerate()
+{
+    if ( n3 )
+    {
+        return false;                       // quads are not this routine's business
+    }
+
+    // acos is decreasing on [-1, 1], so the smallest angle is under MIN_TRI_ANGLE when the
+    // largest cosine is over its cosine; in doubles the two differ only for a cosine that rounds
+    // to the limit angle.  ComputeTriQual clamps the cosine to [-1, 1] before acos; unclamped, a
+    // cosine over 1 is still over the limit and one under -1 still is not.
+    double ang0, ang1, ang2;
+    ComputeCosAngles( n0, n1, n2, &ang0, &ang1, &ang2 );
+
+    return max( ang0, max( ang1, ang2 ) ) > COS_MIN_TRI_ANGLE;
+}
+
 double Face::ComputeTriQual()
 {
     if ( n3 )
@@ -776,6 +914,26 @@ double Face::ComputeTriQual( Node* n0, Node* n1, Node* n2 )
     //return qual;
 }
 
+// The cosine of a triangle's smallest angle, clamped to [-1, 1].
+double Face::ComputeCosSmallAng( Node* n0, Node* n1, Node* n2 )
+{
+    double ang0, ang1, ang2;
+    ComputeCosAngles( n0, n1, n2, &ang0, &ang1, &ang2 );
+
+    double minang = max( ang0, max( ang1, ang2 ) );
+
+    if ( minang > 1.0 )
+    {
+        return 1.0;
+    }
+    else if ( minang < -1.0 )
+    {
+        return -1.0;
+    }
+
+    return minang;
+}
+
 double Face::ComputeCosSmallAng()
 {
     double minang, ang0, ang1, ang2, ang3;
@@ -816,13 +974,30 @@ vec3d Face::Normal( Node* n0, Node* n1, Node* n2 )
 
 void Face::ComputeCosAngles( Node* n0, Node* n1, Node* n2, double* ang0, double* ang1, double* ang2 )
 {
-    double dsqr01 = dist_squared( n0->pnt, n1->pnt );
-    double dsqr12 = dist_squared( n1->pnt, n2->pnt );
-    double dsqr20 = dist_squared( n2->pnt, n0->pnt );
+    ComputeCosAngles( n0->pnt, n1->pnt, n2->pnt, ang0, ang1, ang2 );
+}
+
+// The same for corners that need not be nodes yet, such as a triangle a split would build.
+void Face::ComputeCosAngles( const vec3d &p0, const vec3d &p1, const vec3d &p2, double* ang0, double* ang1, double* ang2 )
+{
+    double dsqr01 = dist_squared( p0, p1 );
+    double dsqr12 = dist_squared( p1, p2 );
+    double dsqr20 = dist_squared( p2, p0 );
 
     double d01 = sqrt( dsqr01 );
     double d12 = sqrt( dsqr12 );
     double d20 = sqrt( dsqr20 );
+
+    // Two corners in the same place leave the angles undefined.  Report the triangle as
+    // closed flat rather than dividing by zero: a NaN compares false against every
+    // threshold, so the worst triangle there is would pass every test that looks for one.
+    if ( d01 <= 0.0 || d12 <= 0.0 || d20 <= 0.0 )
+    {
+        *ang0 = 1.0;
+        *ang1 = 1.0;
+        *ang2 = 1.0;
+        return;
+    }
 
     *ang0 = ( -dsqr12 + dsqr01 + dsqr20 ) / ( 2.0 * d01 * d20 );
     *ang1 = ( -dsqr20 + dsqr01 + dsqr12 ) / ( 2.0 * d01 * d12 );
@@ -868,6 +1043,17 @@ Node* Face::OtherNodeTri( Node* a, Node* b )
 
     if ( !a || !b || !n0 || !n1 || !n2 )
     {
+        return nullptr;
+    }
+
+    // The cancelling only works if a and b are two different corners of this face.  Given
+    // anything else the XOR yields an address built out of three unrelated pointers, and
+    // every caller reads through what comes back.
+    if ( a == b ||
+         ( a != n0 && a != n1 && a != n2 ) ||
+         ( b != n0 && b != n1 && b != n2 ) )
+    {
+        assert( false );
         return nullptr;
     }
 
@@ -1225,4 +1411,19 @@ void Face::WriteSTL( FILE* file_id )
         fprintf( file_id, "   endloop\n" );
         fprintf( file_id, " endfacet\n" );
     }
+}
+
+bool SimpFace::CheckDegen()
+{
+    if ( ind0 == ind1 ||
+         ind0 == ind2 ||
+         ind0 == ind3 ||
+         ind1 == ind2 ||
+         ind1 == ind3 ||
+         ind2 == ind3 )
+    {
+        return true;
+    }
+
+    return false;
 }

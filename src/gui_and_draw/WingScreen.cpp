@@ -12,7 +12,7 @@
 using namespace vsp;
 
 //==== Constructor ====//
-WingScreen::WingScreen( ScreenMgr* mgr ) : BlendScreen( mgr, 460, 800, "Wing" )
+WingScreen::WingScreen( ScreenMgr* mgr ) : BlendScreen( mgr, 510, 800, "Wing", "Wing.html" )
 {
 
     m_CurrDisplayGroup = nullptr;
@@ -237,21 +237,12 @@ WingScreen::WingScreen( ScreenMgr* mgr ) : BlendScreen( mgr, 460, 800, "Wing" )
 
     m_SecAttributeEditor.Init( &m_SectionLayout, m_SectionLayout.GetGroup(), this, staticScreenCB, true, m_SectionLayout.GetY(), m_SectionLayout.GetRemainY() );
 
-    // Xsec layout after index selector has been defined in base class
-    m_XSecLayout.SetFitWidthFlag(false);
-    m_XSecLayout.SetSameLineFlag(true);
-    m_XSecLayout.SetButtonWidth((m_XSecLayout.GetRemainX() - 10) / 2);
-    m_XSecLayout.AddButton(m_CopyAfButton, "Copy");
-    m_XSecLayout.AddX(10);
-    m_XSecLayout.AddButton(m_PasteAfButton, "Paste");
-    m_XSecLayout.ForceNewLine();
-    m_XSecLayout.AddYGap();
-
     // Update default labels 
     m_XSecTab->copy_label( "Airfoil" );
     m_XSecDivider->copy_label( "Airfoil Section" );
 
     m_XSecDriversActive = false;
+    m_XSecCurveCopyPasteActive = true;
     AddXSecLayout();
 
     //==== TE Trim ====//
@@ -925,7 +916,6 @@ void WingScreen::GuiDeviceCallBack( GuiDevice* gui_device )
         {
             wing_sect->SetGroupAlias( m_SectNameInput.GetString() );
         }
-        ParmMgr.SetDirtyFlag( true );
     }
     else if ( gui_device == &m_AfModXSecCurveNameInput )
     {
@@ -939,7 +929,6 @@ void WingScreen::GuiDeviceCallBack( GuiDevice* gui_device )
                 xsc->SetGroupAlias( m_AfModXSecCurveNameInput.GetString() );
             }
         }
-        ParmMgr.SetDirtyFlag( true );
     }
     else if ( gui_device == &m_SplitSectButton )
     {
@@ -949,40 +938,19 @@ void WingScreen::GuiDeviceCallBack( GuiDevice* gui_device )
     }
     else if ( gui_device == &m_CutSectButton )
     {
-        int wsid = wing_ptr->m_ActiveWingSection();
-        wing_ptr->CutWingSect( wsid );
-        wing_ptr->Update();
+        wing_ptr->CutActiveXSec();
     }
     else if ( gui_device == &m_CopySectButton )
     {
-        int wsid = wing_ptr->m_ActiveWingSection();
-        wing_ptr->CopyWingSect( wsid );
-        wing_ptr->Update();
+        wing_ptr->CopyActiveXSec();
     }
     else if ( gui_device == &m_PasteSectButton )
     {
-        int wsid = wing_ptr->m_ActiveWingSection();
-        wing_ptr->PasteWingSect( wsid );
-        wing_ptr->Update();
-        ParmMgr.SetDirtyFlag( true );
+        wing_ptr->PasteActiveXSec();
     }
     else if ( gui_device == &m_InsertSectButton )
     {
-        int wsid = wing_ptr->m_ActiveWingSection();
-        wing_ptr->InsertWingSect( wsid );
-        wing_ptr->Update();
-    }
-    else if (gui_device == &m_CopyAfButton)
-    {
-        int afid = wing_ptr->m_ActiveXSec();
-        wing_ptr->CopyAirfoil( afid );
-    }
-    else if (gui_device == &m_PasteAfButton)
-    {
-        int afid = wing_ptr->m_ActiveXSec();
-        wing_ptr->PasteAirfoil( afid );
-        wing_ptr->Update();
-        ParmMgr.SetDirtyFlag( true );
+        wing_ptr->InsertActiveXSec();
     }
     else if ( gui_device == &m_TestDriverGroupButton )
     {

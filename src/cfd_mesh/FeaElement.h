@@ -49,11 +49,11 @@ public:
     bool HasOnlyTag( int ind );
     vector< int > m_Tags;
 
-    void WriteNASTRAN( FILE* fp, long long int noffset, bool includeBC = false );
+    void AppendNASTRAN( string &out, long long int noffset, bool includeBC = false );
     void WriteNASTRAN_SPC1( FILE* fp, long long int noffset );
-    void WriteCalculix( FILE* fp, long long int noffset );
+    void AppendCalculix( string &out, long long int noffset );
     void WriteCalculixBCs( FILE* fp, long long int noffset );
-    void WriteGmsh( FILE* fp, long long int noffset );
+    void AppendGmsh( string &out, long long int noffset );
 };
 
 class FeaElement
@@ -102,10 +102,10 @@ public:
         return m_ChainIndex;
     }
 
-    virtual void WriteCalculix( FILE* fp, int id, long long int noffset, long long int eoffset ) = 0;
-    virtual void WriteNASTRAN( FILE* fp, int id, int property_index, long long int noffset, long long int eoffset ) = 0;
-    virtual void WriteGmsh( FILE* fp, int id, int fea_part_index, long long int noffset, long long int eoffset ) = 0;
-    virtual void WriteSTL( FILE* fp ) = 0;
+    virtual void AppendCalculix( string &out, int id, long long int noffset, long long int eoffset ) = 0;
+    virtual void AppendNASTRAN( string &out, int id, int property_index, long long int noffset, long long int eoffset ) = 0;
+    virtual void AppendGmsh( string &out, int id, int fea_part_index, long long int noffset, long long int eoffset ) = 0;
+    virtual void AppendSTL( string &out ) = 0;
     virtual double ComputeMass( int property_index ) = 0;
 
     virtual int GetFeaSSIndex()
@@ -143,10 +143,10 @@ public:
     virtual ~FeaTri()    {};
 
     virtual void Create( vec3d & p0, vec3d & p1, vec3d & p2, bool highorder );
-    virtual void WriteCalculix( FILE* fp, int id, long long int noffset, long long int eoffset );
-    virtual void WriteNASTRAN( FILE* fp, int id, int property_index, long long int noffset, long long int eoffset );
-    virtual void WriteGmsh( FILE* fp, int id, int fea_part_index, long long int noffset, long long int eoffset );
-    virtual void WriteSTL( FILE* fp );
+    virtual void AppendCalculix( string &out, int id, long long int noffset, long long int eoffset );
+    virtual void AppendNASTRAN( string &out, int id, int property_index, long long int noffset, long long int eoffset );
+    virtual void AppendGmsh( string &out, int id, int fea_part_index, long long int noffset, long long int eoffset );
+    virtual void AppendSTL( string &out );
     virtual double ComputeMass( int property_index );
 };
 
@@ -158,10 +158,10 @@ public:
     virtual ~FeaQuad()    {};
 
     virtual void Create( vec3d & p0, vec3d & p1, vec3d & p2, vec3d & p3, bool highorder );
-    virtual void WriteCalculix( FILE* fp, int id, long long int noffset, long long int eoffset );
-    virtual void WriteNASTRAN( FILE* fp, int id, int property_index, long long int noffset, long long int eoffset );
-    virtual void WriteGmsh( FILE* fp, int id, int fea_part_index, long long int noffset, long long int eoffset );
-    virtual void WriteSTL( FILE* fp );
+    virtual void AppendCalculix( string &out, int id, long long int noffset, long long int eoffset );
+    virtual void AppendNASTRAN( string &out, int id, int property_index, long long int noffset, long long int eoffset );
+    virtual void AppendGmsh( string &out, int id, int fea_part_index, long long int noffset, long long int eoffset );
+    virtual void AppendSTL( string &out );
     virtual double ComputeMass( int property_index );
 };
 
@@ -173,12 +173,12 @@ public:
     virtual ~FeaBeam()    {};
 
     virtual void Create( vec3d &p0, vec3d &p1, vec3d &norm0, vec3d &norm1 );
-    virtual void WriteCalculix( FILE* fp, int id, long long int noffset, long long int eoffset );
+    virtual void AppendCalculix( string &out, int id, long long int noffset, long long int eoffset );
     virtual void WriteCalculixNormal( FILE* fp, long long int noffset, long long int eoffset );
     virtual void WriteCalculixNormal( FILE* fp );
-    virtual void WriteNASTRAN( FILE* fp, int id, int property_index, long long int noffset, long long int eoffset );
-    virtual void WriteGmsh( FILE* fp, int id, int fea_part_index, long long int noffset, long long int eoffset );
-    virtual void WriteSTL( FILE* fp ) {};
+    virtual void AppendNASTRAN( string &out, int id, int property_index, long long int noffset, long long int eoffset );
+    virtual void AppendGmsh( string &out, int id, int fea_part_index, long long int noffset, long long int eoffset );
+    virtual void AppendSTL( string &out ) {};
     virtual double ComputeMass( int property_index );
 
     vec3d m_Norm0; // Vector from end point in the displacement coordinate system at the end point
@@ -197,10 +197,10 @@ public:
     virtual ~FeaPointMass()    {};
 
     virtual void Create( vec3d & p0, double mass );
-    virtual void WriteCalculix( FILE* fp, int id, long long int noffset, long long int eoffset );
-    virtual void WriteNASTRAN( FILE* fp, int id, int property_index, long long int noffset, long long int eoffset );
-    virtual void WriteGmsh( FILE* fp, int id, int fea_part_index, long long int noffset, long long int eoffset )    {};
-    virtual void WriteSTL( FILE* fp ) {};
+    virtual void AppendCalculix( string &out, int id, long long int noffset, long long int eoffset );
+    virtual void AppendNASTRAN( string &out, int id, int property_index, long long int noffset, long long int eoffset );
+    virtual void AppendGmsh( string &out, int id, int fea_part_index, long long int noffset, long long int eoffset )    {};
+    virtual void AppendSTL( string &out ) {};
     virtual double ComputeMass( int property_index )
     {
         return m_Mass;
@@ -234,7 +234,8 @@ class SimpleFeaProperty
         m_CrossSectType = vsp::FEA_XSEC_GENERAL;
         m_SimpleFeaMatIndex = 0;
     };
-    ~SimpleFeaProperty()    {};
+    // Destructor and copy/move operations are intentionally left implicit so vector<SimpleFeaProperty>
+    // can move elements instead of deep-copying them.
 
     void CopyFrom( FeaProperty* fea_prop, const vector < string > &mat_id_vec );
 
@@ -299,7 +300,8 @@ public:
         m_A2 = 0;
         m_A3 = 0;
     };
-    ~SimpleFeaMaterial()    {};
+    // Destructor and copy/move operations are intentionally left implicit so vector<SimpleFeaMaterial>
+    // can move elements instead of deep-copying them.
 
     void CopyFrom( FeaMaterial* fea_mat );
 

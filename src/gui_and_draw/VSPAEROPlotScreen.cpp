@@ -13,6 +13,7 @@
 #endif
 
 #include "VSPAEROPlotScreen.h"
+#include "ResultsViewer.h"
 #include <cfloat>
 
 #include "VspUtil.h"
@@ -25,9 +26,62 @@
 #define VSPAERO_PLOT_SCREEN_WIDTH 950   //<1024
 #define VSPAERO_PLOT_SCREEN_HEIGHT 800
 
-VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO_PLOT_SCREEN_WIDTH, VSPAERO_PLOT_SCREEN_HEIGHT, "Results Manager - VSPAERO" )
+// Orders a run's Results as they were made.
+static bool MadeEarlier( const string & a, const string & b )
+{
+    Results* ra = ResultsMgr.FindResultsPtr( a );
+    Results* rb = ResultsMgr.FindResultsPtr( b );
+    if ( !ra || !rb )
+    {
+        return false;
+    }
+    return ra->GetCreationCount() < rb->GetCreationCount();
+}
+
+// Draws a series as lines, points, both or neither.  The canvas reads out the points of a series it draws.
+static void AddSeries( ResultsPlotCanvas* canvas, const vector < double > & x, const vector < double > & y, Fl_Color c, int linestyle, int marker,
+                       bool lines, bool points )
+{
+    if ( lines || points )
+    {
+        canvas->AddSeriesPoints( x, y );
+    }
+
+    if ( lines && points )
+    {
+        AddPointLine( x, y, 2, c, 4, marker, linestyle );
+    }
+    else if ( lines )
+    {
+        AddPointLine( x, y, 2, c, 0, CA_NO_POINT, linestyle );
+    }
+    else if ( points )
+    {
+        AddPoint( x, y, c, 4, marker );
+    }
+}
+
+// A legend sample shows what AddSeries draws.
+static void AddSeriesLegend( ResultsPlotCanvas* canvas, const string & text, Fl_Color c, int linestyle, int marker, bool lines, bool points )
+{
+    int sample_marker = CA_NO_POINT;
+    if ( points )
+    {
+        sample_marker = marker;
+    }
+    canvas->AddLegendEntry( text, c, lines, linestyle, sample_marker );
+}
+
+VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO_PLOT_SCREEN_WIDTH, VSPAERO_PLOT_SCREEN_HEIGHT, "Results Manager - VSPAERO", "VSPAEROResults.html" )
 {
     m_FLTK_Window->callback( staticCloseCB, this );
+
+    m_ConvergenceNumConditions = 0;
+    m_LoadDistNumConditions = 0;
+    m_SweepNumConditions = 0;
+    m_UnsteadyNumConditions = 0;
+    m_CpSliceNumCases = 0;
+    m_CpSliceNumCuts = 0;
 
     int windowBorderWidth = 5;
     int groupBorderWidth = 2;
@@ -51,10 +105,13 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     // layout the heights of the control layout
     int rowHeight = 20;
     int yDataSelectHeight = 11 * rowHeight;
-    int legendHeight = 6 * rowHeight;
-    int actionButtonHeight = 6 * rowHeight;          //space reserved for action buttons at the bottom
-    //  remaining space is used for the flow condition browser
-    int flowConditionSelectHeight = m_ConvergenceLayout.GetH() - 2 * groupBorderWidth - yDataSelectHeight - legendHeight - actionButtonHeight - groupBorderWidth;
+    int actionButtonHeight = 7 * rowHeight;          //space reserved for action buttons at the bottom
+    //  remaining space is used for the flow condition browser: what is left of the control layout
+    //  after the y-data group, the space below it and the flow condition group, and the action
+    //  buttons, a divider and seven rows
+    int convergenceActionHeight = m_ConvergenceControlLayout.GetDividerHeight() + 7 * rowHeight;
+    int flowConditionSelectHeight = m_ConvergenceControlLayout.GetH() - yDataSelectHeight - 4 * groupBorderWidth -
+                                    convergenceActionHeight;
 
     GroupLayout convergenceYDataSelectLayout;
     m_ConvergenceControlLayout.AddSubGroupLayout( convergenceYDataSelectLayout, m_ConvergenceControlLayout.GetW(), yDataSelectHeight );
@@ -72,15 +129,9 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_ConvergenceFlowConditionBrowser->type( FL_MULTI_BROWSER );
     m_ConvergenceControlLayout.AddY( convergenceFlowConditionLayout.GetH() + 2 * groupBorderWidth );
 
-    m_ConvergenceControlLayout.AddDividerBox( "Legend" );
-    m_ConvergenceLegendGroup = m_ConvergenceControlLayout.AddFlScroll( legendHeight - rowHeight );
-    m_ConvergenceLegendGroup->type( Fl_Scroll::VERTICAL_ALWAYS );
-    m_ConvergenceLegendLayout.SetGroupAndScreen( m_ConvergenceLegendGroup, this );
-    m_ConvergenceControlLayout.AddYGap();
-
     // Action buttons
     GroupLayout convergenceActionLayout;
-    m_ConvergenceControlLayout.AddSubGroupLayout( convergenceActionLayout, m_ConvergenceControlLayout.GetW(), actionButtonHeight );
+    m_ConvergenceControlLayout.AddSubGroupLayout( convergenceActionLayout, m_ConvergenceControlLayout.GetW(), convergenceActionHeight );
     convergenceActionLayout.AddDividerBox( "Actions:" );
     convergenceActionLayout.AddButton( m_ConvergenceYDataResidualToggle, "Residual log10(|Y(i)-Y(i-1) |)" );
     m_ConvergenceYDataResidualToggle.GetFlButton()->set();      //turn this on by default
@@ -124,6 +175,18 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     convergenceActionLayout.AddSlider( m_ConvergenceYMaxSlider, "Ymax", 1.0, "%g" );
     convergenceActionLayout.InitWidthHeightVals();
 
+    convergenceActionLayout.SetFitWidthFlag( false );
+    convergenceActionLayout.ForceNewLine();
+    convergenceActionLayout.SetButtonWidth( convergenceActionLayout.GetW() / 2 );
+    convergenceActionLayout.AddButton( m_ConvergenceLinesToggle, "Lines" );
+    convergenceActionLayout.AddButton( m_ConvergencePointsToggle, "Points" );
+    convergenceActionLayout.ForceNewLine();
+    convergenceActionLayout.SetSameLineFlag( false );
+    convergenceActionLayout.SetFitWidthFlag( true );
+    convergenceActionLayout.SetChoiceButtonWidth( 60 );
+    AddLegendPlacementItems( m_ConvergenceLegendChoice );
+    convergenceActionLayout.AddChoice( m_ConvergenceLegendChoice, "Legend" );
+
     // Plot layout
     int plotWidth = totalWidth - controlWidth - 2 * groupBorderWidth;
     int plotTopBottomMargin = 25;
@@ -132,9 +195,13 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_ConvergenceLayout.AddSubGroupLayout( m_ConvergencePlotLayout, plotWidth, m_ConvergenceLayout.GetH() - 2 * groupBorderWidth );
     m_ConvergencePlotLayout.AddX( plotSideMargin );
     m_ConvergencePlotLayout.AddY( plotTopBottomMargin );
-    m_ConvergencePlotCanvas = m_ConvergencePlotLayout.AddCanvas( m_ConvergencePlotLayout.GetW() - 2 * plotSideMargin, m_ConvergencePlotLayout.GetH() - 2 * plotTopBottomMargin,
+    m_ConvergencePlotCanvas = new ResultsPlotCanvas( 0, 0, 10, 10 );
+    m_ConvergencePlotLayout.AddCanvas( m_ConvergencePlotLayout.GetW() - 2 * plotSideMargin, m_ConvergencePlotLayout.GetH() - 2 * plotTopBottomMargin,
                               0, 1, 0, 1, //xMin, xMax, yMin, yMax,
-                              "", "[X]", "[Y]" );
+                              "", "[X]", "[Y]", m_ConvergencePlotCanvas );
+    m_ConvergenceLimits.Link( m_ScreenMgr, VSPAEROMgr.m_ConvergenceXMinIsManual, VSPAEROMgr.m_ConvergenceXMaxIsManual, VSPAEROMgr.m_ConvergenceYMinIsManual, VSPAEROMgr.m_ConvergenceYMaxIsManual,
+                          VSPAEROMgr.m_ConvergenceXMin, VSPAEROMgr.m_ConvergenceXMax, VSPAEROMgr.m_ConvergenceYMin, VSPAEROMgr.m_ConvergenceYMax );
+    m_ConvergencePlotCanvas->SetLimitsCallback( SetPlotLimitParms, &m_ConvergenceLimits );
     m_ConvergencePlotCanvas->align( FL_ALIGN_TOP );
     m_ConvergencePlotCanvas->current_x()->label_format( "%g" );
     m_ConvergencePlotCanvas->current_y()->label_format( "%g" );
@@ -153,7 +220,20 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     // layout the heights of the control layout
     yDataSelectHeight = 8 * rowHeight;
 
-    flowConditionSelectHeight = m_LoadDistLayout.GetH() - 2 * windowBorderWidth - yDataSelectHeight - legendHeight - actionButtonHeight - 10 * m_LoadDistLayout.GetStdHeight();
+    // The rotor selection and flow condition browsers share what the control layout leaves after
+    // the y-data and data type groups, the space below each group, the time step divider, selector,
+    // output and gap, and the action buttons.  The rotor selection group is the flow condition
+    // height less one row plus two borders.
+    int dataTypeHeight = 2 * m_LoadDistLayout.GetStdHeight() - 2 * groupBorderWidth;
+    int timeStepHeight = m_LoadDistControlLayout.GetDividerHeight() + 2 * m_LoadDistControlLayout.GetStdHeight() +
+                         m_LoadDistControlLayout.GetGapHeight();
+    int loadDistActionHeight = m_LoadDistControlLayout.GetDividerHeight() + 6 * rowHeight;
+    int loadDistFlowHeight = ( m_LoadDistControlLayout.GetH() - yDataSelectHeight - dataTypeHeight - 8 * groupBorderWidth -
+                               ( 2 * windowBorderWidth - m_LoadDistLayout.GetStdHeight() ) - timeStepHeight -
+                               loadDistActionHeight ) / 2;
+
+    // The tabs after this one size their browsers from this
+    flowConditionSelectHeight = m_LoadDistLayout.GetH() - 2 * windowBorderWidth - yDataSelectHeight - actionButtonHeight - 10 * m_LoadDistLayout.GetStdHeight();
 
     GroupLayout yDataSelectLayout;
     m_LoadDistControlLayout.AddSubGroupLayout( yDataSelectLayout, m_LoadDistControlLayout.GetW(), yDataSelectHeight );
@@ -182,7 +262,7 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_LoadDistControlLayout.AddY( loadChoiceLayout.GetH() + 2 * groupBorderWidth );
 
     GroupLayout loadDistSelectLayout;
-    m_LoadDistControlLayout.AddSubGroupLayout( loadDistSelectLayout, m_LoadDistControlLayout.GetW(), flowConditionSelectHeight - m_LoadDistLayout.GetStdHeight() + 2 * windowBorderWidth );
+    m_LoadDistControlLayout.AddSubGroupLayout( loadDistSelectLayout, m_LoadDistControlLayout.GetW(), loadDistFlowHeight - m_LoadDistLayout.GetStdHeight() + 2 * windowBorderWidth );
     loadDistSelectLayout.AddDividerBox( "Group/Rotor Selection" );
     m_LoadDistSelectBrowser = loadDistSelectLayout.AddVspBrowser( loadDistSelectLayout.GetRemainY() );
     m_LoadDistSelectBrowser->callback( staticScreenCB, this );
@@ -190,7 +270,7 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_LoadDistControlLayout.AddY( loadDistSelectLayout.GetH() + 2 * groupBorderWidth );
 
     GroupLayout flowConditionLayout;
-    m_LoadDistControlLayout.AddSubGroupLayout( flowConditionLayout, m_LoadDistControlLayout.GetW(), flowConditionSelectHeight );
+    m_LoadDistControlLayout.AddSubGroupLayout( flowConditionLayout, m_LoadDistControlLayout.GetW(), loadDistFlowHeight );
     flowConditionLayout.AddDividerBox( "Flow Condition" );
     m_LoadDistFlowConditionBrowser = flowConditionLayout.AddVspBrowser( flowConditionLayout.GetRemainY() );
     m_LoadDistFlowConditionBrowser->callback( staticScreenCB, this );
@@ -205,15 +285,9 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_LoadDistControlLayout.AddOutput( m_LoadDistTimeOutput, "Time" );
     m_LoadDistControlLayout.AddYGap();
 
-    m_LoadDistControlLayout.AddDividerBox( "Legend" );
-    m_LoadDistLegendGroup = m_LoadDistControlLayout.AddFlScroll( legendHeight - rowHeight );
-    m_LoadDistLegendGroup->type( Fl_Scroll::VERTICAL_ALWAYS );
-    m_LoadDistLegendLayout.SetGroupAndScreen( m_LoadDistLegendGroup, this );
-    m_LoadDistControlLayout.AddYGap();
-
     // Action buttons
     GroupLayout loadDistActionLayout;
-    m_LoadDistControlLayout.AddSubGroupLayout( loadDistActionLayout, m_LoadDistControlLayout.GetW(), actionButtonHeight );
+    m_LoadDistControlLayout.AddSubGroupLayout( loadDistActionLayout, m_LoadDistControlLayout.GetW(), loadDistActionHeight );
     loadDistActionLayout.AddDividerBox( "Actions:" );
 
     loadDistActionLayout.SetSameLineFlag( true );
@@ -253,14 +327,30 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     loadDistActionLayout.AddSlider( m_LoadDistYMaxSlider, "Ymax", 1.0, "%g" );
     loadDistActionLayout.InitWidthHeightVals();
 
+    loadDistActionLayout.SetFitWidthFlag( false );
+    loadDistActionLayout.ForceNewLine();
+    loadDistActionLayout.SetButtonWidth( loadDistActionLayout.GetW() / 2 );
+    loadDistActionLayout.AddButton( m_LoadDistLinesToggle, "Lines" );
+    loadDistActionLayout.AddButton( m_LoadDistPointsToggle, "Points" );
+    loadDistActionLayout.ForceNewLine();
+    loadDistActionLayout.SetSameLineFlag( false );
+    loadDistActionLayout.SetFitWidthFlag( true );
+    loadDistActionLayout.SetChoiceButtonWidth( 60 );
+    AddLegendPlacementItems( m_LoadDistLegendChoice );
+    loadDistActionLayout.AddChoice( m_LoadDistLegendChoice, "Legend" );
+
     // Plot layout
     m_LoadDistLayout.AddX( controlWidth + 2 * groupBorderWidth );
     m_LoadDistLayout.AddSubGroupLayout( m_LoadDistPlotLayout, plotWidth, m_LoadDistLayout.GetH() - 2 * groupBorderWidth );
     m_LoadDistPlotLayout.AddX( plotSideMargin );
     m_LoadDistPlotLayout.AddY( plotTopBottomMargin );
-    m_LoadDistPlotCanvas = m_LoadDistPlotLayout.AddCanvas( m_LoadDistPlotLayout.GetW() - 2 * plotSideMargin, m_LoadDistPlotLayout.GetH() - 2 * plotTopBottomMargin,
+    m_LoadDistPlotCanvas = new ResultsPlotCanvas( 0, 0, 10, 10 );
+    m_LoadDistPlotLayout.AddCanvas( m_LoadDistPlotLayout.GetW() - 2 * plotSideMargin, m_LoadDistPlotLayout.GetH() - 2 * plotTopBottomMargin,
                            0, 1, 0, 1, //xMin, xMax, yMin, yMax,
-                           "", "[X]", "[Y]" );
+                           "", "[X]", "[Y]", m_LoadDistPlotCanvas );
+    m_LoadDistLimits.Link( m_ScreenMgr, VSPAEROMgr.m_LoadDistXMinIsManual, VSPAEROMgr.m_LoadDistXMaxIsManual, VSPAEROMgr.m_LoadDistYMinIsManual, VSPAEROMgr.m_LoadDistYMaxIsManual,
+                          VSPAEROMgr.m_LoadDistXMin, VSPAEROMgr.m_LoadDistXMax, VSPAEROMgr.m_LoadDistYMin, VSPAEROMgr.m_LoadDistYMax );
+    m_LoadDistPlotCanvas->SetLimitsCallback( SetPlotLimitParms, &m_LoadDistLimits );
     m_LoadDistPlotCanvas->align( FL_ALIGN_TOP );
     m_LoadDistPlotCanvas->current_x()->label_format( "%g" );
     m_LoadDistPlotCanvas->current_y()->label_format( "%g" );
@@ -301,12 +391,6 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_SweepFlowConditionBrowser->callback( staticScreenCB, this );
     m_SweepFlowConditionBrowser->type( FL_MULTI_BROWSER );
     m_SweepControlLayout.AddY( flowConditionLayout.GetH() + 2 * groupBorderWidth );
-
-    m_SweepControlLayout.AddDividerBox( "Legend" );
-    m_SweepLegendGroup = m_SweepControlLayout.AddFlScroll( legendHeight - rowHeight );
-    m_SweepLegendGroup->type( Fl_Scroll::VERTICAL_ALWAYS );
-    m_SweepLegendLayout.SetGroupAndScreen( m_SweepLegendGroup, this );
-    m_SweepControlLayout.AddYGap();
 
     // Action buttons
     GroupLayout sweepActionLayout;
@@ -350,14 +434,30 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     sweepActionLayout.AddSlider( m_SweepYMaxSlider, "Ymax", 1.0, "%g" );
     sweepActionLayout.InitWidthHeightVals();
 
+    sweepActionLayout.SetFitWidthFlag( false );
+    sweepActionLayout.ForceNewLine();
+    sweepActionLayout.SetButtonWidth( sweepActionLayout.GetW() / 2 );
+    sweepActionLayout.AddButton( m_SweepLinesToggle, "Lines" );
+    sweepActionLayout.AddButton( m_SweepPointsToggle, "Points" );
+    sweepActionLayout.ForceNewLine();
+    sweepActionLayout.SetSameLineFlag( false );
+    sweepActionLayout.SetFitWidthFlag( true );
+    sweepActionLayout.SetChoiceButtonWidth( 60 );
+    AddLegendPlacementItems( m_SweepLegendChoice );
+    sweepActionLayout.AddChoice( m_SweepLegendChoice, "Legend" );
+
     // Plot layout
     m_SweepLayout.AddX( controlWidth + 2 * groupBorderWidth );
     m_SweepLayout.AddSubGroupLayout( m_SweepPlotLayout, plotWidth, m_SweepLayout.GetH() - 2 * groupBorderWidth );
     m_SweepPlotLayout.AddX( plotSideMargin );
     m_SweepPlotLayout.AddY( plotTopBottomMargin );
-    m_SweepPlotCanvas = m_SweepPlotLayout.AddCanvas( m_SweepPlotLayout.GetW() - 2 * plotSideMargin, m_SweepPlotLayout.GetH() - 2 * plotTopBottomMargin,
+    m_SweepPlotCanvas = new ResultsPlotCanvas( 0, 0, 10, 10 );
+    m_SweepPlotLayout.AddCanvas( m_SweepPlotLayout.GetW() - 2 * plotSideMargin, m_SweepPlotLayout.GetH() - 2 * plotTopBottomMargin,
                         0, 1, 0, 1, //xMin, xMax, yMin, yMax,
-                        "", "[X]", "[Y]" );
+                        "", "[X]", "[Y]", m_SweepPlotCanvas );
+    m_SweepLimits.Link( m_ScreenMgr, VSPAEROMgr.m_SweepXMinIsManual, VSPAEROMgr.m_SweepXMaxIsManual, VSPAEROMgr.m_SweepYMinIsManual, VSPAEROMgr.m_SweepYMaxIsManual,
+                          VSPAEROMgr.m_SweepXMin, VSPAEROMgr.m_SweepXMax, VSPAEROMgr.m_SweepYMin, VSPAEROMgr.m_SweepYMax );
+    m_SweepPlotCanvas->SetLimitsCallback( SetPlotLimitParms, &m_SweepLimits );
     m_SweepPlotCanvas->align( FL_ALIGN_TOP );
     m_SweepPlotCanvas->current_x()->label_format( "%g" );
     m_SweepPlotCanvas->current_y()->label_format( "%g" );
@@ -414,22 +514,16 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_CpSliceControlLayout.AddY( CutPosChoiceLayout.GetH() + 2 * groupBorderWidth );
 
     GroupLayout flowCaseLayout;
-    m_CpSliceControlLayout.AddSubGroupLayout( flowCaseLayout, m_CpSliceControlLayout.GetW(), flowConditionSelectHeight - rowHeight - 2 * groupBorderWidth );
+    m_CpSliceControlLayout.AddSubGroupLayout( flowCaseLayout, m_CpSliceControlLayout.GetW(), flowConditionSelectHeight - 2 * rowHeight - 2 * groupBorderWidth );
     flowCaseLayout.AddDividerBox( "Flow Condition" );
     m_CpSliceCaseBrowser = flowCaseLayout.AddVspBrowser( flowCaseLayout.GetRemainY() );
     m_CpSliceCaseBrowser->callback( staticScreenCB, this );
     m_CpSliceCaseBrowser->type( FL_MULTI_BROWSER );
     m_CpSliceControlLayout.AddY( flowCaseLayout.GetH() + 2 * groupBorderWidth );
 
-    m_CpSliceControlLayout.AddDividerBox( "Legend" );
-    m_CpSliceLegendGroup = m_CpSliceControlLayout.AddFlScroll( legendHeight - rowHeight );
-    m_CpSliceLegendGroup->type( Fl_Scroll::VERTICAL_ALWAYS );
-    m_CpSliceLegendLayout.SetGroupAndScreen( m_CpSliceLegendGroup, this );
-    m_CpSliceControlLayout.AddYGap();
-
     // Action buttons
     GroupLayout CpSliceActionLayout;
-    m_CpSliceControlLayout.AddSubGroupLayout( CpSliceActionLayout, m_CpSliceControlLayout.GetW(), actionButtonHeight );
+    m_CpSliceControlLayout.AddSubGroupLayout( CpSliceActionLayout, m_CpSliceControlLayout.GetW(), actionButtonHeight + rowHeight );
     CpSliceActionLayout.AddDividerBox( "Actions:" );
 
     CpSliceActionLayout.SetSameLineFlag( true );
@@ -474,16 +568,28 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     CpSliceActionLayout.SetButtonWidth( CpSliceActionLayout.GetW() / 2 );
 
     CpSliceActionLayout.AddButton( m_CpSliceFlipYToggle, "Flip Y Axis" );
+    CpSliceActionLayout.ForceNewLine();
     CpSliceActionLayout.AddButton( m_CpSlicePlotLinesToggle, "Plot Lines" );
+    CpSliceActionLayout.AddButton( m_CpSlicePointsToggle, "Plot Points" );
+    CpSliceActionLayout.ForceNewLine();
+    CpSliceActionLayout.SetSameLineFlag( false );
+    CpSliceActionLayout.SetFitWidthFlag( true );
+    CpSliceActionLayout.SetChoiceButtonWidth( 60 );
+    AddLegendPlacementItems( m_CpSliceLegendChoice );
+    CpSliceActionLayout.AddChoice( m_CpSliceLegendChoice, "Legend" );
 
     // Plot layout
     m_CpSliceLayout.AddX( controlWidth + 2 * groupBorderWidth );
     m_CpSliceLayout.AddSubGroupLayout( m_CpSlicePlotLayout, plotWidth, m_CpSliceLayout.GetH() - 2 * groupBorderWidth );
     m_CpSlicePlotLayout.AddX( plotSideMargin );
     m_CpSlicePlotLayout.AddY( plotTopBottomMargin );
-    m_CpSlicePlotCanvas = m_CpSlicePlotLayout.AddCanvas( m_CpSlicePlotLayout.GetW() - 2 * plotSideMargin, m_CpSlicePlotLayout.GetH() - 2 * plotTopBottomMargin,
+    m_CpSlicePlotCanvas = new ResultsPlotCanvas( 0, 0, 10, 10 );
+    m_CpSlicePlotLayout.AddCanvas( m_CpSlicePlotLayout.GetW() - 2 * plotSideMargin, m_CpSlicePlotLayout.GetH() - 2 * plotTopBottomMargin,
                                                            0, 1, 0, 1, //xMin, xMax, yMin, yMax,
-                                                           "", "[X]", "[Y]" );
+                                                           "", "[X]", "[Y]", m_CpSlicePlotCanvas );
+    m_CpSliceLimits.Link( m_ScreenMgr, VSPAEROMgr.m_CpSliceXMinIsManual, VSPAEROMgr.m_CpSliceXMaxIsManual, VSPAEROMgr.m_CpSliceYMinIsManual, VSPAEROMgr.m_CpSliceYMaxIsManual,
+                          VSPAEROMgr.m_CpSliceXMin, VSPAEROMgr.m_CpSliceXMax, VSPAEROMgr.m_CpSliceYMin, VSPAEROMgr.m_CpSliceYMax );
+    m_CpSlicePlotCanvas->SetLimitsCallback( SetPlotLimitParms, &m_CpSliceLimits );
     m_CpSlicePlotCanvas->align( FL_ALIGN_TOP );
     m_CpSlicePlotCanvas->current_x()->label_format( "%g" );
     m_CpSlicePlotCanvas->current_y()->label_format( "%g" );
@@ -502,7 +608,11 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     // layout the heights of the control layout
     yDataSelectHeight = 8 * rowHeight;
 
-    flowConditionSelectHeight = m_UnsteadyLayout.GetH() - 2 * windowBorderWidth - yDataSelectHeight - legendHeight - actionButtonHeight - 9 * m_UnsteadyLayout.GetStdHeight();
+    // The group/rotor selection and flow condition browsers share what the control layout leaves after
+    // the y-data and data type groups, the space below each group, and the action buttons.  The
+    // selection group is the flow condition height less one row plus two borders.
+    flowConditionSelectHeight = ( m_UnsteadyControlLayout.GetH() - yDataSelectHeight - dataTypeHeight - 8 * groupBorderWidth -
+                                  ( 2 * windowBorderWidth - m_UnsteadyControlLayout.GetStdHeight() ) - actionButtonHeight ) / 2;
 
     GroupLayout unsteadyYDataSelectLayout;
     m_UnsteadyControlLayout.AddSubGroupLayout( unsteadyYDataSelectLayout, m_UnsteadyControlLayout.GetW(), yDataSelectHeight );
@@ -548,12 +658,6 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     m_UnsteadyFlowConditionBrowser->type( FL_MULTI_BROWSER );
     m_UnsteadyControlLayout.AddY( unsteadyFlowConditionLayout.GetH() + 2 * groupBorderWidth );
 
-    m_UnsteadyControlLayout.AddDividerBox( "Legend" );
-    m_UnsteadyLegendGroup = m_UnsteadyControlLayout.AddFlScroll( legendHeight - rowHeight );
-    m_UnsteadyLegendGroup->type( Fl_Scroll::VERTICAL_ALWAYS );
-    m_UnsteadyLegendLayout.SetGroupAndScreen( m_UnsteadyLegendGroup, this );
-    m_UnsteadyControlLayout.AddYGap();
-
     // Action buttons
     GroupLayout unsteadyActionLayout;
     m_UnsteadyControlLayout.AddSubGroupLayout( unsteadyActionLayout, m_UnsteadyControlLayout.GetW(), actionButtonHeight );
@@ -596,32 +700,83 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
     unsteadyActionLayout.AddSlider( m_UnsteadyYMaxSlider, "Ymax", 1.0, "%g" );
     unsteadyActionLayout.InitWidthHeightVals();
 
+    unsteadyActionLayout.SetFitWidthFlag( false );
+    unsteadyActionLayout.ForceNewLine();
+    unsteadyActionLayout.SetButtonWidth( unsteadyActionLayout.GetW() / 2 );
+    unsteadyActionLayout.AddButton( m_UnsteadyLinesToggle, "Lines" );
+    unsteadyActionLayout.AddButton( m_UnsteadyPointsToggle, "Points" );
+    unsteadyActionLayout.ForceNewLine();
+    unsteadyActionLayout.SetSameLineFlag( false );
+    unsteadyActionLayout.SetFitWidthFlag( true );
+    unsteadyActionLayout.SetChoiceButtonWidth( 60 );
+    AddLegendPlacementItems( m_UnsteadyLegendChoice );
+    unsteadyActionLayout.AddChoice( m_UnsteadyLegendChoice, "Legend" );
+
     // Plot layout
     m_UnsteadyLayout.AddX( controlWidth + 2 * groupBorderWidth );
     m_UnsteadyLayout.AddSubGroupLayout( m_UnsteadyPlotLayout, plotWidth, m_ConvergenceLayout.GetH() - 2 * groupBorderWidth );
     m_UnsteadyPlotLayout.AddX( plotSideMargin );
     m_UnsteadyPlotLayout.AddY( plotTopBottomMargin );
-    m_UnsteadyPlotCanvas = m_UnsteadyPlotLayout.AddCanvas( m_UnsteadyPlotLayout.GetW() - 2 * plotSideMargin, m_UnsteadyPlotLayout.GetH() - 2 * plotTopBottomMargin,
+    m_UnsteadyPlotCanvas = new ResultsPlotCanvas( 0, 0, 10, 10 );
+    m_UnsteadyPlotLayout.AddCanvas( m_UnsteadyPlotLayout.GetW() - 2 * plotSideMargin, m_UnsteadyPlotLayout.GetH() - 2 * plotTopBottomMargin,
                                                                  0, 1, 0, 1, //xMin, xMax, yMin, yMax,
-                                                                 "", "[X]", "[Y]" );
+                                                                 "", "[X]", "[Y]", m_UnsteadyPlotCanvas );
+    m_UnsteadyLimits.Link( m_ScreenMgr, VSPAEROMgr.m_UnsteadyXMinIsManual, VSPAEROMgr.m_UnsteadyXMaxIsManual, VSPAEROMgr.m_UnsteadyYMinIsManual, VSPAEROMgr.m_UnsteadyYMaxIsManual,
+                          VSPAEROMgr.m_UnsteadyXMin, VSPAEROMgr.m_UnsteadyXMax, VSPAEROMgr.m_UnsteadyYMin, VSPAEROMgr.m_UnsteadyYMax );
+    m_UnsteadyPlotCanvas->SetLimitsCallback( SetPlotLimitParms, &m_UnsteadyLimits );
     m_UnsteadyPlotCanvas->align( FL_ALIGN_TOP );
     m_UnsteadyPlotCanvas->current_x()->label_format( "%g" );
     m_UnsteadyPlotCanvas->current_y()->label_format( "%g" );
 
-    SetDefaultView();
+    // A taller window grows each plot, and the flow condition list beside it
+    SetGrowWidget( m_ConvergencePlotCanvas );
+    SetGrowWidget( m_ConvergenceFlowConditionBrowser, m_ConvergenceControlLayout.GetGroup() );
+    SetGrowWidget( m_LoadDistPlotCanvas );
+    SetGrowWidget( m_LoadDistFlowConditionBrowser, m_LoadDistControlLayout.GetGroup() );
+    SetGrowWidget( m_SweepPlotCanvas );
+    SetGrowWidget( m_SweepFlowConditionBrowser, m_SweepControlLayout.GetGroup() );
+    SetGrowWidget( m_CpSlicePlotCanvas );
+    SetGrowWidget( m_CpSliceCaseBrowser, m_CpSliceControlLayout.GetGroup() );
+    SetGrowWidget( m_UnsteadyPlotCanvas );
+    SetGrowWidget( m_UnsteadyFlowConditionBrowser, m_UnsteadyControlLayout.GetGroup() );
 
-    m_PercentLegendColor = 0.8;
+    //==== Runs Tab ====//
+    m_RunsTab = AddTab( "Runs" );
+    Fl_Group* runsGroup = AddSubGroup( m_RunsTab, windowBorderWidth );
+    m_RunsLayout.SetGroupAndScreen( runsGroup, this );
+    m_RunsLayout.AddDividerBox( "VSPAERO Runs to Plot" );
+    int runsBrowserHeight = m_RunsLayout.GetRemainY() - m_RunsLayout.GetStdHeight() - m_RunsLayout.GetGapHeight();
+    static int runs_col_widths[] = { 24, 60, 200, 80, 160, 0 };
+    m_RunsBrowser = new ColCheckBrowser( 0, 0, 10, 10 );
+    m_RunsLayout.AddColResizeBrowser( runs_col_widths, 5, runsBrowserHeight, m_RunsBrowser );
+    m_RunsBrowser->Init( this, runsGroup );
+    m_RunsLayout.AddYGap();
+    m_RunsLayout.SetSameLineFlag( true );
+    m_RunsLayout.SetFitWidthFlag( false );
+    m_RunsLayout.SetButtonWidth( m_RunsLayout.GetW() / 2 );
+    m_RunsLayout.AddButton( m_RunsNewestButton, "Newest Only" );
+    m_RunsLayout.AddButton( m_RunsAllButton, "All" );
+    m_RunsLayout.ForceNewLine();
+    SetGrowWidget( m_RunsBrowser, m_RunsTab );
+
+    SetDefaultView();
 }
 
 VSPAEROPlotScreen::~VSPAEROPlotScreen()
 {
 }
 
+// Taken up by the next Update, as the solver thread calls this.
 void VSPAEROPlotScreen::SetDefaultView()
+{
+    m_DefaultViewPending = true;
+}
+
+void VSPAEROPlotScreen::ApplyDefaultView()
 {
     bool unsteady = false;
 
-    Results * res = ResultsMgr.FindResults( "VSPAERO_History" );
+    Results * res = FindRunResults( "VSPAERO_History" );
     if ( res )
     {
         if ( res->GetNumData( "Time" ) > 0 )
@@ -630,7 +785,7 @@ void VSPAEROPlotScreen::SetDefaultView()
         }
     }
 
-    int num_group = ResultsMgr.GetNumResults( "VSPAERO_Group" );
+    int num_group = NumRunResults( "VSPAERO_Group" );
 
     if ( unsteady )
     {
@@ -657,13 +812,21 @@ bool VSPAEROPlotScreen::Update()
 {
     TabScreen::Update();
 
+    UpdateRuns();
+
+    if ( m_DefaultViewPending )
+    {
+        m_DefaultViewPending = false;
+        ApplyDefaultView();
+    }
+
     bool unsteady = false;
 
-    int num_group = ResultsMgr.GetNumResults( "VSPAERO_Group" );
+    int num_group = NumRunResults( "VSPAERO_Group" );
 
-    int num_rotor = ResultsMgr.GetNumResults( "VSPAERO_Rotor" );
+    int num_rotor = NumRunResults( "VSPAERO_Rotor" );
 
-    Results * res = ResultsMgr.FindResults( "VSPAERO_History" );
+    Results * res = FindRunResults( "VSPAERO_History" );
     if ( res )
     {
         if ( res->GetNumData( "Time" ) > 0 )
@@ -687,7 +850,8 @@ bool VSPAEROPlotScreen::Update()
         m_UnsteadySelectBrowser->clear();
         m_UnsteadyYDataBrowser->clear();
         m_UnsteadyPlotCanvas->clear();
-        m_UnsteadyLegendGroup->clear();
+        m_UnsteadyPlotCanvas->ClearSeriesPoints();
+        m_UnsteadyPlotCanvas->ClearLegend();
     }
     else // P, Q, or R unsteady analysis
     {
@@ -695,7 +859,8 @@ bool VSPAEROPlotScreen::Update()
         m_ConvergenceFlowConditionBrowser->clear();
         m_ConvergenceYDataBrowser->clear();
         m_ConvergencePlotCanvas->clear();
-        m_ConvergenceLegendGroup->clear();
+        m_ConvergencePlotCanvas->ClearSeriesPoints();
+        m_ConvergencePlotCanvas->ClearLegend();
 
         m_UnsteadyTab->activate();
 
@@ -722,7 +887,7 @@ bool VSPAEROPlotScreen::Update()
     // Update load distribution
     // Let's check to see what analysis method was used on the first result found
     // note that only VSPAEROMgr clear all VSPAERO_* results from the results manager each time it's run all analyses in the results 'should' have the same analysis method
-    res = ResultsMgr.FindResults( "VSPAERO_Load", 0 );
+    res = FindRunResults( "VSPAERO_Load", 0 );
     if ( res )
     {
         m_LoadDistTab->activate();
@@ -751,7 +916,8 @@ bool VSPAEROPlotScreen::Update()
         m_LoadDistFlowConditionBrowser->clear();
         m_LoadDistYDataBrowser->clear();
         m_LoadDistPlotCanvas->clear();
-        m_LoadDistLegendGroup->clear();
+        m_LoadDistPlotCanvas->ClearSeriesPoints();
+        m_LoadDistPlotCanvas->ClearLegend();
     }
 
     // Update sweep condition plot canvas
@@ -760,7 +926,7 @@ bool VSPAEROPlotScreen::Update()
     RedrawSweepPlot();
     UpdateSweepAutoManualAxisLimits();
 
-    res = ResultsMgr.FindResults( "CpSlice_Wrapper", 0 );
+    res = FindRunResults( "CpSlice_Wrapper", 0 );
     if ( res )
     {
         m_CpSliceTab->activate();
@@ -775,21 +941,11 @@ bool VSPAEROPlotScreen::Update()
         m_CpSliceCutBrowser->clear();
         m_CpSliceCaseBrowser->clear();
         m_CpSlicePlotCanvas->clear();
-        m_CpSliceLegendGroup->clear();
+        m_CpSlicePlotCanvas->ClearSeriesPoints();
+        m_CpSlicePlotCanvas->ClearLegend();
     }
 
     m_FLTK_Window->redraw();
-
-    //Check to see if SelectCpSliceBrowser in VSPAERO screen is occupied with slices
-    //if not, we deactivate the CP Slice tab in the VSPAERO results Manager
-     if ( VSPAEROMgr.GetCpSliceVec().empty() )
-     {
-         m_CpSliceTab->deactivate();
-     }
-     else
-     {
-         m_CpSliceTab->activate();
-     }
 
     m_SelectDefaultData = false;
     return false;
@@ -800,6 +956,9 @@ void VSPAEROPlotScreen::UpdateConvergenceAutoManualAxisLimits()
 {
     Ca_Axis_ *  t_Axis;
 
+    m_ConvergenceLinesToggle.Update( VSPAEROMgr.m_ConvergenceShowLines.GetID() );
+    m_ConvergencePointsToggle.Update( VSPAEROMgr.m_ConvergenceShowPoints.GetID() );
+    m_ConvergenceLegendChoice.Update( VSPAEROMgr.m_ConvergenceLegend.GetID() );
     m_ConvergenceManualXMinToggle.Update( VSPAEROMgr.m_ConvergenceXMinIsManual.GetID() );
     m_ConvergenceManualXMaxToggle.Update( VSPAEROMgr.m_ConvergenceXMaxIsManual.GetID() );
     m_ConvergenceXMinSlider.Update( VSPAEROMgr.m_ConvergenceXMin.GetID() );
@@ -874,6 +1033,9 @@ void VSPAEROPlotScreen::UpdateLoadDistAutoManualAxisLimits()
 {
     Ca_Axis_ *  t_Axis;
 
+    m_LoadDistLinesToggle.Update( VSPAEROMgr.m_LoadDistShowLines.GetID() );
+    m_LoadDistPointsToggle.Update( VSPAEROMgr.m_LoadDistShowPoints.GetID() );
+    m_LoadDistLegendChoice.Update( VSPAEROMgr.m_LoadDistLegend.GetID() );
     m_LoadDistManualXMinToggle.Update( VSPAEROMgr.m_LoadDistXMinIsManual.GetID() );
     m_LoadDistManualXMaxToggle.Update( VSPAEROMgr.m_LoadDistXMaxIsManual.GetID() );
     m_LoadDistXMinSlider.Update( VSPAEROMgr.m_LoadDistXMin.GetID() );
@@ -948,6 +1110,9 @@ void VSPAEROPlotScreen::UpdateSweepAutoManualAxisLimits()
 {
     Ca_Axis_ *  t_Axis;
 
+    m_SweepLinesToggle.Update( VSPAEROMgr.m_SweepShowLines.GetID() );
+    m_SweepPointsToggle.Update( VSPAEROMgr.m_SweepShowPoints.GetID() );
+    m_SweepLegendChoice.Update( VSPAEROMgr.m_SweepLegend.GetID() );
     m_SweepManualXMinToggle.Update( VSPAEROMgr.m_SweepXMinIsManual.GetID() );
     m_SweepManualXMaxToggle.Update( VSPAEROMgr.m_SweepXMaxIsManual.GetID() );
     m_SweepXMinSlider.Update( VSPAEROMgr.m_SweepXMin.GetID() );
@@ -1097,12 +1262,17 @@ void VSPAEROPlotScreen::UpdateCpSliceAutoManualAxisLimits()
     // Update Flip Y Axis
     m_CpSliceFlipYToggle.Update( VSPAEROMgr.m_CpSliceYAxisFlipFlag.GetID() );
     m_CpSlicePlotLinesToggle.Update( VSPAEROMgr.m_CpSlicePlotLinesFlag.GetID() );
+    m_CpSlicePointsToggle.Update( VSPAEROMgr.m_CpSliceShowPoints.GetID() );
+    m_CpSliceLegendChoice.Update( VSPAEROMgr.m_CpSliceLegend.GetID() );
 }
 
 void VSPAEROPlotScreen::UpdateUnsteadyAutoManualAxisLimits()
 {
     Ca_Axis_ *  t_Axis;
 
+    m_UnsteadyLinesToggle.Update( VSPAEROMgr.m_UnsteadyShowLines.GetID() );
+    m_UnsteadyPointsToggle.Update( VSPAEROMgr.m_UnsteadyShowPoints.GetID() );
+    m_UnsteadyLegendChoice.Update( VSPAEROMgr.m_UnsteadyLegend.GetID() );
     m_UnsteadyManualXMinToggle.Update( VSPAEROMgr.m_UnsteadyXMinIsManual.GetID() );
     m_UnsteadyManualXMaxToggle.Update( VSPAEROMgr.m_UnsteadyXMaxIsManual.GetID() );
     m_UnsteadyXMinSlider.Update( VSPAEROMgr.m_UnsteadyXMin.GetID() );
@@ -1182,13 +1352,62 @@ void VSPAEROPlotScreen::Show()
 
 void VSPAEROPlotScreen::Hide()
 {
-    m_FLTK_Window->hide();
+    VspScreen::Hide();
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
 //==== Callbacks ====//
 void VSPAEROPlotScreen::CallBack( Fl_Widget* w )
 {
+    if ( w == m_RunsBrowser )
+    {
+        m_RunsBrowser->HidePopupInput();
+
+        int reason = m_RunsBrowser->GetCBReason();
+        if ( reason == BROWSER_CALLBACK_POPUP_ENTER )
+        {
+            Results* run = ResultsMgr.FindResultsPtr( m_NicknameRunID );
+            if ( run )
+            {
+                run->SetNickname( m_RunsBrowser->GetPopupValue() );
+            }
+            m_NicknameRunID.clear();
+        }
+        else if ( reason == BROWSER_CALLBACK_CHECK )
+        {
+            m_RunIDs.clear();
+            m_SliceRunIDs.clear();
+            for ( int i = 0; i < ( int ) m_ListedRunIDs.size(); i++ )
+            {
+                if ( m_RunsBrowser->IsChecked( i + 2 ) )
+                {
+                    if ( std::find( m_KnownSliceIDs.begin(), m_KnownSliceIDs.end(), m_ListedRunIDs[i] ) != m_KnownSliceIDs.end() )
+                    {
+                        m_SliceRunIDs.push_back( m_ListedRunIDs[i] );
+                    }
+                    else
+                    {
+                        m_RunIDs.push_back( m_ListedRunIDs[i] );
+                    }
+                }
+            }
+            m_SelectDefaultData = true;
+        }
+        else if ( reason == BROWSER_CALLBACK_POPUP_OPEN )
+        {
+            int line = m_RunsBrowser->value();
+            if ( line >= 2 && line - 2 < ( int ) m_ListedRunIDs.size() )
+            {
+                m_NicknameRunID = m_ListedRunIDs[ line - 2 ];
+                Results* run = ResultsMgr.FindResultsPtr( m_NicknameRunID );
+                if ( run )
+                {
+                    m_RunsBrowser->InsertPopupInput( run->GetNickname(), line, 2 );
+                }
+            }
+        }
+    }
+
     // Handle multi-select of sweep browsers
     if ( w == m_SweepXDataBrowser )
     {
@@ -1258,69 +1477,39 @@ void VSPAEROPlotScreen::GuiDeviceCallBack( GuiDevice* device )
 {
     assert( m_ScreenMgr );
 
+    if ( device == &m_RunsNewestButton )
+    {
+        m_RunIDs.clear();
+        if ( !m_KnownRunIDs.empty() )
+        {
+            m_RunIDs.push_back( m_KnownRunIDs.back() );
+        }
+        m_SliceRunIDs.clear();
+        if ( !m_KnownSliceIDs.empty() )
+        {
+            m_SliceRunIDs.push_back( m_KnownSliceIDs.back() );
+        }
+        m_SelectDefaultData = true;
+    }
+    else if ( device == &m_RunsAllButton )
+    {
+        m_RunIDs = m_KnownRunIDs;
+        m_SliceRunIDs = m_KnownSliceIDs;
+        m_SelectDefaultData = true;
+    }
+
     m_ScreenMgr->SetUpdateFlag( true );
 }
 
 
 void VSPAEROPlotScreen::UpdateConvergenceFlowConditionBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_ConvergenceFlowConditionBrowser->size(); iCase++ )
-    {
-        wasSelected.push_back( m_ConvergenceFlowConditionBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_ConvergenceFlowConditionBrowser->vposition();
-    m_ConvergenceFlowConditionBrowser->clear();
-    m_ConvergenceFlowConditionSelectedResultIDs.clear();
-
-    string resultName = "VSPAERO_History";
-
-    int numCases = ResultsMgr.GetNumResults( resultName );
-
-    for ( unsigned int iCase = 0; iCase < numCases; iCase++ )
-    {
-        Results* res = ResultsMgr.FindResults( resultName, iCase );
-        if( res )
-        {
-            char strbuf[1024];
-            ConstructFlowConditionString( strbuf, sizeof( strbuf ), res, false, true );
-            m_ConvergenceFlowConditionBrowser->add( strbuf );
-            if( m_SelectDefaultData )   //select ALL flow conditions
-            {
-                m_ConvergenceFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                m_ConvergenceFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                scrollPos = 0;
-            }
-            else if ( iCase < wasSelected.size() ) // restore original row selections
-            {
-                if ( wasSelected[iCase] )
-                {
-                    m_ConvergenceFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                    m_ConvergenceFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                }
-            }
-        }   //if( res )
-    }   //for (unsigned int iCase=0; iCase<numCases; iCase++)
-
-    m_ConvergenceFlowConditionBrowser->vposition( scrollPos );
-
+    UpdateConditionBrowser( m_ConvergenceFlowConditionBrowser, "VSPAERO_History", false, m_ConvergenceFlowConditionSelectedResultIDs,
+                            m_ConvergenceConditionRow, m_ConvergenceNumConditions );
 }
 
 void VSPAEROPlotScreen::UpdateLoadDistFlowConditionBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_LoadDistFlowConditionBrowser->size(); iCase++ )
-    {
-        wasSelected.push_back( m_LoadDistFlowConditionBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_LoadDistFlowConditionBrowser->vposition();
-    m_LoadDistFlowConditionBrowser->clear();
-    m_LoadDistFlowConditionSelectedResultIDs.clear();
-
     string resultName = "VSPAERO_Load";
 
     m_LoadDistTimeIndexSelector.Update( VSPAEROMgr.m_LoadDistTimeIndex.GetID() );
@@ -1329,10 +1518,10 @@ void VSPAEROPlotScreen::UpdateLoadDistFlowConditionBrowser()
     m_LoadDistTimeIndexSelector.Deactivate();
     m_LoadDistTimeOutput.Deactivate();
 
-    int numCases = ResultsMgr.GetNumResults( resultName );
+    int numCases = NumRunResults( resultName );
     if ( numCases > 0 )
     {
-        Results* res = ResultsMgr.FindResults( resultName, 0 );
+        Results* res = FindRunResults( resultName, 0 );
         if( res )
         {
             NameValData * unsteady_nvd = res->FindPtr( "Unsteady", 0 );
@@ -1370,36 +1559,10 @@ void VSPAEROPlotScreen::UpdateLoadDistFlowConditionBrowser()
         }
     }
 
-    for ( unsigned int iCase = 0; iCase < numCases; iCase++ )
-    {
-        Results* res = ResultsMgr.FindResults( resultName, iCase );
-        if( res )
-        {
-            char strbuf[1024];
-            ConstructFlowConditionString( strbuf, sizeof( strbuf ), res, false, false );
-            m_LoadDistFlowConditionBrowser->add( strbuf );
-            if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgr.LOAD_SELECT_TYPE )
-            {
-                if ( m_SelectDefaultData || ( iCase < wasSelected.size() && wasSelected[iCase] ) )   //select ALL flow conditions or restore original row selections
-                {
-                    if ( m_SelectDefaultData )
-                    {
-                        scrollPos = 0;
-                    }
-                    m_LoadDistFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                    m_LoadDistFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                }
-            }
-            else if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgr.BLADE_SELECT_TYPE )
-            {
-                m_LoadDistFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                m_LoadDistFlowConditionBrowser->select( iCase + 1 );
-                break; // Only list the first flow condition, since the others are ignored in the group and rotor output files
-            }
-        }   //if( res )
-    }   //for (unsigned int iCase=0; iCase<numCases; iCase++)
-
-    m_LoadDistFlowConditionBrowser->vposition( scrollPos );
+    // Group and rotor files ignore all but the first flow condition.
+    bool first_only = VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgr.BLADE_SELECT_TYPE;
+    UpdateConditionBrowser( m_LoadDistFlowConditionBrowser, resultName, first_only, m_LoadDistFlowConditionSelectedResultIDs,
+                            m_LoadDistConditionRow, m_LoadDistNumConditions );
 }
 
 void VSPAEROPlotScreen::UpdateLoadDistSelectionBrowser()
@@ -1426,7 +1589,7 @@ void VSPAEROPlotScreen::UpdateLoadDistSelectionBrowser()
     else if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::BLADE_SELECT_TYPE )
     {
         res_name = "VSPAERO_Blade_Avg";
-        num_case = ResultsMgr.GetNumResults( res_name );
+        num_case = NumRunResults( res_name );
         prefix = "Blade_";
         m_LoadDistSelectBrowser->activate();
         m_LoadDistFlowConditionBrowser->deactivate();
@@ -1434,7 +1597,7 @@ void VSPAEROPlotScreen::UpdateLoadDistSelectionBrowser()
 
     for ( unsigned int iCase = 0; iCase < num_case; iCase++ )
     {
-        Results* res = ResultsMgr.FindResults( res_name, iCase );
+        Results* res = FindRunResults( res_name, iCase );
         if ( res )
         {
             string name;
@@ -1452,6 +1615,7 @@ void VSPAEROPlotScreen::UpdateLoadDistSelectionBrowser()
             {
                 name = prefix + to_string( iCase );
             }
+            name = RunPrefix( res ) + name;
 
             m_LoadDistSelectBrowser->add( name.c_str() );
 
@@ -1477,164 +1641,51 @@ void VSPAEROPlotScreen::UpdateLoadDistSelectionBrowser()
 
 void VSPAEROPlotScreen::UpdateSweepFlowConditionBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_SweepFlowConditionBrowser->size(); iCase++ )
-    {
-        wasSelected.push_back( m_SweepFlowConditionBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_SweepFlowConditionBrowser->vposition();
-    m_SweepFlowConditionBrowser->clear();
-    m_SweepFlowConditionSelectedResultIDs.clear();
-
-    string resultName = "VSPAERO_History";
-
-    int numCases = ResultsMgr.GetNumResults( resultName );
-    for ( unsigned int iCase = 0; iCase < numCases; iCase++ )
-    {
-        Results* res = ResultsMgr.FindResults( resultName, iCase );
-        if( res )
-        {
-            char strbuf[1024];
-            ConstructFlowConditionString( strbuf, sizeof( strbuf ), res, false, true );
-            m_SweepFlowConditionBrowser->add( strbuf );
-            if( m_SelectDefaultData )   //select ALL flow conditions
-            {
-                m_SweepFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                m_SweepFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                scrollPos = 0;
-            }
-            else if ( iCase < wasSelected.size() ) // restore original row selections
-            {
-                if ( wasSelected[iCase] )
-                {
-                    m_SweepFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                    m_SweepFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                }
-            }
-        }   //if( res )
-    }   //for (unsigned int iCase=0; iCase<numCases; iCase++)
-
-    m_SweepFlowConditionBrowser->vposition( scrollPos );
+    UpdateConditionBrowser( m_SweepFlowConditionBrowser, "VSPAERO_History", false, m_SweepFlowConditionSelectedResultIDs,
+                            m_SweepConditionRow, m_SweepNumConditions );
 }
 
 void VSPAEROPlotScreen::UpdateCpSliceCaseBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_CpSliceCaseBrowser->size(); iCase++ )
+    vector < string > ids;
+    GetRunResultIDs( "CpSlicer_Case", ids );
+
+    vector < string > keys;
+    vector < string > texts;
+    for ( int i = 0; i < ( int ) ids.size(); i++ )
     {
-        wasSelected.push_back( m_CpSliceCaseBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_CpSliceCaseBrowser->vposition();
-    m_CpSliceCaseBrowser->clear();
-    m_CpSliceCaseSelectedResultIDs.clear();
-
-    string resultName = "CpSlicer_Case";
-    int case_num = 1;
-
-    for ( unsigned int iCase = 0; iCase < m_NumCpCases; iCase++ )
-    {
-        Results* res = ResultsMgr.FindResults( resultName, iCase * m_NumCpCuts );
+        Results* res = ResultsMgr.FindResultsPtr( ids[i] );
+        char strbuf[1024];
+        strbuf[0] = '\0';
+        string key;
         if ( res )
         {
-            char strbuf[1024];
-            ConstructCpSliceCaseString( strbuf, sizeof( strbuf ), res, case_num );
-            case_num++;
-            m_CpSliceCaseBrowser->add( strbuf );
-            if ( m_SelectDefaultData )   //select ALL flow conditions
+            ConstructCpSliceCaseString( strbuf, sizeof( strbuf ), res );
+            const char* names[] = { "Alpha", "Beta", "Mach" };
+            for ( int k = 0; k < 3; k++ )
             {
-                // Include results of all CpSlice flow condition cases for given cut
-                for ( size_t j = 0; j < m_NumCpCuts; j++ )
+                NameValData* nvd = res->FindPtr( names[k] );
+                if ( nvd && !nvd->GetDoubleData().empty() )
                 {
-                    Results* slice_res = ResultsMgr.FindResults( resultName, iCase * m_NumCpCuts + j );
-                    if ( slice_res )
-                    {
-                        m_CpSliceCaseSelectedResultIDs.push_back( slice_res->GetID() );
-                    }
-                }
-
-                m_CpSliceCaseBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                scrollPos = 0;
-            }
-            else if ( iCase < wasSelected.size() ) // restore original row selections
-            {
-                if ( wasSelected[iCase] )
-                {
-                    // Include results of all CpSlice flow condition cases for given cut
-                    for ( size_t j = 0; j < m_NumCpCuts; j++ )
-                    {
-                        Results* slice_res = ResultsMgr.FindResults( resultName, iCase * m_NumCpCuts + j );
-                        if ( slice_res )
-                        {
-                            m_CpSliceCaseSelectedResultIDs.push_back( slice_res->GetID() );
-                        }
-                    }
-
-                    m_CpSliceCaseBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
+                    char buf[64];
+                    snprintf( buf, sizeof( buf ), "%.12g,", nvd->GetDoubleData().back() );
+                    key += buf;
                 }
             }
         }
+        keys.push_back( key );
+        texts.push_back( strbuf );
     }
 
-    m_CpSliceCaseBrowser->vposition( scrollPos );
+    ListUniqueRows( m_CpSliceCaseBrowser, ids, keys, texts, false, m_CpSliceCaseSelectedResultIDs, m_CpSliceCaseRow, m_CpSliceNumCases );
 }
 
 void VSPAEROPlotScreen::UpdateUnsteadyFlowConditionBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_UnsteadyFlowConditionBrowser->size(); iCase++ )
-    {
-        wasSelected.push_back( m_UnsteadyFlowConditionBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_UnsteadyFlowConditionBrowser->vposition();
-    m_UnsteadyFlowConditionBrowser->clear();
-    m_UnsteadyFlowConditionSelectedResultIDs.clear();
-
-    string resultName = "VSPAERO_History";
-
-    int numCases = ResultsMgr.GetNumResults( resultName );
-
-    for ( unsigned int iCase = 0; iCase < numCases; iCase++ )
-    {
-        Results* res = ResultsMgr.FindResults( resultName, iCase );
-        if ( res )
-        {
-            char strbuf[1024];
-            ConstructFlowConditionString( strbuf, sizeof( strbuf ), res, false, true );
-            m_UnsteadyFlowConditionBrowser->add( strbuf );
-            if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgr.HISTORY_SELECT_TYPE )
-            {
-                if ( m_SelectDefaultData )   //select ALL flow conditions
-                {
-                    m_UnsteadyFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                    m_UnsteadyFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                    scrollPos = 0;
-                }
-                else if ( iCase < wasSelected.size() ) // restore original row selections
-                {
-                    if ( wasSelected[iCase] )
-                    {
-                        m_UnsteadyFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                        m_UnsteadyFlowConditionBrowser->select( iCase + 1 ); //account for browser using 1-based indexing
-                    }
-                }
-            }
-            else
-            {
-                m_UnsteadyFlowConditionSelectedResultIDs.push_back( res->GetID() );
-                m_UnsteadyFlowConditionBrowser->select( iCase + 1 );
-                break; // Only list the first flow condition, since the others are ignored in the group and rotor output files
-            }
-        }   //if( res )
-    }   //for (unsigned int iCase=0; iCase<numCases; iCase++)
-
-    m_UnsteadyFlowConditionBrowser->vposition( scrollPos );
-
+    // Group and rotor files ignore all but the first flow condition.
+    bool first_only = VSPAEROMgr.m_UnsteadyGroupSelectType.Get() != VSPAEROMgr.HISTORY_SELECT_TYPE;
+    UpdateConditionBrowser( m_UnsteadyFlowConditionBrowser, "VSPAERO_History", first_only, m_UnsteadyFlowConditionSelectedResultIDs,
+                            m_UnsteadyConditionRow, m_UnsteadyNumConditions );
 }
 
 void VSPAEROPlotScreen::UpdateUnsteadySelectionBrowser()
@@ -1656,7 +1707,7 @@ void VSPAEROPlotScreen::UpdateUnsteadySelectionBrowser()
     if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgrSingleton::GROUP_SELECT_TYPE )
     {
         res_name = "VSPAERO_Group";
-        num_case = ResultsMgr.GetNumResults( "VSPAERO_Group" );
+        num_case = NumRunResults( "VSPAERO_Group" );
         prefix = "Group_";
         m_UnsteadySelectBrowser->activate();
         m_UnsteadyFlowConditionBrowser->deactivate();
@@ -1664,7 +1715,7 @@ void VSPAEROPlotScreen::UpdateUnsteadySelectionBrowser()
     else if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgrSingleton::ROTOR_SELECT_TYPE )
     {
         res_name = "VSPAERO_Rotor";
-        num_case = ResultsMgr.GetNumResults( res_name );
+        num_case = NumRunResults( res_name );
         prefix = "Rotor_";
         m_UnsteadySelectBrowser->activate();
         m_UnsteadyFlowConditionBrowser->deactivate();
@@ -1677,7 +1728,7 @@ void VSPAEROPlotScreen::UpdateUnsteadySelectionBrowser()
 
     for ( unsigned int iCase = 0; iCase < num_case; iCase++ )
     {
-        Results* res = ResultsMgr.FindResults( res_name, iCase );
+        Results* res = FindRunResults( res_name, iCase );
         if ( res )
         {
             string name;
@@ -1690,6 +1741,7 @@ void VSPAEROPlotScreen::UpdateUnsteadySelectionBrowser()
             {
                 name = prefix + to_string( iCase );
             }
+            name = RunPrefix( res ) + name;
 
             m_UnsteadySelectBrowser->add( name.c_str() );
 
@@ -1775,7 +1827,7 @@ void VSPAEROPlotScreen::ConstructFlowConditionString( char *strbuf, size_t str_s
     }
 }
 
-void VSPAEROPlotScreen::ConstructCpSliceCaseString( char *strbuf, size_t strsiz, Results *res, int case_num )
+void VSPAEROPlotScreen::ConstructCpSliceCaseString( char *strbuf, size_t strsiz, Results *res )
 {
     if ( strbuf && res )
     {
@@ -1807,7 +1859,32 @@ void VSPAEROPlotScreen::ConstructCpSliceCaseString( char *strbuf, size_t strsiz,
             mach = dataVector[dataVector.size() - 1];
         }
 
-        snprintf( strbuf, strsiz, "Case %d: a=%.2g, b=%.2g, M=%.2g", case_num, alpha, beta, mach );
+        snprintf( strbuf, strsiz, "a=%.2g, b=%.2g, M=%.2g", alpha, beta, mach );
+    }
+}
+
+void VSPAEROPlotScreen::ConstructCpSliceCutString( char *strbuf, size_t strsiz, Results *res )
+{
+    if ( strbuf && res )
+    {
+        int type = 0;
+        double location = 0;
+
+        NameValData* nvd = res->FindPtr( "Cut_Type" );
+        if ( nvd && !nvd->GetIntData().empty() )
+        {
+            type = nvd->GetIntData().back();
+        }
+
+        nvd = res->FindPtr( "Cut_Loc" );
+        if ( nvd && !nvd->GetDoubleData().empty() )
+        {
+            location = nvd->GetDoubleData().back();
+        }
+
+        char type_char = 88 + type; // ASCII X: 88; Y: 89; Z: 90
+
+        snprintf( strbuf, strsiz, "%c= %4.2f", type_char, location );
     }
 }
 
@@ -1824,7 +1901,7 @@ void VSPAEROPlotScreen::UpdateConvergenceYDataBrowser()
     m_ConvergenceYDataBrowser->clear();
 
     string resultName = "VSPAERO_History";
-    string resultID = ResultsMgr.FindLatestResultsID( resultName );
+    string resultID = FindLatestRunResultsID( resultName );
     vector < string > dataNames = ResultsMgr.GetAllDataNames( resultID );
     for ( unsigned int iDataName = 0; iDataName < dataNames.size(); iDataName++ )
     {
@@ -1871,20 +1948,20 @@ void VSPAEROPlotScreen::UpdateLoadDistYDataBrowser()
     int scrollPos = m_LoadDistYDataBrowser->vposition();
     m_LoadDistYDataBrowser->clear();
 
-    Results* load_res = ResultsMgr.FindResultsPtr( ResultsMgr.FindLatestResultsID( "VSPAERO_Load" ) );
+    Results* load_res = ResultsMgr.FindResultsPtr( FindLatestRunResultsID( "VSPAERO_Load" ) );
     Results* res = nullptr;
 
     string resultID, default_res;
 
     if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::LOAD_SELECT_TYPE )
     {
-        resultID = ResultsMgr.FindLatestResultsID( "VSPAERO_Load" );
+        resultID = FindLatestRunResultsID( "VSPAERO_Load" );
         res = load_res;
         default_res = "cl*c/cref";
     }
     else if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::BLADE_SELECT_TYPE )
     {
-        resultID = ResultsMgr.FindLatestResultsID( "VSPAERO_Blade_Avg" );
+        resultID = FindLatestRunResultsID( "VSPAERO_Blade_Avg" );
         res = ResultsMgr.FindResultsPtr( resultID );
         default_res = "CT_H";
     }
@@ -1957,7 +2034,7 @@ void VSPAEROPlotScreen::UpdateSweepXYDataBrowser()
     m_SweepYDataBrowser->clear();
 
     string resultName = "VSPAERO_History";
-    string resultID = ResultsMgr.FindLatestResultsID( resultName );
+    string resultID = FindLatestRunResultsID( resultName );
     vector < string > dataNames = ResultsMgr.GetAllDataNames( resultID );
     if ( strcmp( resultName.c_str(), "VSPAERO_History" ) == 0 )
     {
@@ -2011,136 +2088,48 @@ void VSPAEROPlotScreen::UpdateSweepXYDataBrowser()
 
 void VSPAEROPlotScreen::UpdateCpSliceCutBrowser()
 {
-    // keeps track of the previously selected rows (browser uses 1-based indexing)
-    vector<bool> wasSelected;
-    for ( unsigned int iCase = 1; iCase <= m_CpSliceCutBrowser->size(); iCase++ )
-    {
-        wasSelected.push_back( m_CpSliceCutBrowser->selected( iCase ) );
-    }
-
-    int scrollPos = m_CpSliceCutBrowser->vposition();
-    m_CpSliceCutBrowser->clear();
-    m_CpSliceCutSelectedResultIDs.clear();
-    m_CpSliceCutResultIDMap.clear();
-
-    string wrapper_res_id = ResultsMgr.FindLatestResultsID( "CpSlice_Wrapper" );
-    Results* wrapper_res = ResultsMgr.FindResultsPtr( wrapper_res_id );
-    m_NumCpCuts = 0;
-
-    if ( wrapper_res )
-    {
-        NameValData* nvd = wrapper_res->FindPtr( "Num_Cuts" );
-        if ( nvd )
-        {
-            vector < int > dataVector = nvd->GetIntData();
-            m_NumCpCuts = dataVector[dataVector.size() - 1];
-        }
-    }
-
-    string resultName = "CpSlicer_Case";
-
-    if ( m_NumCpCuts > 0 )
-    {
-        m_NumCpCases = ResultsMgr.GetNumResults( resultName ) / m_NumCpCuts;
-    }
-    else
-    {
-        m_NumCpCases = 0;
-    }
+    vector < string > ids;
+    GetRunResultIDs( "CpSlicer_Case", ids );
 
     m_XCpSlicePosTypeChoice.Deactivate();
     m_YCpSlicePosTypeChoice.Deactivate();
     m_ZCpSlicePosTypeChoice.Deactivate();
 
-    for ( unsigned int iCut = 0; iCut < m_NumCpCuts; iCut++ )
+    vector < string > keys;
+    vector < string > texts;
+    for ( int i = 0; i < ( int ) ids.size(); i++ )
     {
-        Results* res = ResultsMgr.FindResults( resultName, iCut );
+        Results* res = ResultsMgr.FindResultsPtr( ids[i] );
+        char strbuf[1024];
+        strbuf[0] = '\0';
+        string key;
         if ( res )
         {
-            NameValData* nvd;
-            vector < double > doubledata;
-            vector < int > intdata;
+            ConstructCpSliceCutString( strbuf, sizeof( strbuf ), res );
 
-            int type = 0;
-            double location = 0;
-            int cut_num = 0;
-
-            nvd = res->FindPtr( "Cut_Type" );
-            if ( nvd )
+            NameValData* nvd = res->FindPtr( "Cut_Type" );
+            if ( nvd && !nvd->GetIntData().empty() )
             {
-                intdata = nvd->GetIntData();
-                type = intdata[intdata.size() - 1];
+                int type = nvd->GetIntData().back();
+                if ( type >= 0 && type < ( int ) m_CpSlicePosTypeChoiceVec.size() )
+                {
+                    m_CpSlicePosTypeChoiceVec[type]->Activate();
+                }
+                key = std::to_string( type ) + ",";
             }
-
             nvd = res->FindPtr( "Cut_Loc" );
-            if ( nvd )
+            if ( nvd && !nvd->GetDoubleData().empty() )
             {
-                doubledata = nvd->GetDoubleData();
-                location = doubledata[doubledata.size() - 1];
-            }
-
-            nvd = res->FindPtr( "Cut_Num" );
-            if ( nvd )
-            {
-                intdata = nvd->GetIntData();
-                cut_num = intdata[intdata.size() - 1];
-            }
-
-            char type_char = 88 + type; // ASCII X: 88; Y: 89; Z: 90
-
-            m_CpSlicePosTypeChoiceVec[type]->Activate();
-
-            char strbuf[1024];
-            snprintf( strbuf, sizeof( strbuf ),  "Cut %d: %c= %4.2f", cut_num, type_char, location );
-
-            m_CpSliceCutBrowser->add( strbuf );
-
-            if ( m_SelectDefaultData )   //select aLL flow conditions
-            {
-                // Include results of all CpSlice cuts for given flow condition case
-                for ( size_t j = 0; j < m_NumCpCases; j++ )
-                {
-                    Results* slice_res = ResultsMgr.FindResults( resultName, iCut + ( j * m_NumCpCuts ) );
-                    if ( slice_res )
-                    {
-                        m_CpSliceCutSelectedResultIDs.push_back( slice_res->GetID() );
-                    }
-                }
-
-                m_CpSliceCutBrowser->select( iCut + 1 ); //account for browser using 1-based indexing
-                scrollPos = 0;
-            }
-            else if ( iCut < wasSelected.size() ) // restore original row selections
-            {
-                if ( wasSelected[iCut] )
-                {
-                    // Include results of all CpSlice cuts for given flow condition case
-                    for ( size_t j = 0; j < m_NumCpCases; j++ )
-                    {
-                        Results* slice_res = ResultsMgr.FindResults( resultName, iCut + ( j * m_NumCpCuts ) );
-                        if ( slice_res )
-                        {
-                            m_CpSliceCutSelectedResultIDs.push_back( slice_res->GetID() );
-                        }
-                    }
-
-                    m_CpSliceCutBrowser->select( iCut + 1 ); //account for browser using 1-based indexing
-                }
-            }
-
-            // Map each result ID to cut index
-            for ( size_t j = 0; j < m_NumCpCases; j++ )
-            {
-                Results* slice_res = ResultsMgr.FindResults( resultName, iCut + ( j * m_NumCpCuts ) );
-                if ( slice_res )
-                {
-                    m_CpSliceCutResultIDMap[iCut].push_back( slice_res->GetID() );
-                }
+                char buf[64];
+                snprintf( buf, sizeof( buf ), "%.12g", nvd->GetDoubleData().back() );
+                key += buf;
             }
         }
+        keys.push_back( key );
+        texts.push_back( strbuf );
     }
 
-    m_CpSliceCutBrowser->vposition( scrollPos );
+    ListUniqueRows( m_CpSliceCutBrowser, ids, keys, texts, false, m_CpSliceCutSelectedResultIDs, m_CpSliceCutRow, m_CpSliceNumCuts );
 }
 
 void VSPAEROPlotScreen::UpdateUnsteadyYDataBrowser()
@@ -2179,7 +2168,7 @@ void VSPAEROPlotScreen::UpdateUnsteadyYDataBrowser()
         resultName = "VSPAERO_History";
         res_ind = 0;
 
-        Results* res = ResultsMgr.FindResults( "VSPAERO_Stab", 0 );
+        Results* res = FindRunResults( "VSPAERO_Stab", 0 );
         int stabType = 0;
         if ( res )
         {
@@ -2204,7 +2193,7 @@ void VSPAEROPlotScreen::UpdateUnsteadyYDataBrowser()
         }
     }
 
-    string resultID = ResultsMgr.FindLatestResultsID( resultName );
+    string resultID = FindLatestRunResultsID( resultName );
     vector < string > dataNames = ResultsMgr.GetAllDataNames( resultID );
     for ( unsigned int iDataName = 0; iDataName < dataNames.size(); iDataName++ )
     {
@@ -2249,11 +2238,10 @@ void VSPAEROPlotScreen::RedrawConvergencePlot()
 {
     Ca_Canvas::current( m_ConvergencePlotCanvas );
     m_ConvergencePlotCanvas->clear();
+    m_ConvergencePlotCanvas->ClearSeriesPoints();
 
-    m_ConvergenceLegendGroup->clear();
-    m_ConvergenceLegendLayout.SetGroup( m_ConvergenceLegendGroup );
-    m_ConvergenceLegendLayout.InitWidthHeightVals();
-    m_ConvergenceLegendLayout.SetButtonWidth( (int)(m_ConvergenceLegendLayout.GetW() * m_PercentLegendColor) );
+    m_ConvergencePlotCanvas->ClearLegend();
+    m_ConvergencePlotCanvas->SetLegendPlacement( VSPAEROMgr.m_ConvergenceLegend() );
 
     // Get selected y data names
     vector <string> yDataSetNames;
@@ -2274,7 +2262,8 @@ void VSPAEROPlotScreen::RedrawConvergencePlot()
         bool expandOnly = false;
         for ( unsigned int iCase = 0; iCase < m_ConvergenceFlowConditionSelectedResultIDs.size(); iCase++ )
         {
-            PlotConvergence( m_ConvergenceFlowConditionSelectedResultIDs[iCase], yDataSetNames, expandOnly, iCase );
+            const string & id = m_ConvergenceFlowConditionSelectedResultIDs[iCase];
+            PlotConvergence( id, yDataSetNames, expandOnly, m_ConvergenceConditionRow[ id ] );
             expandOnly = true;
         }
     }
@@ -2287,11 +2276,10 @@ void VSPAEROPlotScreen::RedrawLoadDistPlot()
 {
     Ca_Canvas::current( m_LoadDistPlotCanvas );
     m_LoadDistPlotCanvas->clear();
+    m_LoadDistPlotCanvas->ClearSeriesPoints();
 
-    m_LoadDistLegendGroup->clear();
-    m_LoadDistLegendLayout.SetGroup( m_LoadDistLegendGroup );
-    m_LoadDistLegendLayout.InitWidthHeightVals();
-    m_LoadDistLegendLayout.SetButtonWidth( (int)(m_LoadDistLegendLayout.GetW() * m_PercentLegendColor) );
+    m_LoadDistPlotCanvas->ClearLegend();
+    m_LoadDistPlotCanvas->SetLegendPlacement( VSPAEROMgr.m_LoadDistLegend() );
 
     // Get selected y data names
     vector <string> yDataSetNames;
@@ -2320,7 +2308,8 @@ void VSPAEROPlotScreen::RedrawLoadDistPlot()
         {
             for ( unsigned int iCase = 0; iCase < m_LoadDistFlowConditionSelectedResultIDs.size(); iCase++ )
             {
-                PlotLoadDistribution( m_LoadDistFlowConditionSelectedResultIDs[iCase], yDataSetNames, expandOnly, iCase );
+                const string & id = m_LoadDistFlowConditionSelectedResultIDs[iCase];
+                PlotLoadDistribution( id, yDataSetNames, expandOnly, m_LoadDistConditionRow[ id ] );
                 expandOnly = true;
             }
         }
@@ -2328,7 +2317,7 @@ void VSPAEROPlotScreen::RedrawLoadDistPlot()
         {
             for ( unsigned int iCase = 0; iCase < m_LoadSelectedBladeVec.size(); iCase++ )
             {
-                PlotLoadDistribution(ResultsMgr.FindResultsID( "VSPAERO_Blade_Avg", m_LoadSelectedBladeVec[iCase] ), yDataSetNames, expandOnly, iCase );
+                PlotLoadDistribution(FindRunResultsID( "VSPAERO_Blade_Avg", m_LoadSelectedBladeVec[iCase] ), yDataSetNames, expandOnly, iCase );
                 expandOnly = true;
             }
         }
@@ -2339,6 +2328,7 @@ void VSPAEROPlotScreen::RedrawSweepPlot()
 {
     Ca_Canvas::current( m_SweepPlotCanvas );
     m_SweepPlotCanvas->clear();
+    m_SweepPlotCanvas->ClearSeriesPoints();
 
     // Get selected dataset names
     vector <string> xDataSetNames;
@@ -2358,55 +2348,89 @@ void VSPAEROPlotScreen::RedrawSweepPlot()
         }
     }
 
-    int iplot = 0; // Serialized counter for legend colors/symbols
-    int nlines = xDataSetNames.size() * yDataSetNames.size();
-
-    m_SweepLegendGroup->clear();
-    m_SweepLegendLayout.SetGroup( m_SweepLegendGroup );
-    m_SweepLegendLayout.InitWidthHeightVals();
-    m_SweepLegendLayout.SetButtonWidth( (int)(m_SweepLegendLayout.GetW() * m_PercentLegendColor) );
+    m_SweepPlotCanvas->ClearLegend();
+    m_SweepPlotCanvas->SetLegendPlacement( VSPAEROMgr.m_SweepLegend() );
 
     //Redraw plot if data is available and selected
     bool expandOnly = false;
     int nPolarPoints = m_SweepFlowConditionSelectedResultIDs.size();
     if ( ( nPolarPoints > 0 ) && ( !xDataSetNames.empty() ) && ( !yDataSetNames.empty() ) )
     {
+        // The selected flow conditions of each run make that run's line.
+        vector < vector < string > > run_point_ids( std::max( ( int ) m_RunIDs.size(), 1 ) );
+        for ( int iPolarPoint = 0; iPolarPoint < nPolarPoints; iPolarPoint++ )
+        {
+            const string & id = m_SweepFlowConditionSelectedResultIDs[iPolarPoint];
+            int irun = 0;
+            std::map < string, int >::const_iterator it = m_RunOfResult.find( id );
+            if ( it != m_RunOfResult.end() )
+            {
+                irun = it->second;
+            }
+            run_point_ids[irun].push_back( id );
+        }
+        for ( int irun = 0; irun < ( int ) run_point_ids.size(); irun++ )
+        {
+            std::stable_sort( run_point_ids[irun].begin(), run_point_ids[irun].end(), MadeEarlier );
+        }
+
         for ( int iXData = 0; iXData < xDataSetNames.size(); iXData++ )
         {
             for ( int iYData = 0; iYData < yDataSetNames.size(); iYData++ )
             {
-                vector <double> xDoubleData;
-                vector <double> yDoubleData;
-                NameValData* tResultDataPtr;
-                int nData;
-                for ( int iPolarPoint = 0; iPolarPoint < nPolarPoints; iPolarPoint++ )
+                for ( int iRun = 0; iRun < ( int ) run_point_ids.size(); iRun++ )
                 {
-                    Results* res = ResultsMgr.FindResultsPtr( m_SweepFlowConditionSelectedResultIDs[iPolarPoint] );
-                    if ( res )
+                    if ( run_point_ids[iRun].empty() )
                     {
-                        //====Plot Stuff====//
-                        tResultDataPtr = res->FindPtr( xDataSetNames[iXData] );
-                        nData = tResultDataPtr->GetDoubleData().size();
-                        xDoubleData.push_back( tResultDataPtr->GetDouble( nData - 1 ) );
-
-                        tResultDataPtr = res->FindPtr( yDataSetNames[iYData] );
-                        nData = tResultDataPtr->GetDoubleData().size();
-                        yDoubleData.push_back( tResultDataPtr->GetDouble( nData - 1 ) );
+                        continue;
                     }
+                    vector <double> xDoubleData;
+                    vector <double> yDoubleData;
+                    NameValData* tResultDataPtr;
+                    int nData;
+                    for ( int iPolarPoint = 0; iPolarPoint < ( int ) run_point_ids[iRun].size(); iPolarPoint++ )
+                    {
+                        Results* res = ResultsMgr.FindResultsPtr( run_point_ids[iRun][iPolarPoint] );
+                        if ( res )
+                        {
+                            //====Plot Stuff====//
+                            // A run of another kind may lack the variable.
+                            tResultDataPtr = res->FindPtr( xDataSetNames[iXData] );
+                            NameValData* yResultDataPtr = res->FindPtr( yDataSetNames[iYData] );
+                            if ( !tResultDataPtr || !yResultDataPtr || tResultDataPtr->GetDoubleData().empty() || yResultDataPtr->GetDoubleData().empty() )
+                            {
+                                continue;
+                            }
+                            nData = tResultDataPtr->GetDoubleData().size();
+                            xDoubleData.push_back( tResultDataPtr->GetDouble( nData - 1 ) );
+
+                            nData = yResultDataPtr->GetDoubleData().size();
+                            yDoubleData.push_back( yResultDataPtr->GetDouble( nData - 1 ) );
+                        }
+                    }
+
+                    if ( xDoubleData.empty() )
+                    {
+                        continue;
+                    }
+
+                    Results* run_res = ResultsMgr.FindResultsPtr( run_point_ids[iRun][0] );
+                    Fl_Color c;
+                    int linestyle;
+                    int marker;
+                    RunSeriesStyle( run_res, iXData * yDataSetNames.size() + iYData, xDataSetNames.size() * yDataSetNames.size(), c, linestyle, marker );
+
+                    //add the data to the plot
+                    AddSeries( m_SweepPlotCanvas, xDoubleData, yDoubleData, c, linestyle, marker, VSPAEROMgr.m_SweepShowLines(), VSPAEROMgr.m_SweepShowPoints() );
+
+                    string legendstr = RunPrefix( run_res ) + yDataSetNames[ iYData ] + " vs. " + xDataSetNames[ iXData ];
+                    AddSeriesLegend( m_SweepPlotCanvas, legendstr, c, linestyle, marker, VSPAEROMgr.m_SweepShowLines(), VSPAEROMgr.m_SweepShowPoints() );
+                    m_SweepPlotCanvas->NameNewSeries( legendstr );
+
+                    //Handle axis limits
+                    UpdateAxisLimits( m_SweepPlotCanvas, xDoubleData, yDoubleData, expandOnly );
+                    expandOnly = true;
                 }
-
-                Fl_Color c = ColorWheel( iplot, nlines );
-
-                //add the data to the plot
-                AddPointLine( xDoubleData, yDoubleData, 2, c, 4, StyleWheel( iplot ) );
-
-                string legendstr = yDataSetNames[ iYData ] + " vs. " + xDataSetNames[ iXData ];
-                m_SweepLegendLayout.AddLegendEntry( legendstr, c );
-                iplot++;
-
-                //Handle axis limits
-                UpdateAxisLimits( m_SweepPlotCanvas, xDoubleData, yDoubleData, expandOnly );
-                expandOnly = true;
             }
         }
         // Annotate
@@ -2439,14 +2463,10 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
 {
     Ca_Canvas::current( m_CpSlicePlotCanvas );
     m_CpSlicePlotCanvas->clear();
+    m_CpSlicePlotCanvas->ClearSeriesPoints();
 
-    int iplot = 0; // Serialized counter for legend colors/symbols
-    int nlines = m_CpSliceCaseSelectedResultIDs.size() * m_CpSliceCutSelectedResultIDs.size();
-
-    m_CpSliceLegendGroup->clear();
-    m_CpSliceLegendLayout.SetGroup( m_CpSliceLegendGroup );
-    m_CpSliceLegendLayout.InitWidthHeightVals();
-    m_CpSliceLegendLayout.SetButtonWidth( (int)( m_CpSliceLegendLayout.GetW() * m_PercentLegendColor ) );
+    m_CpSlicePlotCanvas->ClearLegend();
+    m_CpSlicePlotCanvas->SetLegendPlacement( VSPAEROMgr.m_CpSliceLegend() );
 
     //Redraw plot if data is available and selected
     bool expandOnly = false;
@@ -2460,11 +2480,10 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
             {
                 if ( m_CpSliceCutSelectedResultIDs[iCut] == m_CpSliceCaseSelectedResultIDs[iCase] )
                 {
+                    const string & id = m_CpSliceCutSelectedResultIDs[iCut];
                     NameValData* tResultDataPtr = nullptr;
                     vector <double> CpData, locData;
                     int type = 0;
-                    int cut_num = 0;
-                    int case_num = 0;
 
                     Results* res = ResultsMgr.FindResultsPtr( m_CpSliceCutSelectedResultIDs[iCut] );
                     if ( res )
@@ -2474,18 +2493,6 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
                         if ( tResultDataPtr )
                         {
                             CpData = tResultDataPtr->GetDoubleData();
-                        }
-
-                        tResultDataPtr = res->FindPtr( "Cut_Num" );
-                        if ( tResultDataPtr )
-                        {
-                            cut_num = tResultDataPtr->GetIntData()[0];
-                        }
-
-                        tResultDataPtr = res->FindPtr( "Case" );
-                        if ( tResultDataPtr )
-                        {
-                            case_num = tResultDataPtr->GetIntData()[0];
                         }
 
                         tResultDataPtr = res->FindPtr( "Cut_Type" );
@@ -2515,33 +2522,34 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
                         }
                     }
 
-                    Fl_Color c = ColorWheel( iplot, nlines );
+                    // Color shows the cut and condition; marker and dash the slice source.
+                    Fl_Color c;
+                    int linestyle;
+                    int marker;
+                    SeriesStyle( m_CpSliceCutRow[ id ] * m_CpSliceNumCases + m_CpSliceCaseRow[ id ], m_CpSliceNumCuts * m_CpSliceNumCases,
+                                 m_CpSliceSourceOfCase[ id ], ( int ) m_CpSliceSourceIDs.size(), c, linestyle, marker );
 
                     if ( VSPAEROMgr.m_CpSliceYAxisFlipFlag() )
                     {
-                        vector < double > temp_vec;
-                        temp_vec.resize( CpData.size() );
-                        for ( size_t k = 0; k < CpData.size(); k++ )
-                        {
-                            temp_vec[k] = -1 * CpData[k];
-                        }
-                        CpData = temp_vec;
-                    }
-
-                    //add the data to the plot
-                    if ( VSPAEROMgr.m_CpSlicePlotLinesFlag() )
-                    {
-                        AddPointLine( locData, CpData, 2, c, 4, StyleWheel( iplot ) );
+                        m_CpSlicePlotCanvas->current_y()->scale( CA_REV | CA_LIN );
                     }
                     else
                     {
-                        AddPoint( locData, CpData, c, 4, StyleWheel( iplot ) );
+                        m_CpSlicePlotCanvas->current_y()->scale( CA_LIN );
                     }
 
-                    char strbuf[1024];
-                    snprintf( strbuf, sizeof( strbuf ),  "Cut %d, Case %d", cut_num, case_num );
-                    m_CpSliceLegendLayout.AddLegendEntry( strbuf, c );
-                    iplot++;
+                    //add the data to the plot
+                    AddSeries( m_CpSlicePlotCanvas, locData, CpData, c, linestyle, marker, VSPAEROMgr.m_CpSlicePlotLinesFlag(), VSPAEROMgr.m_CpSliceShowPoints() );
+
+                    char cutbuf[256];
+                    char casebuf[256];
+                    cutbuf[0] = '\0';
+                    casebuf[0] = '\0';
+                    ConstructCpSliceCutString( cutbuf, sizeof( cutbuf ), res );
+                    ConstructCpSliceCaseString( casebuf, sizeof( casebuf ), res );
+                    string legendstr = CpSlicePrefix( id ) + cutbuf + "; " + casebuf;
+                    AddSeriesLegend( m_CpSlicePlotCanvas, legendstr, c, linestyle, marker, VSPAEROMgr.m_CpSlicePlotLinesFlag(), VSPAEROMgr.m_CpSliceShowPoints() );
+                    m_CpSlicePlotCanvas->NameNewSeries( legendstr );
 
                     //Handle axis limits
                     UpdateAxisLimits( m_CpSlicePlotCanvas, locData, CpData, expandOnly );
@@ -2551,7 +2559,11 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
         }
 
         // Check for all same CpSlice cut type
-        if ( std::adjacent_find( pos_type_vec.begin(), pos_type_vec.end(), std::not_equal_to<int>() ) == pos_type_vec.end() )
+        if ( pos_type_vec.empty() )
+        {
+            m_CpSlicePlotCanvas->current_x()->copy_label( "Position" );
+        }
+        else if ( std::adjacent_find( pos_type_vec.begin(), pos_type_vec.end(), std::not_equal_to<int>() ) == pos_type_vec.end() )
         {
             char strbuf[1024];
             snprintf( strbuf, sizeof( strbuf ),  "Position: %c", ( 88 + pos_type_vec[0] ) ); // ASCII X: 88; Y: 89; Z: 90
@@ -2565,11 +2577,6 @@ void VSPAEROPlotScreen::RedrawCpSlicePlot()
 
         string y_label = "CP";
 
-        if ( VSPAEROMgr.m_CpSliceYAxisFlipFlag() )
-        {
-            y_label = "-" + y_label;
-        }
-
         m_CpSlicePlotCanvas->current_y()->copy_label( y_label.c_str() );
     }
 }
@@ -2578,11 +2585,10 @@ void VSPAEROPlotScreen::RedrawUnsteadyPlot()
 {
     Ca_Canvas::current( m_UnsteadyPlotCanvas );
     m_UnsteadyPlotCanvas->clear();
+    m_UnsteadyPlotCanvas->ClearSeriesPoints();
 
-    m_UnsteadyLegendGroup->clear();
-    m_UnsteadyLegendLayout.SetGroup( m_UnsteadyLegendGroup );
-    m_UnsteadyLegendLayout.InitWidthHeightVals();
-    m_UnsteadyLegendLayout.SetButtonWidth( (int)( m_UnsteadyLegendLayout.GetW() * m_PercentLegendColor ) );
+    m_UnsteadyPlotCanvas->ClearLegend();
+    m_UnsteadyPlotCanvas->SetLegendPlacement( VSPAEROMgr.m_UnsteadyLegend() );
 
     // Get selected y data names
     vector <string> yDataSetNames;
@@ -2621,7 +2627,7 @@ void VSPAEROPlotScreen::RedrawUnsteadyPlot()
         {
             for ( unsigned int iCase = 0; iCase < m_UnsteadySelectedTypeVec.size(); iCase++ )
             {
-                PlotUnsteady(ResultsMgr.FindResultsID( "VSPAERO_Group", m_UnsteadySelectedTypeVec[iCase] ), yDataSetNames, expandOnly, iCase );
+                PlotUnsteady(FindRunResultsID( "VSPAERO_Group", m_UnsteadySelectedTypeVec[iCase] ), yDataSetNames, expandOnly, iCase );
                 expandOnly = true;
             }
         }
@@ -2629,7 +2635,7 @@ void VSPAEROPlotScreen::RedrawUnsteadyPlot()
         {
             for ( unsigned int iCase = 0; iCase < m_UnsteadySelectedTypeVec.size(); iCase++ )
             {
-                PlotUnsteady(ResultsMgr.FindResultsID( "VSPAERO_Rotor", m_UnsteadySelectedTypeVec[iCase] ), yDataSetNames, expandOnly, iCase );
+                PlotUnsteady(FindRunResultsID( "VSPAERO_Rotor", m_UnsteadySelectedTypeVec[iCase] ), yDataSetNames, expandOnly, iCase );
                 expandOnly = true;
             }
         }
@@ -2637,7 +2643,8 @@ void VSPAEROPlotScreen::RedrawUnsteadyPlot()
         {
             for ( unsigned int iCase = 0; iCase < m_UnsteadyFlowConditionSelectedResultIDs.size(); iCase++ )
             {
-                PlotUnsteady( m_UnsteadyFlowConditionSelectedResultIDs[iCase], yDataSetNames, expandOnly, iCase );
+                const string & id = m_UnsteadyFlowConditionSelectedResultIDs[iCase];
+                PlotUnsteady( id, yDataSetNames, expandOnly, m_UnsteadyConditionRow[ id ] );
                 expandOnly = true;
             }
         }
@@ -2739,15 +2746,19 @@ void VSPAEROPlotScreen::PlotConvergence( const string &resultID, vector <string>
                     // check again if there are still points to plot
                     if ( !xDoubleData.empty() )
                     {
-                        Fl_Color c = ColorWheel( m_ConvergenceiPlot, m_ConvergenceNLines );
+                        Fl_Color c;
+                        int linestyle;
+                        int marker;
+                        RunSeriesStyle( res, icase * yDataSetNames.size() + iDataSet, m_ConvergenceNumConditions * yDataSetNames.size(), c, linestyle, marker );
 
                         //add the normalized data to the plot
-                        AddPointLine( xDoubleData, yDoubleData, 2, c, 4, StyleWheel( m_ConvergenceiPlot ) );
+                        AddSeries( m_ConvergencePlotCanvas, xDoubleData, yDoubleData, c, linestyle, marker, VSPAEROMgr.m_ConvergenceShowLines(), VSPAEROMgr.m_ConvergenceShowPoints() );
 
                         char strbuf[100];
                         ConstructFlowConditionString( strbuf, sizeof(strbuf), res, false, true );
-                        string legendstr = strbuf + string( "; Y: " ) + yDataSetNames[iDataSet];
-                        m_ConvergenceLegendLayout.AddLegendEntry( legendstr, c );
+                        string legendstr = RunPrefix( res ) + strbuf + string( "; Y: " ) + yDataSetNames[iDataSet];
+                        AddSeriesLegend( m_ConvergencePlotCanvas, legendstr, c, linestyle, marker, VSPAEROMgr.m_ConvergenceShowLines(), VSPAEROMgr.m_ConvergenceShowPoints() );
+                        m_ConvergencePlotCanvas->NameNewSeries( legendstr );
                         m_ConvergenceiPlot++;
 
                         //Handle Axis limits
@@ -2758,7 +2769,7 @@ void VSPAEROPlotScreen::PlotConvergence( const string &resultID, vector <string>
                 }
                 else
                 {
-                    fprintf( stderr, "WARNING: xDoubleData.size() and yDoubleData.size() must be equal AND greater than 0\n\txDoubleData.size()=%ld\n\tyDoubleData.size()=%ld\n\tFile: %s \tLine:%d\n", xDoubleData.size(), yDoubleData.size(), __FILE__, __LINE__ );
+                    fprintf( stderr, "WARNING: xDoubleData.size() and yDoubleData.size() must be equal AND greater than 0\n\txDoubleData.size()=%d\n\tyDoubleData.size()=%d\n\tFile: %s \tLine:%d\n", (int)xDoubleData.size(), (int)yDoubleData.size(), __FILE__, __LINE__ );
                 }
 
                 expandOnly = true;
@@ -2860,8 +2871,17 @@ void VSPAEROPlotScreen::PlotLoadDistribution( const string &resultID, vector <st
             yResultDataPtr = res->FindPtr( yDataSetNames[iDataSet], iTime );
             if ( xResultDataPtr && yResultDataPtr )
             {
-                Fl_Color c = ColorWheel( m_LoadDistiPlot, m_LoadDistNLines );
-                string legendstr;
+                // Blades are series of their own; flow conditions otherwise.
+                int nseries = m_LoadDistNumConditions * yDataSetNames.size();
+                if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::BLADE_SELECT_TYPE )
+                {
+                    nseries = m_LoadSelectedBladeVec.size() * yDataSetNames.size();
+                }
+                Fl_Color c;
+                int linestyle;
+                int marker;
+                RunSeriesStyle( res, icase * yDataSetNames.size() + iDataSet, nseries, c, linestyle, marker );
+                string legendstr = RunPrefix( res );
 
                 if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::LOAD_SELECT_TYPE && spanLoadSetResultDataPtr )
                 {
@@ -2903,7 +2923,7 @@ void VSPAEROPlotScreen::PlotLoadDistribution( const string &resultID, vector <st
                         }
 
                         //add the data to the plot
-                        AddPointLine( xDoubleData_sorted, yDoubleData_sorted, 2, c, 4, StyleWheel( m_LoadDistiPlot ) );
+                        AddSeries( m_LoadDistPlotCanvas, xDoubleData_sorted, yDoubleData_sorted, c, linestyle, marker, VSPAEROMgr.m_LoadDistShowLines(), VSPAEROMgr.m_LoadDistShowPoints() );
 
                         //Handle axis limits
                         UpdateAxisLimits( m_LoadDistPlotCanvas, xDoubleData_sorted, yDoubleData_sorted, expandOnly );
@@ -2912,7 +2932,7 @@ void VSPAEROPlotScreen::PlotLoadDistribution( const string &resultID, vector <st
 
                     char strbuf[100];
                     ConstructFlowConditionString( strbuf, sizeof(strbuf), res, false, false );
-                    legendstr = strbuf;
+                    legendstr += strbuf;
                 }
                 else if ( VSPAEROMgr.m_LoadDistSelectType.Get() == VSPAEROMgrSingleton::BLADE_SELECT_TYPE )
                 {
@@ -2931,9 +2951,9 @@ void VSPAEROPlotScreen::PlotLoadDistribution( const string &resultID, vector <st
                     if ( ( xDoubleData_orig.size() == yDoubleData.size() ) && ( !xDoubleData_orig.empty() ) )
                     {
                         //add the normalized data to the plot
-                        AddPointLine( xDoubleData_orig, yDoubleData, 2, c, 4, StyleWheel( m_LoadDistiPlot ) );
+                        AddSeries( m_LoadDistPlotCanvas, xDoubleData_orig, yDoubleData, c, linestyle, marker, VSPAEROMgr.m_LoadDistShowLines(), VSPAEROMgr.m_LoadDistShowPoints() );
 
-                        legendstr = group_name;
+                        legendstr += group_name;
 
                         if ( res->FindPtr( "Blade_Num" ) )
                         {
@@ -2950,7 +2970,8 @@ void VSPAEROPlotScreen::PlotLoadDistribution( const string &resultID, vector <st
                 }
 
                 legendstr += ( string( "; Y: " ) + yDataSetNames[iDataSet] );
-                m_LoadDistLegendLayout.AddLegendEntry( legendstr, c );
+                AddSeriesLegend( m_LoadDistPlotCanvas, legendstr, c, linestyle, marker, VSPAEROMgr.m_LoadDistShowLines(), VSPAEROMgr.m_LoadDistShowPoints() );
+                m_LoadDistPlotCanvas->NameNewSeries( legendstr );
                 m_LoadDistiPlot++;
             }
         }
@@ -3039,28 +3060,38 @@ void VSPAEROPlotScreen::PlotUnsteady( const string &resultID, vector <string> yD
                     // check again if there are still points to plot
                     if ( xSize != 0 )
                     {
-                        Fl_Color c = ColorWheel( m_UnsteadyiPlot, m_UnsteadyNLines );
+                        // Groups and rotors are series of their own; flow conditions otherwise.
+                        int nseries = m_UnsteadyNumConditions * yDataSetNames.size();
+                        if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() != VSPAEROMgrSingleton::HISTORY_SELECT_TYPE )
+                        {
+                            nseries = m_UnsteadySelectedTypeVec.size() * yDataSetNames.size();
+                        }
+                        Fl_Color c;
+                        int linestyle;
+                        int marker;
+                        RunSeriesStyle( res, icase * yDataSetNames.size() + iDataSet, nseries, c, linestyle, marker );
 
                         //add the normalized data to the plot
-                        AddPointLine( xDoubleData_orig, yDoubleData, 2, c, 4, StyleWheel( m_UnsteadyiPlot ) );
+                        AddSeries( m_UnsteadyPlotCanvas, xDoubleData_orig, yDoubleData, c, linestyle, marker, VSPAEROMgr.m_UnsteadyShowLines(), VSPAEROMgr.m_UnsteadyShowPoints() );
 
                         char strbuf[100];
-                        string legendstr;
+                        string legendstr = RunPrefix( res );
 
                         if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgrSingleton::GROUP_SELECT_TYPE ||
                              VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgrSingleton::ROTOR_SELECT_TYPE )
                         {
-                            legendstr = group_name;
+                            legendstr += group_name;
                         }
                         else if ( VSPAEROMgr.m_UnsteadyGroupSelectType.Get() == VSPAEROMgrSingleton::HISTORY_SELECT_TYPE )
                         {
                             ConstructFlowConditionString( strbuf, sizeof(strbuf), res, false, true );
-                            legendstr = strbuf;
+                            legendstr += strbuf;
                         }
 
                         legendstr += ( string( "; Y: " ) + yDataSetNames[iDataSet] );
 
-                        m_UnsteadyLegendLayout.AddLegendEntry( legendstr, c );
+                        AddSeriesLegend( m_UnsteadyPlotCanvas, legendstr, c, linestyle, marker, VSPAEROMgr.m_UnsteadyShowLines(), VSPAEROMgr.m_UnsteadyShowPoints() );
+                        m_UnsteadyPlotCanvas->NameNewSeries( legendstr );
                         m_UnsteadyiPlot++;
 
                         //Handle Axis limits
@@ -3070,7 +3101,7 @@ void VSPAEROPlotScreen::PlotUnsteady( const string &resultID, vector <string> yD
                 }
                 else
                 {
-                    fprintf( stderr, "WARNING: xDoubleData.size() and yDoubleData.size() must be equal AND greater than 0\n\txDoubleData.size()=%d\n\tyDoubleData.size()=%ld\n\tFile: %s \tLine:%d\n", xSize, yDoubleData.size(), __FILE__, __LINE__ );
+                    fprintf( stderr, "WARNING: xDoubleData.size() and yDoubleData.size() must be equal AND greater than 0\n\txDoubleData.size()=%d\n\tyDoubleData.size()=%d\n\tFile: %s \tLine:%d\n", xSize, (int)yDoubleData.size(), __FILE__, __LINE__ );
                 }
 
                 expandOnly = true;
@@ -3169,3 +3200,385 @@ void VSPAEROPlotScreen::UpdateSingleAxisLimits( Ca_Axis_ * tAxis, const vector <
     }
 }
 
+
+void VSPAEROPlotScreen::UpdateRuns()
+{
+    vector < string > all;
+    int n = ResultsMgr.GetNumResults( "VSPAERO_Wrapper" );
+    for ( int i = 0; i < n; i++ )
+    {
+        all.push_back( ResultsMgr.FindResultsID( "VSPAERO_Wrapper", i ) );
+    }
+
+    // Cp slices a run made are its own; the others, from the slicer alone, are listed apart.
+    std::map < string, string > owner;
+    for ( int i = 0; i < ( int ) all.size(); i++ )
+    {
+        vector < string > kids = ResultsMgr.GetStringResults( all[i], "ResultsVec" );
+        for ( int k = 0; k < ( int ) kids.size(); k++ )
+        {
+            Results* kid = ResultsMgr.FindResultsPtr( kids[k] );
+            if ( kid && kid->GetName() == "CpSlice_Wrapper" )
+            {
+                owner[ kids[k] ] = all[i];
+            }
+        }
+    }
+    vector < string > slices;
+    int nslice = ResultsMgr.GetNumResults( "CpSlice_Wrapper" );
+    for ( int i = 0; i < nslice; i++ )
+    {
+        string id = ResultsMgr.FindResultsID( "CpSlice_Wrapper", i );
+        if ( owner.find( id ) == owner.end() )
+        {
+            slices.push_back( id );
+            owner[ id ] = id;
+        }
+    }
+
+    bool changed = PickRuns( all, m_KnownRunIDs, m_RunIDs );
+    if ( PickRuns( slices, m_KnownSliceIDs, m_SliceRunIDs ) )
+    {
+        changed = true;
+    }
+    if ( changed )
+    {
+        m_SelectDefaultData = true;
+    }
+
+    m_RunOfResult.clear();
+    for ( int irun = 0; irun < ( int ) m_RunIDs.size(); irun++ )
+    {
+        vector < string > kids = ResultsMgr.GetStringResults( m_RunIDs[irun], "ResultsVec" );
+        for ( int k = 0; k < ( int ) kids.size(); k++ )
+        {
+            m_RunOfResult[ kids[k] ] = irun;
+        }
+    }
+
+    // Cp slices of the plotted runs and the plotted slices, in the order they were made.
+    vector < std::pair < int, string > > sources;
+    for ( std::map < string, string >::const_iterator it = owner.begin(); it != owner.end(); ++it )
+    {
+        const string & own = it->second;
+        if ( std::find( m_RunIDs.begin(), m_RunIDs.end(), own ) != m_RunIDs.end() ||
+             std::find( m_SliceRunIDs.begin(), m_SliceRunIDs.end(), own ) != m_SliceRunIDs.end() )
+        {
+            Results* src = ResultsMgr.FindResultsPtr( it->first );
+            if ( src )
+            {
+                sources.push_back( std::make_pair( src->GetCreationCount(), it->first ) );
+            }
+        }
+    }
+    std::sort( sources.begin(), sources.end() );
+    m_CpSliceSourceIDs.clear();
+    m_CpSliceSourceOfCase.clear();
+    m_CpSliceOwner = owner;
+    for ( int isrc = 0; isrc < ( int ) sources.size(); isrc++ )
+    {
+        m_CpSliceSourceIDs.push_back( sources[isrc].second );
+        vector < string > cases = ResultsMgr.GetStringResults( sources[isrc].second, "CpSlice_Case_ID_Vec" );
+        for ( int k = 0; k < ( int ) cases.size(); k++ )
+        {
+            m_CpSliceSourceOfCase[ cases[k] ] = isrc;
+        }
+    }
+
+    // Runs and slices listed together, in the order they were made.
+    vector < std::pair < int, string > > listed;
+    for ( int i = 0; i < ( int ) all.size(); i++ )
+    {
+        listed.push_back( std::make_pair( ResultsMgr.FindResultsPtr( all[i] )->GetCreationCount(), all[i] ) );
+    }
+    for ( int i = 0; i < ( int ) slices.size(); i++ )
+    {
+        listed.push_back( std::make_pair( ResultsMgr.FindResultsPtr( slices[i] )->GetCreationCount(), slices[i] ) );
+    }
+    std::sort( listed.begin(), listed.end() );
+    all.clear();
+    for ( int i = 0; i < ( int ) listed.size(); i++ )
+    {
+        all.push_back( listed[i].second );
+    }
+
+    int vpos = m_RunsBrowser->vposition();
+    int sel = m_RunsBrowser->value();
+    m_RunsBrowser->clear();
+    m_RunsBrowser->AddHeader( "@b@.Run\t@b@.Name\t@b@.Kind\t@b@.Made" );
+    m_ListedRunIDs = all;
+    for ( int i = 0; i < ( int ) all.size(); i++ )
+    {
+        Results* run = ResultsMgr.FindResultsPtr( all[i] );
+        bool checked = std::find( m_RunIDs.begin(), m_RunIDs.end(), all[i] ) != m_RunIDs.end() ||
+                       std::find( m_SliceRunIDs.begin(), m_SliceRunIDs.end(), all[i] ) != m_SliceRunIDs.end();
+        string kind = "VSPAERO";
+        if ( run->GetName() == "CpSlice_Wrapper" )
+        {
+            kind = "Cp Slice";
+        }
+        string text = "Run " + std::to_string( i + 1 ) + "\t@." + run->GetNickname() + "\t" + kind + "\t" + GetResultsTimeText( run );
+        m_RunsBrowser->AddLine( text, checked );
+    }
+    if ( sel > 0 && sel <= m_RunsBrowser->size() )
+    {
+        m_RunsBrowser->select( sel );
+    }
+    m_RunsBrowser->vposition( vpos );
+
+    m_FLTK_Window->redraw();
+}
+
+void VSPAEROPlotScreen::GetRunResultIDs( const string & name, vector < string > & ids )
+{
+    ids.clear();
+
+    if ( name == "CpSlice_Wrapper" )
+    {
+        ids = m_CpSliceSourceIDs;
+        return;
+    }
+    if ( name == "CpSlicer_Case" )
+    {
+        for ( int isrc = 0; isrc < ( int ) m_CpSliceSourceIDs.size(); isrc++ )
+        {
+            vector < string > cases = ResultsMgr.GetStringResults( m_CpSliceSourceIDs[isrc], "CpSlice_Case_ID_Vec" );
+            for ( int k = 0; k < ( int ) cases.size(); k++ )
+            {
+                if ( ResultsMgr.FindResultsPtr( cases[k] ) )
+                {
+                    ids.push_back( cases[k] );
+                }
+            }
+        }
+        return;
+    }
+
+    if ( name.compare( 0, 8, "VSPAERO_" ) != 0 || m_KnownRunIDs.empty() )
+    {
+        int n = ResultsMgr.GetNumResults( name );
+        for ( int i = 0; i < n; i++ )
+        {
+            ids.push_back( ResultsMgr.FindResultsID( name, i ) );
+        }
+        return;
+    }
+
+    for ( int irun = 0; irun < ( int ) m_RunIDs.size(); irun++ )
+    {
+        vector < string > kids = ResultsMgr.GetStringResults( m_RunIDs[irun], "ResultsVec" );
+        for ( int k = 0; k < ( int ) kids.size(); k++ )
+        {
+            Results* res = ResultsMgr.FindResultsPtr( kids[k] );
+            if ( res && res->GetName() == name )
+            {
+                ids.push_back( kids[k] );
+            }
+        }
+    }
+}
+
+int VSPAEROPlotScreen::NumRunResults( const string & name )
+{
+    vector < string > ids;
+    GetRunResultIDs( name, ids );
+    return ( int ) ids.size();
+}
+
+Results* VSPAEROPlotScreen::FindRunResults( const string & name, int index )
+{
+    return ResultsMgr.FindResultsPtr( FindRunResultsID( name, index ) );
+}
+
+string VSPAEROPlotScreen::FindRunResultsID( const string & name, int index )
+{
+    vector < string > ids;
+    GetRunResultIDs( name, ids );
+    if ( index >= 0 && index < ( int ) ids.size() )
+    {
+        return ids[index];
+    }
+    return string();
+}
+
+string VSPAEROPlotScreen::FindLatestRunResultsID( const string & name )
+{
+    vector < string > ids;
+    GetRunResultIDs( name, ids );
+    if ( ids.empty() )
+    {
+        return string();
+    }
+    return ids.back();
+}
+
+string VSPAEROPlotScreen::RunLabel( const string & run_id )
+{
+    Results* res = ResultsMgr.FindResultsPtr( run_id );
+    if ( res && !res->GetNickname().empty() )
+    {
+        return res->GetNickname();
+    }
+
+    vector < string >::const_iterator it = std::find( m_ListedRunIDs.begin(), m_ListedRunIDs.end(), run_id );
+    return "Run " + std::to_string( ( int ) ( it - m_ListedRunIDs.begin() ) + 1 );
+}
+
+string VSPAEROPlotScreen::RunPrefix( Results* res )
+{
+    if ( !res || m_RunIDs.size() < 2 )
+    {
+        return string();
+    }
+    std::map < string, int >::const_iterator it = m_RunOfResult.find( res->GetID() );
+    if ( it == m_RunOfResult.end() )
+    {
+        return string();
+    }
+    return RunLabel( m_RunIDs[ it->second ] ) + ": ";
+}
+
+void VSPAEROPlotScreen::RunSeriesStyle( Results* res, int iseries, int nseries, Fl_Color & color, int & linestyle, int & marker )
+{
+    int irun = 0;
+    if ( res )
+    {
+        std::map < string, int >::const_iterator it = m_RunOfResult.find( res->GetID() );
+        if ( it != m_RunOfResult.end() )
+        {
+            irun = it->second;
+        }
+    }
+
+    SeriesStyle( iseries, nseries, irun, ( int ) m_RunIDs.size(), color, linestyle, marker );
+}
+
+// Flow condition of a Result, exact, to tell conditions apart.
+string VSPAEROPlotScreen::FlowConditionKey( Results* res )
+{
+    string key;
+    const char* names[] = { "FC_AoA_", "FC_Beta_", "FC_Mach_", "FC_ReCref_" };
+    for ( int i = 0; i < 4; i++ )
+    {
+        NameValData* nvd = res->FindPtr( names[i] );
+        if ( nvd && !nvd->GetDoubleData().empty() )
+        {
+            char buf[64];
+            snprintf( buf, sizeof( buf ), "%.12g,", nvd->GetDoubleData().back() );
+            key += buf;
+        }
+        else
+        {
+            key += "-,";
+        }
+    }
+    return key;
+}
+
+void VSPAEROPlotScreen::UpdateConditionBrowser( Fl_Browser* browser, const string & name, bool first_only, vector < string > & selected_ids,
+                                                std::map < string, int > & row_of_id, int & num_rows )
+{
+    vector < string > ids;
+    GetRunResultIDs( name, ids );
+
+    vector < string > keys;
+    vector < string > texts;
+    for ( int i = 0; i < ( int ) ids.size(); i++ )
+    {
+        Results* res = ResultsMgr.FindResultsPtr( ids[i] );
+        char strbuf[1024];
+        strbuf[0] = '\0';
+        string key;
+        if ( res )
+        {
+            ConstructFlowConditionString( strbuf, sizeof( strbuf ), res, false, true );
+            key = FlowConditionKey( res );
+        }
+        keys.push_back( key );
+        texts.push_back( strbuf );
+    }
+
+    ListUniqueRows( browser, ids, keys, texts, first_only, selected_ids, row_of_id, num_rows );
+}
+
+void VSPAEROPlotScreen::ListUniqueRows( Fl_Browser* browser, const vector < string > & ids, const vector < string > & keys, const vector < string > & texts,
+                                        bool first_only, vector < string > & selected_ids, std::map < string, int > & row_of_id, int & num_rows )
+{
+    vector < string > & listed_keys = m_ListedRowKeys[ browser ];
+    vector < string > was_selected;
+    for ( int i = 1; i <= browser->size() && i <= ( int ) listed_keys.size(); i++ )
+    {
+        if ( browser->selected( i ) )
+        {
+            was_selected.push_back( listed_keys[ i - 1 ] );
+        }
+    }
+
+    int scroll = browser->vposition();
+    browser->clear();
+    selected_ids.clear();
+    row_of_id.clear();
+    num_rows = 0;
+
+    // Each key once, in the order the ids first reach it.
+    vector < string > row_keys;
+    vector < string > row_texts;
+    vector < vector < string > > rows;
+    for ( int i = 0; i < ( int ) ids.size(); i++ )
+    {
+        vector < string >::const_iterator it = std::find( row_keys.begin(), row_keys.end(), keys[i] );
+        int irow = ( int ) ( it - row_keys.begin() );
+        if ( it == row_keys.end() )
+        {
+            row_keys.push_back( keys[i] );
+            row_texts.push_back( texts[i] );
+            rows.push_back( vector < string >() );
+        }
+        rows[ irow ].push_back( ids[i] );
+    }
+
+    int nlisted = ( int ) rows.size();
+    if ( first_only && nlisted > 1 )
+    {
+        nlisted = 1;
+    }
+
+    listed_keys.clear();
+    for ( int irow = 0; irow < nlisted; irow++ )
+    {
+        browser->add( row_texts[ irow ].c_str() );
+        listed_keys.push_back( row_keys[ irow ] );
+
+        bool sel = first_only || m_SelectDefaultData || std::find( was_selected.begin(), was_selected.end(), row_keys[ irow ] ) != was_selected.end();
+        if ( sel )
+        {
+            browser->select( irow + 1 );
+            for ( int k = 0; k < ( int ) rows[ irow ].size(); k++ )
+            {
+                selected_ids.push_back( rows[ irow ][k] );
+                row_of_id[ rows[ irow ][k] ] = num_rows;
+            }
+            num_rows++;
+        }
+    }
+
+    if ( m_SelectDefaultData )
+    {
+        scroll = 0;
+    }
+    browser->vposition( scroll );
+}
+
+string VSPAEROPlotScreen::CpSlicePrefix( const string & case_id )
+{
+    if ( m_CpSliceSourceIDs.size() < 2 )
+    {
+        return string();
+    }
+    std::map < string, int >::const_iterator it = m_CpSliceSourceOfCase.find( case_id );
+    if ( it == m_CpSliceSourceOfCase.end() )
+    {
+        return string();
+    }
+    return RunLabel( m_CpSliceOwner[ m_CpSliceSourceIDs[ it->second ] ] ) + ": ";
+}

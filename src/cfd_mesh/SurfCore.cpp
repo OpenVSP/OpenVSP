@@ -6,6 +6,7 @@
 #include "SurfCore.h"
 #include "BezierCurve.h"
 #include "eli/geom/intersect/distance_angle_surface.hpp"
+#include "eli/geom/intersect/equidistant_surface.hpp"
 #include "StlHelper.h"
 
 typedef piecewise_surface_type::bounding_box_type surface_bounding_box_type;
@@ -176,6 +177,16 @@ vec3d SurfCore::CompPnt( double u, double w ) const
 //===== Compute Surface Curvature Metrics Given  U W =====//
 void SurfCore::CompCurvature( double u, double w, double& k1, double& k2, double& ka, double& kg ) const
 {
+    vec3d pnt;
+    CompPntCurvature( u, w, pnt, k1, k2, ka, kg );
+}
+
+//===== Compute Point And Surface Curvature Metrics Given  U W =====//
+// The patch is found once for the point and all five derivatives, where asking for each one on
+// its own finds it six times over.  Where a parameter direction degenerates the derivatives are
+// taken a little way in from the edge, as CompCurvature always has; the point is not moved.
+void SurfCore::CompPntCurvature( double u, double w, vec3d &pnt, double& k1, double& k2, double& ka, double& kg ) const
+{
     double umn = m_Surface.get_u0();
     double wmn = m_Surface.get_v0();
 
@@ -205,12 +216,19 @@ void SurfCore::CompCurvature( double u, double w, double& k1, double& k2, double
 
     double bump = 1e-3;
 
+    surface_point_type p, p_u, p_w, p_uu, p_uw, p_ww;
+    m_Surface.f_pt_derivs2( u, w, p, p_u, p_w, p_uu, p_uw, p_ww );
+
+    pnt.set_xyz( p.x(), p.y(), p.z() );
+
     // First derivative vectors
-    vec3d S_u = CompTanU( u, w );
-    vec3d S_w = CompTanW( u, w );
+    vec3d S_u( p_u.x(), p_u.y(), p_u.z() );
+    vec3d S_w( p_w.x(), p_w.y(), p_w.z() );
 
     double E = dot( S_u, S_u );
     double G = dot( S_w, S_w );
+
+    bool moved = false;
 
     if( E < tol && G < tol )
     {
@@ -219,40 +237,36 @@ void SurfCore::CompCurvature( double u, double w, double& k1, double& k2, double
 
         u = u + ( umid - u ) * bump;
         w = w + ( wmid - w ) * bump;
-
-        S_u = CompTanU( u, w );
-        S_w = CompTanW( u, w );
-
-        E = dot( S_u, S_u );
-        G = dot( S_w, S_w );
+        moved = true;
     }
     else if( E < tol ) // U direction degenerate
     {
         double wmid = GetMidW();
         w = w + ( wmid - w ) * bump;
-
-        S_u = CompTanU( u, w );
-        S_w = CompTanW( u, w );
-
-        E = dot( S_u, S_u );
-        G = dot( S_w, S_w );
+        moved = true;
     }
     else if( G < tol ) // W direction degenerate
     {
         double umid = GetMidU();
         u = u + ( umid - u ) * bump;
+        moved = true;
+    }
 
-        S_u = CompTanU( u, w );
-        S_w = CompTanW( u, w );
+    if ( moved )
+    {
+        m_Surface.f_pt_derivs2( u, w, p, p_u, p_w, p_uu, p_uw, p_ww );
+
+        S_u.set_xyz( p_u.x(), p_u.y(), p_u.z() );
+        S_w.set_xyz( p_w.x(), p_w.y(), p_w.z() );
 
         E = dot( S_u, S_u );
         G = dot( S_w, S_w );
     }
 
     // Second derivative vectors
-    vec3d S_uu = CompTanUU( u, w );
-    vec3d S_uw = CompTanUW( u, w );
-    vec3d S_ww = CompTanWW( u, w );
+    vec3d S_uu( p_uu.x(), p_uu.y(), p_uu.z() );
+    vec3d S_uw( p_uw.x(), p_uw.y(), p_uw.z() );
+    vec3d S_ww( p_ww.x(), p_ww.y(), p_ww.z() );
 
     // Unit normal vector
     vec3d Q = cross( S_u, S_w );
@@ -407,66 +421,49 @@ void SurfCore::LoadBorderCurves( vector < Bezier_curve > & borderCurves ) const
     borderCurves.push_back( GetBorderCurve( UMAX ) );
 }
 
-bool SurfCore::SurfMatch( SurfCore* otherSurf ) const
+// Whether otherSurf is this surface, however its parameters run.  Reversing one direction, or
+// swapping the two, turns the normal over, and a second does so again.  opposite is set where the
+// two are matched with their normals pointing apart, which is said of a surface that matches both
+// ways round.
+bool SurfCore::SurfMatch( SurfCore* otherSurf, bool &opposite ) const
 {
-    piecewise_surface_type osurf, swaposurf;
+    bool match = false;
+    opposite = false;
 
-    osurf = otherSurf->m_Surface;
-    if( MatchThisOrientation( osurf ) )
+    for ( int swap = 0; swap < 2; swap++ )
     {
-        return true;
+        for ( int rv = 0; rv < 2; rv++ )
+        {
+            for ( int ru = 0; ru < 2; ru++ )
+            {
+                piecewise_surface_type osurf = otherSurf->m_Surface;
+                if ( swap )
+                {
+                    osurf.swap_uv();
+                }
+                if ( ru )
+                {
+                    osurf.reverse_u();
+                }
+                if ( rv )
+                {
+                    osurf.reverse_v();
+                }
+
+                if ( MatchThisOrientation( osurf ) )
+                {
+                    match = true;
+                    if ( ( swap + ru + rv ) % 2 == 1 )
+                    {
+                        opposite = true;
+                        return true;
+                    }
+                }
+            }
+        }
     }
 
-    osurf = otherSurf->m_Surface;
-    osurf.reverse_u();
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    osurf = otherSurf->m_Surface;
-    osurf.reverse_v();
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    osurf = otherSurf->m_Surface;
-    osurf.reverse_u();
-    osurf.reverse_v();
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    swaposurf = otherSurf->m_Surface;
-    swaposurf.swap_uv();
-
-    osurf = swaposurf;
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    osurf = swaposurf;
-    osurf.reverse_u();
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    osurf = swaposurf;
-    osurf.reverse_v();
-    if( MatchThisOrientation( osurf ) )
-    {
-        return true;
-    }
-
-    osurf = swaposurf;
-    osurf.reverse_u();
-    osurf.reverse_v();
-
-    return MatchThisOrientation( osurf );
+    return match;
 }
 
 bool SurfCore::MatchThisOrientation( const piecewise_surface_type &osurf ) const
@@ -517,7 +514,7 @@ bool SurfCore::MatchThisOrientation( const piecewise_surface_type &osurf ) const
         {
             surface_patch_type::index_type icp, jcp;
             const surface_patch_type *patch = m_Surface.get_patch( ip, jp );
-            const surface_patch_type *opatch = osurf.get_patch( 0, jp );
+            const surface_patch_type *opatch = osurf.get_patch( ip, jp );
 
             for( icp = 0; icp <= patch->degree_u(); ++icp )
             {
@@ -791,6 +788,162 @@ double SurfCore::FindNearest( double &u, double &w, const vec3d &pt ) const
     dist = eli::geom::intersect::minimum_distance( u, w, m_Surface, p );
 
     return dist;
+}
+
+// Step toward a point in space, once, linearly.
+//
+// S(u+du, w+dw) is about S + Su du + Sv dw, so the step that best reaches the target is the
+// least squares solution of that two by three system: two dot products against the residual
+// and a 2x2 solve against the metric [[Su.Su, Su.Sv], [Su.Sv, Sv.Sv]].
+//
+// This is the first step of the search that projects a point onto a surface, and taking only
+// the first is the point.  A smoothing pass does not need a projection carried to
+// convergence; it needs a direction that knows the local stretch of the parameterization.
+// Averaging in the parameters assumes that stretch is constant, which is exactly what fails
+// where half of a cap's u range is laid along a collapsed edge.
+//
+// The metric is solved by its eigenvectors rather than by inversion because in that same
+// place it is singular: where the patch has collapsed to a line, one tangent direction has
+// no length and moving along it means nothing.  Dropping that direction leaves the step that
+// the surface can actually take, instead of either a huge step or none at all.
+void SurfCore::TangentStep( double &u, double &w, const vec3d &target ) const
+{
+    double umn = m_Surface.get_u0();
+    double wmn = m_Surface.get_v0();
+    double umx = m_Surface.get_umax();
+    double wmx = m_Surface.get_vmax();
+
+    u = std::min( std::max( u, umn ), umx );
+    w = std::min( std::max( w, wmn ), wmx );
+
+    // The point and both tangents from one patch lookup.
+    surface_point_type S, Su, Sv;
+    m_Surface.f_pt_derivs( u, w, S, Su, Sv );
+
+    surface_point_type tgt;
+    target.get_pnt( tgt );
+    surface_point_type d = tgt - S;
+
+    double a = Su.dot( Su );
+    double b = Su.dot( Sv );
+    double c = Sv.dot( Sv );
+
+    double rhsu = Su.dot( d );
+    double rhsw = Sv.dot( d );
+
+    // Eigenvalues of the symmetric metric.  Both are real and neither is negative.
+    double tr = a + c;
+    double diff = a - c;
+    double rad = sqrt( diff * diff + 4.0 * b * b );
+
+    double l0 = 0.5 * ( tr + rad );         // the larger
+    double l1 = 0.5 * ( tr - rad );
+
+    if ( l0 <= 0.0 )
+    {
+        return;                             // no tangent plane at all; leave the node be
+    }
+
+    // Eigenvector for l0.  Both (b, l0 - a) and (l0 - c, b) span it; take the longer so the
+    // choice stays sound when one of them vanishes.
+    double e0u, e0w;
+    if ( std::abs( l0 - c ) > std::abs( l0 - a ) )
+    {
+        e0u = l0 - c;
+        e0w = b;
+    }
+    else
+    {
+        e0u = b;
+        e0w = l0 - a;
+    }
+
+    double n0 = sqrt( e0u * e0u + e0w * e0w );
+    if ( n0 <= 0.0 )
+    {
+        e0u = 1.0;                          // metric is a multiple of the identity
+        e0w = 0.0;
+        n0 = 1.0;
+    }
+    e0u = e0u / n0;
+    e0w = e0w / n0;
+
+    double du = ( ( rhsu * e0u + rhsw * e0w ) / l0 ) * e0u;
+    double dw = ( ( rhsu * e0u + rhsw * e0w ) / l0 ) * e0w;
+
+    // The second direction is kept only when the surface really moves along it.  The cutoff
+    // is relative, so it does not depend on the size of the model.
+    if ( l1 > 1.0e-9 * l0 )
+    {
+        double e1u = -e0w;
+        double e1w = e0u;
+
+        du = du + ( ( rhsu * e1u + rhsw * e1w ) / l1 ) * e1u;
+        dw = dw + ( ( rhsu * e1u + rhsw * e1w ) / l1 ) * e1w;
+    }
+
+    if ( !( std::abs( du ) < 1.0e30 ) || !( std::abs( dw ) < 1.0e30 ) )
+    {
+        return;
+    }
+
+    u = std::min( std::max( u + du, umn ), umx );
+    w = std::min( std::max( w + dw, wmn ), wmx );
+}
+
+void SurfCore::FindEquidistantOnLine( double &u, double &w, const vec3d &p0, const vec3d &p1,
+                                      double u0, double w0, double u1, double w1 ) const
+{
+    surface_point_type q0, q1;
+    p0.get_pnt( q0 );
+    p1.get_pnt( q1 );
+
+    // Hold the ends on the surface before walking between them.
+    //
+    // Every point the walk evaluates is a convex combination of the two ends, so ends on the
+    // surface keep the whole walk on it and ends off it do not.  A node sitting on a patch
+    // boundary can round a single bit past it, and piecewise::f answers an out of range
+    // parameter with a patch index of -1 guarded only by an assert -- which a release build
+    // compiles out, leaving it to index the patch array out of range.
+    //
+    // CompPnt and FindEquidistant hold their parameters this way already.
+    double umn = m_Surface.get_u0();
+    double wmn = m_Surface.get_v0();
+    double umx = m_Surface.get_umax();
+    double wmx = m_Surface.get_vmax();
+
+    u0 = std::min( std::max( u0, umn ), umx );
+    u1 = std::min( std::max( u1, umn ), umx );
+    w0 = std::min( std::max( w0, wmn ), wmx );
+    w1 = std::min( std::max( w1, wmn ), wmx );
+
+    eli::geom::intersect::equidistant_uwline( u, w, m_Surface, q0, q1, u0, w0, u1, w1 );
+}
+
+double SurfCore::FindEquidistant( double &u, double &w, const vec3d &p0, const vec3d &p1,
+                                  double u0, double w0,
+                                  double ulo, double uhi, double wlo, double whi ) const
+{
+    surface_point_type q0, q1;
+    p0.get_pnt( q0 );
+    p1.get_pnt( q1 );
+
+    double umn = m_Surface.get_u0();
+    double wmn = m_Surface.get_v0();
+    double umx = m_Surface.get_umax();
+    double wmx = m_Surface.get_vmax();
+
+    ulo = std::max( ulo, umn );
+    uhi = std::min( uhi, umx );
+    wlo = std::max( wlo, wmn );
+    whi = std::min( whi, wmx );
+
+    u0 = std::min( std::max( u0, ulo ), uhi );
+    w0 = std::min( std::max( w0, wlo ), whi );
+
+    int ret = 0;
+    return eli::geom::intersect::equidistant( u, w, m_Surface, q0, q1, u0, w0,
+                                              ulo, uhi, wlo, whi, ret );
 }
 
 // u0, w0 is assumed to be a corner point of a surface.

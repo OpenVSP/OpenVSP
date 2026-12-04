@@ -13,6 +13,7 @@
 
 #include "Geom.h"
 #include "XSec.h"
+#include "GeomInterface.h"
 
 class Bogie : public ParmContainer
 {
@@ -22,13 +23,35 @@ public:
     // virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     // virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
     virtual void ParmChanged( Parm* parm_ptr, int type );
+    virtual void SetDirtyFlags( Parm* parm_ptr );
 
     int GetNumSurf() const;
     void UpdateParms();
     void UpdateTireCurve();
+    void UpdateStowAttachParms();
+    void UpdateMechAttachParms();
+    void DeactivateStowXForms();
+    void DeactivateMechXForms();
+    void ComposeStowAttachMatrix();
+    void ComposeMechAttachMatrix();
+    void FlipAttachMatrix( Matrix4d &attach_mat ) const;
+    void KneeFrame( vec3d &axis, vec3d &u, vec3d &u_dir, vec3d &n, vec3d &v, double &gamma ) const;
+    void BuildRetractMatrix( Matrix4d &ret_mat, vec3d &knee_pt, vec3d &knee_ax, double k, int isymm ) const;
+    void UpdateRetract();
+    void BackCalculateRetract();
     void Update();
-    void UpdateDrawObj( const Matrix4d &relTrans );
-    void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
+    void UpdateRetractAttach();
+    void UpdateTess();
+
+    void Scale( double s );
+
+    // Its suspension travel, retraction axis and motion, and strut, placed by relTrans and
+    // appended to dobj_vec in that order.  Each is named from id_prefix and this bogie's ID.
+    void BuildDrawObjs( const Matrix4d &relTrans, const string &id_prefix, vector< DrawObj > &dobj_vec );
+    enum { BOGIE_AXIS, BOGIE_AXIS_CIRCLE, BOGIE_AXIS_ARROW, BOGIE_STRUT, BOGIE_TRAVEL_LINES, BOGIE_TRAVEL_POINTS, NUM_BOGIE_DRAWOBJS };
+
+    virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
+    virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
 
     string GetAcrossDesignation();
     string GetConfigDesignation();
@@ -39,10 +62,12 @@ public:
     vec3d GetTireDeflection( int tiremode ) const;
     vec3d GetCompressionUnitDirection( int isymm ) const;
     vec3d GetSuspensionDeflection( int isymm, int suspensionmode ) const;
+    vec3d GetContinuiousSuspensionDeflection( int isymm, double d ) const;
     vec3d GetNominalMeanContactPoint( int isymm ) const;
     vec3d GetMeanContactPoint( int isymm, int tiremode, int suspensionmode, double thetabogie ) const;
     vec3d GetNominalPivotPoint( int isymm ) const;
     vec3d GetPivotPoint( int isymm, int suspensionmode ) const;
+    vec3d GetContinuiousPivotPoint( int isymm, double d ) const;
     double GetAxleArm() const;
     double GetBogieSemiWidth() const;
     vec3d GetAxleDisplacement( double thetabogie ) const;
@@ -51,19 +76,43 @@ public:
     vec3d GetFwdContactPoint( int isymm, int suspensionmode, int tiremode, double thetabogie, double thetawheel ) const;
     vec3d GetAftContactPoint( int isymm, int suspensionmode, int tiremode, double thetabogie, double thetawheel ) const;
     vec3d GetSideContactPoint( int isymm, int suspensionmode, int tiremode, double thetabogie, double thetawheel, int ysign ) const;
+    vec3d GetFwdSideContactPoint( int isymm, int suspensionmode, int tiremode, int ysign ) const;
+    vec3d GetFwdCenterContactPoint( int isymm, int suspensionmode, int tiremode, int igap ) const;
 
-    // T must have methods .FlipNormal() and .Transform( Matrix4d )
-    template <typename T>
-    void TireToBogie( const T &source, vector<T> &dest, int isymm, int suspensionmode, double bogietheta ) const
+    virtual bool IsStowParentJoint();
+    virtual bool IsMechParentJoint();
+
+    virtual void SetStowParentID( const string &id );
+    virtual string GetStowParentID()
     {
-        int idest = dest.size();
+        return m_StowParentID;
+    }
 
+    virtual void SetMechParentID( const string &id );
+    virtual string GetMechParentID()
+    {
+        return m_MechParentID;
+    }
+    virtual string GetActiveParentID();
+
+    // T must have methods .FlipNormal() and .Transform( Matrix4d ) and must be default constructible and
+    // copy assignable.  Copies of source are written to dest starting at index idest, growing dest only when
+    // needed.  Assigning into existing elements (rather than constructing new ones) reuses the heap
+    // allocations of a previously computed dest, which makes repeated updates much faster for types built on
+    // nested vectors (e.g. SimpleTess).  Returns the index one past the last element written -- callers that
+    // reuse dest across updates should trim it to the returned cursor when finished.
+    template <typename T>
+    int TireToBogie( const T &source, vector<T> &dest, int idest, int isymm, int suspensionmode, double bogietheta, bool stow = false, bool ret = false, double kretract = 0.0 ) const
+    {
         int na = m_NAcross();
         int nt = m_NTandem();
 
         int n = na * nt;
 
-        dest.resize( idest + n, source );
+        if ( ( int )dest.size() < idest + n )
+        {
+            dest.resize( idest + n );
+        }
 
         double s = m_Spacing();
         double p = m_Pitch();
@@ -74,9 +123,31 @@ public:
 
         Matrix4d pivot;
 
-        pivot.translatev( GetPivotPoint( isymm, suspensionmode ) );
+        if ( stow )
+        {
+            if ( isymm == 0 )
+            {
+                pivot = m_StowTransform;
+            }
+            else
+            {
+                pivot = m_StowSymmTransform;
+            }
+        }
+        else
+        {
+            if ( !ret )
+            {
+                pivot.translatev( GetPivotPoint( isymm, suspensionmode ) );
 
-        pivot.rotateY( -bogietheta );
+                pivot.rotateY( -bogietheta );
+            }
+            else
+            {
+                vec3d knee_pt, knee_ax;
+                BuildRetractMatrix( pivot, knee_pt, knee_ax, kretract, isymm );
+            }
+        }
 
         Matrix4d symm;
         double ksymm = 1.0;
@@ -97,6 +168,7 @@ public:
                 Matrix4d row = col;
                 row.translatef( j * p - cenTandem, 0, 0 );
 
+                dest[ idest ] = source;
                 dest[ idest ].Transform( row );
 
                 if ( isymm > 0 )
@@ -107,10 +179,12 @@ public:
                 idest++;
             }
         }
+
+        return idest;
     }
 
     template <typename T>
-    void TireToBogie( const T &source, vector<T> &dest ) const
+    int TireToBogie( const T &source, vector<T> &dest, int idest, int gear_config ) const
     {
         int nsymm = 1;
         if ( m_Symmetrical() )
@@ -124,22 +198,86 @@ public:
         //     bogietheta = m_BogieTheta();
         // }
 
-        for ( int isymm = 0; isymm < nsymm; isymm++ )
+        if ( gear_config == vsp::GEAR_CONFIGURATION_DOWN ||
+             gear_config == vsp::GEAR_CONFIGURATION_UP_AND_DOWN ||
+             gear_config == vsp::GEAR_CONFIGURATION_ALL )
         {
-            TireToBogie( source, dest, isymm, vsp::GEAR_SUSPENSION_NOMINAL, bogietheta );
+            for ( int isymm = 0; isymm < nsymm; isymm++ )
+            {
+                idest = TireToBogie( source, dest, idest, isymm, vsp::GEAR_SUSPENSION_NOMINAL, bogietheta, false );
+            }
         }
+
+        if ( gear_config == vsp::GEAR_CONFIGURATION_UP ||
+             gear_config == vsp::GEAR_CONFIGURATION_UP_AND_DOWN ||
+             gear_config == vsp::GEAR_CONFIGURATION_ALL )
+        {
+            for ( int isymm = 0; isymm < nsymm; isymm++ )
+            {
+                if ( m_RetMode() == vsp::GEAR_STOWED_POSITION )
+                {
+                    idest = TireToBogie( source, dest, idest, isymm, vsp::GEAR_SUSPENSION_NOMINAL, bogietheta, true );
+                }
+                else
+                {
+                    idest = TireToBogie( source, dest, idest, isymm, vsp::GEAR_SUSPENSION_NOMINAL, bogietheta, false, true, 1.0 );
+                }
+            }
+        }
+
+        if ( gear_config == vsp::GEAR_CONFIGURATION_INTERMEDIATE ||
+             gear_config == vsp::GEAR_CONFIGURATION_ALL )
+        {
+            if ( m_RetMode() == vsp::GEAR_MECHANISM )
+            {
+                for ( int isymm = 0; isymm < nsymm; isymm++ )
+                {
+                    idest = TireToBogie( source, dest, idest, isymm, vsp::GEAR_SUSPENSION_NOMINAL, bogietheta, false, true, m_MechKRetract() );
+                }
+            }
+        }
+
+        return idest;
     }
 
-    void AppendMainSurf( vector < VspSurf > &surfvec ) const;
+    void AppendMainSurf( vector < VspSurf > &surfvec, int gear_config ) const;
 
-    bool m_Visible;
+    Matrix4d m_StowTransform;
+    Matrix4d m_StowSymmTransform;
+    Matrix4d m_StowAttachMatrix;
+    Matrix4d m_MechTransform;
+    Matrix4d m_MechSymmTransform;
+    Matrix4d m_MechAttachMatrix;
+    Matrix4d m_GearModelMatrix;
+    Matrix4d m_GearFlipMat;
 
     VspCurve m_TireProfile;
     VspSurf m_TireSurface;
 
-    DrawObj m_SuspensionTravelLinesDO;
-    DrawObj m_SuspensionTravelPointsDO;
+    SimpleTess m_TireTess;
+    SimpleFeatureTess m_TireFeatureTess;
 
+    VspCurve m_GrownTireProfile;
+    VspSurf m_GrownTireSurface;
+
+    SimpleTess m_GrownTireTess;
+    SimpleFeatureTess m_GrownTireFeatureTess;
+
+    VspCurve m_ClearanceProfile;
+    VspSurf m_ClearanceSurface;
+
+    SimpleTess m_ClearanceTess;
+    SimpleFeatureTess m_ClearanceFeatureTess;
+
+    bool m_TireDirty;
+    bool m_TireTessDirty;
+
+    vec3d m_StrutAttachPt;
+    vec3d m_Axis;
+    vec3d m_StowPivotPt;
+    vector < vec3d > m_PivotPtVec;
+    vector < vec3d > m_KneePtVec;
+    vector < vec3d > m_KneeAxVec;
 
     // Bogie
     BoolParm m_Symmetrical;
@@ -206,6 +344,7 @@ public:
     Parm m_WrimModel;
 
     Parm m_PlyRating;
+    Parm m_SpeedRating;
 
     IntParm m_WsMode;
     Parm m_WsFrac;
@@ -224,18 +363,244 @@ public:
     Parm m_WsGModel;
     Parm m_DsGModel;
 
+    // Retracted
+    IntParm m_RetMode;
+
+    string m_StowParentID;
+    IntParm m_StowSurfIndx;
+
+    Parm m_StowXLoc;
+    Parm m_StowYLoc;
+    Parm m_StowZLoc;
+
+    Parm m_StowXRelLoc;
+    Parm m_StowYRelLoc;
+    Parm m_StowZRelLoc;
+
+    Parm m_StowXRot;
+    Parm m_StowYRot;
+    Parm m_StowZRot;
+
+    Parm m_StowXRelRot;
+    Parm m_StowYRelRot;
+    Parm m_StowZRelRot;
+
+    IntParm m_StowAbsRelFlag;
+    IntParm m_StowTransAttachFlag;
+    IntParm m_StowRotAttachFlag;
+
+    Parm m_StowULoc;
+    Parm m_StowU0NLoc;
+    BoolParm m_StowU01;
+    Parm m_StowWLoc;
+
+    Parm m_StowRLoc;
+    BoolParm m_StowR01;
+    Parm m_StowR0NLoc;
+    Parm m_StowSLoc;
+    Parm m_StowTLoc;
+
+    Parm m_StowLLoc;
+    BoolParm m_StowL01;
+    Parm m_StowL0LenLoc;
+    Parm m_StowMLoc;
+    Parm m_StowNLoc;
+
+    Parm m_StowEtaLoc;
+
+
+    Parm m_MechKRetract;
+
+    string m_MechParentID;
+    IntParm m_MechSurfIndx;
+
+    Parm m_MechXLoc;
+    Parm m_MechYLoc;
+    Parm m_MechZLoc;
+
+    Parm m_MechXAxis;
+    Parm m_MechYAxis;
+    Parm m_MechZAxis;
+
+    Parm m_MechXRelLoc;
+    Parm m_MechYRelLoc;
+    Parm m_MechZRelLoc;
+
+    IntParm m_MechAbsRelFlag;
+    IntParm m_MechTransAttachFlag;
+
+    Parm m_MechULoc;
+    Parm m_MechU0NLoc;
+    BoolParm m_MechU01;
+    Parm m_MechWLoc;
+
+    Parm m_MechRLoc;
+    BoolParm m_MechR01;
+    Parm m_MechR0NLoc;
+    Parm m_MechSLoc;
+    Parm m_MechTLoc;
+
+    Parm m_MechLLoc;
+    BoolParm m_MechL01;
+    Parm m_MechL0LenLoc;
+    Parm m_MechMLoc;
+    Parm m_MechNLoc;
+
+    Parm m_MechEtaLoc;
+
+    Parm m_MechKneePos;
+    Parm m_MechKneeAngle;
+    Parm m_MechKneeAzimuthAngle;
+    Parm m_MechKneeElevationAngle;
+    Parm m_MechKneeDownAngle;
+
+    Parm m_MechRetAngle;
+    Parm m_MechTwistAngle;
+    Parm m_MechRollAngle;
+    Parm m_MechBogieAngle;
+
+    Parm m_MechStrutDL;
 };
 
 
+//==== Where a landing gear meets the ground ====//
+// Implemented by GearGeom and by a Clone standing in for one.  Queries are in the Geom's own
+// frame, so a Clone can forward them; the InWorld forms place them with the asked Geom's matrix.
+class GearContactRole : virtual public GeomInterface
+{
+public:
+    // The behavior type this role belongs to; checked by Geom::CastTo.
+    static int BehaviorType()   { return GEAR_GEOM_TYPE; }
+
+    virtual ~GearContactRole()   {}
+
+    //==== In the gear's own frame ====//
+    virtual void BuildOnePtBasis( const string &cp1, int isymm1, int suspension1, int tire1,
+                                  double thetabogie, double thetawheel, double thetaroll, Matrix4d &mat, vec3d &p1 ) = 0;
+
+    virtual void BuildTwoPtBasis( const string &cp1, int isymm1, int suspension1, int tire1,
+                                  const string &cp2, int isymm2, int suspension2, int tire2,
+                                  double thetabogie, Matrix4d &mat, vec3d &p1, vec3d &p2 ) = 0;
+
+    virtual void BuildThreePtBasis( const string &cp1, int isymm1, int suspension1, int tire1,
+                                    const string &cp2, int isymm2, int suspension2, int tire2,
+                                    const string &cp3, int isymm3, int suspension3, int tire3,
+                                    Matrix4d &mat ) = 0;
+
+    virtual void BuildThreePtOffAxisBasis( const string &cp1, int isymm1, int suspension1, int tire1,
+                                    const string &cp2, int isymm2, int suspension2, int tire2,
+                                    const string &cp3, int isymm3, int suspension3, int tire3,
+                                    double mainoffset,
+                                    Matrix4d &mat ) = 0;
+
+    virtual bool GetTwoPtPivot( const string &cp1, int isymm1, int suspension1,
+                                    const string &cp2, int isymm2, int suspension2,
+                                    vec3d &ptaxis, vec3d &axis ) const = 0;
+
+    virtual bool GetTwoPtAftAxleAxis( const string &cp1, int isymm1, int suspension1,
+                                      const string &cp2, int isymm2, int suspension2,
+                                      double thetabogie, vec3d &ptaxis, vec3d &axis ) const = 0;
+
+    virtual bool GetTwoPtFwdAxleAxis( const string &cp1, int isymm1, int suspension1,
+                                      const string &cp2, int isymm2, int suspension2,
+                                      double thetabogie, vec3d &ptaxis, vec3d &axis ) const = 0;
+
+    virtual bool GetTwoPtMeanContactPtNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                              const string &cp2, int isymm2, int suspension2, int tire2,
+                                              double thetabogie, vec3d &pt, vec3d &normal, vec3d &p1, vec3d &p2, bool &usepivot, double &mintheta, double &maxtheta ) const = 0;
+
+    virtual bool GetTwoPtAftContactPtNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                             const string &cp2, int isymm2, int suspension2, int tire2,
+                                             double thetabogie, double thetawheel, vec3d &pt, vec3d &normal, vec3d &p1, vec3d &p2 ) const = 0;
+
+    virtual bool GetTwoPtFwdContactPtNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                             const string &cp2, int isymm2, int suspension2, int tire2,
+                                             double thetabogie, double thetawheel, vec3d &pt, vec3d &normal, vec3d &p1, vec3d &p2 ) const = 0;
+
+    virtual bool GetTwoPtSideContactPtsNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                               const string &cp2, int isymm2, int suspension2, int tire2,
+                                               vec3d &p1, vec3d &p2, vec3d &normal ) const = 0;
+
+    virtual bool GetOnePtSideContactPtAxisNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                                  double thetabogie, double thetawheel, double thetaroll, vec3d &p1, vec3d &axis, vec3d &normal, int &ysign ) const = 0;
+
+    virtual bool GetPtNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                              const string &cp2, int isymm2, int suspension2, int tire2,
+                              const string &cp3, int isymm3, int suspension3, int tire3,
+                              vec3d &pt, vec3d &normal ) const = 0;
+
+    virtual bool GetSteerAngle( const string &cp1, const string &cp2, const string &cp3, int &isteer, double &steerangle ) const = 0;
+
+    virtual void GetNominalPtNormal( vec3d &pt, vec3d &normal ) const = 0;
+
+    virtual void GetCG( vec3d &cgnom, vector < vec3d > &cgbounds ) const = 0;
+
+    virtual bool GetContactPointVecNormal( const string &cp1, int isymm1, int suspension1, int tire1,
+                                           const string &cp2, int isymm2, int suspension2, int tire2,
+                                           const string &cp3, int isymm3, int suspension3, int tire3,
+                                           vector < vec3d > &ptvec, vec3d &normal ) const = 0;
+
+    virtual Bogie* GetBogie( const string &id ) const = 0;
+    virtual vector < Bogie* > GetBogieVec() = 0;
+
+    virtual int GetGearModelLenUnits() const = 0;
+
+    //==== The same queries, in world coordinates ====//
+    bool GetTwoPtPivotInWorld( const string &cp1, int isymm1, int suspension1,
+                               const string &cp2, int isymm2, int suspension2,
+                               vec3d &ptaxis, vec3d &axis ) const;
+
+    bool GetTwoPtAftAxleAxisInWorld( const string &cp1, int isymm1, int suspension1,
+                                     const string &cp2, int isymm2, int suspension2,
+                                     double thetabogie, vec3d &ptaxis, vec3d &axis ) const;
+
+    bool GetTwoPtFwdAxleAxisInWorld( const string &cp1, int isymm1, int suspension1,
+                                     const string &cp2, int isymm2, int suspension2,
+                                     double thetabogie, vec3d &ptaxis, vec3d &axis ) const;
+
+    bool GetTwoPtMeanContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                             const string &cp2, int isymm2, int suspension2, int tire2,
+                                             double thetabogie, vec3d &pt, vec3d &normal, bool &usepivot, double &mintheta, double &maxtheta ) const;
+
+    bool GetTwoPtAftContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                            const string &cp2, int isymm2, int suspension2, int tire2,
+                                            double thetabogie, double thetawheel, vec3d &pt, vec3d &normal ) const;
+
+    bool GetTwoPtFwdContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                            const string &cp2, int isymm2, int suspension2, int tire2,
+                                            double thetabogie, double thetawheel, vec3d &pt, vec3d &normal ) const;
+
+    bool GetTwoPtSideContactPtsNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                              const string &cp2, int isymm2, int suspension2, int tire2,
+                                              vec3d &p1, vec3d &p2, vec3d &normal ) const;
+
+    bool GetOnePtSideContactPtAxisNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                                 double thetabogie, double thetawheel, double thetaroll, vec3d &p1, vec3d &axis, vec3d &normal, int &ysign ) const;
+
+    bool GetPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                             const string &cp2, int isymm2, int suspension2, int tire2,
+                             const string &cp3, int isymm3, int suspension3, int tire3,
+                             vec3d &pt, vec3d &normal ) const;
+
+    void GetNominalPtNormalInWorld( vec3d &pt, vec3d &normal ) const;
+
+    void GetCGInWorld( vec3d &cgnom, vector < vec3d > &cgbounds ) const;
+
+    bool GetContactPointVecNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
+                                          const string &cp2, int isymm2, int suspension2, int tire2,
+                                          const string &cp3, int isymm3, int suspension3, int tire3,
+                                          vector < vec3d > &ptvec, vec3d &normal ) const;
+};
+
 //==== Pod Geom ====//
-class GearGeom : public Geom
+class GearGeom : public Geom, public GearContactRole
 {
 public:
     GearGeom( Vehicle* vehicle_ptr );
     virtual ~GearGeom();
 
     virtual void ComputeCenter();
-    virtual void Scale();
+    virtual void ApplyScale( double currentScale );
     virtual void AddDefaultSources( double base_len = 1.0 );
 
     Bogie * CreateAndAddBogie();
@@ -247,20 +612,25 @@ public:
     virtual xmlNodePtr EncodeXml( xmlNodePtr & node );
     virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
 
-    virtual void AddLinkableParms( vector< string > & linkable_parm_vec, const string & link_container_id = string() );
-    virtual void ChangeID( const string &id );
+    virtual void UpdateParents();
+    virtual void GetDependencyIDs( vector< string > &ids );
 
     void SetCurrBogieIndex( int i )             { m_CurrBogieIndex = i; }
     int GetCurrBogieIndex()                     { return m_CurrBogieIndex; }
     void DelAllBogies();
-    void ShowAllBogies();
-    void HideAllBogies();
     Bogie *  GetBogie( const string &id ) const;
     vector < string > GetAllBogies();
+    // Number each bogie's group by its place, as they are added and removed.
+    void ReSuffixBogies();
+
     void DelBogie( const int &i );
     void DelBogie( const string &id );
 
-    virtual void UpdateBBox();
+    virtual void UpdateMainBBox();
+
+    // The Geom's position stands in for the ground plane, which is left out of the main box.
+    virtual bool PlacedBBoxIncludesOrigin() const                 { return true; }
+
     virtual bool IsModelScaleSensitive()        { return m_AutoPlaneFlag(); }
 
     virtual void BuildOnePtBasis( const string &cp1, int isymm1, int suspension1, int tire1,
@@ -319,59 +689,26 @@ public:
 
     virtual bool GetSteerAngle( const string &cp1, const string &cp2, const string &cp3, int &isteer, double &steerangle ) const;
 
-    virtual bool GetTwoPtPivotInWorld( const string &cp1, int isymm1, int suspension1,
-                                           const string &cp2, int isymm2, int suspension2,
-                                           vec3d &ptaxis, vec3d &axis ) const;
+    virtual void GetNominalPtNormal( vec3d &pt, vec3d &normal ) const;
 
-    virtual bool GetTwoPtAftAxleAxisInWorld( const string &cp1, int isymm1, int suspension1,
-                                             const string &cp2, int isymm2, int suspension2,
-                                             double thetabogie, vec3d &ptaxis, vec3d &axis ) const;
+    virtual void GetCG( vec3d &cgnom, vector < vec3d > &cgbounds ) const;
 
-    virtual bool GetTwoPtFwdAxleAxisInWorld( const string &cp1, int isymm1, int suspension1,
-                                             const string &cp2, int isymm2, int suspension2,
-                                             double thetabogie, vec3d &ptaxis, vec3d &axis ) const;
-
-    virtual bool GetTwoPtMeanContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                     const string &cp2, int isymm2, int suspension2, int tire2,
-                                                     double thetabogie, vec3d &pt, vec3d &normal, bool &usepivot, double &mintheta, double &maxtheta ) const;
-
-    virtual bool GetTwoPtAftContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                    const string &cp2, int isymm2, int suspension2, int tire2,
-                                                    double thetabogie, double thetawheel, vec3d &pt, vec3d &normal ) const;
-
-    virtual bool GetTwoPtFwdContactPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                    const string &cp2, int isymm2, int suspension2, int tire2,
-                                                    double thetabogie, double thetawheel, vec3d &pt, vec3d &normal ) const;
-
-    virtual bool GetTwoPtSideContactPtsNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                      const string &cp2, int isymm2, int suspension2, int tire2,
-                                                      vec3d &p1, vec3d &p2, vec3d &normal ) const;
-
-    virtual bool GetOnePtSideContactPtAxisNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                         double thetabogie, double thetawheel, double thetaroll, vec3d &p1, vec3d &axis, vec3d &normal, int &ysign ) const;
-
-    virtual bool GetPtNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                     const string &cp2, int isymm2, int suspension2, int tire2,
-                                     const string &cp3, int isymm3, int suspension3, int tire3,
-                                     vec3d &pt, vec3d &normal ) const;
-
-    virtual void GetNominalPtNormalInWorld( vec3d &pt, vec3d &normal ) const;
-
-    virtual void GetCGInWorld( vec3d &cgnom, vector < vec3d > &cgbounds ) const;
 
     virtual bool GetContactPointVecNormal( const string &cp1, int isymm1, int suspension1, int tire1,
                                            const string &cp2, int isymm2, int suspension2, int tire2,
                                            const string &cp3, int isymm3, int suspension3, int tire3,
                                            vector < vec3d > &ptvec, vec3d &normal ) const;
 
-    virtual bool GetContactPointVecNormalInWorld( const string &cp1, int isymm1, int suspension1, int tire1,
-                                                  const string &cp2, int isymm2, int suspension2, int tire2,
-                                                  const string &cp3, int isymm3, int suspension3, int tire3,
-                                                  vector < vec3d > &ptvec, vec3d &normal ) const;
 
+    virtual int GetGearModelLenUnits() const
+    {
+        return m_ModelLenUnits();
+    }
     IntParm m_ModelLenUnits;
 
     BoolParm m_IncludeNominalGroundPlane;
+
+    IntParm m_GearConfigMode;
 
     Parm m_PlaneSize;
     BoolParm m_AutoPlaneFlag;
@@ -399,26 +736,31 @@ public:
     Parm m_ZCGNominalGlobal;
 
 protected:
+    virtual void SetDirtyFlags( Parm* parm_ptr );
+
     virtual void UpdateSurf();
+    virtual void UpdateXForm();
+    virtual void UpdateFeatureLines();
+    virtual void UpdateLCurve();
     virtual void UpdateMainTessVec();
     virtual void UpdateTessVec();
     virtual void UpdateMainDegenGeomPreview();
-    virtual void UpdateDrawObj();
-    virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
+    virtual void BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec );
+    virtual void SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec );
 
     std::vector < Bogie * > m_Bogies;
     std::vector < int > m_BogieMainSurfIndex;
     int m_CurrBogieIndex;
 
+    std::size_t m_ParentHash;
+    vector < string > m_ParentVec;
+
     vector < vec3d > m_MainNominalCGPointVec;
     vec3d m_MainMinCGPoint;
     vec3d m_MainMaxCGPoint;
 
-    vector < vec3d > m_NominalCGPointVec;
-    vector < SimpleFeatureTess > m_LimitsCGPointVec;
-
-    DrawObj m_CGNominalDrawObj;
-    DrawObj m_CGLimitsDrawObj;
+    // The markers after the bogies' own.
+    enum { GEAR_CG_NOMINAL, GEAR_CG_LIMITS, NUM_GEAR_CG_MARKERS };
 
 };
 

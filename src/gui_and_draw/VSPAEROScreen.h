@@ -70,9 +70,6 @@ public:
     ProcessUtil *GetProcess( int id );
     Fl_Terminal *GetDisplay( int id );
 
-    // Solver thread kill flags (these must be public because they are accessed by the thread)
-    bool m_SolverThreadIsRunning;
-
     void UpdateCaseSetup();
     void UpdateRefWing();
     void UpdateReferenceQuantitiesDevices();
@@ -118,7 +115,6 @@ protected:
     GroupLayout m_RefLengthLayout;
     GroupLayout m_MomentRefLayout;
     GroupLayout m_FlowCondLayout;
-    GroupLayout m_ExecuteOptionsLayout;
 
     // Case Setup Layout
     ToggleButton m_SetToggle;
@@ -133,6 +129,12 @@ protected:
     // Additional options
     SliderAdjRangeInput m_CullFracSlider;
     ToggleButton m_CullFracButton;
+
+    ToggleButton m_MergeDegenTriRegionsButton;
+
+    SliderAdjRangeInput m_LenRatioSlider;
+    ToggleButton m_CleanIntersectionsButton;
+
     TriggerButton m_PreviewVSPAEROButton;
 
     // Ref Length Layout
@@ -191,7 +193,6 @@ protected:
     GroupLayout m_WakeLayout;
     GroupLayout m_OtherParmsLayout;
     GroupLayout m_PropAndStabLayout;
-    GroupLayout m_AdvancedFlowLayout;
     GroupLayout m_CpSlicerLayout;
     GroupLayout m_CpSlicerSubLayout;
 
@@ -203,8 +204,6 @@ protected:
     ToggleButton m_Write2DFEMToggle;
     ToggleButton m_WriteTecplotToggle;
     TriggerButton m_LoadExistingResultsButton;
-    Choice m_PreconditionChoice;
-    ToggleButton m_KTCorrectionToggle;
     ToggleButton m_FromSteadyStateToggle;
 
     // Wake calculation options
@@ -231,12 +230,10 @@ protected:
 
     // Other Setup Parms Setup
     Choice m_StallChoice;
-    ToggleButton m_MaxTurningToggle;
     ToggleButton m_FarDistToggle;
     ToggleButton m_GroundEffectToggle;
     SliderAdjRangeInput m_Clo2DSlider;
     SliderAdjRangeInput m_CLMax2DSlider;
-    SliderAdjRangeInput m_MaxTurningSlider;
     SliderAdjRangeInput m_FarDistSlider;
     SliderAdjRangeInput m_GroundEffectSlider;
 
@@ -249,6 +246,7 @@ protected:
     ToggleButton m_CpSlicerActivateToggle;
     TriggerButton m_CpSliceLastADBButton;
     ColResizeBrowser* m_CpSliceBrowser;
+    vector < int > m_CpSliceSelVec;
     TriggerButton m_AddCpSliceButton;
     TriggerButton m_DeleteCpSliceButton;
     TriggerButton m_DeleteAllCpSliceButton;
@@ -293,6 +291,7 @@ protected:
     GroupLayout m_CSGroupDetailsLayout;
     GroupLayout m_CSGroupGainScrollLayout;
     VspBrowser* m_CSGroupBrowser;
+    vector < int > m_CSGroupSelVec;
     VspBrowser* m_UngroupedCSBrowser;
     VspBrowser* m_GroupedCSBrowser;
 
@@ -303,7 +302,6 @@ protected:
 
     StringInput m_GroupEditNameInput;
 
-    StringInput m_CSGroupInput;
     TriggerButton m_AddCSGroupButton;
     TriggerButton m_RemoveCSGroupButton;
 
@@ -311,8 +309,6 @@ protected:
     TriggerButton m_AddAllCSButton;
     TriggerButton m_RemoveSelectedCSButton;
     TriggerButton m_RemoveAllCSButton;
-
-    SliderAdjRangeInput m_DeflectionGainSlider;
 
     ToggleButton m_HoverRampToggle;
     SliderAdjRangeInput m_HoverRampSlider;
@@ -323,8 +319,6 @@ protected:
     Choice m_NoiseUnitChoice;
 
     //==== Solver Tab ====//
-    GroupLayout m_SolverLayout;
-
     Fl_Terminal *m_SolverDisplay;
 
     //====  Propeller Tab ====//

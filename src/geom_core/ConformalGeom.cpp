@@ -8,9 +8,13 @@
 #include "APIDefines.h"
 #include "VspUtil.h"
 #include "ConformalGeom.h"
+#include "CloneGeom.h"
 #include "Vehicle.h"
 #include "VSP_Geom_API.h"
 #include "WingGeom.h"
+#include "HingeGeom.h"
+#include "ParmMgr.h"
+#include "IDMgr.h"
 #include <cfloat>  //For DBL_EPSILON
 
 using namespace vsp;
@@ -21,7 +25,29 @@ ConformalGeom::ConformalGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Name = "ConformalGeom";
     m_Type.m_Name = "Conformal";
     m_Type.m_Type = CONFORMAL_GEOM_TYPE;
-    m_Type.m_AdoptableFlag = false;
+    // Possibly make dependent on m_DetachFlag()
+    // m_Type.m_AdoptableFlag = false;
+
+
+    // The end caps are copied from the parent, whatever type it allows.
+    m_CapUMinOption.SetAllowedVals( CapTypes( true ) );
+    m_CapUMaxOption.SetAllowedVals( CapTypes( true ) );
+
+    m_DetachFlag.Init( "DetachFlag", "Design", this, false, false, true );
+    m_DetachFlag.SetDescript( "Conformal detachment flag" );
+
+    // Symmetry follows the conformal parent.
+    m_SymAncestor.Deactivate();
+    m_SymAncestOriginFlag.Deactivate();
+    m_SymPlanFlag.Deactivate();
+    m_SymAxFlag.Deactivate();
+    m_SymRotN.Deactivate();
+
+    m_HingeConformalPositionFlag.Init( "HingeConformalPositionFlag", "Design", this, true, false, true );
+    m_HingeConformalPositionFlag.SetDescript( "Set REL position on hinge based on conformal parent position" );
+
+    m_CapBack[0] = 0.0;
+    m_CapBack[1] = 0.0;
 
     m_Offset.Init( "Offset", "Design", this, 0.1, -1e12, 1.0e12 );
     m_Offset.SetDescript( "Internal Offset Distance to Conformal Surface" );
@@ -31,6 +57,9 @@ ConformalGeom::ConformalGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_UTrimFlag.Init( "UTrimFlag", "Design", this, false, 0, 1 );
     m_UTrimFlag.SetDescript( "Trim in U Direction Flag" );
+    m_CapBeforeTrimFlag.Init( "CapBeforeTrimFlag", "Design", this, false, 0, 1 );
+    m_CapBeforeTrimFlag.SetDescript( "Flag to cap as the parent before U trimming, so a trim can fall in a cap" );
+
     m_UTrimMin.Init( "UTrimMin", "Design", this, 0.1, 0.0, 0.9999 );
     m_UTrimMin.SetDescript( "Min U Trim Value" );
     m_UTrimMax.Init( "UTrimMax", "Design", this, 0.9, 0.0, 0.9999 );
@@ -53,7 +82,7 @@ ConformalGeom::ConformalGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_EtaTrimMax.SetDescript( "Max eta Trim Value" );
 
     // End Cap Options
-    m_CapUMinTrimOption.Init("CapUMinTrimOption", "EndCap", this, FLAT_END_CAP, NO_END_CAP, NUM_END_CAP_OPTIONS - 1 );
+    m_CapUMinTrimOption.Init("CapUMinTrimOption", "EndCap", this, FLAT_END_CAP, NO_END_CAP, ROUND_EXT_END_CAP_BOTH );
     m_CapUMinTrimOption.SetDescript("Type of End Cap on UMin end");
 
     m_CapUMinTrimLength.Init( "CapUMinTrimLength", "EndCap", this, 1, 0, 20 );
@@ -65,7 +94,7 @@ ConformalGeom::ConformalGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_CapUMinTrimSweepFlag.Init( "CapUMinTrimSweepFlag", "EndCap", this, 0, 0, 1 );
     m_CapUMinTrimSweepFlag.SetDescript( "Flag to stretch end cap length for sweep" );
 
-    m_CapUMaxTrimOption.Init("CapUMaxTrimOption", "EndCap", this, FLAT_END_CAP, NO_END_CAP, NUM_END_CAP_OPTIONS - 1 );
+    m_CapUMaxTrimOption.Init("CapUMaxTrimOption", "EndCap", this, FLAT_END_CAP, NO_END_CAP, ROUND_EXT_END_CAP_BOTH );
     m_CapUMaxTrimOption.SetDescript("Type of End Cap on UMax end");
 
     m_CapUMaxTrimLength.Init( "CapUMaxTrimLength", "EndCap", this, 1, 0, 20 );
@@ -119,6 +148,7 @@ ConformalGeom::ConformalGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_Side4Trim.SetDescript( "Side4 Trim Value" );
 
     m_WingParentFlag = false;
+    m_ConformalParentReported = false;
     m_TessU = 41;
     m_TessW = 41;
 
@@ -132,25 +162,182 @@ ConformalGeom::~ConformalGeom()
 
 }
 
-void ConformalGeom::Scale()
+void ConformalGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
     m_Offset *= currentScale;
-    m_LastScale = m_Scale();
+}
+
+xmlNodePtr ConformalGeom::EncodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr geom_node = Geom::EncodeXml( node );
+
+    xmlNodePtr child_node = xmlNewChild( geom_node, NULL, BAD_CAST "Conformal", NULL );
+
+    if ( child_node )
+    {
+        XmlUtil::AddStringNode( child_node, "ConformalParentID", GetConformalParent() );
+    }
+
+    return child_node;
+}
+
+xmlNodePtr ConformalGeom::DecodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr geom_node = Geom::DecodeXml( node );
+
+    xmlNodePtr child_node = XmlUtil::GetNode( geom_node, "Conformal", 0 );
+
+    if ( child_node )
+    {
+        SetConformalParent( IDMgr.RemapRefID( XmlUtil::FindString( child_node, "ConformalParentID", GetConformalParent() ) ) );
+    }
+
+    return child_node;
+}
+
+// A detached conformal is built on its conformal parent as well as placed by its parent.
+void ConformalGeom::GetDependencyIDs( vector< string > &ids )
+{
+    Geom::GetDependencyIDs( ids );
+    ids.push_back( m_ConformalParentID );
+}
+
+bool ConformalGeom::SetConformalParent( const string &parent )
+{
+    Vehicle* veh = VehicleMgr.GetVehicle();
+
+    bool parentchanged = false;
+    if ( !veh )
+    {
+        return parentchanged;
+    }
+
+    // A conformal parent cannot be built from this Geom
+    Geom* new_parent = veh->FindGeom( parent );
+    if ( new_parent && new_parent->DependsOn( m_ID ) )
+    {
+        return parentchanged;
+    }
+
+    // Nor be a type a Conformal cannot follow, the same ones AddGeom refuses.
+    if ( new_parent && ( new_parent->isNonSurfaceType() ||
+                         new_parent->GetType().m_Type == CONFORMAL_GEOM_TYPE ||
+                         new_parent->GetBehaviorType() == GEAR_GEOM_TYPE ) )
+    {
+        return parentchanged;
+    }
+
+    if ( m_ConformalParentID != parent )
+    {
+        Geom * g = veh->FindGeom( m_ConformalParentID );
+        if ( g )
+        {
+            g->RemoveStepChildID( m_ID );
+        }
+
+        m_ConformalParentID = parent;
+
+        g = veh->FindGeom( m_ConformalParentID );
+        if ( g )
+        {
+            g->AddStepChildID( m_ID );
+        }
+
+        m_SurfDirty = true;
+        m_XFormDirty = true;
+        m_TessDirty = true;
+
+        parentchanged = true;
+        SetLateUpdateFlag( true );
+    }
+    return parentchanged;
+}
+
+void ConformalGeom::Update( bool fullupdate )
+{
+    // A file can name a conformal parent built from this Geom, which the flip would follow
+    // around forever.  Drop it before anything uses it; UpdateSurf then takes the parent.
+    Geom* conformal_parent = m_Vehicle->FindGeom( m_ConformalParentID );
+    if ( conformal_parent && conformal_parent->DependsOn( m_ID ) )
+    {
+        string message = GetName() + " was built on " + conformal_parent->GetName() +
+            ", which is built from " + GetName() + " itself.  It has been put back on its parent.";
+
+        SetConformalParent( string() );
+
+        // Reaches both the GUI (ScreenMgr message box) and scripts (ErrorMgr error stack).
+        MessageData errMsgData;
+        errMsgData.m_String = "Error";
+        errMsgData.m_IntVec.push_back( vsp::VSP_CONFORMAL_PARENT_UNSUPPORTED );
+        errMsgData.m_StringVec.push_back( "Error:  " + message );
+        MessageMgr::getInstance().SendAll( errMsgData );
+    }
+
+    Geom::Update( fullupdate );
 }
 
 void ConformalGeom::UpdateSurf()
 {
+    if ( !m_DetachFlag() || GetConformalParent().empty() )
+    {
+        if ( SetConformalParent( m_ParentID ) ) // true if parent changed.
+        {
+            // Items from Update() that preceed UpdateSurf(), but that may depend on
+            // m_ConformalParentID
+            UpdateCopyXFormParms();
+
+            UpdateCopySurfParms();
+
+            UpdateCopyTessParms();
+
+            UpdateXForm();
+        }
+    }
+
     //===== Find Parent ====//
-    Geom* parent_geom = m_Vehicle->FindGeom( m_ParentID );
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
     if ( !parent_geom )
     {
         return;
     }
 
+    // A Clone has no cross sections, so offset those of the Geom it shows; placement stays the Clone's.
+    CloneGeom* clone_parent = dynamic_cast< CloneGeom* >( parent_geom );
+    if ( clone_parent )
+    {
+        Geom* behavior_geom = clone_parent->GetBehaviorGeom();
+        if ( behavior_geom && behavior_geom != parent_geom )
+        {
+            parent_geom = behavior_geom;
+        }
+    }
+
+    // A Conformal of a Conformal does not work and never has: the offset is built by moving
+    // the parent's skinning ribs, and a Conformal keeps none of its own to move.  It came out
+    // collapsed on the origin.  Say so and stop, rather than produce that quietly.
+    if ( parent_geom->GetType().m_Type == CONFORMAL_GEOM_TYPE )
+    {
+        // Once, not on every update.  UpdateSurf runs on every parameter change anywhere on
+        // the Geom, and a model left in this state would otherwise put an error dialog in
+        // front of the user on each one, which is not saying it more clearly -- it is
+        // stopping them fixing it.  Reset when the parent changes to something that works.
+        if ( !m_ConformalParentReported )
+        {
+            m_ConformalParentReported = true;
+
+            MessageData errMsgData;
+            errMsgData.m_String = "Error";
+            errMsgData.m_StringVec.push_back( "Error: A Conformal Geom may not be the parent of another Conformal Geom" );
+            MessageMgr::getInstance().SendAll( errMsgData );
+        }
+        return;
+    }
+
+    m_ConformalParentReported = false;
+
     //==== Wing Specific Stuff ====//
     m_WingParentFlag = false;
-    if ( parent_geom->GetType().m_Type == MS_WING_GEOM_TYPE )
+    if ( parent_geom->GetType().m_Type == MS_WING_GEOM_TYPE || parent_geom->GetSurfType( 0 ) == vsp::WING_SURF )
     {
         m_WingParentFlag = true;
     }
@@ -184,6 +371,12 @@ void ConformalGeom::UpdateSurf()
     copy_geom->Update();
     copy_geom->GetMainSurfVecCopy( m_MainSurfVec );
 
+    // The ribs are skinned where the parent's XSecs are, before its nose is shifted to the origin.
+    vec3d nose_shift = parent_geom->GetNoseShift();
+
+    // Offset Ends acts only on a ribbed surface of a parent other than a Cobra.
+    bool offset_ends_used = false;
+
     for ( int i = 0 ; i < (int)m_MainSurfVec.size() ; i++ )
     {
         m_MainSurfVec[i].SetFoilSurf( nullptr );
@@ -213,16 +406,24 @@ void ConformalGeom::UpdateSurf()
                     SetWingTrimParms(m_MainSurfVec[i]);
                 }
 
+                VspSurf parent_surf = *( parent_geom->GetMainSurfPtr( i ) );
+                parent_surf.Offset( nose_shift * -1.0 );
+
                 //==== Make Sure Ribs Are Centered ====//
                 if ( !COBRA_ParentFlag )
                 {
-                    CenterRibCurves(m_MainSurfVec[i], *( parent_geom->GetMainSurfPtr( i ) ), offset);
+                    CenterRibCurves(m_MainSurfVec[i], parent_surf, offset);
                 }
 
                 //==== Offset Ribs ====//
-                if ( m_OffsetEnds() && !COBRA_ParentFlag )
+                if ( !COBRA_ParentFlag )
                 {
-                    OffsetEndRibs(m_MainSurfVec[i], offset);
+                    offset_ends_used = true;
+
+                    if ( m_OffsetEnds() )
+                    {
+                        OffsetEndRibs(m_MainSurfVec[i], offset);
+                    }
                 }
 
                 //==== Adjust Shape By Scaling Fp and Moving End Ribs ====//
@@ -230,13 +431,22 @@ void ConformalGeom::UpdateSurf()
                 {
 // Measure Error - Expensive
 //ComputeMaxOffsetError( m_MainSurfVec[i], parent_surf_vec[i], offset, 20, 8 );
-                    AdjustShape(m_MainSurfVec[i], *( parent_geom->GetMainSurfPtr( i ) ), offset);
+                    AdjustShape(m_MainSurfVec[i], parent_surf, offset);
 //ComputeMaxOffsetError( m_MainSurfVec[i], parent_surf_vec[i], offset, 20, 8 );
+                }
+
+                // Capped first, the trim measures and cuts the capped surface.
+                if ( m_UTrimFlag() && m_CapBeforeTrimFlag() )
+                {
+                    CapAsParent( m_MainSurfVec[i] );
+                    UpdateParms( m_MainSurfVec[i] );
                 }
 
                 //==== Trim U and V is Needed ====//
                 TrimU(m_MainSurfVec[i]);
                 TrimV(m_MainSurfVec[i]);
+
+                m_MainSurfVec[i].Offset( nose_shift );
             }
                 //==== To Do - Body of Rev (Pods) ====//
             else if (skin_type == VspSurf::SKIN_BODY_REV)
@@ -248,62 +458,142 @@ void ConformalGeom::UpdateSurf()
         }
     }
 
+    if ( offset_ends_used )
+    {
+        m_OffsetEnds.Activate();
+    }
+    else
+    {
+        m_OffsetEnds.Deactivate();
+    }
+
     //==== Delete Geom Copy ====//
-    m_Vehicle->DeleteGeom( copy_geom->GetID() );
+    m_Vehicle->DeleteGeomVec( { copy_geom->GetID() } );
 
 }
 
-
-void ConformalGeom::UpdateCopyParms()
+void ConformalGeom::UpdateCopyXFormParms()
 {
     //===== Find Parent ====//
-    Geom* parent_geom = m_Vehicle->FindGeom( m_ParentID );
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
     if ( !parent_geom )
     {
         return;
     }
 
-    //==== Force Attached So Conformal Moves With Parent =====//
-    m_TransAttachFlag = vsp::ATTACH_TRANS_COMP;
-    m_RotAttachFlag = vsp::ATTACH_ROT_COMP;
+    JointRole* hingeparent = Geom::CastTo< JointRole >( m_Vehicle->FindGeom( GetParentID() ) );
 
-    m_TransAttachFlag.Deactivate();
-    m_RotAttachFlag.Deactivate();
+    m_HingeConformalPositionFlag.Deactivate();
 
-    m_ULoc.Deactivate();
-    m_U0NLoc.Deactivate();
-    m_U01.Deactivate();
-    m_WLoc.Deactivate();
-    m_RLoc.Deactivate();
-    m_R01.Deactivate();
-    m_R0NLoc.Deactivate();
-    m_SLoc.Deactivate();
-    m_TLoc.Deactivate();
-    m_LLoc.Deactivate();
-    m_L01.Deactivate();
-    m_L0LenLoc.Deactivate();
-    m_MLoc.Deactivate();
-    m_NLoc.Deactivate();
-    m_EtaLoc.Deactivate();
+    bool ActiveAttach = false;
+    bool ActiveRel = true;
+    if ( !m_DetachFlag() )
+    {
+        //==== Force Attached So Conformal Moves With Parent =====//
+        m_TransAttachFlag = vsp::ATTACH_TRANS_COMP;
+        m_RotAttachFlag = vsp::ATTACH_ROT_COMP;
 
-    //==== Copy Cap Options ====//
-    m_CapUMinOption = parent_geom->m_CapUMinOption();
-    m_CapUMinTess   = parent_geom->m_CapUMinTess();
-    m_CapUMaxOption = parent_geom->m_CapUMaxOption();
+        // Deactivate attachment parms
+        ActiveAttach = false;
+    }
+    else // Detached
+    {
+        // Detached, do not change
+        // m_TransAttachFlag
+        // m_RotAttachFlag
 
-    m_CapUMinLength = parent_geom->m_CapUMinLength();
-    m_CapUMinOffset = parent_geom->m_CapUMinOffset();
-    m_CapUMinStrength = parent_geom->m_CapUMinStrength();
-    m_CapUMinSweepFlag = parent_geom->m_CapUMinSweepFlag();
+        // Activate attachment parms
+        ActiveAttach = true;
 
-    m_CapUMaxLength = parent_geom->m_CapUMaxLength();
-    m_CapUMaxOffset = parent_geom->m_CapUMaxOffset();
-    m_CapUMaxStrength = parent_geom->m_CapUMaxStrength();
-    m_CapUMaxSweepFlag = parent_geom->m_CapUMaxSweepFlag();
 
-    //=== Let User Change Tess
-    //m_TessU = parent_geom->m_TessU();
-    //m_TessW = parent_geom->m_TessW();
+        if ( hingeparent )
+        {
+            // Option only available if immediate parent is HingeGeom
+            m_HingeConformalPositionFlag.Activate();
+
+            if ( m_HingeConformalPositionFlag() )
+            {
+                // Attached to hinge, so attachment is forced, this does not matter.
+                // m_TransAttachFlag
+                // m_RotAttachFlag
+
+                // Deactivate attachment parms
+                ActiveAttach = false;
+                // Force relative positioning.
+                m_AbsRelFlag = vsp::REL;
+                // Deactivate relative position parms
+                ActiveRel = false;
+
+                Matrix4d hingeMat = hingeparent->GetRoleModelMatrix();
+                Matrix4d parentMat = parent_geom->getModelMatrix();
+
+                hingeMat.affineInverse();
+
+                hingeMat.matMult( parentMat.data() );
+                double tempMat[16];
+
+                hingeMat.getMat( tempMat );
+
+                // The translation column of attachedMat equals T_rel_vec + C - R_rel*C,
+                // because the REL branch builds T_rel * T_C * R * T_{-C} whose origin maps to
+                // T_rel_vec + C - R*C.  Recover T_rel_vec by adding R_rel*C - C.
+                vec3d rc = hingeMat.xformnorm( m_Center );
+                m_XRelLoc = tempMat[12] + rc.x() - m_Center.x();
+                m_YRelLoc = tempMat[13] + rc.y() - m_Center.y();
+                m_ZRelLoc = tempMat[14] + rc.z() - m_Center.z();
+
+                vec3d angles = hingeMat.getAngles();
+                m_XRelRot = angles.x();
+                m_YRelRot = angles.y();
+                m_ZRelRot = angles.z();
+
+            }
+        }
+    }
+
+
+    if ( ActiveAttach )
+    {
+        m_TransAttachFlag.Activate();
+        m_RotAttachFlag.Activate();
+
+        m_ULoc.Activate();
+        m_U0NLoc.Activate();
+        m_U01.Activate();
+        m_WLoc.Activate();
+        m_RLoc.Activate();
+        m_R01.Activate();
+        m_R0NLoc.Activate();
+        m_SLoc.Activate();
+        m_TLoc.Activate();
+        m_LLoc.Activate();
+        m_L01.Activate();
+        m_L0LenLoc.Activate();
+        m_MLoc.Activate();
+        m_NLoc.Activate();
+        m_EtaLoc.Activate();
+    }
+    else
+    {
+        m_TransAttachFlag.Deactivate();
+        m_RotAttachFlag.Deactivate();
+
+        m_ULoc.Deactivate();
+        m_U0NLoc.Deactivate();
+        m_U01.Deactivate();
+        m_WLoc.Deactivate();
+        m_RLoc.Deactivate();
+        m_R01.Deactivate();
+        m_R0NLoc.Deactivate();
+        m_SLoc.Deactivate();
+        m_TLoc.Deactivate();
+        m_LLoc.Deactivate();
+        m_L01.Deactivate();
+        m_L0LenLoc.Deactivate();
+        m_MLoc.Deactivate();
+        m_NLoc.Deactivate();
+        m_EtaLoc.Deactivate();
+    }
 
     m_SymAncestor = parent_geom->m_SymAncestor();
     if ( m_SymAncestor() != 0 ) // Not global ancestor.
@@ -315,11 +605,252 @@ void ConformalGeom::UpdateCopyParms()
     m_SymAxFlag = parent_geom->m_SymAxFlag();
     m_SymRotN = parent_geom->m_SymRotN();
 
-    m_SymAncestor.Deactivate();
-    m_SymAncestOriginFlag.Deactivate();
-    m_SymPlanFlag.Deactivate();
-    m_SymAxFlag.Deactivate();
-    m_SymRotN.Deactivate();
+
+    if ( ActiveRel )
+    {
+        m_AbsRelFlag.Activate();
+
+        m_XRelLoc.Activate();
+        m_YRelLoc.Activate();
+        m_ZRelLoc.Activate();
+
+        m_XRelRot.Activate();
+        m_YRelRot.Activate();
+        m_ZRelRot.Activate();
+    }
+    else
+    {
+        m_AbsRelFlag.Deactivate();
+
+        m_XRelLoc.Deactivate();
+        m_YRelLoc.Deactivate();
+        m_ZRelLoc.Deactivate();
+
+        m_XRelRot.Deactivate();
+        m_YRelRot.Deactivate();
+        m_ZRelRot.Deactivate();
+    }
+
+}
+
+void ConformalGeom::UpdateCopySurfParms()
+{
+    //===== Find Parent ====//
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return;
+    }
+
+    //==== Copy Cap Options ====//
+    m_CapUMinOption = parent_geom->m_CapUMinOption();
+    m_CapUMinTess   = parent_geom->m_CapUMinTess();
+    m_CapUMaxOption = parent_geom->m_CapUMaxOption();
+
+    m_CapUMinLength = parent_geom->m_CapUMinLength();
+    m_CapUMinOffset = parent_geom->m_CapUMinOffset();
+    m_CapUMinRadius = parent_geom->m_CapUMinRadius();
+    m_CapUMinOgiveAngle = parent_geom->m_CapUMinOgiveAngle();
+    m_CapUMinPowerExp = parent_geom->m_CapUMinPowerExp();
+    m_CapUMinHaackC = parent_geom->m_CapUMinHaackC();
+    m_CapUMinTruncFlag = parent_geom->m_CapUMinTruncFlag();
+    m_CapUMinShearFlag = parent_geom->m_CapUMinShearFlag();
+    m_CapUMinScaledFlag = parent_geom->m_CapUMinScaledFlag();
+    m_CapUMinStrength = parent_geom->m_CapUMinStrength();
+    m_CapUMinSweepFlag = parent_geom->m_CapUMinSweepFlag();
+
+    m_CapUMaxLength = parent_geom->m_CapUMaxLength();
+    m_CapUMaxOffset = parent_geom->m_CapUMaxOffset();
+    m_CapUMaxRadius = parent_geom->m_CapUMaxRadius();
+    m_CapUMaxOgiveAngle = parent_geom->m_CapUMaxOgiveAngle();
+    m_CapUMaxPowerExp = parent_geom->m_CapUMaxPowerExp();
+    m_CapUMaxHaackC = parent_geom->m_CapUMaxHaackC();
+    m_CapUMaxTruncFlag = parent_geom->m_CapUMaxTruncFlag();
+    m_CapUMaxShearFlag = parent_geom->m_CapUMaxShearFlag();
+    m_CapUMaxScaledFlag = parent_geom->m_CapUMaxScaledFlag();
+    m_CapUMaxStrength = parent_geom->m_CapUMaxStrength();
+    m_CapUMaxSweepFlag = parent_geom->m_CapUMaxSweepFlag();
+
+    // A cap that carries the body on from its end is the parent's offset inside it, set in length units.
+    double off = m_Offset();
+    for ( int end = 0; end < 2; end++ )
+    {
+        IntParm* type = &m_CapUMinOption;
+        BoolParm* rel = &m_CapUMinRelFlag;
+        Parm* lendim = &m_CapUMinLengthDim;
+        Parm* raddim = &m_CapUMinRadiusDim;
+        Parm* offdim = &m_CapUMinOffsetDim;
+        bool trunc = parent_geom->m_CapUMinTruncFlag();
+        double ang = parent_geom->m_CapUMinOgiveAngle();
+        double pexp = parent_geom->m_CapUMinPowerExp();
+        double len = parent_geom->m_CapUMinLength();
+        double plendim = parent_geom->m_CapUMinLengthDim();
+        double praddim = parent_geom->m_CapUMinRadiusDim();
+        double poffdim = parent_geom->m_CapUMinOffsetDim();
+        if ( end == 1 )
+        {
+            type = &m_CapUMaxOption;
+            rel = &m_CapUMaxRelFlag;
+            lendim = &m_CapUMaxLengthDim;
+            raddim = &m_CapUMaxRadiusDim;
+            offdim = &m_CapUMaxOffsetDim;
+            trunc = parent_geom->m_CapUMaxTruncFlag();
+            ang = parent_geom->m_CapUMaxOgiveAngle();
+            pexp = parent_geom->m_CapUMaxPowerExp();
+            len = parent_geom->m_CapUMaxLength();
+            plendim = parent_geom->m_CapUMaxLengthDim();
+            praddim = parent_geom->m_CapUMaxRadiusDim();
+            poffdim = parent_geom->m_CapUMaxOffsetDim();
+        }
+        m_CapBack[end] = 0.0;
+        if ( !CapContinuesBody( type->Get() ) )
+        {
+            continue;
+        }
+
+        // The end's half width is the length's scale.
+        double hw = 0.0;
+        if ( len > 0.0 )
+        {
+            hw = plendim / len;
+        }
+
+        double len_off, rad_off;
+        OffsetCap( type->Get(), trunc, ang, pexp, hw, plendim, praddim, off, len_off, rad_off, m_CapBack[end] );
+        rel->Set( false );
+        lendim->Set( len_off );
+        raddim->Set( rad_off );
+        offdim->Set( poffdim );
+    }
+}
+
+bool ConformalGeom::CapContinuesBody( int cap_type )
+{
+    return cap_type == vsp::ROUND_END_CAP || cap_type == vsp::POINT_END_CAP || cap_type == vsp::CONE_END_CAP ||
+           cap_type == vsp::OGIVE_END_CAP || cap_type == vsp::OGIVE_SURF_END_CAP ||
+           cap_type == vsp::POWER_LAW_END_CAP || cap_type == vsp::VON_KARMAN_END_CAP ||
+           cap_type == vsp::SEARS_HAACK_END_CAP;
+}
+
+void ConformalGeom::OffsetCap( int cap_type, bool trunc, double ang, double pexp, double hw, double len, double rad,
+                               double off, double & len_off, double & rad_off, double & back )
+{
+    // The length from the end where it is; the end's move back is added last.
+    len_off = len - off;
+    rad_off = rad;
+    back = 0.0;
+
+    bool sphere = cap_type == vsp::CONE_END_CAP || cap_type == vsp::OGIVE_END_CAP ||
+                  cap_type == vsp::OGIVE_SURF_END_CAP;
+    bool profile = cap_type == vsp::POWER_LAW_END_CAP || cap_type == vsp::VON_KARMAN_END_CAP ||
+                   cap_type == vsp::SEARS_HAACK_END_CAP;
+
+    // The angle the cap leaves the end at, to the body: a cone's half angle, whose sides from the end's edge touch
+    // the sphere and meet ( len - rad ) + rad / sin( theta ) from the end, hw across; an ogive's angle; a power
+    // law's slope at its base; a point cap's to its point.  The others leave along the body.
+    double theta = 0.0;
+    if ( cap_type == vsp::CONE_END_CAP && len > rad && hw > rad )
+    {
+        double lo = 1.0e-6;
+        double hi = 0.5 * M_PI - 1.0e-6;
+        for ( int i = 0; i < 100; i++ )
+        {
+            double th = 0.5 * ( lo + hi );
+            double f = ( ( len - rad ) + rad / sin( th ) ) * tan( th ) - hw;
+            if ( f > 0.0 )
+            {
+                hi = th;
+            }
+            else
+            {
+                lo = th;
+            }
+        }
+        theta = 0.5 * ( lo + hi );
+    }
+    else if ( ( cap_type == vsp::OGIVE_END_CAP || cap_type == vsp::OGIVE_SURF_END_CAP ) && ang > 0.0 )
+    {
+        theta = ang * M_PI / 180.0;
+    }
+    else if ( cap_type == vsp::POWER_LAW_END_CAP && len > 0.0 )
+    {
+        theta = atan( pexp * hw / len );
+    }
+    else if ( cap_type == vsp::POINT_END_CAP )
+    {
+        // With no length the point is on the end, a flat end square to the body.
+        theta = 0.5 * M_PI;
+        if ( len > 0.0 )
+        {
+            theta = atan2( hw, len );
+        }
+    }
+    back = off * tan( 0.5 * theta );
+
+    if ( trunc && ( sphere || profile ) )
+    {
+        // The face moves back by the offset and its edge in to where the offset side reaches it: across by
+        // off ( 1 - sin( phi ) ) / cos( phi ) for a side at phi to the axis.
+        double phi = 0.0;
+        if ( len > 0.0 )
+        {
+            phi = atan2( hw - rad, len );
+        }
+        rad_off = std::max( rad - off * ( 1.0 - sin( phi ) ) / cos( phi ), 0.0 );
+    }
+    else if ( ( sphere || profile ) && rad >= off )
+    {
+        // The same sphere, its radius less the offset; the sides are offset onto it.
+        rad_off = rad - off;
+    }
+    else if ( profile )
+    {
+        // The sphere is gone, and the offset profile runs to the tip.
+        rad_off = 0.0;
+    }
+    else if ( cap_type == vsp::POINT_END_CAP && theta > 0.0 )
+    {
+        // Straight sides from the end's edge to the point, which the offset sides meet off / sin( theta ) back.
+        len_off = len - off / sin( theta );
+    }
+    else if ( sphere )
+    {
+        // The sphere is gone, and the offset sides meet at the tip.
+        rad_off = 0.0;
+        if ( cap_type == vsp::CONE_END_CAP && theta > 0.0 )
+        {
+            len_off = ( len - rad ) + ( rad - off ) / sin( theta );
+        }
+        else if ( ang == 0.0 && len > rad && hw > rad )
+        {
+            // A tangent ogive's arc, square to the end at its edge, touches the sphere: its radius rho has its
+            // center hw - rho across from the axis at the end.  The offset arc about the same center meets the
+            // axis.
+            double rho = ( ( len - rad ) * ( len - rad ) + hw * hw - rad * rad ) / ( 2.0 * ( hw - rad ) );
+            double rho_off = rho - off;
+            double y = rho - hw;
+            if ( rho_off > std::abs( y ) )
+            {
+                len_off = sqrt( rho_off * rho_off - y * y );
+            }
+        }
+    }
+
+    len_off = std::max( len_off + back, 0.0 );
+}
+
+void ConformalGeom::UpdateCopyTessParms()
+{
+    //===== Find Parent ====//
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return;
+    }
+
+    //=== Let User Change Tess
+    //m_TessU = parent_geom->m_TessU();
+    //m_TessW = parent_geom->m_TessW();
 }
 
 void ConformalGeom::UpdateDrawObj()
@@ -399,17 +930,51 @@ void ConformalGeom::OffsetCurve( curve_type & crv, double offset )
 //==== Force Reskin ====//
 void ConformalGeom::ReSkin( VspSurf & surf, vector< rib_data_type > & rib_vec )
 {
-    //==== Reskin Surface ====//
-    bool closed_flag = surf.GetSkinClosedFlag();
-    vector< int > degree_vec;
-    surf.GetSkinDegreeVec( degree_vec );
-    vector< double > parm_vec;
-    surf.GetSkinParmVec( parm_vec );
-    surf.SkinRibs( rib_vec, degree_vec, parm_vec, closed_flag );
+    // Skinning resets the normal; keep it facing the way the parent's does.
+    bool flip = surf.GetFlipNormal();
+
+    if ( surf.GetSkinBlendedFlag() )
+    {
+        // The parent was blended: one skin per group of stations enforcing alike, summed with
+        // weights.  Its conditions cannot be carried by a single rib set -- taking one meant
+        // applying that group's conditions right around the cross section, so the sides that
+        // asked for something else silently lost it, and once a group's conditions are
+        // confined to its own spans that rib is not one the uniform creator will even accept.
+        //
+        // Rebuild the same way instead.  The cross section curves are what this class moves,
+        // and every group carries the same ones, so put them back into each group and blend
+        // again with the weights the parent used.
+        vector< vector< rib_data_type > > sets;
+        surf.GetSkinRibSets( sets );
+
+        for ( int s = 0; s < ( int )sets.size(); s++ )
+        {
+            for ( int i = 0; i < ( int )sets[s].size() && i < ( int )rib_vec.size(); i++ )
+            {
+                sets[s][i].set_f( rib_vec[i].get_f() );
+            }
+        }
+
+        surf.ReSkinBlended( sets );
+    }
+    else
+    {
+        //==== Reskin Surface ====//
+        bool closed_flag = surf.GetSkinClosedFlag();
+        vector< int > degree_vec;
+        surf.GetSkinDegreeVec( degree_vec );
+        vector< double > parm_vec;
+        surf.GetSkinParmVec( parm_vec );
+        surf.SkinRibsUniform( rib_vec, degree_vec, parm_vec, closed_flag );
+    }
+
+    if ( flip )
+    {
+        surf.FlipNormal();
+    }
 
     if ( m_WingParentFlag )
     {
-        surf.FlipNormal();
         surf.SetSurfType( vsp::WING_SURF );
         surf.SetMagicVParm( true );
     }
@@ -469,6 +1034,16 @@ void ConformalGeom::AdjustShape( VspSurf & surf, const VspSurf & ref_surf, doubl
 
     if ( rib_vec.size() < 2 )
         return;
+
+    // This tunes the offset by scaling the tangents on one rib set.  A blended surface has one
+    // set per group and they carry different tangents, so scaling the first group's and
+    // reusing it for the rest would put that group's skinning everywhere -- the shape error it
+    // is trying to reduce.  The offset is a little less closely held without it; the shape is
+    // right, which matters more.
+    if ( surf.GetSkinBlendedFlag() )
+    {
+        return;
+    }
 
     double u_r = 1.0/3.0;
     double u_l = 2.0/3.0;
@@ -609,10 +1184,18 @@ void ConformalGeom::OffsetEndRibs( VspSurf & surf, double offset )
     bool reskin_flag = false;
 
     bool u_min_rib_is_point = CheckIfRibIsPoint( rib_vec[0] );
-    if ( m_CapUMinOption() != vsp::NO_END_CAP ||  u_min_rib_is_point )
+    // An end moves back by the offset, or for a cap that carries the body on, to where the offset body meets the
+    // offset cap.
+    bool min_carries = CapContinuesBody( m_CapUMinOption() );
+    double min_back = offset;
+    if ( min_carries )
+    {
+        min_back = m_CapBack[0];
+    }
+    if ( ( m_CapUMinOption() != vsp::NO_END_CAP && ( !min_carries || min_back > 0.0 ) ) || u_min_rib_is_point )
     {
         piecewise_curve_type crv;
-        double uoffset = FindEndUOffsetCurve( surf, offset, true, crv );
+        double uoffset = FindEndUOffsetCurve( surf, min_back, true, crv, !min_carries );
 
         if ( u_min_rib_is_point )
         {
@@ -647,10 +1230,18 @@ void ConformalGeom::OffsetEndRibs( VspSurf & surf, double offset )
     }
 
     bool u_max_rib_is_point = CheckIfRibIsPoint( rib_vec[num_ribs-1] );
-    if ( m_CapUMaxOption() != vsp::NO_END_CAP || u_max_rib_is_point )
+    // An end moves back by the offset, or for a cap that carries the body on, to where the offset body meets the
+    // offset cap.
+    bool max_carries = CapContinuesBody( m_CapUMaxOption() );
+    double max_back = offset;
+    if ( max_carries )
+    {
+        max_back = m_CapBack[1];
+    }
+    if ( ( m_CapUMaxOption() != vsp::NO_END_CAP && ( !max_carries || max_back > 0.0 ) ) || u_max_rib_is_point )
     {
         piecewise_curve_type crv;
-        double uoffset = FindEndUOffsetCurve( surf, offset, false, crv );
+        double uoffset = FindEndUOffsetCurve( surf, max_back, false, crv, !max_carries );
 
         if ( u_max_rib_is_point )
         {
@@ -692,23 +1283,34 @@ void ConformalGeom::OffsetEndRibs( VspSurf & surf, double offset )
 }
 
 //==== Move Offset Curve To Get Specified Offset ====//
-double ConformalGeom::FindEndUOffsetCurve( VspSurf & surf, double offset, bool start_flag, curve_type & crv )
+double ConformalGeom::FindEndUOffsetCurve( VspSurf & surf, double offset, bool start_flag, curve_type & crv,
+                                           bool adjust )
 {
     ConformalSpine cs;
     cs.Build( surf );
     double u = 0.0;
     VspCurve vsp_crv;
 
+    // A wing's end rib is a whole section, moved along the span by the offset.  The walls
+    // beside it are already the offset away, since every section is offset, so measuring
+    // clearance there measures the section's thickness -- which a tapered wing never gains
+    // going inward, and the end would be walked most of the way to the middle.
     if ( start_flag )
     {
         u = cs.FindUGivenDist( offset );
-        u = AdjustForSurfaceDist( surf, cs, u, offset, false );
+        if ( !m_WingParentFlag && adjust )
+        {
+            u = AdjustForSurfaceDist( surf, cs, u, offset, false );
+        }
     }
     else
     {
         double max_d = cs.GetMaxDist();
         u = cs.FindUGivenDist( max_d - offset );
-        u = AdjustForSurfaceDist( surf, cs, u, offset, true );
+        if ( !m_WingParentFlag && adjust )
+        {
+            u = AdjustForSurfaceDist( surf, cs, u, offset, true );
+        }
     }
 
     surf.GetUConstCurve( vsp_crv, u );
@@ -830,15 +1432,49 @@ void ConformalGeom::SetWingTrimParms(  VspSurf & surf )
 
 }
 
+Matrix4d ConformalGeom::GetFlipMat() const
+{
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return Matrix4d();
+    }
+
+    return parent_geom->GetFlipMat();
+}
+
+int ConformalGeom::GetFlipFlag() const
+{
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return 0;
+    }
+
+    return parent_geom->GetFlipFlag();
+}
+
+bool ConformalGeom::GetFlipReversesNormal() const
+{
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return false;
+    }
+
+    return parent_geom->GetFlipReversesNormal();
+}
+
 void ConformalGeom::UpdateParms( VspSurf & surf )
 {
-    Geom* parent_geom = m_Vehicle->FindGeom( m_ParentID );
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
     if ( !parent_geom )
     {
         return;
     }
 
-    WingGeom* wing_geom = dynamic_cast < WingGeom* > ( parent_geom );
+    // Only EtatoU and UtoEta are used; they depend on shape alone, so a Clone of a wing works too.
+    WingGeom* behavior_wing = dynamic_cast < WingGeom* > ( parent_geom->GetBehaviorGeom() );
 
     double lmax = surf.GetLMax();
 
@@ -849,10 +1485,10 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         m_LTrimMin.Set( l );
         m_L0LenTrimMin.Set( m_LTrimMin() * lmax );
 
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_EtaTrimMin = wing_geom->UtoEta( m_UTrimMin() * umax, true );
+            double umax = behavior_wing->NumXSec() - 1;
+            m_EtaTrimMin = behavior_wing->UtoEta( m_UTrimMin() * umax, true );
         }
     }
     else if ( m_UMinTrimTypeFlag() == vsp::L_TRIM ) // Trim based on L.
@@ -872,18 +1508,18 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         surf.ConvertLMNtoRST( m_LTrimMin(), 0.5, 0.5, r, s, t );
         m_UTrimMin.Set( r );
 
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_EtaTrimMin = wing_geom->UtoEta( m_UTrimMin() * umax, true );
+            double umax = behavior_wing->NumXSec() - 1;
+            m_EtaTrimMin = behavior_wing->UtoEta( m_UTrimMin() * umax, true );
         }
     }
     else // Trim based on eta
     {
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_UTrimMin = wing_geom->EtatoU( m_EtaTrimMin(), true ) / umax;
+            double umax = behavior_wing->NumXSec() - 1;
+            m_UTrimMin = behavior_wing->EtatoU( m_EtaTrimMin(), true ) / umax;
 
             double l, m, n;
             surf.ConvertRSTtoLMN( m_UTrimMin(), 0.5, 0.5, l, m, n );
@@ -899,10 +1535,10 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         m_LTrimMax.Set( l );
         m_L0LenTrimMax.Set( m_LTrimMax() * lmax );
 
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_EtaTrimMax = wing_geom->UtoEta( m_UTrimMax() * umax, true );
+            double umax = behavior_wing->NumXSec() - 1;
+            m_EtaTrimMax = behavior_wing->UtoEta( m_UTrimMax() * umax, true );
         }
     }
     else if ( m_UMaxTrimTypeFlag() == L_TRIM ) // Trim based on L.
@@ -922,18 +1558,18 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         surf.ConvertLMNtoRST( m_LTrimMax(), 0.5, 0.5, r, s, t );
         m_UTrimMax.Set( r );
 
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_EtaTrimMax = wing_geom->UtoEta( m_UTrimMax() * umax, true );
+            double umax = behavior_wing->NumXSec() - 1;
+            m_EtaTrimMax = behavior_wing->UtoEta( m_UTrimMax() * umax, true );
         }
     }
     else // Trim based on eta
     {
-        if ( wing_geom )
+        if ( behavior_wing )
         {
-            double umax = wing_geom->NumXSec() - 1;
-            m_UTrimMax = wing_geom->EtatoU( m_EtaTrimMax(), true ) / umax;
+            double umax = behavior_wing->NumXSec() - 1;
+            m_UTrimMax = behavior_wing->EtatoU( m_EtaTrimMax(), true ) / umax;
 
             double l, m, n;
             surf.ConvertRSTtoLMN( m_UTrimMax(), 0.5, 0.5, l, m, n );
@@ -975,16 +1611,20 @@ void ConformalGeom::TrimU( VspSurf & surf )
     double u_min = bez_surface->get_u0();
     double u_max = bez_surface->get_umax();
 
+    bool max_trimmed = true;
     err = bez_surface->split_u( s1, s2, u_max*m_UTrimMax() );
     if ( err != piecewise_surface_type::NO_ERRORS )
     {
         s1 = *bez_surface;          // Problems Dont Use This Split Val
+        max_trimmed = false;
     }
 
+    bool min_trimmed = true;
     err = s1.split_u( s3, s4, u_max*m_UTrimMin() );
     if ( err != piecewise_surface_type::NO_ERRORS )
     {
         s4 = s1;                    // Problems Dont Use This Split Val
+        min_trimmed = false;
     }
 
     *bez_surface = s4;
@@ -995,16 +1635,50 @@ void ConformalGeom::TrimU( VspSurf & surf )
     m_CapUMinOption = m_CapUMinTrimOption();
     m_CapUMaxOption = m_CapUMaxTrimOption();
 
+    // An end capped before the trim and not trimmed keeps that cap alone.
+    if ( m_CapBeforeTrimFlag() )
+    {
+        if ( !min_trimmed )
+        {
+            m_CapUMinOption = vsp::NO_END_CAP;
+        }
+        if ( !max_trimmed )
+        {
+            m_CapUMaxOption = vsp::NO_END_CAP;
+        }
+    }
+
+    // The trimmed ends' caps are in relative units, with none of the parent's cap modifiers.
+    m_CapUMinRelFlag = true;
     m_CapUMinLength = m_CapUMinTrimLength();
     m_CapUMinOffset = m_CapUMinTrimOffset();
     m_CapUMinStrength = m_CapUMinTrimStrength();
     m_CapUMinSweepFlag = m_CapUMinTrimSweepFlag();
+    m_CapUMinTruncFlag = false;
+    m_CapUMinShearFlag = false;
+    m_CapUMinScaledFlag = false;
 
+    m_CapUMaxRelFlag = true;
     m_CapUMaxLength = m_CapUMaxTrimLength();
     m_CapUMaxOffset = m_CapUMaxTrimOffset();
     m_CapUMaxStrength = m_CapUMaxTrimStrength();
     m_CapUMaxSweepFlag = m_CapUMaxTrimSweepFlag();
+    m_CapUMaxTruncFlag = false;
+    m_CapUMaxShearFlag = false;
+    m_CapUMaxScaledFlag = false;
+}
 
+void ConformalGeom::CapAsParent( VspSurf & surf )
+{
+    vec3d ptoff;
+    UpdateCapDims( surf, false );
+    surf.CapUMin( m_CapUMinOption(), m_CapUMinLength(), m_CapUMinStrength(), m_CapUMinOffset(), ptoff,
+                  m_CapUMinSweepFlag(), m_CapUMinRadius(), m_CapUMinOgiveAngle() * M_PI / 180.0, m_CapUMinPowerExp(),
+                  m_CapUMinHaackC(), m_CapUMinTruncFlag(), m_CapUMinShearFlag(), m_CapUMinScaledFlag() );
+    UpdateCapDims( surf, true );
+    surf.CapUMax( m_CapUMaxOption(), m_CapUMaxLength(), m_CapUMaxStrength(), m_CapUMaxOffset(), ptoff,
+                  m_CapUMaxSweepFlag(), m_CapUMaxRadius(), m_CapUMaxOgiveAngle() * M_PI / 180.0, m_CapUMaxPowerExp(),
+                  m_CapUMaxHaackC(), m_CapUMaxTruncFlag(), m_CapUMaxShearFlag(), m_CapUMaxScaledFlag() );
 }
 
 void ConformalGeom::TrimV( VspSurf & surf )

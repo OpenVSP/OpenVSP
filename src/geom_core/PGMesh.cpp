@@ -13,7 +13,6 @@
 //
 //******************************************************************************
 
-#define _USE_MATH_DEFINES
 #include <cmath>
 
 #include "PGMesh.h"
@@ -23,6 +22,7 @@
 #include "SubSurfaceMgr.h"
 #include "FileUtil.h"
 #include "PntNodeMerge.h"
+#include "FastFormat.h"
 
 #include "triangle.h"
 #include "triangle_api.h"
@@ -33,6 +33,7 @@
 #include <cfloat>
 
 #include "StringUtil.h"
+#include "HingeGeom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
 
@@ -259,9 +260,14 @@ bool PGNode::ColinearNode() const
                 PGFace *f0 = e0->m_FaceVec[0];
                 PGFace *f1 = e0->m_FaceVec[1];
 
-                // Faces originate from same iQuad, but different tags.
-                if ( f0->m_iQuad == f1->m_iQuad &&
-                     f0->m_Tag != f1->m_Tag )
+                // Removing a corner of a triangle would leave it with two nodes.
+                if ( f0->m_EdgeVec.size() <= 3 || f1->m_EdgeVec.size() <= 3 )
+                {
+                    return false;
+                }
+
+                // On a boundary between tags, only a straight run may lose a node.
+                if ( f0->m_Tag != f1->m_Tag )
                 {
                     PGNode *n0 = e0->OtherNode( this );
                     PGNode *n1 = e1->OtherNode( this );
@@ -289,6 +295,23 @@ bool PGNode::ColinearNode() const
         }
     }
     return false;
+}
+
+// Count the number of intersection edges that use this node.  Interior nodes of an
+// intersection curve will have exactly two.  Other counts indicate curve end points
+// or junctions between multiple intersection curves.
+int PGNode::IntersectionEdgeCount() const
+{
+    int cnt = 0;
+    for ( int i = 0; i < m_EdgeVec.size(); i++ )
+    {
+        PGEdge *e = m_EdgeVec[i];
+        if ( e && e->IntersectionEdge() )
+        {
+            cnt++;
+        }
+    }
+    return cnt;
 }
 
 bool PGNode::Check() const
@@ -407,6 +430,14 @@ void PGNode::SealDoubleBackNode( PGMesh *pgm )
         vec3d pi, pj;
         pointLineDistSquared( ni->m_Pt->m_Pnt, m_Pt->m_Pnt, nj->m_Pt->m_Pnt, tj, pi );
         pointLineDistSquared( nj->m_Pt->m_Pnt, m_Pt->m_Pnt, ni->m_Pt->m_Pnt, ti, pj );
+
+        // A split at either end of the edge would put the new node on an existing one, and the
+        // two nodes would hand the double back to each other without end.
+        double t = std::min( ti, tj );
+        if ( t <= 1.0e-9 || t >= 1.0 - 1.0e-9 )
+        {
+            return;
+        }
 
         if ( ti < tj )
         {
@@ -634,10 +665,6 @@ void PGEdge::ReplaceNode( const PGNode* curr_PGNode, PGNode* replace_PGNode )
     {
         m_N1 = replace_PGNode;
     }
-    else
-    {
-        assert( 0 );
-    }
 }
 
 void PGEdge::NodesForgetEdge() const
@@ -849,6 +876,24 @@ bool PGEdge::SilouetteEdge( const PGMesh *m, const vec3d &v ) const
     return false;
 }
 
+bool PGEdge::IntersectionEdge() const
+{
+    int nface = m_FaceVec.size();
+
+    if ( nface == 2 )
+    {
+        PGFace *f0 = m_FaceVec[ 0 ];
+        PGFace *f1 = m_FaceVec[ 1 ];
+
+        if ( f0->m_Tag != f1->m_Tag )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
 {
     const double tol = 1e-5; // Typical wmin value TMAGIC == 0.004
@@ -932,8 +977,12 @@ PGFace::PGFace()
     m_iQuad = -1;
     m_Tag = -1;
     m_Region = -1;
+    m_RegionDir = -1;
+    m_kref_max = -1;
+    m_jref_max = -1;
     m_jref = 0;
     m_kref = 0;
+    m_FanID = -1;
 
     m_Parent = this;
 }
@@ -1202,7 +1251,8 @@ void PGFace::Triangulate_triangle( const vector < PGNode* > &nodVec, const vec3d
 
     if ( tristatus == TRI_OK )
     {
-        triangle_mesh_copy( ctx, &out, 1, 1 );
+        // The points and triangles only: no edge or neighbor lists.
+        triangle_mesh_copy( ctx, &out, 0, 0 );
 
         // Place result into node pointer vector.
         triNodeVec.resize( out.numberoftriangles * 3 );
@@ -1587,6 +1637,28 @@ void PGFace::DumpMatlab() const
 
 }
 
+void PGFace::PrintUWNodes() const
+{
+    vector< PGNode* > nodVec;
+    GetNodes( nodVec );
+
+    for ( int i = 0; i + 1 < nodVec.size(); i++ )
+    {
+        if ( nodVec[i] )
+        {
+            vec2d uw;
+            nodVec[i]->GetUW( m_Tag, uw );
+            printf( "%d %g %g\n", i, uw.x(), uw.y() );
+        }
+        else
+        {
+            printf( "X\n" );
+        }
+    }
+    printf( "\n" );
+
+}
+
 void PGFace::Diagnostics() const
 {
     printf( "Face %d\n", m_ID );
@@ -1826,9 +1898,15 @@ PGNode * PGFace::FindDoubleBackNode( PGEdge* & edouble ) const
 }
 
 // Split edge e0 into e0,e1.  Direction indeterminte (e1 can go before or after e0).
-// e0 can also appear more than once in this face.
-void PGFace::SplitEdge( PGEdge *e0, PGEdge *e1 )
+// e0 can also appear more than once in this face.  Says whether e1 went in.
+//
+// It cannot always go in.  The place for it is found from the two edges either side of e0,
+// and on a face whose loop doubles back on itself neither of them holds the node e1 needs to
+// join.  The caller has to know that, because it is the caller that decides whether e1 is to
+// count this face among its own -- and the two have to agree.
+bool PGFace::SplitEdge( PGEdge *e0, PGEdge *e1 )
 {
+    bool inserted = false;
 
     PGNode* ns = e0->SharedNode( e1 );
     PGNode* n1 = e1->OtherNode( ns );
@@ -1852,14 +1930,18 @@ void PGFace::SplitEdge( PGEdge *e0, PGEdge *e1 )
             // enext->ContainsNode( n0 ); Should be true.
             // Insert e1 betweeen eprev and e0.
             vector_insert_after( m_EdgeVec, iprev, e1 );
+            inserted = true;
         }
         else if ( enext->ContainsNode( n1 ) )
         {
             // eprev->ContainsNode( n0 ); Should be true.
             // Insert e1 betweeen e0 and enext.
             vector_insert_after( m_EdgeVec, i0, e1 );
+            inserted = true;
         }
     }
+
+    return inserted;
 }
 
 void PGFace::GetHullEdges( vector < PGEdge* > & evec ) const
@@ -1922,18 +2004,70 @@ void QuadFaceMergeProps( PGFace *f0, PGFace *f1 )
 {
 }
 
+void RegionMergeProps( PGFace *f0, PGFace *f1 )
+{
+    // Both faces lie in one fan block, so the merged face spans the union of their index ranges.
+    if ( f0->m_RegionDir == 1 )
+    {
+        f0->m_kref_max = std::max( f0->m_kref_max, f1->m_kref_max );
+    }
+    else
+    {
+        f0->m_jref_max = std::max( f0->m_jref_max, f1->m_jref_max );
+    }
+
+    f0->m_jref = std::min( f0->m_jref, f1->m_jref );
+    f0->m_kref = std::min( f0->m_kref, f1->m_kref );
+}
+
 void JrefMergeProps( PGFace *f0, PGFace *f1 )
 {
-    f0->m_jref = f0->m_jref / 2;
-    f0->m_ID = -f0->m_ID;
+    // Preserve the K-type region's own jref so JrefTagMatch keeps working across the full row.
+    if ( f1->m_RegionDir == 1 )
+    {
+        f0->m_jref = f1->m_jref;
+        f0->m_kref_max = f1->m_kref_max;
+    }
+    else if ( f0->m_RegionDir != 1 )
+    {
+        f0->m_jref = std::min( f0->m_jref, f1->m_jref );
+    }
+    f0->m_kref = std::min( f0->m_kref, f1->m_kref );
+
+    if ( f1->m_RegionDir != -1 )
+    {
+        f0->m_Region = f1->m_Region;
+        f0->m_RegionDir = f1->m_RegionDir;
+    }
     f0->m_ChildVec.insert( f0->m_ChildVec.end(), f1->m_ChildVec.begin(), f1->m_ChildVec.end() );
 }
 
 void KrefMergeProps( PGFace *f0, PGFace *f1 )
 {
-    f0->m_kref = f0->m_kref / 2;
-    f0->m_ID = -f0->m_ID;
+    // Preserve the J-type region's own kref so KrefTagMatch keeps working across the full row.
+    if ( f1->m_RegionDir == 0 )
+    {
+        f0->m_kref = f1->m_kref;
+        f0->m_jref_max = f1->m_jref_max;
+    }
+    else if ( f0->m_RegionDir != 0 )
+    {
+        f0->m_kref = std::min( f0->m_kref, f1->m_kref );
+    }
+    f0->m_jref = std::min( f0->m_jref, f1->m_jref );
+
+    if ( f1->m_RegionDir != -1 )
+    {
+        f0->m_Region = f1->m_Region;
+        f0->m_RegionDir = f1->m_RegionDir;
+    }
     f0->m_ChildVec.insert( f0->m_ChildVec.end(), f1->m_ChildVec.begin(), f1->m_ChildVec.end() );
+}
+
+bool RegionMatch( PGFace *f0, PGFace *f1 )
+{
+    return f0->m_Region != -1 &&
+           f0->m_Region == f1->m_Region;
 }
 
 bool QuadTagMatch( PGFace *f0, PGFace *f1 )
@@ -1945,20 +2079,78 @@ bool QuadTagMatch( PGFace *f0, PGFace *f1 )
 
 bool JrefTagMatch( PGFace *f0, PGFace *f1 )
 {
-    return f0->m_Tag ==       f1->m_Tag &&
+    // K-type regions (dir=1) absorb J-row quads within their k-span; J-type regions block J merges entirely.
+    bool has_k_region = ( f0->m_RegionDir == 1 ) || ( f1->m_RegionDir == 1 );
+    bool has_j_region = ( f0->m_RegionDir == 0 ) || ( f1->m_RegionDir == 0 );
+    bool both_region  = ( f0->m_RegionDir != -1 ) && ( f1->m_RegionDir != -1 );
+
+    bool kref_ok;
+    if ( has_k_region )
+    {
+        PGFace *reg;
+        PGFace *quad;
+        if ( f0->m_RegionDir == 1 )
+        {
+            reg  = f0;
+            quad = f1;
+        }
+        else
+        {
+            reg  = f1;
+            quad = f0;
+        }
+        kref_ok = ( quad->m_kref >= reg->m_kref && quad->m_kref <= reg->m_kref_max );
+    }
+    else
+    {
+        kref_ok = ( f0->m_kref == f1->m_kref );
+    }
+
+    return !has_j_region &&
+           !both_region  &&
+           f0->m_Tag ==       f1->m_Tag &&
            f0->m_jref >= 1 && f1->m_jref >= 1 &&
            f0->m_jref !=      f1->m_jref &&
            f0->m_jref / 2 ==  f1->m_jref / 2 &&
-           f0->m_ID > 0 &&    f1->m_ID > 0;
+           kref_ok;
 }
 
 bool KrefTagMatch( PGFace *f0, PGFace *f1 )
 {
-    return f0->m_Tag ==       f1->m_Tag &&
+    // J-type regions (dir=0) absorb K-row quads within their j-span; K-type regions block K merges entirely.
+    bool has_j_region = ( f0->m_RegionDir == 0 ) || ( f1->m_RegionDir == 0 );
+    bool has_k_region = ( f0->m_RegionDir == 1 ) || ( f1->m_RegionDir == 1 );
+    bool both_region  = ( f0->m_RegionDir != -1 ) && ( f1->m_RegionDir != -1 );
+
+    bool jref_ok;
+    if ( has_j_region )
+    {
+        PGFace *reg;
+        PGFace *quad;
+        if ( f0->m_RegionDir == 0 )
+        {
+            reg  = f0;
+            quad = f1;
+        }
+        else
+        {
+            reg  = f1;
+            quad = f0;
+        }
+        jref_ok = ( quad->m_jref >= reg->m_jref && quad->m_jref <= reg->m_jref_max );
+    }
+    else
+    {
+        jref_ok = ( f0->m_jref == f1->m_jref );
+    }
+
+    return !has_k_region &&
+           !both_region  &&
+           f0->m_Tag ==       f1->m_Tag &&
            f0->m_kref >= 1 && f1->m_kref >= 1 &&
            f0->m_kref !=      f1->m_kref &&
            f0->m_kref / 2 ==  f1->m_kref / 2 &&
-           f0->m_ID > 0 &&    f1->m_ID > 0;
+           jref_ok;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -1997,6 +2189,12 @@ void PGMesh::Clear()
     list< PGNode* >::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
+        // Points are owned by PGMulti and shared with other meshes -- they must
+        // not retain pointers to this mesh's deleted nodes.
+        if ( ( *n )->m_Pt )
+        {
+            ( *n )->m_Pt->RemoveConnectNode( *n );
+        }
         delete ( *n );
     }
 
@@ -2158,6 +2356,12 @@ void PGMesh::RemoveEdgeMergeFaces( PGEdge* e, void ( * facemergeproperties ) ( P
             ev0.erase( ev0.begin() );
             ev1.erase( ev1.begin() );
 
+            // A face whose loop was only the shared edge can not be merged.
+            if ( ev0.empty() || ev1.empty() )
+            {
+                return;
+            }
+
             // Check orientation of edge loops
             PGEdge * e0back = ev0.back();
             PGEdge * e1start = ev1[0];
@@ -2225,6 +2429,12 @@ void PGMesh::RemoveEdgesMergeFaces( vector < PGEdge* > edges, void ( * facemerge
             // Remove all shared edges.
             vector_remove_vector( ev0, edges );
             vector_remove_vector( ev1, edges );
+
+            // A face whose loop was entirely shared edges can not be merged.
+            if ( ev0.empty() || ev1.empty() )
+            {
+                return;
+            }
 
             // Check orientation of edge loops
             PGEdge * e0back = ev0.back();
@@ -2396,7 +2606,7 @@ PGFace* PGMesh::AddFace()
 
 PGFace* PGMesh::AddFace( PGNode* n0, PGNode* n1, PGNode* n2,
                          const vec2d &uw0, const vec2d &uw1, const vec2d &uw2,
-                         const vec3d & norm, const int iQuad, const int tag, const int jref, const int kref )
+                         const vec3d & norm, const int iQuad, const int tag, const int jref, const int kref, const int fanid )
 {
     PGFace *f = AddFace( );
     f->m_Nvec = norm;
@@ -2404,6 +2614,7 @@ PGFace* PGMesh::AddFace( PGNode* n0, PGNode* n1, PGNode* n2,
     f->m_Tag = tag;
     f->m_jref = jref;
     f->m_kref = kref;
+    f->m_FanID = fanid;
 
     PGEdge *e1 = AddEdge( n0, n1 );
     PGEdge *e2 = AddEdge( n1, n2 );
@@ -2520,24 +2731,21 @@ int PGMesh::MergeCoincidentNodes()
     // Make vector copy of list so nodes can be removed from list without invalidating active list iterator.
     vector< PGNode* > nVec( m_NodeList.begin(), m_NodeList.end() );
 
+    BndBox box;
     for ( int i = 0; i < nVec.size(); i++ )
     {
         PGNode *n = nVec[ i ];
         allPntVec[ i ] = n->m_Pt->m_Pnt;
+        box.Update( allPntVec[ i ] );
     }
 
     PntNodeCloud pnCloud;
     pnCloud.AddPntNodes( allPntVec );
 
-    // m_BBox.GetLargestDist() *
-    double tol = 1.0e-10;
+    // Nodes closer than this fraction of the model size are one node.
+    double tol = 5.5e-7 * box.GetLargestDist();
 
-    if ( tol < 1.0e-10 )
-    {
-        tol = 1.0e-10;
-    }
-
-    IndexPntNodes( pnCloud, tol );
+    IndexPntNodes( pnCloud, tol * tol );
 
     int nmerge = 0;
 
@@ -2576,10 +2784,12 @@ int PGMesh::MergeCoincidentNodes()
 
     DumpGarbage();
 
-    m_PGMulti->CleanUnused();
+    ClearTris();
+
+    // Points only -- this mesh stays in the multi even if it is now empty.
+    m_PGMulti->CleanUnusedPoints();
     m_PGMulti->DumpGarbage();
 
-    ClearTris();
     return nmerge;
 }
 
@@ -2731,6 +2941,43 @@ void PGMesh::RemoveNodeMergeEdges( PGNode* n )
     }
 }
 
+// Edges with fewer than two faces, edges with more than two, and node pairs joined by more than
+// one edge.  A closed mesh of thick surfaces should have none.  A duplicated edge splits the faces
+// either side of it, each edge holding one, while a file written by node looks closed.
+void PGMesh::CountNonManifoldEdges( int &n_one, int &n_many, int &n_dup ) const
+{
+    n_one = 0;
+    n_many = 0;
+    n_dup = 0;
+
+    std::set< std::pair< const PGNode*, const PGNode* > > seen;
+
+    list< PGEdge* >::const_iterator e;
+    for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
+    {
+        int nface = ( *e )->m_FaceVec.size();
+        if ( nface < 2 )
+        {
+            n_one++;
+        }
+        else if ( nface > 2 )
+        {
+            n_many++;
+        }
+
+        const PGNode* a = ( *e )->m_N0;
+        const PGNode* b = ( *e )->m_N1;
+        if ( b < a )
+        {
+            std::swap( a, b );
+        }
+        if ( !seen.insert( std::make_pair( a, b ) ).second )
+        {
+            n_dup++;
+        }
+    }
+}
+
 bool PGMesh::Check()
 {
     list< PGFace* >::iterator f;
@@ -2789,6 +3036,7 @@ void PGMesh::CopyFaces( const vector < PGFace* > &faces, const vector < PGNode* 
             f->m_Tag = forig->m_Tag;
             f->m_jref = forig->m_jref;
             f->m_kref = forig->m_kref;
+            f->m_FanID = forig->m_FanID;
 
             e0->AddConnectFace( f );
             e1->AddConnectFace( f );
@@ -2921,10 +3169,11 @@ void PGMesh::SealDoubleBackNodes()
 
     DumpGarbage();
 
-    m_PGMulti->CleanUnused();
-    m_PGMulti->DumpGarbage();
-
     ClearTris();
+
+    // Points only -- this mesh stays in the multi even if it is now empty.
+    m_PGMulti->CleanUnusedPoints();
+    m_PGMulti->DumpGarbage();
 }
 
 void PGMesh::ResetEdgeLoopFlags()
@@ -3041,6 +3290,66 @@ void PGMesh::IdentifySilhouettes( vector < vector < PGEdge * > > &silhouetteLoop
             ExtendSilhouette( silhouette, (*e), (*e)->m_N1, v );
 
             silhouetteLoopVec.push_back( silhouette );
+        }
+    }
+
+    ResetEdgeLoopFlags();
+}
+
+void PGMesh::ExtendIntersection( vector < PGEdge * > & intersection, PGEdge *e, const PGNode *n )
+{
+    e->m_InCurrentLoopFlag = true;
+
+    // A curve ends at a junction, so which curve it would carry on into does not matter.
+    if ( n->IntersectionEdgeCount() != 2 )
+    {
+        e->m_InCurrentLoopFlag = false;
+        return;
+    }
+
+    int nedg = n->m_EdgeVec.size();
+
+    for ( int i = 0; i < nedg; i++ )
+    {
+        PGEdge * ei = n->m_EdgeVec[ i ];
+        if ( ei && ei != e && !ei->m_InLoopFlag && !ei->m_InCurrentLoopFlag )
+        {
+            if ( ei->IntersectionEdge() )
+            {
+                PGNode * ni = ei->OtherNode( n );
+
+                intersection.push_back( ei );
+                ei->m_InLoopFlag = true;
+
+                ExtendIntersection( intersection, ei, ni );
+                return;
+            }
+        }
+    }
+
+    e->m_InCurrentLoopFlag = false;
+}
+
+void PGMesh::IdentifyIntersections( vector < vector < PGEdge * > > &intersectionVec )
+{
+    list< PGEdge* >::iterator e;
+    for ( e = m_EdgeList.begin() ; e != m_EdgeList.end(); ++e )
+    {
+
+        if ( !( ( *e )->m_InLoopFlag ) && ( *e )->IntersectionEdge() )
+        {
+            (*e)->m_InLoopFlag = true;
+
+            vector < PGEdge * > intersection;
+            intersection.push_back( *e );
+
+            ExtendIntersection( intersection, (*e), (*e)->m_N0 );
+
+            std::reverse( intersection.begin(), intersection.end() );
+
+            ExtendIntersection( intersection, (*e), (*e)->m_N1 );
+
+            intersectionVec.push_back( intersection );
         }
     }
 
@@ -3223,20 +3532,24 @@ PGEdge * PGMesh::SplitEdge( PGEdge *e0, PGNode *n )
 
     PGEdge *e1 = AddEdge( n, n1 );
 
-    // Copy face vector
-    e1->m_FaceVec = e0->m_FaceVec;
-
-    //e0->DumpMatlab();
-    //e1->DumpMatlab();
-
-
+    // e1 counts a face as its own only once that face has taken e1 into its edge loop.
+    //
+    // Every face of e0 used to be copied across before they were asked, on the assumption
+    // that each would take it.  A face whose loop doubles back cannot say where e1 goes and
+    // takes nothing, and one that no longer holds e0 at all has nothing to insert beside;
+    // either way the face was left not knowing about an edge that claimed it.  When such a
+    // face was later removed, it was unhooked from the edges in its own loop -- which did not
+    // include e1 -- so e1 was left holding a pointer to a face that had been deleted.
     vector <PGFace* > fv = e0->m_FaceVec;
 
     for ( int i = 0; i < fv.size(); i++ )
     {
         PGFace *f = fv[i];
-        f->SplitEdge( e0, e1 );
-        //f->DumpMatlab();
+
+        if ( f->SplitEdge( e0, e1 ) )
+        {
+            e1->AddConnectFace( f );
+        }
     }
 
     return e1;
@@ -3302,8 +3615,13 @@ void PGMesh::SplitFaceFromDoubleBackNode( PGFace *f, const PGEdge *e, PGNode *n 
     {
         PGEdge* eh = ehull[i];
 
-        double s, t;
-        line_line_intersect( nother->m_Pt->m_Pnt, n->m_Pt->m_Pnt, eh->m_N0->m_Pt->m_Pnt, eh->m_N1->m_Pt->m_Pnt, &s, &t );
+        // Skip a hull edge parallel to the double-back edge, or either one of no length.
+        double s = 0.0;
+        double t = 0.0;
+        if ( !line_line_intersect( nother->m_Pt->m_Pnt, n->m_Pt->m_Pnt, eh->m_N0->m_Pt->m_Pnt, eh->m_N1->m_Pt->m_Pnt, &s, &t ) )
+        {
+            continue;
+        }
 
         vec3d p = ( 1.0 - t ) * eh->m_N0->m_Pt->m_Pnt + t * eh->m_N1->m_Pt->m_Pnt;
 
@@ -3329,6 +3647,24 @@ void PGMesh::SplitFaceFromDoubleBackNode( PGFace *f, const PGEdge *e, PGNode *n 
         PGEdge * enew = AddEdge( n, newnode );
 
         SplitFace( f, enew );
+    }
+}
+
+void PGMesh::SplitLEGeom()
+{
+    // Make vector copy of list so faces can be removed from list without invalidating active list iterator.
+    vector< PGFace* > fVec( m_FaceList.begin(), m_FaceList.end() );
+
+    for ( int i = 0; i < fVec.size(); i++ )
+    {
+        PGFace *f = fVec[i];
+
+        PGEdge *e = NULL;
+        PGNode *n = f->FindDoubleBackNode( e );
+        if ( n )
+        {
+            SplitFaceFromDoubleBackNode( f, e, n );
+        }
     }
 }
 
@@ -3395,6 +3731,7 @@ void PGMesh::SplitFace( PGFace *f0, PGEdge *e )
     f1->m_Tag = f0->m_Tag;
     f1->m_jref = f0->m_jref;
     f1->m_kref = f0->m_kref;
+    f1->m_FanID = f0->m_FanID;
 
     // Build two new edge vectors.
     vector < PGEdge * > ev0;
@@ -3423,6 +3760,398 @@ void PGMesh::SplitFace( PGFace *f0, PGEdge *e )
     e->AddConnectFace( f1 );
 }
 
+// Test whether an edge of length l is short relative to its neighbors along an
+// intersection curve.  CSG intersection curves pick up sliver edges where the curve
+// passes close to a vertex of the underlying structured mesh -- the curve's natural
+// segment length is set by the mesh spacing, so a segment much shorter than both of
+// its neighbors is a sliver.  Comparing against the shorter neighbor prevents
+// cascading collapses where the mesh is legitimately fine.  A negative neighbor
+// length indicates no neighbor (end of an open curve).
+bool ShortIntersectionEdge( double lprev, double l, double lnext, double lenratio )
+{
+    double lref = DBL_MAX;
+    if ( lprev >= 0 )
+    {
+        lref = min( lref, lprev );
+    }
+    if ( lnext >= 0 )
+    {
+        lref = min( lref, lnext );
+    }
+
+    if ( lref == DBL_MAX ) // Isolated edge, no neighbors to compare against.
+    {
+        return false;
+    }
+
+    return l < lenratio * lref;
+}
+
+// Find the nearest surviving chain edge before/after index i, wrapping around for
+// closed loops so the loop's start/end edge pair is also checked.  Returns -1 if
+// there is no surviving neighbor in that direction.
+static int PrevAliveEdge( const vector < bool > &alive, int i, bool closed )
+{
+    int ne = alive.size();
+    if ( closed )
+    {
+        for ( int k = 1; k < ne; k++ )
+        {
+            int j = ( i - k + ne ) % ne;
+            if ( alive[j] )
+            {
+                return j;
+            }
+        }
+    }
+    else
+    {
+        for ( int j = i - 1; j >= 0; j-- )
+        {
+            if ( alive[j] )
+            {
+                return j;
+            }
+        }
+    }
+    return -1;
+}
+
+static int NextAliveEdge( const vector < bool > &alive, int i, bool closed )
+{
+    int ne = alive.size();
+    if ( closed )
+    {
+        for ( int k = 1; k < ne; k++ )
+        {
+            int j = ( i + k ) % ne;
+            if ( alive[j] )
+            {
+                return j;
+            }
+        }
+    }
+    else
+    {
+        for ( int j = i + 1; j < ne; j++ )
+        {
+            if ( alive[j] )
+            {
+                return j;
+            }
+        }
+    }
+    return -1;
+}
+
+// Collapse edges that are short compared to their neighbors along an intersection
+// chain, shortest first, so the result does not depend on where the chain starts.
+// Returns the number of edges collapsed.  Housekeeping of the degenerate topology left
+// behind by MergeNodes is deferred to the caller -- deleted objects are flagged but not
+// dumped, so pointers remain safe to test throughout.  junctions holds every node that
+// joined more or fewer than two intersection edges before any collapse.
+int PGMesh::CleanIntersectionChain( const vector < PGEdge * > &chain, double lenratio, const set < PGNode * > &junctions )
+{
+    int ne = chain.size();
+    if ( ne < 2 ) // Single edge chain has no neighbors to compare against.
+    {
+        return 0;
+    }
+
+    vector < PGNode* > nodVec;
+    GetNodes( chain, nodVec );
+
+    if ( nodVec.size() != ne + 1 ) // Chain walk failed.
+    {
+        return 0;
+    }
+
+    bool closed = ( nodVec.front() == nodVec.back() );
+
+    // Working copies updated as collapses modify the chain.  Edge ie spans
+    // nodVec[ie] to nodVec[ie+1].
+    vector < PGEdge* > eVec = chain;
+    vector < double > len( ne );
+    vector < bool > alive( ne, true );
+
+    // An edge between two tags of one part is a subsurface boundary.
+    vector < bool > subsurf( ne, false );
+
+    for ( int ie = 0; ie < ne; ie++ )
+    {
+        len[ie] = dist( nodVec[ie]->m_Pt->m_Pnt, nodVec[ie + 1]->m_Pt->m_Pnt );
+        PGEdge *e = chain[ie];
+        subsurf[ie] = m_PGMulti->GetPart( e->m_FaceVec[0]->m_Tag ) == m_PGMulti->GetPart( e->m_FaceVec[1]->m_Tag );
+    }
+
+    int ntotal = 0;
+    bool collapsed = true;
+    while ( collapsed )
+    {
+        collapsed = false;
+
+        // Every short edge, shortest relative to its neighbors first.
+        vector < pair < double, int > > order;
+        for ( int ie = 0; ie < ne; ie++ )
+        {
+            if ( !alive[ie] )
+            {
+                continue;
+            }
+
+            // An edge deleted by a collapse elsewhere (e.g. merged away through a
+            // shared junction) is dead -- do not let its stale length serve as a
+            // neighbor reference.
+            if ( eVec[ie]->m_DeleteMeFlag )
+            {
+                alive[ie] = false;
+                continue;
+            }
+
+            int iprev = PrevAliveEdge( alive, ie, closed );
+            int inxt = NextAliveEdge( alive, ie, closed );
+
+            double lprev = -1.0;
+            double lnxt = -1.0;
+            double lref = DBL_MAX;
+            if ( iprev >= 0 )
+            {
+                lprev = len[iprev];
+                lref = min( lref, lprev );
+            }
+            if ( inxt >= 0 )
+            {
+                lnxt = len[inxt];
+                lref = min( lref, lnxt );
+            }
+
+            if ( ShortIntersectionEdge( lprev, len[ie], lnxt, lenratio ) )
+            {
+                order.push_back( make_pair( len[ie] / lref, ie ) );
+            }
+        }
+        std::sort( order.begin(), order.end() );
+
+        for ( int io = 0; io < order.size() && !collapsed; io++ )
+        {
+            int ie = order[io].second;
+            int iprev = PrevAliveEdge( alive, ie, closed );
+            int inxt = NextAliveEdge( alive, ie, closed );
+
+            PGNode * na = nodVec[ie];
+            PGNode * nb = nodVec[ie + 1];
+
+            // A node must be preserved if it terminates an open intersection curve,
+            // joins more or fewer than two intersection edges (a junction with
+            // another intersection curve), or is a corner of the curve.  A missing
+            // neighbor (defensive, should not happen here) reads as a corner.
+            vec3d vab = nb->m_Pt->m_Pnt - na->m_Pt->m_Pnt;
+            double cosa = -1.0;
+            double cosb = -1.0;
+            bool asub = subsurf[ie];
+            bool bsub = subsurf[ie];
+            if ( iprev >= 0 )
+            {
+                cosa = cos_angle( na->m_Pt->m_Pnt - nodVec[iprev]->m_Pt->m_Pnt, vab );
+                asub = asub || subsurf[iprev];
+            }
+            if ( inxt >= 0 )
+            {
+                cosb = cos_angle( vab, nodVec[inxt + 1]->m_Pt->m_Pnt - nb->m_Pt->m_Pnt );
+                bsub = bsub || subsurf[inxt];
+            }
+
+            double cosacorner = cos( CLEAN_CORNER_ANGLE * M_PI / 180.0 );
+            if ( asub )
+            {
+                cosacorner = cos( CLEAN_SUBSURF_CORNER_ANGLE * M_PI / 180.0 );
+            }
+            double cosbcorner = cos( CLEAN_CORNER_ANGLE * M_PI / 180.0 );
+            if ( bsub )
+            {
+                cosbcorner = cos( CLEAN_SUBSURF_CORNER_ANGLE * M_PI / 180.0 );
+            }
+
+            bool afixed = junctions.count( na ) > 0 || cosa < cosacorner;
+            bool bfixed = junctions.count( nb ) > 0 || cosb < cosbcorner;
+            if ( !closed )
+            {
+                if ( na == nodVec.front() )
+                {
+                    afixed = true;
+                }
+                if ( nb == nodVec.back() )
+                {
+                    bfixed = true;
+                }
+            }
+
+            if ( afixed && bfixed ) // Both nodes must survive, can not collapse.
+            {
+                continue;
+            }
+
+            PGNode * nkeep = na;
+            PGNode * ngone = nb;
+            if ( bfixed )
+            {
+                nkeep = nb;
+                ngone = na;
+            }
+            else if ( !afixed )
+            {
+                // Neither node is required.  Keep the one more edges meet at, so a node
+                // that only lies on the curve drops out and no mesh line moves.  Between
+                // equals, keep the node where the curve turns more sharply -- removing
+                // the straighter one changes the geometry least.
+                int na_edges = na->m_EdgeVec.size();
+                int nb_edges = nb->m_EdgeVec.size();
+                if ( na_edges < nb_edges || ( na_edges == nb_edges && cosa > cosb ) )
+                {
+                    nkeep = nb;
+                    ngone = na;
+                }
+            }
+
+            if ( !CollapseKeepsFaces( nkeep, ngone, eVec[ie] ) )
+            {
+                continue;
+            }
+
+            MergeNodes( nkeep, ngone );
+            alive[ie] = false;
+            collapsed = true;
+            ntotal++;
+
+            for ( int j = 0; j < nodVec.size(); j++ )
+            {
+                if ( nodVec[j] == ngone )
+                {
+                    nodVec[j] = nkeep;
+                }
+            }
+
+            // Refresh the surviving neighbors.  The neighbor on the removed node's
+            // side changed length, and was merged into the third edge of any
+            // triangle it shared with the collapsed edge -- recover the surviving
+            // edge from the updated node chain.
+            int sides[2] = { iprev, inxt };
+            for ( int is = 0; is < 2; is++ )
+            {
+                int j = sides[is];
+                if ( j >= 0 )
+                {
+                    eVec[j] = FindEdge( nodVec[j], nodVec[j + 1] );
+                    if ( eVec[j] )
+                    {
+                        len[j] = dist( nodVec[j]->m_Pt->m_Pnt, nodVec[j + 1]->m_Pt->m_Pnt );
+                    }
+                    else
+                    {
+                        alive[j] = false;
+                    }
+                }
+            }
+        }
+    }
+
+    return ntotal;
+}
+
+// Normal of a face's loop with node from replaced by node to.
+static vec3d LoopNormal( const vector < PGNode* > &loop, const PGNode *from, const PGNode *to )
+{
+    vec3d n;
+    int nn = loop.size();
+    for ( int i = 0; i < nn; i++ )
+    {
+        const PGNode *a = loop[i];
+        const PGNode *b = loop[( i + 1 ) % nn];
+        if ( a == from )
+        {
+            a = to;
+        }
+        if ( b == from )
+        {
+            b = to;
+        }
+        n = n + cross( a->m_Pt->m_Pnt, b->m_Pt->m_Pnt );
+    }
+    return n;
+}
+
+// True when merging ngone into nkeep leaves every face a simple loop facing the way it did.
+// A face holding both must hold the edge between them, or nkeep would appear in it twice.  A
+// face that gains nkeep in ngone's place must not turn over.
+bool PGMesh::CollapseKeepsFaces( const PGNode *nkeep, const PGNode *ngone, const PGEdge *e ) const
+{
+    vector < PGFace* > fvec;
+    ngone->GetConnectFaces( fvec );
+
+    for ( int i = 0; i < fvec.size(); i++ )
+    {
+        if ( fvec[i]->Contains( nkeep ) )
+        {
+            if ( !fvec[i]->Contains( e ) )
+            {
+                return false;
+            }
+        }
+        else
+        {
+            vector < PGNode* > loop;
+            fvec[i]->GetNodes( loop );
+            // A face whose edges do not form a closed loop is left as it is.
+            if ( loop.size() < 2 || loop.front() != loop.back() || vector_contains_val( loop, ( PGNode* ) NULL ) )
+            {
+                return false;
+            }
+            loop.pop_back();
+            vec3d before = LoopNormal( loop, ngone, ngone );
+            vec3d after = LoopNormal( loop, ngone, nkeep );
+            if ( dot( before, after ) <= 0.0 )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void PGMesh::CleanIntersections( double lenratio )
+{
+    vector < vector < PGEdge * > > intersectionVec;
+    IdentifyIntersections( intersectionVec );
+
+    // Junctions are found once, before any collapse.  Part way through, a collapsed edge
+    // can leave a degenerate face that hides an intersection edge from the count.
+    set < PGNode * > junctions;
+    list< PGNode* >::iterator n;
+    for ( n = m_NodeList.begin(); n != m_NodeList.end(); ++n )
+    {
+        int cnt = ( *n )->IntersectionEdgeCount();
+        if ( cnt > 0 && cnt != 2 )
+        {
+            junctions.insert( *n );
+        }
+    }
+
+    int ncollapse = 0;
+    for ( int i = 0; i < intersectionVec.size(); i++ )
+    {
+        ncollapse += CleanIntersectionChain( intersectionVec[ i ], lenratio, junctions );
+    }
+
+    if ( ncollapse > 0 )
+    {
+        // Collapses leave degenerate topology behind -- a triangle bounded by a
+        // collapsed edge becomes a two-edge face with both slots holding the same
+        // edge.  Housekeeping is deferred until all chains are processed.
+        RemoveDegenEdges();
+        RemoveDegenFaces();
+    }
+}
+
 void PGMesh::MakeManifoldRegions()
 {
     m_Regions.clear();
@@ -3443,6 +4172,51 @@ void PGMesh::MakeManifoldRegions()
             m_Regions.push_back( *f );
             (*f)->m_Region = reg;
             (*f)->WalkManifoldRegion();
+        }
+    }
+}
+
+void PGMesh::MakeTriangleRegions()
+{
+    m_Regions.clear();
+
+    // One region per fan block and tag.  Faces outside every fan are in no region.
+    map < pair < int, int >, int > fanregion;
+
+    list< PGFace* >::iterator fit;
+    for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
+    {
+        PGFace *f = *fit;
+        f->m_Region = -1;
+        f->m_RegionDir = -1;
+
+        if ( f->m_FanID >= 0 )
+        {
+            pair < int, int > key( f->m_FanID, f->m_Tag );
+            map < pair < int, int >, int >::iterator it = fanregion.find( key );
+            if ( it == fanregion.end() )
+            {
+                int reg = m_Regions.size();
+                m_Regions.push_back( f );
+                fanregion[ key ] = reg;
+                f->m_Region = reg;
+            }
+            else
+            {
+                f->m_Region = it->second;
+            }
+
+            // Codes 0 and 1 collapsed a K edge, so the fan runs along K; 2 and 3 run along J.
+            if ( f->m_FanID % 4 < 2 )
+            {
+                f->m_RegionDir = 1;
+                f->m_kref_max = f->m_kref;
+            }
+            else
+            {
+                f->m_RegionDir = 0;
+                f->m_jref_max = f->m_jref;
+            }
         }
     }
 }
@@ -3469,6 +4243,99 @@ void PGMesh::MakeRegions()
             (*f)->WalkRegion();
         }
     }
+}
+
+void PGMesh::PrintRegions()
+{
+    int nreg = m_Regions.size();
+
+    for ( int i = 0; i < nreg; i++ )
+    {
+        printf( "Region %d\n", i );
+        list< PGFace* >::iterator fit;
+        for ( fit = m_FaceList.begin() ; fit != m_FaceList.end(); ++fit )
+        {
+            if ( ( *fit )->m_Region == i )
+            {
+                ( *fit )->PrintUWNodes();
+                printf( "\n" );
+            }
+        }
+        printf( "\n\n" );
+    }
+}
+
+void PGMesh::DumpTriDiagnostic( const string & fname ) const
+{
+    FILE *fp = fopen( fname.c_str(), "w" );
+    if ( !fp )
+    {
+        return;
+    }
+
+    fprintf( fp, "tag,jref,kref,region,u0,w0,u1,w1,u2,w2\n" );
+
+    list< PGFace* >::const_iterator f;
+    for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    {
+        if ( (*f)->m_EdgeVec.size() != 3 )
+        {
+            continue;
+        }
+
+        int tag = (*f)->m_Tag;
+
+        // Gather nodes from the edge loop.
+        vector< PGNode* > nodVec;
+        (*f)->GetNodes( nodVec );
+        if ( nodVec.size() < 3 )
+        {
+            continue;
+        }
+
+        vec2d uw0, uw1, uw2;
+        nodVec[0]->GetUW( tag, uw0 );
+        nodVec[1]->GetUW( tag, uw1 );
+        nodVec[2]->GetUW( tag, uw2 );
+
+        fprintf( fp, "%d,%d,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+                 tag,
+                 (*f)->m_jref,
+                 (*f)->m_kref,
+                 (*f)->m_Region,
+                 uw0.x(), uw0.y(),
+                 uw1.x(), uw1.y(),
+                 uw2.x(), uw2.y() );
+    }
+
+    fclose( fp );
+}
+
+void PGMesh::DumpDiagnostic( const string & fname ) const
+{
+    FILE *fp = fopen( fname.c_str(), "w" );
+    if ( !fp )
+    {
+        return;
+    }
+
+    fprintf( fp, "n_edges,tag,jref,kref,region,region_dir,kref_max,jref_max\n" );
+
+    list< PGFace* >::const_iterator f;
+    for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    {
+        fprintf( fp, "%d,%d,%d,%d,%d,%d,%d,%d\n",
+                 (int)(*f)->m_EdgeVec.size(),
+                 (*f)->m_Tag,
+                 (*f)->m_jref,
+                 (*f)->m_kref,
+                 (*f)->m_Region,
+                 (*f)->m_RegionDir,
+                 (*f)->m_kref_max,
+                 (*f)->m_jref_max );
+    }
+
+    fclose( fp );
 }
 
 void PGMesh::CullOrphanThinRegions( const double tol )
@@ -3582,10 +4449,17 @@ void PGMesh::Triangulate()
             int npt = nodVec.size();
             int ntri = npt / 3;
 
+            if ( ntri == 0 )
+            {
+                // Triangulation failed.  Keep the polygon face rather than
+                // removing it and leaving a hole in the mesh.
+                printf( "Triangulation failed for face %d.  Polygon retained.\n", fpoly->m_ID );
+                continue;
+            }
+
             for ( int i = 0; i < ntri; i++ )
             {
                 int inod = 3 * i;
-                nodVec[ inod ];
 
                 PGFace *f = AddFace();
 
@@ -3594,6 +4468,7 @@ void PGMesh::Triangulate()
                 f->m_Tag = fpoly->m_Tag;
                 f->m_jref = fpoly->m_jref;
                 f->m_kref = fpoly->m_kref;
+                f->m_FanID = fpoly->m_FanID;
 
                 PGEdge *e1 = AddEdge( nodVec [ inod ], nodVec[ inod + 1 ] );
                 PGEdge *e2 = AddEdge( nodVec [ inod + 1 ], nodVec[ inod + 2 ] );
@@ -3729,6 +4604,38 @@ void PGMesh::DumpGarbage()
     m_GarbageFaceVec.clear();
 }
 
+// Two faces may merge only where all they have in common is one unbroken run of edges.  Two
+// disks joined along one arc make a disk.  Joined along two runs they ring whatever lies between
+// them -- an intersection hole, say -- and joined at a further node they pinch there.
+static bool MergeMakesOneLoop( const PGFace *f0, const PGFace *f1, const vector < vector < PGEdge * > > &sharedvec )
+{
+    if ( sharedvec.size() != 1 )
+    {
+        return false;
+    }
+
+    vector < PGNode * > runnodes;
+    for ( int i = 0; i < sharedvec[0].size(); i++ )
+    {
+        runnodes.push_back( sharedvec[0][i]->m_N0 );
+        runnodes.push_back( sharedvec[0][i]->m_N1 );
+    }
+
+    for ( int i = 0; i < f0->m_EdgeVec.size(); i++ )
+    {
+        PGEdge *e = f0->m_EdgeVec[i];
+        PGNode *ends[2] = { e->m_N0, e->m_N1 };
+        for ( int j = 0; j < 2; j++ )
+        {
+            if ( f1->Contains( ends[j] ) && !vector_contains_val( runnodes, ends[j] ) )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), void ( * facemergeproperties ) ( PGFace *f0, PGFace *f1 )  )
 {
     // Make vector copy of list so edges can be removed from list without invalidating active list iterator.
@@ -3747,6 +4654,12 @@ void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), vo
             if ( facemergetest( f0, f1 ) )
             {
                 vector < vector < PGEdge * > > sharedvec = f0->SharedEdges( f1 );
+
+                if ( !MergeMakesOneLoop( f0, f1, sharedvec ) )
+                {
+                    continue;
+                }
+
                 for ( int j = 0; j < sharedvec.size(); j++ )
                 {
                     vector < PGEdge * > shared = sharedvec[j];
@@ -3782,48 +4695,72 @@ void PGMesh::MergeFaces( bool ( * facemergetest ) ( PGFace *f0, PGFace *f1 ), vo
 
     DumpGarbage();
 
-    m_PGMulti->CleanUnused();
-    m_PGMulti->DumpGarbage();
-
     ClearTris();
+
+    // Points only -- this mesh stays in the multi even if it is now empty.
+    m_PGMulti->CleanUnusedPoints();
+    m_PGMulti->DumpGarbage();
 }
 
 void PGMesh::Coarsen1()
 {
-    ResetFaceNumbers();
     MergeFaces( &JrefTagMatch, &JrefMergeProps );
 
     for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
-        if ( ( *f )->m_ID > 0 )
+        ( *f )->m_jref = ( *f )->m_jref / 2;
+        if ( ( *f )->m_jref_max >= 0 )
         {
-            ( *f )->m_jref = ( *f )->m_jref / 2;
-            ( *f )->m_ID = -( *f )->m_ID;
+            ( *f )->m_jref_max = ( *f )->m_jref_max / 2;
         }
     }
 
     CleanColinearVerts();
     DumpGarbage();
-    ResetFaceNumbers();
 }
 
 void PGMesh::Coarsen2()
 {
-    ResetFaceNumbers();
     MergeFaces( &KrefTagMatch, &KrefMergeProps );
 
     for ( list< PGFace* >::iterator f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
     {
-        if ( ( *f )->m_ID > 0 )
+        ( *f )->m_kref = ( *f )->m_kref / 2;
+        if ( ( *f )->m_kref_max >= 0 )
         {
-            ( *f )->m_kref = ( *f )->m_kref / 2;
-            ( *f )->m_ID = -( *f )->m_ID;
+            ( *f )->m_kref_max = ( *f )->m_kref_max / 2;
         }
     }
 
     CleanColinearVerts();
     DumpGarbage();
-    ResetFaceNumbers();
+}
+
+void PGMesh::MergeRegions()
+{
+    MergeFaces( &RegionMatch, &RegionMergeProps );
+
+    // Coarsening takes a region to be one face.  A region left in pieces -- a degenerate face
+    // inside the fan, from a row of zero width, blocks a merge -- is coarsened as plain faces.
+    map < int, int > nface;
+    list< PGFace* >::iterator f;
+    for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    {
+        if ( ( *f )->m_Region >= 0 )
+        {
+            nface[ ( *f )->m_Region ]++;
+        }
+    }
+    for ( f = m_FaceList.begin(); f != m_FaceList.end(); ++f )
+    {
+        if ( ( *f )->m_Region >= 0 && nface[ ( *f )->m_Region ] > 1 )
+        {
+            ( *f )->m_Region = -1;
+            ( *f )->m_RegionDir = -1;
+            ( *f )->m_jref_max = -1;
+            ( *f )->m_kref_max = -1;
+        }
+    }
 }
 
 void PGMesh::PolygonizeMesh()
@@ -3858,10 +4795,30 @@ void PGMesh::CleanColinearVerts()
     CleanUnused();
     DumpGarbage();
 
-    m_PGMulti->CleanUnused();
-    m_PGMulti->DumpGarbage();
-
     ClearTris();
+
+    // Points only -- this mesh stays in the multi even if it is now empty.
+    m_PGMulti->CleanUnusedPoints();
+    m_PGMulti->DumpGarbage();
+}
+
+// Writes lead, the values as printf's "%16.10g" would, separated by spaces, then tail, in one write.
+static void WriteG16( FILE* fp, const char* lead, const double* v, int n, const char* tail )
+{
+    // Kept from call to call, so it is not allocated for every line.
+    thread_local string line;
+    line.clear();
+    line += lead;
+    for ( int i = 0; i < n; i++ )
+    {
+        if ( i > 0 )
+        {
+            line += ' ';
+        }
+        FastFormat::AppendG( line, v[i], 16, 10 );
+    }
+    line += tail;
+    fwrite( line.data(), 1, line.size(), fp );
 }
 
 void PGMesh::WriteVSPGeom( const string & fname )
@@ -3880,9 +4837,9 @@ void PGMesh::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat  )
 
     fprintf( file_id, "# vspgeom v3\n" );
     fprintf( file_id, "1\n" );  // Number of meshes.
-    fprintf( file_id, "%d %d %d\n", m_NodeList.size(),
-                                    m_FaceList.size(),
-                                    m_WingWakeVec.size() + m_BodyWakeVec.size() + m_BodyNodeWakeVec.size() );
+    fprintf( file_id, "%d %d %d\n", (int)m_NodeList.size(),
+                                    (int)m_FaceList.size(),
+                                    (int)( m_WingWakeVec.size() + m_BodyWakeVec.size() + m_BodyNodeWakeVec.size() ) );
     WriteVSPGeomPnts( file_id, XFormMat );
     WriteVSPGeomFaces( file_id );
     WriteVSPGeomParts( file_id );
@@ -3904,22 +4861,45 @@ void PGMesh::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
     {
         // Apply Transformations
         v = XFormMat.xform( ( *n )->m_Pt->m_Pnt );
-        fprintf( file_id, "%16.10g %16.10g %16.10g\n", v.x(), v.y(), v.z() ); // , tnode->m_UWPnt.x(), tnode->m_UWPnt.y() );
+        WriteG16( file_id, "", v.v, 3, "\n" );
     }
 }
 
-void PGMesh::WriteVSPGeomFaces( FILE* file_id )
+// A face's nodes in reverse order, keeping the first node (and its repeat at the end) in place.
+static void ReverseFaceNodes( vector < PGNode* > &nodVec )
 {
-    fprintf( file_id, "%d\n", m_FaceList.size() );
+    if ( nodVec.size() > 2 )
+    {
+        std::reverse( nodVec.begin() + 1, nodVec.end() - 1 );
+    }
+}
+
+// A face's triangles, each with reversed winding.
+static void ReverseTriNodes( vector < PGNode* > &nodVec )
+{
+    for ( int i = 0; i + 2 < ( int )nodVec.size(); i += 3 )
+    {
+        std::swap( nodVec[ i + 1 ], nodVec[ i + 2 ] );
+    }
+}
+
+void PGMesh::WriteVSPGeomFaces( FILE* file_id, bool flipnormal )
+{
+    fprintf( file_id, "%d\n", (int)m_FaceList.size() );
 
     //==== Write Out Tris ====//
     int nFaceError = 0;
     list< PGFace* >::iterator f;
+    // Kept from face to face, so it is not allocated for each.
+    vector < PGNode* > nodVec;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
         bool faceError = false;
-        vector < PGNode* > nodVec;
         ( *f )->GetNodes( nodVec );
+        if ( flipnormal )
+        {
+            ReverseFaceNodes( nodVec );
+        }
 
         if ( nodVec.size() > 0 )
         {
@@ -3959,16 +4939,21 @@ void PGMesh::WriteVSPGeomFaces( FILE* file_id )
     }
 }
 
-void PGMesh::WriteVSPGeomParts( FILE* file_id )
+void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal )
 {
     //==== Write Component IDs for each Tri =====//
     int tag;
 
     list< PGFace* >::iterator f;
+    // Kept from face to face, so it is not allocated for each.
+    vector < PGNode* > nodVec;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
-        vector < PGNode* > nodVec;
         ( *f )->GetNodes( nodVec );
+        if ( flipnormal )
+        {
+            ReverseFaceNodes( nodVec );
+        }
 
         // index to size-1 because first/last point is repeated.
         int npt = nodVec.size() - 1;
@@ -3988,7 +4973,8 @@ void PGMesh::WriteVSPGeomParts( FILE* file_id )
                 vec2d uw;
                 nodVec[i]->GetUW( tag, uw );
 
-                fprintf( file_id, " %16.10g %16.10g", uw.x() / uscale, uw.y() / wscale );
+                double uwv[2] = { uw.x() / uscale, uw.y() / wscale };
+                WriteG16( file_id, " ", uwv, 2, "" );
             }
             else
             {
@@ -4074,14 +5060,19 @@ void PGMesh::WriteVSPGeomWakes( FILE* file_id ) const
     }
 }
 
-void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id )
+void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id, bool flipnormal )
 {
     //==== Write Out Tris ====//
     list< PGFace* >::iterator f;
+    // Kept from face to face, so it is not allocated for each.
+    vector < PGNode* > nodVec;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
-        vector < PGNode* > nodVec;
         ( *f )->GetNodesAsTris( nodVec );
+        if ( flipnormal )
+        {
+            ReverseTriNodes( nodVec );
+        }
 
         int npt = nodVec.size();
 
@@ -4101,16 +5092,21 @@ void PGMesh::WriteVSPGeomAlternateTris( FILE* file_id )
     }
 }
 
-void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id )
+void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal )
 {
     //==== Write Component IDs for each Tri =====//
     int tag;
 
     list< PGFace* >::iterator f;
+    // Kept from face to face, so it is not allocated for each.
+    vector < PGNode* > nodVec;
     for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
     {
-        vector < PGNode* > nodVec;
         ( *f )->GetNodesAsTris( nodVec );
+        if ( flipnormal )
+        {
+            ReverseTriNodes( nodVec );
+        }
 
         int npt = nodVec.size();
 
@@ -4129,7 +5125,8 @@ void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id )
                 vec2d uw;
                 nodVec[i]->GetUW( tag, uw );
 
-                fprintf( file_id, " %16.10g %16.10g", uw.x() / uscale, uw.y() / wscale );
+                double uwv[2] = { uw.x() / uscale, uw.y() / wscale };
+                WriteG16( file_id, " ", uwv, 2, "" );
             }
             else
             {
@@ -4147,6 +5144,37 @@ void PGMesh::WriteVSPGeomParents( FILE* file_id )
     {
         fprintf( file_id, "%d %d\n", (*f)->m_ID, (*f)->m_Parent->m_ID );
     }
+}
+
+void PGMesh::WriteTagFile( FILE* file_id, const vector < int > &parts )
+{
+    //==== Write Tri IDs for each tag =====//
+
+    int count = 0;
+    list< PGFace* >::iterator f;
+    for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
+    {
+        int singletag = ( *f )->m_Tag;
+
+        if ( m_PGMulti->MatchAnyPart( singletag, parts ) )
+        {
+            count++;
+        }
+    }
+    fprintf( file_id, "%d\n\n", count );
+
+    int iface = 1;
+    for ( f = m_FaceList.begin() ; f != m_FaceList.end(); ++f )
+    {
+        int singletag = ( *f )->m_Tag;
+
+        if ( m_PGMulti->MatchAnyPart( singletag, parts ) )
+        {
+            fprintf( file_id, "%d\n", iface );
+        }
+        iface++;
+    }
+    fprintf( file_id, "\n" );
 }
 
 void PGMesh::WriteTagFile( FILE* file_id, const int part, const int tag )
@@ -4230,7 +5258,7 @@ void PGMesh::WriteTRI( const string& fname )
 
     m_PGMulti->ResetPointNumbers();
 
-    fprintf( fp, "%d\n", m_NodeList.size() );
+    fprintf( fp, "%d\n", (int)m_NodeList.size() );
 
     int ntri = 0;
     list< PGFace* >::iterator f;
@@ -4318,7 +5346,8 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi )
                              ts->m_iQuad,
                              tag,
                              ts->m_jref,
-                             ts->m_kref );
+                             ts->m_kref,
+                             ts->m_FanID );
                 }
             }
         }
@@ -4337,7 +5366,8 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi )
                          tj->m_iQuad,
                          tag,
                          tj->m_jref,
-                         tj->m_kref  );
+                         tj->m_kref,
+                         tj->m_FanID );
             }
         }
     }
@@ -4399,7 +5429,8 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv )
                                  ts->m_iQuad,
                                  tag,
                                  ts->m_jref,
-                                 ts->m_kref );
+                                 ts->m_kref,
+                                 ts->m_FanID );
                     }
                 }
             }
@@ -4418,7 +5449,8 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv )
                              tj->m_iQuad,
                              tag,
                              tj->m_jref,
-                             tj->m_kref );
+                             tj->m_kref,
+                             tj->m_FanID );
                 }
             }
         }
@@ -4476,7 +5508,11 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
         fnew->m_Tag = (*f)->m_Tag;
         fnew->m_jref = (*f)->m_jref;
         fnew->m_kref = (*f)->m_kref;
+        fnew->m_FanID = (*f)->m_FanID;
         fnew->m_Region = (*f)->m_Region;
+        fnew->m_RegionDir = (*f)->m_RegionDir;
+        fnew->m_kref_max = (*f)->m_kref_max;
+        fnew->m_jref_max = (*f)->m_jref_max;
         fnew->m_ChildVec.push_back( (*f) );
 
         vector < PGEdge * >::iterator ei;
@@ -4609,6 +5645,11 @@ void PGMulti::CleanUnused()
         }
     }
 
+    CleanUnusedPoints();
+}
+
+void PGMulti::CleanUnusedPoints()
+{
     // Copy list to vector because removal from list will corrupt list in-use.
     vector< PGPoint* > pVec( m_PointList.begin(), m_PointList.end() );
     for ( int i = 0; i < pVec.size(); i++ )
@@ -4676,9 +5717,12 @@ void PGMulti::DumpGarbage()
     m_GarbagePointVec.clear();
 }
 
-PGMesh* PGMulti::GetActiveMesh()
+PGMesh* PGMulti::GetActiveMesh() const
 {
-    return m_MeshVec[ m_ActiveMesh ];
+    // The index can outlast the meshes: a saved NGon mesh reloads its active level, but not
+    // the levels themselves.
+    int i = std::min( std::max( m_ActiveMesh, 0 ), ( int ) m_MeshVec.size() - 1 );
+    return m_MeshVec[ i ];
 }
 
 bool PGMulti::Check()
@@ -4748,17 +5792,17 @@ fnalt pnalt tnalt un1 vn2...unn vnn              // Last face then part then tag
                                               // Loop to next mesh
 */
 
-void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat  )
+void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat, bool flipnormal )
 {
     fprintf( file_id, "# vspgeom v3\n" );
 
-    fprintf( file_id, "%d\n", m_MeshVec.size() );
+    fprintf( file_id, "%d\n", (int)m_MeshVec.size() );
     for ( int imesh = m_MeshVec.size() - 1; imesh >= 0; imesh-- )
     {
         PGMesh *pgm = m_MeshVec[imesh];
-        fprintf( file_id, "%d %d %d\n", pgm->m_NodeList.size(),
-                                        pgm->m_FaceList.size(),
-                                        pgm->m_WingWakeVec.size() + pgm->m_BodyWakeVec.size() + pgm->m_BodyNodeWakeVec.size() );
+        fprintf( file_id, "%d %d %d\n", (int)pgm->m_NodeList.size(),
+                                        (int)pgm->m_FaceList.size(),
+                                        (int)( pgm->m_WingWakeVec.size() + pgm->m_BodyWakeVec.size() + pgm->m_BodyNodeWakeVec.size() ) );
     }
 
     WriteVSPGeomPnts( file_id, XFormMat );
@@ -4768,12 +5812,12 @@ void PGMulti::WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat  )
     {
         PGMesh *pgm = m_MeshVec[imesh];
 
-        pgm->WriteVSPGeomFaces( file_id );
-        pgm->WriteVSPGeomParts( file_id );
+        pgm->WriteVSPGeomFaces( file_id, flipnormal );
+        pgm->WriteVSPGeomParts( file_id, flipnormal );
         pgm->WriteVSPGeomParents( file_id );
         pgm->WriteVSPGeomWakes( file_id );
-        pgm->WriteVSPGeomAlternateTris( file_id );
-        pgm->WriteVSPGeomAlternateParts( file_id );
+        pgm->WriteVSPGeomAlternateTris( file_id, flipnormal );
+        pgm->WriteVSPGeomAlternateParts( file_id, flipnormal );
 
     }
 }
@@ -4806,7 +5850,7 @@ void PGMulti::WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat )
                 (*n)->m_Pt->m_ID = ipoint;
                 // Apply Transformations
                 vec3d v = XFormMat.xform( ( *n )->m_Pt->m_Pnt );
-                fprintf( file_id, "%16.10g %16.10g %16.10g\n", v.x(), v.y(), v.z() );
+                WriteG16( file_id, "", v.v, 3, "\n" );
                 ipoint++;
             }
         }
@@ -4844,6 +5888,55 @@ void PGMulti::WriteTagFiles( const string& file_name, vector < string > &all_fna
         }
     }
 
+
+    vector < string > gidvec;
+    vector < int > gidpartvec;
+    vector < int > gidsurfvec;
+    GetPartData( gidvec, gidpartvec, gidsurfvec );
+
+    int nhingefile = 0;
+    vector < string > hinges;
+    vector < vector < int > > hingedescendantparts;
+    Vehicle *veh = VehicleMgr.GetVehicle();
+    if ( veh )
+    {
+        // Check all geoms, whether they are in mesh or not.
+        std::vector< std::string > comps = veh->GetGeomVec();
+        for ( int icomp = 0; icomp < comps.size(); icomp++ )
+        {
+            Geom * g = veh->FindGeom( comps[icomp] );
+            if ( g )
+            {
+                // A Clone of a hinge articulates its children the same way, so it is a
+                // control surface too.
+                if ( Geom::CastTo< JointRole >( g ) )
+                {
+                    ntagfile++;
+                    nhingefile++;
+
+                    hinges.push_back( comps[icomp] );
+
+                    vector < string > descendants;
+                    g->BuildRigidAttachedDescendantList( descendants );
+
+                    vector < int > descpart;
+                    for ( int ides = 0; ides < descendants.size(); ides++ )
+                    {
+                        vector < int > indvec;
+                        vector_find_val_multiple( gidvec, descendants[ ides ], indvec );
+
+                        for ( int iind = 0; iind < indvec.size(); iind++ )
+                        {
+                            descpart.push_back( gidpartvec[ indvec[ iind ] ] );
+                        }
+                    }
+
+                    hingedescendantparts.push_back( descpart );
+                }
+            }
+        }
+    }
+
     if ( ntagfile > 0 )
     {
         string base_name = GetBasename( file_name );
@@ -4856,12 +5949,19 @@ void PGMulti::WriteTagFiles( const string& file_name, vector < string > &all_fna
 
         string taglist_name = base_name + ".ALL.taglist";
         string csf_taglist_name = base_name + ".ControlSurfaces.taglist";
+        string hinge_taglist_name = base_name + ".Hinges.taglist";
 
         FILE* taglist_fid = fopen( taglist_name.c_str(), "w" );
         FILE* csf_taglist_fid = nullptr;
         if ( ncsffile > 0 )
         {
             csf_taglist_fid = fopen( csf_taglist_name.c_str(), "w" );
+        }
+
+        FILE* hinge_taglist_fid = nullptr;
+        if ( nhingefile > 0 )
+        {
+            hinge_taglist_fid = fopen( hinge_taglist_name.c_str(), "w" );
         }
 
         if ( taglist_fid )
@@ -4892,9 +5992,9 @@ void PGMulti::WriteTagFiles( const string& file_name, vector < string > &all_fna
                         parttag.push_back( tag );
 
                         string str = m_TagNames[ part ];
-                        int pos = str.find_first_of( '_' );
-                        string gname = str.substr( 0, pos );
-                        string sname = str.substr( pos + 2 );
+                        string gname;
+                        string sname;
+                        StringUtil::split_comp_tag_name( str, gname, sname );
 
                         StringUtil::change_space_to_underscore( gname );
                         StringUtil::change_space_to_underscore( sname );
@@ -4904,8 +6004,8 @@ void PGMulti::WriteTagFiles( const string& file_name, vector < string > &all_fna
 
                         string ptagname = gname + sname + "_" + tname;
 
-                        string tagfile_name = base_path_nospace + ptagname + ".tag";
-                        string tagfile_localname = base_fname + ptagname;
+                        string tagfile_name = base_path_nospace + "." + ptagname + ".tag";
+                        string tagfile_localname = base_fname + "." + ptagname;
 
                         fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
 
@@ -4934,12 +6034,72 @@ void PGMulti::WriteTagFiles( const string& file_name, vector < string > &all_fna
                     }
                 }
             }
-
-            fclose( taglist_fid );
-
             if ( csf_taglist_fid )
             {
                 fclose( csf_taglist_fid );
+            }
+
+            if ( hinge_taglist_fid )
+            {
+                all_fnames.push_back( hinge_taglist_name );
+                fprintf( hinge_taglist_fid, "%d\n", nhingefile );
+            }
+
+            for ( int ihinge = 0; ihinge < nhingefile; ihinge++ )
+            {
+                Geom * g = veh->FindGeom( hinges[ ihinge ] );
+                if ( g )
+                {
+                    string hingename = g->GetName() + "_Hinge";
+                    // The taglist records the space-substituted name, so the file has to be
+                    // written under that same name -- and under the space-substituted path --
+                    // or the reader cannot find it.  This is what the part tags above do.
+                    StringUtil::change_space_to_underscore( hingename );
+
+                    string tagfile_name = base_path_nospace + "." + hingename + ".tag";
+                    string tagfile_localname = base_fname + "." + hingename;
+
+                    fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
+
+                    if ( hinge_taglist_fid )
+                    {
+                        fprintf( hinge_taglist_fid, "%s\n", tagfile_localname.c_str() );
+                    }
+
+                    FILE* fid = fopen( tagfile_name.c_str(), "w" );
+                    if ( fid )
+                    {
+                        all_fnames.push_back( tagfile_name );
+
+                        // Iterate through meshes coarse to fine.
+                        for ( int imesh = m_MeshVec.size() - 1; imesh >= 0; imesh-- )
+                        {
+                            PGMesh *pgm = m_MeshVec[imesh];
+                            pgm->WriteTagFile( fid, hingedescendantparts[ ihinge ] );
+                        }
+
+                        fclose( fid );
+                    }
+                }
+            }
+            if ( hinge_taglist_fid )
+            {
+                fclose( hinge_taglist_fid );
+            }
+
+            fclose( taglist_fid );
+        }
+        else
+        {
+            // These two were opened before the block above, so they have to be closed
+            // even when the main list could not be opened and that block never ran.
+            if ( csf_taglist_fid )
+            {
+                fclose( csf_taglist_fid );
+            }
+            if ( hinge_taglist_fid )
+            {
+                fclose( hinge_taglist_fid );
             }
         }
     }
@@ -4960,14 +6120,30 @@ void PGMulti::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &
 
     all_fnames.push_back( key_name );
 
-    int npart = 0;
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    // Count the parts themselves, not the tag combos that happen to hold a single tag.  A
+    // part whose subsurfaces cover it completely owns no such combo, and went uncounted and
+    // undeclared while the tag section below still referred to it.
+    vector < int > partvec;
+    MakePartList( partvec );
+
+    // A part indexes the component arrays as part - 1.  Anything that does not is dropped
+    // here, before the count is taken, so that the number written in the header and the
+    // number of lines written below cannot disagree -- the reader takes the header at its
+    // word and reads exactly that many.  This is the same filter
+    // SubSurfaceMgrSingleton::WriteVSPGEOMKeyFile applies; m_ThickVec and its neighbours
+    // here are copies of the very arrays it is protecting.
+    vector < int > goodparts;
+    goodparts.reserve( partvec.size() );
+    for ( int i = 0 ; i < ( int )partvec.size() ; i++ )
     {
-        if ( m_TagKeys[i].size() == 1 )
+        if ( partvec[i] >= 1 && partvec[i] <= ( int )m_ThickVec.size() )
         {
-            npart++;
+            goodparts.push_back( partvec[i] );
         }
     }
+    partvec = goodparts;
+
+    int npart = partvec.size();
 
     // Write Out Header Information
     fprintf( fid, "# VSPGEOM v3 Tag Key File\n" );
@@ -4988,10 +6164,7 @@ void PGMulti::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &
 
     for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
     {
-        string id_list = GetTagIDs( m_TagKeys[i] );
-        int pos = id_list.find( "_Surf" );
-        string gid = id_list.substr( 0, pos );
-        string gid_bare = gid.substr( 0, 10 );
+        string gid_bare = SubSurfaceMgrSingleton::BareGeomID( GetTagIDs( m_TagKeys[i] ) );
         gids.insert( gid_bare );
 
         int part = GetPart( m_TagKeys[i] );
@@ -5020,49 +6193,25 @@ void PGMulti::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &
     fprintf( fid, "# part#,geom#,surf#,gname,gid,thick,plate,copy#,geomcopy#\n" );
 
 
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    for ( int i = 0 ; i < npart ; i++ )
     {
-        if ( m_TagKeys[i].size() != 1 )
+        int part = partvec[i];
+
+        string gname, snum;
+        SubSurfaceMgrSingleton::SplitCompName( GetPartName( part ), gname, snum );
+
+        // A part whose name carries no _Surf token has no surface number -- a CFDMesh wake,
+        // the symmetry plane and the far field are all named that way.  The field is written
+        // as zero rather than left empty, because the reader splits this line on commas with
+        // strtok, which runs empty fields together and would shift every later field along.
+        // Zero is what the reader already made of the value it used to be given here, which
+        // was a fragment of the name rather than a number at all.
+        if ( snum.empty() )
         {
-            continue;
+            snum = "0";
         }
 
-        int part = GetPart( m_TagKeys[i] );
-
-        string comp_list = GetTagNames( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        int spos = comp_list.find( "_Surf" );
-
-        string gname = comp_list.substr( 0, spos );
-
-        string snum, ssnames, ssids;
-
-        // Find position of first comma
-        int cpos = comp_list.find( "," );
-        if ( cpos != std::string::npos )
-        {
-            snum = comp_list.substr( spos + 5, cpos - ( spos + 5 ) );
-            ssnames = comp_list.substr( cpos );
-        }
-        else
-        {
-            snum = comp_list.substr( spos + 5 );
-        }
-
-        string id_list = GetTagIDs( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        spos = id_list.find( "_Surf" );
-        string gid = id_list.substr( 0, spos );
-        string gid_bare = gid.substr( 0, 10 );
-
-        // Find position of first comma
-        cpos = id_list.find( "," );
-        if ( cpos != std::string::npos )
-        {
-            ssids = id_list.substr( cpos );
-        }
+        string gid_bare = SubSurfaceMgrSingleton::BareGeomID( GetPartID( part ) );
 
         // Lookup Geom number
         int gnum = distance( gids.begin(), gids.find( gid_bare ) );
@@ -5102,7 +6251,7 @@ void PGMulti::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &
     }
 
     fprintf( fid, "\n" );
-    fprintf( fid, "%lu\n", m_SingleTagMap.size() - 1 ); // Total number of tags ( the minus 1 is from the dummy tags )
+    fprintf( fid, "%d\n", (int)( m_SingleTagMap.size() - 1 ) ); // Total number of tags ( the minus 1 is from the dummy tags )
     fprintf( fid, "\n" );
 
     fprintf( fid, "# tag#,part#,ssname1,ssname2,...,ssid1,ssid2,...\n" );
@@ -5241,6 +6390,30 @@ string PGMulti::GetTagIDs( const int indx )
     return string( "Error_Tag" );
 }
 
+string PGMulti::GetPartName( int part )
+{
+    unordered_map< int, string >::iterator si = m_TagNames.find( part );
+
+    if ( si == m_TagNames.end() )
+    {
+        return string( "Error_Part" );
+    }
+
+    return si->second;
+}
+
+string PGMulti::GetPartID( int part )
+{
+    unordered_map< int, string >::iterator si = m_TagIDs.find( part );
+
+    if ( si == m_TagIDs.end() )
+    {
+        return string( "Error_Part" );
+    }
+
+    return si->second;
+}
+
 string PGMulti::GetGID( const int& tag )
 {
     string id_list = GetTagIDs( tag - 1 );
@@ -5251,6 +6424,24 @@ string PGMulti::GetGID( const int& tag )
     string gid_bare = gid.substr( 0, 10 );
 
     return gid_bare;
+}
+
+bool PGMulti::MatchAnyPart( const vector < int > & tags, const vector < int > &parts )
+{
+    if ( !tags.empty() )
+    {
+        return vector_contains_val( parts, tags[0] );
+    }
+    return false;
+}
+
+bool PGMulti::MatchAnyPart( int singletag, const vector < int > &parts ) const
+{
+    if ( singletag >= 1 && singletag <= ( int )m_TagKeys.size() )
+    {
+        return MatchAnyPart( m_TagKeys[ singletag - 1 ], parts );
+    }
+    return false;
 }
 
 bool PGMulti::MatchPartAndTag( const vector < int > & tags, const int part, const int tag )
@@ -5270,7 +6461,7 @@ bool PGMulti::MatchPartAndTag( const vector < int > & tags, const int part, cons
 
 bool PGMulti::MatchPartAndTag( const int singletag, const int part, const int tag ) const
 {
-    if ( m_TagKeys.size() >= singletag )
+    if ( singletag >= 1 && singletag <= ( int )m_TagKeys.size() )
     {
         return MatchPartAndTag( m_TagKeys[ singletag - 1 ], part, tag );
     }
@@ -5356,36 +6547,64 @@ vector< int > PGMulti::GetTagVec( const int &tin )
 
 int PGMulti::GetType( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_TypeVec.size() )
+    {
+        return -1;
+    }
     return m_TypeVec[ part - 1 ];
 }
 
 int PGMulti::GetPlate( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_PlateVec.size() )
+    {
+        return -1;
+    }
     return m_PlateVec[ part - 1 ];
 }
 
 int PGMulti::GetCopyIndex( int part ) const
 {
+    if ( part < 1 || part > ( int )m_CopyIndxVec.size() )
+    {
+        return -1;
+    }
     return m_CopyIndxVec[ part - 1 ];
 }
 
 int PGMulti::GetThickThin( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_ThickVec.size() )
+    {
+        return -1;
+    }
     return m_ThickVec[ part - 1 ];
 }
 
 double PGMulti::GetWmin( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_WminVec.size() )
+    {
+        return 0.0;
+    }
     return m_WminVec[ part - 1 ];
 }
 
 double PGMulti::GetUscale( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_UscaleVec.size() )
+    {
+        return 1.0;
+    }
     return m_UscaleVec[ part - 1 ];
 }
 
 double PGMulti::GetWscale( const int part ) const
 {
+    if ( part < 1 || part > ( int )m_WscaleVec.size() )
+    {
+        return 1.0;
+    }
     return m_WscaleVec[ part - 1 ];
 }
 
@@ -5400,10 +6619,9 @@ int PGMulti::GetPart( const vector<int> & tags )
 
 int PGMulti::GetPart( int tag ) const
 {
-    if ( m_TagKeys.size() >= tag )
+    if ( tag >= 1 && tag <= ( int )m_TagKeys.size() )
     {
-        vector < int > tags = m_TagKeys[ tag - 1 ];
-        return GetPart( tags );
+        return GetPart( m_TagKeys[ tag - 1 ] );
     }
     return -1;
 }
@@ -5414,47 +6632,35 @@ void PGMulti::GetPartData( vector < string > &gidvec, vector < int > &partvec, v
     partvec.clear();
     surfvec.clear();
 
-    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    // Walk the parts themselves, for the same reason WriteVSPGEOMKeyFile does.
+    vector < int > parts;
+    MakePartList( parts );
+
+    for ( int i = 0 ; i < ( int )parts.size() ; i++ )
     {
-        if ( m_TagKeys[i].size() != 1 )
-        {
-            continue;
-        }
+        int part = parts[i];
 
-        int part = GetPart( m_TagKeys[i] );
+        string gname, snum;
+        SubSurfaceMgrSingleton::SplitCompName( GetPartName( part ), gname, snum );
 
-        string comp_list = GetTagNames( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        int spos = comp_list.find( "_Surf" );
-
-        string gname = comp_list.substr( 0, spos );
-
-        string snum, ssnames, ssids;
-
-        // Find position of first comma
-        int cpos = comp_list.find( "," );
-        if ( cpos != std::string::npos )
-        {
-            snum = comp_list.substr( spos + 5, cpos - ( spos + 5 ) );
-            ssnames = comp_list.substr( cpos );
-        }
-        else
-        {
-            snum = comp_list.substr( spos + 5 );
-        }
-
-        string id_list = GetTagIDs( m_TagKeys[i] );
-
-        // Find position of token _Surf
-        spos = id_list.find( "_Surf" );
-        string gid = id_list.substr( 0, spos );
-        string gid_bare = gid.substr( 0, 10 );
-
-
-        gidvec.push_back( gid_bare );
+        gidvec.push_back( SubSurfaceMgrSingleton::BareGeomID( GetPartID( part ) ) );
         partvec.push_back( part );
-        surfvec.push_back( stoi( snum ) );
+
+        // SplitCompName reports no surface number for a name that does not carry the token,
+        // and stoi throws on that rather than returning anything.  Nothing here is expected
+        // to produce such a name -- only CFDMesh makes wakes, and CFDMesh does not build a
+        // PGMulti -- but the previous code would have gone down on it, so it is answered.
+        int sn = -1;
+
+        try
+        {
+            sn = stoi( snum );
+        }
+        catch ( const std::exception &e )
+        {
+        }
+
+        surfvec.push_back( sn );
     }
 }
 
@@ -5472,42 +6678,42 @@ void PGMulti::Report()
 {
     ResetPointNumbers();
 
-    printf( "m_TagNames %d entries\n", m_TagNames.size() );
+    printf( "m_TagNames %d entries\n", (int)m_TagNames.size() );
     for ( auto it = m_TagNames.begin(); it != m_TagNames.end(); it++ )
     {
         printf( "%d %s\n", it->first, it->second.c_str() );
     }
     printf( "\n" );
 
-    printf( "m_TagIDs %d entries\n", m_TagIDs.size() );
+    printf( "m_TagIDs %d entries\n", (int)m_TagIDs.size() );
     for ( auto it = m_TagIDs.begin(); it != m_TagIDs.end(); it++ )
     {
         printf( "%d %s\n", it->first, it->second.c_str() );
     }
     printf( "\n" );
 
-    printf( "m_ThickVec %d entries\n", m_ThickVec.size() );
+    printf( "m_ThickVec %d entries\n", (int)m_ThickVec.size() );
     for ( int i = 0; i < m_ThickVec.size(); i++ )
     {
         printf( "%d %d\n", i, m_ThickVec[i] );
     }
     printf( "\n" );
 
-    printf( "m_TypeVec %d entries\n", m_TypeVec.size() );
+    printf( "m_TypeVec %d entries\n", (int)m_TypeVec.size() );
     for ( int i = 0; i < m_TypeVec.size(); i++ )
     {
         printf( "%d %d\n", i, m_TypeVec[i] );
     }
     printf( "\n" );
 
-    printf( "m_WminVec %d entries\n", m_WminVec.size() );
+    printf( "m_WminVec %d entries\n", (int)m_WminVec.size() );
     for ( int i = 0; i < m_WminVec.size(); i++ )
     {
         printf( "%d %g\n", i, m_WminVec[i] );
     }
     printf( "\n" );
 
-    printf( "m_TagKeys %d entries\n", m_TagKeys.size() );
+    printf( "m_TagKeys %d entries\n", (int)m_TagKeys.size() );
     for ( int i = 0; i < m_TagKeys.size(); i++ )
     {
         printf( "%d     ", i + 1 );
@@ -5519,7 +6725,7 @@ void PGMulti::Report()
     }
     printf( "\n" );
 
-    printf( "m_SingleTagMap %d entries\n", m_SingleTagMap.size() );
+    printf( "m_SingleTagMap %d entries\n", (int)m_SingleTagMap.size() );
     for ( auto it = m_SingleTagMap.begin(); it != m_SingleTagMap.end(); it++ )
     {
         printf( "%d     ", it->second );
@@ -5549,9 +6755,9 @@ void PGMulti::Report()
     PGMesh *pgm = GetActiveMesh();
 
 
-    printf( "%10d   Nodes\n", pgm->m_NodeList.size() );
-    printf( "%10d   Edges\n", pgm->m_EdgeList.size() );
-    printf( "%10d   Faces\n", pgm->m_FaceList.size() );
+    printf( "%10d   Nodes\n", (int)pgm->m_NodeList.size() );
+    printf( "%10d   Edges\n", (int)pgm->m_EdgeList.size() );
+    printf( "%10d   Faces\n", (int)pgm->m_FaceList.size() );
 
     int inode = 1; // Start numbering at 1
     list< PGNode* >::iterator n;
@@ -5568,7 +6774,7 @@ void PGMulti::Report()
     {
         if ( ( *e )->m_FaceVec.size() != 2 )
         {
-            printf( "Edge %d has %d faces\n", iedge, ( *e )->m_FaceVec.size() );
+            printf( "Edge %d has %d faces\n", iedge, (int)( *e )->m_FaceVec.size() );
             printf( "    Node %d %f %f %f\n", ( *e )->m_N0->m_Pt->m_ID + 1, ( *e )->m_N0->m_Pt->m_Pnt.x(), ( *e )->m_N0->m_Pt->m_Pnt.y(), ( *e )->m_N0->m_Pt->m_Pnt.z() );
             printf( "    Node %d %f %f %f\n", ( *e )->m_N1->m_Pt->m_ID + 1, ( *e )->m_N1->m_Pt->m_Pnt.x(), ( *e )->m_N1->m_Pt->m_Pnt.y(), ( *e )->m_N1->m_Pt->m_Pnt.z() );
         }

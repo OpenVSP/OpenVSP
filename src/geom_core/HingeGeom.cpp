@@ -7,6 +7,7 @@
 
 #include "HingeGeom.h"
 #include "Vehicle.h"
+#include "VehicleMgr.h"
 
 
 //==== Constructor ====//
@@ -29,7 +30,7 @@ HingeGeom::HingeGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_JointRotMax.Init( "JointRotMax", "Hinge", this, 360.0, -360.0, 360.0 );
     m_JointRotMaxFlag.Init( "JointRotMaxFlag", "Hinge", this, false, 0, 1 );
 
-    m_OrientType.Init( "OrientRotFlag", "Hinge", this, ORIENT_ROT, ORIENT_ROT, ORIENT_NUM_TYPES - 1 );
+    m_OrientType.Init( "OrientRotFlag", "Hinge", this, vsp::HINGE_ORIENT_ROT, vsp::HINGE_ORIENT_ROT, vsp::NUM_HINGE_ORIENT_TYPES - 1 );
 
     m_PrimaryDir.Init( "PrimaryDir", "Hinge", this, vsp::X_DIR, vsp::X_DIR, vsp::Z_DIR );
     m_SecondaryDir.Init( "SecondaryDir", "Hinge", this, vsp::Y_DIR, vsp::X_DIR, vsp::Z_DIR );
@@ -60,7 +61,7 @@ HingeGeom::HingeGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_PrimULoc.Init( "PrimULoc", "Hinge", this, 0, 0, 1 );
     m_PrimWLoc.Init( "PrimWLoc", "Hinge", this, 0, 0, 1 );
 
-    m_PrimaryType.Init( "PrimType", "Hinge", this, VECTOR3D, VECTOR3D, ORIENT_VEC_TYPES - 1 );
+    m_PrimaryType.Init( "PrimType", "Hinge", this, vsp::HINGE_PRIM_VECTOR3D, vsp::HINGE_PRIM_VECTOR3D, vsp::NUM_HINGE_PRIM_TYPES - 1 );
 
     // Disable Parameters that don't make sense for JointGeom
     m_SymPlanFlag.Deactivate();
@@ -92,9 +93,8 @@ HingeGeom::~HingeGeom()
 }
 
 //==== Scale ====//
-void HingeGeom::Scale()
+void HingeGeom::ApplyScale( double currentScale )
 {
-    double currentScale = m_Scale() / m_LastScale();
 
     m_JointTranslate *= currentScale;
     m_JointTransMin *= currentScale;
@@ -108,15 +108,18 @@ void HingeGeom::Scale()
     m_PrimYOffRel *= currentScale;
     m_PrimZOffRel *= currentScale;
 
-    m_LastScale = m_Scale();
 }
 
 void HingeGeom::UpdateSurf()
 {
+    // Should be redundant.
     m_MainSurfVec.clear();
+}
 
+void HingeGeom::UpdateXForm()
+{
     // Update m_ModelMatrix translations -- ignore rotations for now.
-    UpdateXForm();
+    Geom::UpdateXForm();
     // Evaluate hinge base point.
     vec3d baseOrigin;
     baseOrigin = m_ModelMatrix.xform(vec3d(0.0, 0.0, 0.0 ) );
@@ -153,7 +156,7 @@ void HingeGeom::UpdateSurf()
     invattachMat = m_AttachMatrix;
     invattachMat.affineInverse();
 
-    if ( m_OrientType.Get() == ORIENT_ROT )
+    if ( m_OrientType.Get() == vsp::HINGE_ORIENT_ROT )
     {
         // Use orientation from angles on XForm tab.
     }
@@ -162,7 +165,7 @@ void HingeGeom::UpdateSurf()
         // Calculate based on vectors -- fill in angles.
         vec3d prim = vec3d( 1, 0, 0 );
 
-        if ( m_PrimaryType() == VECTOR3D )
+        if ( m_PrimaryType() == vsp::HINGE_PRIM_VECTOR3D )
         {
             if ( m_PrimVecAbsRelFlag() == vsp::REL )
             {
@@ -176,7 +179,7 @@ void HingeGeom::UpdateSurf()
                 prim.normalize();
             }
         }
-        else if ( m_PrimaryType() == POINT3D )
+        else if ( m_PrimaryType() == vsp::HINGE_PRIM_POINT3D )
         {
             vec3d endpt;
             if ( m_PrimOffAbsRelFlag() == vsp::REL )
@@ -231,7 +234,7 @@ void HingeGeom::UpdateSurf()
                 vec3d surfpt = parent->CompPnt01( 0, u, m_PrimWLoc());
 
 
-                if ( m_PrimaryType() == SURFPT )
+                if ( m_PrimaryType() == vsp::HINGE_PRIM_SURFPT )
                 {
 
                     vec3d off;
@@ -256,13 +259,13 @@ void HingeGeom::UpdateSurf()
                     prim = m_PrimEndpt - baseOrigin;
                     prim.normalize();
                 }
-                else if ( m_PrimaryType() == UDIR )
+                else if ( m_PrimaryType() == vsp::HINGE_PRIM_UDIR )
                 {
                     vec3d dir1, dir2;
                     rotMat.getBasis( prim, dir1, dir2 );
                     m_PrimEndpt = surfpt;
                 }
-                else if ( m_PrimaryType() == WDIR )
+                else if ( m_PrimaryType() == vsp::HINGE_PRIM_WDIR )
                 {
                     vec3d dir1, dir2;
                     rotMat.getBasis( dir1, prim, dir2 );
@@ -305,6 +308,13 @@ void HingeGeom::UpdateSurf()
         sec = cross( norm, prim );
         sec.normalize();
 
+        // prim x sec is the third axis of a right-handed set only when the secondary axis follows
+        // the primary in X, Y, Z order; otherwise the third axis is sec x prim
+        if ( ( m_PrimaryDir() + 1 ) % 3 != m_SecondaryDir() )
+        {
+            norm = norm * -1.0;
+        }
+
 
         vector < vec3d > dirs(3);
         dirs[ m_PrimaryDir() ] = prim;
@@ -334,36 +344,11 @@ void HingeGeom::UpdateSurf()
 
     UpdateMotionFlagsLimits();
 
-
-    // Initialize the joint matrix to identity.
-    m_JointMatrix.loadIdentity();
-
-    // Do everything to build joint motion.
-    vec3d trans;
-    trans.v[ m_PrimaryDir() ] = m_JointTranslate();
-
-    m_JointMatrix.translatev( trans );
-
-    if ( m_PrimaryDir.Get() == vsp::X_DIR )
-    {
-        m_JointMatrix.rotateX( m_JointRotate() );
-    }
-    else if ( m_PrimaryDir.Get() == vsp::Y_DIR )
-    {
-        m_JointMatrix.rotateY( m_JointRotate() );
-    }
-    else
-    {
-        m_JointMatrix.rotateZ( m_JointRotate() );
-    }
-
-
     // Move joint according to ModelMatrix.
     // Update m_ModelMatrix again -- rotations included this time.
-    UpdateXForm();
-    double mat[16];
-    m_ModelMatrix.getMat( mat );
-    m_JointMatrix.postMult( mat );
+    Geom::UpdateXForm();
+
+    m_JointMatrix = BuildFlippedJointMatrix( m_JointTranslate(), m_JointRotate(), m_ModelMatrix, GetFlipMat() );
 
 
     vector < vec3d > dirs(3);
@@ -371,7 +356,7 @@ void HingeGeom::UpdateSurf()
 
 
     // Back-fill global vector coordinates if input specified relative.
-    if ( m_OrientType() == ORIENT_ROT || m_PrimaryType() != VECTOR3D || m_PrimVecAbsRelFlag() == vsp::REL )
+    if ( m_OrientType() == vsp::HINGE_ORIENT_ROT || m_PrimaryType() != vsp::HINGE_PRIM_VECTOR3D || m_PrimVecAbsRelFlag() == vsp::REL )
     {
         m_PrimXVec = dirs[ m_PrimaryDir() ].x();
         m_PrimYVec = dirs[ m_PrimaryDir() ].y();
@@ -382,7 +367,7 @@ void HingeGeom::UpdateSurf()
     basismat.matMult( m_ModelMatrix.data() );
     basismat.getBasis( dirs[ vsp::X_DIR ], dirs[ vsp::Y_DIR ], dirs[ vsp::Z_DIR ] );
 
-    if ( m_OrientType() == ORIENT_ROT || m_PrimaryType() != VECTOR3D || m_PrimVecAbsRelFlag() == vsp::ABS )
+    if ( m_OrientType() == vsp::HINGE_ORIENT_ROT || m_PrimaryType() != vsp::HINGE_PRIM_VECTOR3D || m_PrimVecAbsRelFlag() == vsp::ABS )
     {
         m_PrimXVecRel = dirs[ m_PrimaryDir() ].x();
         m_PrimYVecRel = dirs[ m_PrimaryDir() ].y();
@@ -393,13 +378,7 @@ void HingeGeom::UpdateSurf()
 
 void HingeGeom::UpdateMotionFlagsLimits()
 {
-    SetParmLimits( m_JointTranslate, m_JointTranslateFlag,
-                   m_JointTransMin, m_JointTransMinFlag,
-                   m_JointTransMax, m_JointTransMaxFlag );
-
-    SetParmLimits( m_JointRotate, m_JointRotateFlag,
-                   m_JointRotMin, m_JointRotMinFlag,
-                   m_JointRotMax, m_JointRotMaxFlag );
+    SetJointParmLimits( m_JointTranslate, m_JointRotate );
 }
 
 void HingeGeom::SetParmLimits( Parm & p, const Parm & pflag, const Parm & pmin, const Parm & pminflag, const Parm & pmax, const Parm & pmaxflag )
@@ -431,6 +410,46 @@ void HingeGeom::SetParmLimits( Parm & p, const Parm & pflag, const Parm & pmin, 
 
 void HingeGeom::UpdateDrawObj()
 {
+    vec3d baseOrigin = m_ModelMatrix.xform(vec3d(0.0, 0.0, 0.0 ) );
+
+    m_HighlightDrawObj.m_PntVec.resize(1);
+    m_HighlightDrawObj.m_PntVec[0] = baseOrigin;
+    m_HighlightDrawObj.m_PointSize = 10.0;
+    m_HighlightDrawObj.m_GeomChanged = true;
+
+    //=== Attach Axis ===//
+    if ( m_AxisDrawObj_vec.size() != 3 )
+    {
+        m_AxisDrawObj_vec.clear();
+        m_AxisDrawObj_vec.resize( 3 );
+    }
+    for ( int i = 0; i < 3; i++ )
+    {
+        m_AxisDrawObj_vec[i].m_PntVec.clear();
+        MakeDashedLine( m_AttachOrigin,  m_AttachAxis[i], 4, m_AxisDrawObj_vec[i].m_PntVec );
+        vec3d c;
+        c.v[i] = 1.0;
+        m_AxisDrawObj_vec[i].m_LineColor = c;
+        m_AxisDrawObj_vec[i].m_GeomChanged = true;
+    }
+
+    if ( m_PrimaryType() == vsp::HINGE_PRIM_UDIR || m_PrimaryType() == vsp::HINGE_PRIM_WDIR || m_PrimaryType() == vsp::HINGE_PRIM_NDIR )
+    {
+        m_HighlightDrawObj.m_PntVec.push_back( m_PrimEndpt );
+    }
+}
+
+// The joint frame, the frame its children are carried to, the allowed motion, and the primary
+// direction line, placed by placer.  A Clone is posed by its own deflection.
+void HingeGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    JointRole* joint = Geom::CastTo< JointRole >( placer );
+    if ( !joint )
+    {
+        marker_vec.clear();
+        return;
+    }
+
     double axlen = 1.0;
 
     Vehicle *veh = VehicleMgr.GetVehicle();
@@ -439,9 +458,12 @@ void HingeGeom::UpdateDrawObj()
         axlen = veh->m_AxisLength();
     }
 
+    Matrix4d model_matrix = placer->getModelMatrix();
+    Matrix4d joint_matrix = joint->GetJointMatrix();
+
     // Evaluate points for visualization.
-    vec3d jointOrigin = m_JointMatrix.xform(vec3d(0.0, 0.0, 0.0 ) );
-    vec3d baseOrigin = m_ModelMatrix.xform(vec3d(0.0, 0.0, 0.0 ) );
+    vec3d jointOrigin = joint_matrix.xform(vec3d(0.0, 0.0, 0.0 ) );
+    vec3d baseOrigin = model_matrix.xform(vec3d(0.0, 0.0, 0.0 ) );
 
     vector < vec3d > baseAxis(3);
     vector < vec3d > jointAxis(3);
@@ -449,97 +471,118 @@ void HingeGeom::UpdateDrawObj()
     {
         vec3d pt = vec3d( 0.0, 0.0, 0.0 );
         pt.v[i] = axlen;
-        baseAxis[i] = m_ModelMatrix.xform(pt );
-        jointAxis[i] = m_JointMatrix.xform(pt );
+        baseAxis[i] = model_matrix.xform(pt );
+        jointAxis[i] = joint_matrix.xform(pt );
     }
 
-    m_HighlightDrawObj.m_PntVec.resize(1);
-    m_HighlightDrawObj.m_PntVec[0] = baseOrigin;
-    m_HighlightDrawObj.m_PointSize = 10.0;
-    m_HighlightDrawObj.m_GeomChanged = true;
-
-    m_FeatureDrawObj_vec.clear();
-    m_FeatureDrawObj_vec.resize( 6 );
-    for ( int i = 0; i < 3; i++ )
+    if ( marker_vec.size() != NUM_HINGE_MARKERS )
     {
-        m_FeatureDrawObj_vec[i].m_PntVec.push_back(baseOrigin );
-        m_FeatureDrawObj_vec[i].m_PntVec.push_back(baseAxis[i] );
-        vec3d c;
-        c.v[i] = 1.0;
-        m_FeatureDrawObj_vec[i].m_LineColor = c;
-        m_FeatureDrawObj_vec[i].m_GeomChanged = true;
+        marker_vec.clear();
+        marker_vec.resize( NUM_HINGE_MARKERS );
+    }
+    for ( int i = 0; i < NUM_HINGE_MARKERS; i++ )
+    {
+        marker_vec[i].m_PntVec.clear();
+        marker_vec[i].m_NormVec.clear();
+        marker_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
+        marker_vec[i].m_GeomChanged = true;
     }
 
-    //=== Attach Axis ===//
-    m_AxisDrawObj_vec.clear();
-    m_AxisDrawObj_vec.resize( 3 );
     for ( int i = 0; i < 3; i++ )
     {
-        MakeDashedLine( m_AttachOrigin,  m_AttachAxis[i], 4, m_AxisDrawObj_vec[i].m_PntVec );
+        marker_vec[i].m_PntVec.push_back(baseOrigin );
+        marker_vec[i].m_PntVec.push_back(baseAxis[i] );
         vec3d c;
         c.v[i] = 1.0;
-        m_AxisDrawObj_vec[i].m_LineColor = c;
-        m_AxisDrawObj_vec[i].m_GeomChanged = true;
+        marker_vec[i].m_LineColor = c;
     }
 
     for ( int i = 0; i < 3; i++ )
     {
         int k = i + 3;
-        MakeDashedLine(jointOrigin, jointAxis[i], 8, m_FeatureDrawObj_vec[k].m_PntVec );
+        MakeDashedLine(jointOrigin, jointAxis[i], 8, marker_vec[k].m_PntVec );
         vec3d c;
         c.v[i] = 1.0;
-        m_FeatureDrawObj_vec[k].m_LineColor = c;
-        m_FeatureDrawObj_vec[k].m_GeomChanged = true;
+        marker_vec[k].m_LineColor = c;
     }
 
-    m_MotionLinesDO.m_PntVec.clear();
-    m_MotionArrowsDO.m_PntVec.clear();
+    for ( int i = 0; i < 6; i++ )
+    {
+        marker_vec[i].m_GeomID = placer->GetID() + "_Feature_" + std::to_string( i );
+        marker_vec[i].m_LineWidth = 2.0;
+        marker_vec[i].m_Type = DrawObj::VSP_LINES;
+    }
+
+    DrawObj &motion_arrows = marker_vec[ HINGE_MARKER_MOTION_ARROWS ];
+    DrawObj &motion_lines = marker_vec[ HINGE_MARKER_MOTION_LINES ];
+    DrawObj &primary_line = marker_vec[ HINGE_MARKER_PRIMARY_LINE ];
 
     if ( m_JointRotateFlag.Get() )
     {
         vec3d u = baseAxis[ m_PrimaryDir() ] - baseOrigin;
-        MakeCircleArrow(baseOrigin + 0.6 * u, u, 0.5 * axlen, 0.5 * axlen, m_MotionLinesDO, m_MotionArrowsDO );
+        MakeCircleArrow(baseOrigin + 0.6 * u, u, 0.5 * axlen, 0.5 * axlen, motion_lines, motion_arrows );
     }
     if ( m_JointTranslateFlag.Get() )
     {
-        MakeArrowhead(baseAxis[ m_PrimaryDir() ], baseAxis[ m_PrimaryDir() ] - baseOrigin, 0.5 * axlen * 0.5, m_MotionArrowsDO.m_PntVec );
+        MakeArrowhead(baseAxis[ m_PrimaryDir() ], baseAxis[ m_PrimaryDir() ] - baseOrigin, 0.5 * axlen * 0.5, motion_arrows.m_PntVec, motion_arrows.m_NormVec );
     }
 
-    m_PrimaryLineDO.m_PntVec.clear();
-    m_PrimaryLineDO.m_GeomChanged = true;
+    motion_arrows.m_GeomID = placer->GetID() + "MArrows";
+    motion_arrows.m_LineWidth = 1.0;
+    motion_arrows.m_Type = DrawObj::VSP_SHADED_TRIS;
 
-    if ( m_PrimaryType() == POINT3D || m_PrimaryType() == SURFPT )
+    for ( int i = 0; i < 4; i++ )
     {
-        m_PrimaryLineDO.m_PntVec.push_back(baseOrigin );
-        m_PrimaryLineDO.m_PntVec.push_back( m_PrimEndpt );
-        m_PrimaryLineDO.m_LineWidth = 2.0;
-        m_PrimaryLineDO.m_Type = DrawObj::VSP_LINES;
+        motion_arrows.m_MaterialInfo.Ambient[i] = 0.2f;
+        motion_arrows.m_MaterialInfo.Diffuse[i] = 0.1f;
+        motion_arrows.m_MaterialInfo.Specular[i] = 0.7f;
+        motion_arrows.m_MaterialInfo.Emission[i] = 0.0f;
+    }
+    motion_arrows.m_MaterialInfo.Diffuse[3] = 0.5f;
+    motion_arrows.m_MaterialInfo.Shininess = 5.0f;
+
+    motion_lines.m_GeomID = placer->GetID() + "MLines";
+    motion_lines.m_LineWidth = 2.0;
+    motion_lines.m_Type = DrawObj::VSP_LINES;
+
+    primary_line.m_GeomID = placer->GetID() + "PrimLines";
+    primary_line.m_LineWidth = 2.0;
+    primary_line.m_Type = DrawObj::VSP_LINES;
+
+    if ( m_PrimaryType() == vsp::HINGE_PRIM_POINT3D || m_PrimaryType() == vsp::HINGE_PRIM_SURFPT )
+    {
+        // The direction target, carried from this hinge's frame into placer's.
+        Matrix4d to_local = m_ModelMatrix;
+        to_local.affineInverse();
+
+        primary_line.m_PntVec.push_back(baseOrigin );
+        primary_line.m_PntVec.push_back( model_matrix.xform( to_local.xform( m_PrimEndpt ) ) );
         vec3d c;
         c.v[ m_PrimaryDir() ] = 1.0;
-        m_PrimaryLineDO.m_LineColor = c;
+        primary_line.m_LineColor = c;
     }
-    else if ( m_PrimaryType() == UDIR || m_PrimaryType() == WDIR || m_PrimaryType() == NDIR )
+
+    // The flip reverses the motion; the frames themselves are not reflected.
+    placer->FlipDrawObjs( { &motion_lines, &motion_arrows, &primary_line } );
+}
+
+void HingeGeom::SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec )
+{
+    bool visible = placer->ShowsMarkers();
+    for ( int i = 0; i < ( int )marker_vec.size(); i++ )
     {
-        m_HighlightDrawObj.m_PntVec.push_back( m_PrimEndpt );
+        marker_vec[i].m_Visible = visible;
     }
 }
 
+// The frame the joint turns about is what there is of a Hinge to pick.
 void HingeGeom::LoadMainDrawObjs(vector< DrawObj* > & draw_obj_vec)
 {
-    char str[256];
+    SetMarkerVisibility( this, m_MarkerDrawObj_vec );
 
-    bool isactive = m_Vehicle->IsGeomActive( m_ID );
-
-    // Add just the first three m_FeatureDrawObj_vec
-    for ( int i = 0; i < 3; i++ )
+    for ( int i = 0; i < 3 && i < ( int )m_MarkerDrawObj_vec.size(); i++ )
     {
-        m_FeatureDrawObj_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-        snprintf( str, sizeof( str ),  "%d", i );
-        m_FeatureDrawObj_vec[i].m_GeomID = m_ID + "_Feature_" + str;
-        m_FeatureDrawObj_vec[i].m_Visible = ( m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) ) || isactive;
-        m_FeatureDrawObj_vec[i].m_LineWidth = 2.0;
-        m_FeatureDrawObj_vec[i].m_Type = DrawObj::VSP_LINES;
-        draw_obj_vec.push_back( &m_FeatureDrawObj_vec[i] );
+        draw_obj_vec.push_back( &m_MarkerDrawObj_vec[i] );
     }
 }
 
@@ -571,53 +614,132 @@ void HingeGeom::LoadDrawObjs(vector< DrawObj* > & draw_obj_vec)
         draw_obj_vec.push_back( &m_AxisDrawObj_vec[i] );
     }
 
-    // Add the remaining m_FeatureDrawObj_vec
-    for ( int i = 3; i < m_FeatureDrawObj_vec.size(); i++ )
+    // The rest of the markers: the joint's own frame and its motion.
+    for ( int i = 3; i < ( int )m_MarkerDrawObj_vec.size(); i++ )
     {
-        m_FeatureDrawObj_vec[i].m_Screen = DrawObj::VSP_MAIN_SCREEN;
-        snprintf( str, sizeof( str ),  "%d", i );
-        m_FeatureDrawObj_vec[i].m_GeomID = m_ID + "_Feature_" + str;
-        m_FeatureDrawObj_vec[i].m_Visible = ( m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) ) || isactive;
-        m_FeatureDrawObj_vec[i].m_LineWidth = 2.0;
-        m_FeatureDrawObj_vec[i].m_Type = DrawObj::VSP_LINES;
-        draw_obj_vec.push_back( &m_FeatureDrawObj_vec[i] );
+        draw_obj_vec.push_back( &m_MarkerDrawObj_vec[i] );
     }
-
-    m_MotionArrowsDO.m_GeomID = m_ID + "MArrows";
-    m_MotionArrowsDO.m_Visible = ( m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) ) || isactive;
-    m_MotionArrowsDO.m_LineWidth = 1.0;
-    m_MotionArrowsDO.m_Type = DrawObj::VSP_SHADED_TRIS;
-    m_MotionArrowsDO.m_NormVec = vector <vec3d> ( m_MotionArrowsDO.m_PntVec.size() );
-
-    for ( int i = 0; i < 4; i++ )
-    {
-        m_MotionArrowsDO.m_MaterialInfo.Ambient[i] = 0.2f;
-        m_MotionArrowsDO.m_MaterialInfo.Diffuse[i] = 0.1f;
-        m_MotionArrowsDO.m_MaterialInfo.Specular[i] = 0.7f;
-        m_MotionArrowsDO.m_MaterialInfo.Emission[i] = 0.0f;
-    }
-    m_MotionArrowsDO.m_MaterialInfo.Diffuse[3] = 0.5f;
-    m_MotionArrowsDO.m_MaterialInfo.Shininess = 5.0f;
-
-
-    m_MotionLinesDO.m_GeomID = m_ID + "MLines";
-    m_MotionLinesDO.m_Visible = ( m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) ) || isactive;
-    m_MotionLinesDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_MotionLinesDO.m_LineWidth = 2.0;
-    m_MotionLinesDO.m_Type = DrawObj::VSP_LINES;
-
-    m_PrimaryLineDO.m_GeomID = m_ID + "PrimLines";
-    m_PrimaryLineDO.m_Visible = ( m_GuiDraw.GetDispFeatureFlag() && GetSetFlag( vsp::SET_SHOWN ) ) || isactive;
-    m_PrimaryLineDO.m_Screen = DrawObj::VSP_MAIN_SCREEN;
-    m_PrimaryLineDO.m_LineWidth = 2.0;
-    m_PrimaryLineDO.m_Type = DrawObj::VSP_LINES;
-
-    draw_obj_vec.push_back( &m_MotionArrowsDO );
-    draw_obj_vec.push_back( &m_MotionLinesDO );
-    draw_obj_vec.push_back( &m_PrimaryLineDO );
 }
 
-Matrix4d HingeGeom::GetJointMatrix()
+Matrix4d HingeGeom::GetJointMatrix() const
 {
     return m_JointMatrix;
+}
+
+// The deflection is passed in, so a Clone can pose the joint by its own angle.
+Matrix4d HingeGeom::BuildJointMatrix( double translate, double rotate, const Matrix4d &model_matrix ) const
+{
+    Matrix4d joint_matrix;
+
+    vec3d trans;
+    trans.v[ m_PrimaryDir() ] = translate;
+
+    joint_matrix.translatev( trans );
+
+    if ( m_PrimaryDir.Get() == vsp::X_DIR )
+    {
+        joint_matrix.rotateX( rotate );
+    }
+    else if ( m_PrimaryDir.Get() == vsp::Y_DIR )
+    {
+        joint_matrix.rotateY( rotate );
+    }
+    else
+    {
+        joint_matrix.rotateZ( rotate );
+    }
+
+    double mat[16];
+    model_matrix.getMat( mat );
+    joint_matrix.postMult( mat );
+
+    return joint_matrix;
+}
+
+bool HingeGeom::GetJointTransMotion( bool &min_set, double &min_val, bool &max_set, double &max_val ) const
+{
+    min_set = m_JointTransMinFlag();
+    min_val = m_JointTransMin();
+    max_set = m_JointTransMaxFlag();
+    max_val = m_JointTransMax();
+
+    return m_JointTranslateFlag();
+}
+
+bool HingeGeom::GetJointRotMotion( bool &min_set, double &min_val, bool &max_set, double &max_val ) const
+{
+    min_set = m_JointRotMinFlag();
+    min_val = m_JointRotMin();
+    max_set = m_JointRotMaxFlag();
+    max_val = m_JointRotMax();
+
+    return m_JointRotateFlag();
+}
+
+void HingeGeom::SetJointParmLimits( Parm &translate, Parm &rotate )
+{
+    SetParmLimits( translate, m_JointTranslateFlag,
+                   m_JointTransMin, m_JointTransMinFlag,
+                   m_JointTransMax, m_JointTransMaxFlag );
+
+    SetParmLimits( rotate, m_JointRotateFlag,
+                   m_JointRotMin, m_JointRotMinFlag,
+                   m_JointRotMax, m_JointRotMaxFlag );
+}
+
+// The frame children of this joint hang off.  Built without the flip, which would turn a
+// child's shape inside out.
+Matrix4d JointRole::GetJointMatrix() const
+{
+    return BuildJointMatrix( GetJointTranslate(), GetJointRotate(), GetRoleModelMatrix() );
+}
+
+// The joint motion seen through the flip: reflect, move, reflect back.  The result is still
+// rigid, so the frame stays unreflected; only the motion is flipped.  A plane containing the axis reverses
+// the rotation; a plane normal to the axis reverses the translation.
+Matrix4d JointRole::BuildFlippedJointMatrix( double translate, double rotate, const Matrix4d &model_matrix, const Matrix4d &flip_mat ) const
+{
+    Matrix4d frame = model_matrix;
+    frame.matMult( flip_mat );
+
+    Matrix4d joint_matrix = BuildJointMatrix( translate, rotate, frame );
+
+    // Each reflection is its own inverse and they commute, so the same matrix undoes it.
+    joint_matrix.matMult( flip_mat );
+
+    return joint_matrix;
+}
+
+// The direction the joint translates along, in world coordinates, reflected by the flip to
+// match BuildFlippedJointMatrix.  Under an odd number of reflections the joint rotates the
+// opposite way about this axis.
+vec3d JointRole::GetJointAxis() const
+{
+    Matrix4d mat = GetRoleModelMatrix();
+    Matrix4d flip_mat = GetRoleFlipMat();
+
+    vec3d pt( 0.0, 0.0, 0.0 );
+    pt.v[ GetJointPrimaryDir() ] = 1.0;
+
+    vec3d local = flip_mat.xform( pt ) - flip_mat.xform( vec3d( 0.0, 0.0, 0.0 ) );
+
+    vec3d origin = mat.xform( vec3d( 0.0, 0.0, 0.0 ) );
+
+    vec3d axis = mat.xform( local ) - origin;
+    axis.normalize();
+
+    return axis;
+}
+
+// GetJointAxis, reversed under an odd number of reflections, where the joint turns the other
+// way about the line it moves along.
+vec3d JointRole::GetJointRotationAxis() const
+{
+    vec3d axis = GetJointAxis();
+    if ( GetRoleShapeFlipNormal() )
+    {
+        axis = axis * -1.0;
+    }
+
+    return axis;
 }

@@ -10,6 +10,7 @@
 #include "AdvLink.h"
 #include "AdvLinkMgr.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "APIErrorMgr.h"
 #include "StringUtil.h"
 #include "StlHelper.h"
@@ -35,7 +36,7 @@ xmlNodePtr VarDef::DecodeXml( xmlNodePtr & var_node )
     if ( var_node )
     {
         m_VarName = XmlUtil::FindStringProp( var_node, "Name", m_VarName );
-        m_ParmID  = ParmMgr.RemapID( XmlUtil::FindStringProp( var_node, "ParmID", string() ) );
+        m_ParmID  = IDMgr.RemapRefID( XmlUtil::FindStringProp( var_node, "ParmID", string() ) );
 
     }
     return var_node;
@@ -130,6 +131,21 @@ bool AdvLink::DuplicateVarName( const string & name )
     return false;
 }
 
+bool AdvLink::DuplicateVarParm( const string & parm_id )
+{
+    for ( int i = 0 ; i < (int)m_InputVars.size() ; i++ )
+    {
+        if ( m_InputVars[i].m_ParmID == parm_id )
+            return true;
+    }
+    for ( int i = 0 ; i < (int)m_OutputVars.size() ; i++ )
+    {
+        if ( m_OutputVars[i].m_ParmID == parm_id )
+            return true;
+    }
+    return false;
+}
+
 string AdvLink::MakeVarNameUnique( const string & name )
 {
     string base_name = name;
@@ -193,6 +209,28 @@ void AdvLink::DeleteVar( int index, bool input_flag )
     {
         m_OutputVars.erase( m_OutputVars.begin() + index );
     }
+}
+
+//==== Delete a variable by name.  Returns false when there is no such
+//==== variable, which lets the caller report a useful error. ====//
+bool AdvLink::DeleteVar( const string & var_name, bool input_flag )
+{
+    vector< VarDef > *vars = &m_OutputVars;
+    if ( input_flag )
+    {
+        vars = &m_InputVars;
+    }
+
+    for ( int i = 0; i < ( int )vars->size(); i++ )
+    {
+        if ( ( *vars )[i].m_VarName == var_name )
+        {
+            DeleteVar( i, input_flag );
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void AdvLink::DeleteAllVars( bool input_flag )
@@ -287,7 +325,7 @@ void AdvLink::UpdateOutputsCGPNames()
 
 bool cmpVarDefVar ( const VarDef & a, const VarDef & b )
 {
-    return ( a.m_VarName < b.m_VarName );
+    return StringUtil::natural_compare( a.m_VarName, b.m_VarName ) < 0;
 }
 
 bool cmpVarDefCGP ( const VarDef & a, const VarDef & b )
@@ -676,23 +714,27 @@ xmlNodePtr AdvLink::DecodeXml( xmlNodePtr & adv_link_node )
 
         //==== Input Vars ====//
         xmlNodePtr input_node = XmlUtil::GetNode( adv_link_node, "InputVars", 0 );
-        unsigned int num_input = XmlUtil::GetNumNames( input_node, "VarDef" );
+        vector< xmlNodePtr > input_nodes = XmlUtil::GetNodes( input_node, "VarDef" );
+        unsigned int num_input = ( unsigned int )input_nodes.size();
         m_InputVars.resize(num_input);
         for ( int i = 0 ; i < num_input ; i++ )
         {
-            xmlNodePtr var_def_node = XmlUtil::GetNode( input_node, "VarDef", i );
+            xmlNodePtr var_def_node = input_nodes[i];
             m_InputVars[i].DecodeXml( var_def_node );
         }
 
         //==== Output Vars ====//
         xmlNodePtr output_node = XmlUtil::GetNode( adv_link_node, "OutputVars", 0 );
-        unsigned int num_output = XmlUtil::GetNumNames( output_node, "VarDef" );
+        vector< xmlNodePtr > output_nodes = XmlUtil::GetNodes( output_node, "VarDef" );
+        unsigned int num_output = ( unsigned int )output_nodes.size();
         m_OutputVars.resize(num_output);
         for ( int i = 0 ; i < num_output ; i++ )
         {
-            xmlNodePtr var_def_node = XmlUtil::GetNode( output_node, "VarDef", i );
+            xmlNodePtr var_def_node = output_nodes[i];
             m_OutputVars[i].DecodeXml( var_def_node );
         }
+
+        DropRepeatedParms();
 
         //==== Attribute Data ====//
         m_AdvLinkAttrCollection.DecodeXml( adv_link_node );
@@ -702,16 +744,18 @@ xmlNodePtr AdvLink::DecodeXml( xmlNodePtr & adv_link_node )
     return adv_link_node;
 }
 
-void AdvLink::SaveCode( const string & file_name )
+bool AdvLink::SaveCode( const string & file_name )
 {
     std::ofstream os( file_name );
     if ( os )
     {
         os << m_ScriptCode;
+        return true;
     }
+    return false;
 }
 
-void AdvLink::ReadCode( const string & file_name )
+bool AdvLink::ReadCode( const string & file_name )
 {
     std::ifstream t(file_name.c_str());
     std::stringstream buffer;
@@ -723,6 +767,75 @@ void AdvLink::ReadCode( const string & file_name )
     {
         m_ScriptCode = buffer_string;
         BuildScript();
+        return true;
+    }
+    return false;
+}
+
+// The variable that uses parm_id, or nullptr.
+static const VarDef* FindParmUse( const vector < VarDef > & vars, const string & parm_id )
+{
+    for ( int i = 0 ; i < (int)vars.size() ; i++ )
+    {
+        if ( vars[i].m_ParmID == parm_id )
+        {
+            return &vars[i];
+        }
+    }
+    return nullptr;
+}
+
+// Keeps the first use of each Parm, inputs before outputs, and drops the later ones.  The
+// code's uses of a dropped variable are renamed to the variable that keeps its Parm.
+void AdvLink::DropRepeatedParms()
+{
+    MessageData errMsgData;
+    errMsgData.m_String = "Error";
+
+    vector < VarDef > used;
+    vector < VarDef > input_vars;
+    vector < VarDef > output_vars;
+    int nin = (int)m_InputVars.size();
+    for ( int i = 0 ; i < nin + (int)m_OutputVars.size() ; i++ )
+    {
+        VarDef vd;
+        if ( i < nin )
+        {
+            vd = m_InputVars[i];
+        }
+        else
+        {
+            vd = m_OutputVars[i - nin];
+        }
+
+        const VarDef* first = FindParmUse( used, vd.m_ParmID );
+        if ( first )
+        {
+            errMsgData.m_IntVec.push_back( vsp::VSP_INVALID_ID );
+            char buf[512];
+            snprintf( buf, sizeof( buf ), "Error: Advanced Link %s uses Parm %s more than once.  Variable %s is dropped and the code uses %s in its place.\n", m_Name.c_str(), vd.m_ParmID.c_str(), vd.m_VarName.c_str(), first->m_VarName.c_str() );
+            errMsgData.m_StringVec.emplace_back( string( buf ) );
+            SearchReplaceCode( vd.m_VarName, first->m_VarName );
+        }
+        else
+        {
+            used.push_back( vd );
+            if ( i < nin )
+            {
+                input_vars.push_back( vd );
+            }
+            else
+            {
+                output_vars.push_back( vd );
+            }
+        }
+    }
+
+    if ( !errMsgData.m_IntVec.empty() )
+    {
+        m_InputVars = input_vars;
+        m_OutputVars = output_vars;
+        MessageMgr::getInstance().SendAll( errMsgData );
     }
 }
 
@@ -731,6 +844,18 @@ void AdvLink::SearchReplaceCode( const string & from, const string & to )
 #ifdef NOREGEXP
     StringUtil::replace_all( m_ScriptCode, from, to );
 #else
-    m_ScriptCode = regex_replace( m_ScriptCode, regex( "([^\\w]|^)" + from + "([^\\w]|$)" ), "$1" + to + "$2" );
+    // Whatever is searched for gets spliced into a regular expression, so
+    // anything regex treats specially has to be escaped first.  Without this a
+    // '.' in the search string matches any character.
+    static const std::regex esc_chars( R"([.^$|()\[\]{}*+?\\])" );
+    string from_escaped = std::regex_replace( from, esc_chars, R"(\$&)" );
+
+    // The group reference is written two digits wide on purpose.  Spelled
+    // "$1", a replacement that starts with a digit is swallowed into the group
+    // number: "$1" followed by "12.3" reads as group 112 then ".3", which drops
+    // the leading character of the replacement along with the captured
+    // delimiter.  The delimiter after the name is looked ahead at, not taken,
+    // so it can also start the next match, as in "a*a".
+    m_ScriptCode = regex_replace( m_ScriptCode, regex( "([^\\w]|^)" + from_escaped + "(?=[^\\w]|$)" ), "$01" + to );
 #endif
 }

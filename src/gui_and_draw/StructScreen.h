@@ -136,6 +136,7 @@ private:
     TriggerButton m_DelFeaStructButton;
 
     ColResizeBrowser* m_StructureSelectBrowser;
+    vector < int > m_StructureSelVec;
     vector < string > m_StructIDs;
 
     StringInput m_FeaStructNameInput;
@@ -169,10 +170,8 @@ private:
     TriggerButton m_AddFeaMaterialButton;
     TriggerButton m_DelFeaMaterialButton;
 
-    TriggerButton m_EditLaminateButton;
-    TriggerButton m_EditLaminaButton;
-
     VspBrowser* m_FeaMaterialSelectBrowser;
+    vector < int > m_FeaMaterialSelVec;
     vector < string > m_FeaMaterialIDVec;
 
     GroupLayout m_MaterialEditSubGroup;
@@ -305,6 +304,7 @@ private:
     TriggerButton m_DelFeaPropertyButton;
 
     ColResizeBrowser* m_FeaPropertySelectBrowser;
+    vector < int > m_FeaPropertySelVec;
 
     Choice m_FeaPropertyType;
 
@@ -501,9 +501,13 @@ private:
     SliderAdjRangeInput m_GrowthRatio;
 
     ToggleButton m_Rig3dGrowthLimit;
+    ToggleButton m_WidthLimit;
+    SliderAdjRangeInput m_NumWidthSegments;
     ToggleButton m_HalfMeshButton;
+    ToggleButton m_SplitJoinSurfs;
     ToggleButton m_ToCubicToggle;
     SliderAdjRangeInput m_ToCubicTolSlider;
+    ToggleButton m_ParallelMesh;
 
     ToggleButton m_ConvertToQuadsToggle;
     ToggleButton m_HighOrderElementToggle;
@@ -563,28 +567,19 @@ private:
     TriggerButton m_SourcesLabel;
     TriggerButton m_GrowLimitSourcesLabel;
 
-    //===== CAD Items =====//
-    ToggleButton m_SrfFile;
-    ToggleButton m_XYZIntCurves;
-    TriggerButton m_SelectSrfFile;
-    StringOutput m_SrfOutput;
+    TriggerButton m_MinLenSurfWidthLabel;
+    TriggerButton m_SurfWidthLabel;
+    TriggerButton m_GrowLimitSurfWidthLabel;
 
-    ToggleButton m_CurvFile;
-    ToggleButton m_Plot3DFile;
+    //===== CAD Items =====//
     ToggleButton m_IGESFile;
     ToggleButton m_STEPFile;
 
-    TriggerButton m_SelectCurvFile;
-    TriggerButton m_SelectPlot3DFile;
     TriggerButton m_SelectIGESFile;
     TriggerButton m_SelectSTEPFile;
 
-    StringOutput m_CurvOutput;
-    StringOutput m_Plot3DOutput;
     StringOutput m_IGESOutput;
     StringOutput m_STEPOutput;
-
-    ToggleButton m_ExportRaw;
 
     SliderAdjRangeInput m_STEPTolSlider;
     //ToggleButton m_STEPMergePointsToggle;
@@ -592,7 +587,6 @@ private:
     ToggleButton m_STEPShell;
     ToggleButton m_STEPBREP;
 
-    Choice m_LenUnitChoice;
     ToggleButton m_LabelIDToggle;
     ToggleButton m_LabelNameToggle;
     ToggleButton m_LabelSurfNoToggle;
@@ -601,10 +595,8 @@ private:
 
     ToggleButton m_DrawIsect;
     ToggleButton m_DrawBorder;
+    ToggleButton m_DrawJoin;
 
-    ToggleButton m_ShowRaw;
-    ToggleButton m_ShowBinAdapt;
-    SliderAdjRangeInput m_RelCurveTolSlider;
 
     ToggleButton m_ShowCurve;
     ToggleButton m_ShowPts;
@@ -612,9 +604,6 @@ private:
     //==== Private Variables ====//
     string m_SelectedGeomID;
     vector < string > m_GeomIDVec;
-    vector < string > m_SubSurfIDVec;
-    vector < string > m_FixPointParentIDVec;
-    vector < string > m_PerpendicularEdgeVec;
 
     int m_FeaCurrMainSurfIndx;
     vector < int > m_SelectedPartIndexVec;

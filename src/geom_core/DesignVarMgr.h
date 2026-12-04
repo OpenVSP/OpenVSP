@@ -25,6 +25,8 @@ public:
 
     string m_ParmID;
     int m_XDDM_Type;
+    double m_LowerLimit;
+    double m_UpperLimit;
 };
 
 
@@ -47,6 +49,7 @@ public:
     bool CheckForDuplicateVar( const string & p );
 
     virtual bool AddVar( const string& parm_id, int xddmtype );
+    virtual bool AddVar( const string& parm_id, int xddmtype, double lowerlimit, double upperlimit );
 
     virtual void SetCurrVarIndex( int i )
     {
@@ -86,6 +89,9 @@ private:
 
     void Init();
     void Wype();
+
+    // Adds a variable of a valid Parm at the end, unsorted and unchecked for duplicates, or returns nullptr.
+    DesignVar* AppendVar( const string& parm_id, int xddmtype, double lowerlimit, double upperlimit );
 
     int m_CurrVarIndex;
 

@@ -46,7 +46,8 @@ class VspCurve
 public:
 
     VspCurve();
-    virtual ~VspCurve();
+    // Destructor and copy/move operations are intentionally left implicit so vector<VspCurve>
+    // can move elements instead of deep-copying them.
 
     double GetUMin() const { return m_Curve.get_parameter_min(); };
     double GetUMax() const { return m_Curve.get_parameter_max(); };
@@ -55,7 +56,7 @@ public:
     void Split( double u );
 
     double IntegrateCamberCli();
-    double Decompose( VspCurve &camber, VspCurve &halfthick );
+    double Decompose( VspCurve &camber, VspCurve &halfthick, const vector < double > &tcorner = vector < double >() );
     void Compose( const VspCurve &camber, const VspCurve &halfthick, const double &scale );
 
     void Append( const VspCurve & input_crv ); // Append Curve
@@ -144,13 +145,13 @@ public:
     void TesselateNoCorner( int num_pnts_u, double umin, double umax, vector< vec3d > & output, vector< double > &uout );
     void Tesselate( const vector< double > &u, vector< vec3d > & output );
 
-    void TessAdapt( vector< vec3d > & pnts, double tol, int Nlimit );
-    void TessAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit );
-    void TessCornerAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, double atol, int Nlimit );
-    void TessSegAdapt( vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit );
-    void TessBreaks( const vector < double > & ubreak, vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit );
-    void TessAdapt( double umin, double umax, std::vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit );
-    void TessAdapt( double umin, double umax, const vec3d & pmin, const vec3d & pmax, std::vector< vec3d > & pnts, vector< double > & uout, double tol, int Nlimit, int Nadapt = 0 );
+    int TessAdapt( vector < vec3d > &pnts, double tol, int Nlimit );
+    int TessAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit );
+    int TessCornerAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, double atol, int Nlimit );
+    int TessSegAdapt( vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit );
+    int TessBreaks( const vector < double > &ubreak, vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit );
+    int TessAdapt( double umin, double umax, std::vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit );
+    int TessAdapt( double umin, double umax, const vec3d &pmin, const vec3d &pmax, std::vector < vec3d > &pnts, vector < double > &uout, double tol, int Nlimit, int Nadapt = 0 );
 
     void AssignX( double x );
     void FindMinMaxX( double & minx, double & maxx );
@@ -201,6 +202,7 @@ public:
     void ToCubic( double tol = 0.1 );
 
     void CreateTire( double Do, double W, double Ds, double Ws, double Drim, double Wrim, double Hflange, int mode );
+    void CreateTRAClearance( double Wg, double Dg, double Wsg, double Dsg, double Hg, double D, double A, double Bmin, double Fh, double Cw, double Cr, double Sx, double Wmargin );
 
     void CreateAC25773( int side );
 

@@ -8,18 +8,7 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
     MESSAGE( STATUS "Configuring Python API" )
 
     if( NOT VSP_NO_PYDOC )
-        execute_process(
-            COMMAND ${PYTHON_EXECUTABLE} -c "import sphinx"
-            RESULT_VARIABLE EXIT_SPHINX
-        )
-
-        if ( ${EXIT_SPHINX} EQUAL 0 )
-            SET ( SPHINX_FOUND true CACHE BOOL "SPHINX" )
-            mark_as_advanced( SPHINX_FOUND )
-            MESSAGE( STATUS "Sphinx found, Python API doc will be generated." )
-        ELSE( ${EXIT_SPHINX} EQUAL 0 )
-            MESSAGE( STATUS "Sphinx not found, Python API doc will not be generated." )
-        endif()
+        MESSAGE( STATUS "Python API doc will be generated via venv sphinx." )
     endif()
 
     execute_process(
@@ -43,7 +32,6 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         ${CPPTEST_INCLUDE_DIR}
         ${CPPTEST_INCLUDE_DIR}
         ${DELABELLA_INCLUDE_DIR}
-        ${EIGEN3_INCLUDE_DIR}
         ${FLTK_INCLUDE_DIR}
         ${GEOM_API_INCLUDE_DIR}
         ${GEOM_CORE_INCLUDE_DIR}
@@ -72,6 +60,12 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         ${GEOM_API_INCLUDE_DIR}/VSP_Geom_API.h
         ${GEOM_CORE_INCLUDE_DIR}/SWIGDefines.h
         ${UTIL_API_INCLUDE_DIR}/Vec3d.h
+        # vsp_common.i holds the typemaps and the %extend blocks that bind the vec3d and vec2d
+        # operators, and Vec2d.h and Matrix4d.h are wrapped just like Vec3d.h.  Without them here
+        # SWIG is not re-run when they change, and the build quietly keeps the previous bindings.
+        ${UTIL_API_INCLUDE_DIR}/Vec2d.h
+        ${UTIL_API_INCLUDE_DIR}/Matrix4d.h
+        ${GEOM_API_INCLUDE_DIR}/vsp_common.i
     )
     set(I_FILES
         ../geom_api/vsp_python.i
@@ -91,6 +85,8 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         LANGUAGE python
         SOURCES ${I_FILES}
     )
+
+    target_link_libraries( pyvsp Eigen3::Eigen )
 
     SET_TARGET_PROPERTIES( pyvsp PROPERTIES OUTPUT_NAME "vsp" )
 
@@ -120,6 +116,9 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
             ${GEOM_API_INCLUDE_DIR}/VSP_Geom_API.h
             ${GEOM_CORE_INCLUDE_DIR}/SWIGDefines.h
             ${UTIL_API_INCLUDE_DIR}/Vec3d.h
+            ${UTIL_API_INCLUDE_DIR}/Vec2d.h
+            ${UTIL_API_INCLUDE_DIR}/Matrix4d.h
+            ${GEOM_API_INCLUDE_DIR}/vsp_common.i
         )
 
         set(I_FILES_g
@@ -132,6 +131,8 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
             LANGUAGE python
             SOURCES ${I_FILES_g}
         )
+
+        target_link_libraries( pyvsp_g Eigen3::Eigen )
 
         SET_TARGET_PROPERTIES( pyvsp_g PROPERTIES OUTPUT_NAME "vsp_g" )
 
@@ -195,9 +196,9 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
     INSTALL( FILES ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp/facade.py DESTINATION python/openvsp/openvsp )
     INSTALL( FILES ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp/facade_server.py DESTINATION python/openvsp/openvsp )
 
-    if ( SPHINX_FOUND )
+    if ( NOT VSP_NO_PYDOC )
         INSTALL( DIRECTORY ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/doc DESTINATION python/openvsp )
-    endif( SPHINX_FOUND )
+    endif()
 
     INSTALL( FILES ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp/tests/test_vsp_api.py DESTINATION python/openvsp/openvsp/tests )
 
@@ -210,7 +211,12 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
     add_custom_target( copy_package
         COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/packages/
-        ${CMAKE_BINARY_DIR}/python_pseudo/ )
+        ${CMAKE_BINARY_DIR}/python_pseudo/
+        # Declare the copied requirements-dev.txt as a byproduct so ninja knows this target
+        # produces it.  Without this, the venv step's file-level DEPENDS on the copied file has
+        # no producing rule on a clean tree ("no known rule to make it"), and it also forces the
+        # full python_pseudo copy (the -e packages) to complete before the venv is built.
+        BYPRODUCTS ${CMAKE_BINARY_DIR}/python_pseudo/requirements-dev.txt )
     add_dependencies( pyvsp copy_package ) # Make pyvsp depend on copy_package.  Not sure this is required.
 
     # Copy _vsp library post build.
@@ -241,30 +247,23 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp/facade.py
     )
 
+    # Write the per group reference pages from the API header, so a function added there turns up
+    # in the documentation without a second place to remember.
+    add_custom_command( TARGET pyvsp POST_BUILD
+        COMMAND ${PYTHON_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/gen_api_docs.py
+        ${VSP_SOURCE_DIR}
+        ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp
+    )
+
+    # Both generators take the source directory rather than one header.  The API is spread over
+    # several -- see the HEADERS list in api_headers.py, which tracks the INPUT list in Doxyfile.in.
     add_custom_command( TARGET pyvsp POST_BUILD
         COMMAND ${PYTHON_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/gen_unit_test.py
         ${CMAKE_BINARY_DIR}/python_pseudo/openvsp
-        ${VSP_SOURCE_DIR}/geom_api/VSP_Geom_API.h
+        ${VSP_SOURCE_DIR}
     )
-
-    if ( SPHINX_FOUND )
-        add_custom_target( pydoc ALL
-                COMMAND sphinx-build
-                ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp
-                ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/doc
-                DEPENDS pyvsp
-        )
-
-        add_custom_command( TARGET pydoc POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E tar "cf"
-                "${CMAKE_BINARY_DIR}/pydoc.zip"
-                --format=zip
-                -- .
-                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/python_pseudo/openvsp/doc"
-        )
-
-    ENDIF()
 
     # Configure files to pseudo install -- redundant to package configure above, but tracks dependencies best.
     # Unfortunately, it does not know if you delete the files from ${CMAKE_BINARY_DIR}.
@@ -277,6 +276,7 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         ${CMAKE_BINARY_DIR}/python_pseudo/environment.yml )
 
     # Create virtual environment with openvsp package installed.
+    # Must be called before pydoc target so PYTHON_VENV_EXE is set when pydoc is defined.
     CreateVirtualEnvironment( venv
         REQUIREMENTS_TXT ${CMAKE_BINARY_DIR}/python_pseudo/requirements-dev.txt
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python_pseudo
@@ -292,6 +292,46 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
     SET( PYTHON_VENV_DIR ${PYTHON_VENV_DIR} PARENT_SCOPE )
 
     ADD_CUSTOM_TARGET( run_pyvsp ${PYTHON_VENV_EXE} -m pyvsp.pyvsp )
+
+    # Build a binary wheel of the openvsp package into ${CMAKE_BINARY_DIR}/wheel.
+    #
+    # A wheel takes its interpreter, ABI and platform tags from whichever Python builds it,
+    # not from the module inside it, and nothing checks that the two agree.  Build this with
+    # the wrong Python and the wheel is labelled for an interpreter that cannot import it, and
+    # pip will install it anyway.  So it is pinned to the virtual environment's interpreter,
+    # which is made from the Python this build compiled the extension against.
+    #
+    # --no-deps keeps the openvsp package's own requirements out of the output directory, and
+    # --no-build-isolation uses the setuptools and wheel already in the environment rather than
+    # fetching a fresh copy of them.
+    ADD_CUSTOM_TARGET( wheel
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/wheel
+        COMMAND ${PYTHON_VENV_EXE} -m pip wheel
+        --no-deps
+        --no-build-isolation
+        --wheel-dir ${CMAKE_BINARY_DIR}/wheel
+        ${CMAKE_BINARY_DIR}/python_pseudo/openvsp
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python_pseudo/openvsp
+        DEPENDS pyvsp venv
+        COMMENT "Building openvsp wheel with ${PYTHON_VENV_EXE}" )
+
+    if ( NOT VSP_NO_PYDOC )
+        add_custom_target( pydoc ALL
+                COMMAND ${PYTHON_VENV_EXE} -m sphinx
+                ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp
+                ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/doc
+                DEPENDS pyvsp venv
+        )
+
+        add_custom_command( TARGET pydoc POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E tar "cf"
+                "${CMAKE_BINARY_DIR}/pydoc.zip"
+                --format=zip
+                -- .
+                WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/python_pseudo/openvsp/doc"
+        )
+
+    endif()
 
 
 ENDIF(SWIG_FOUND AND PYTHONLIBS_FOUND)

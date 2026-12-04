@@ -14,11 +14,15 @@
 
 StructureMgrSingleton::StructureMgrSingleton()
 {
+    SetReadsIntoSelf( true );
+
     InitFeaMaterials();
 
     m_FeaAssemblyCount = 0;
     m_FeaPropertyCount = 0;
     m_FeaMatCount = 0;
+
+    m_Name = "StructureMgr";
 
     m_CurrStructIndex.Init( "CurrStructIndex", "Struct", this, -1, -1, 1e12 ); // -1 for none selected.
 
@@ -69,11 +73,12 @@ xmlNodePtr StructureMgrSingleton::DecodeXml( xmlNodePtr & node )
     {
         ParmContainer::DecodeXml( structmgr_node );
 
-        int num_mat = XmlUtil::GetNumNames( structmgr_node, "FeaMaterialInfo" );
+        vector< xmlNodePtr > mat_info_nodes = XmlUtil::GetNodes( structmgr_node, "FeaMaterialInfo" );
+        int num_mat = ( int )mat_info_nodes.size();
 
         for ( unsigned int i = 0; i < num_mat; i++ )
         {
-            xmlNodePtr mat_info = XmlUtil::GetNode( structmgr_node, "FeaMaterialInfo", i );
+            xmlNodePtr mat_info = mat_info_nodes[i];
 
             if ( mat_info )
             {
@@ -89,11 +94,12 @@ xmlNodePtr StructureMgrSingleton::DecodeXml( xmlNodePtr & node )
             }
         }
 
-        int num_prop = XmlUtil::GetNumNames( structmgr_node, "FeaPropertyInfo" );
+        vector< xmlNodePtr > prop_info_nodes = XmlUtil::GetNodes( structmgr_node, "FeaPropertyInfo" );
+        int num_prop = ( int )prop_info_nodes.size();
 
         for ( unsigned int i = 0; i < num_prop; i++ )
         {
-            xmlNodePtr prop_info = XmlUtil::GetNode( structmgr_node, "FeaPropertyInfo", i );
+            xmlNodePtr prop_info = prop_info_nodes[i];
 
             if ( prop_info )
             {
@@ -108,11 +114,12 @@ xmlNodePtr StructureMgrSingleton::DecodeXml( xmlNodePtr & node )
             }
         }
 
-        int num_assy = XmlUtil::GetNumNames( structmgr_node, "FeaAssembly" );
+        vector< xmlNodePtr > assy_nodes = XmlUtil::GetNodes( structmgr_node, "FeaAssembly" );
+        int num_assy = ( int )assy_nodes.size();
 
         for ( unsigned int i = 0; i < num_assy; i++ )
         {
-            xmlNodePtr assy = XmlUtil::GetNode( structmgr_node, "FeaAssembly", i );
+            xmlNodePtr assy = assy_nodes[i];
 
             if ( assy )
             {
@@ -263,6 +270,10 @@ void StructureMgrSingleton::CleanUnusedDefaultProperties()
             {
                 discard.push_back( m_FeaPropertyVec[i] );
             }
+            else
+            {
+                keep.push_back( m_FeaPropertyVec[i] );
+            }
         }
     }
 
@@ -279,29 +290,31 @@ void StructureMgrSingleton::CleanUnusedDefaultProperties()
     m_FeaPropertyVec = keep;
 }
 
-void StructureMgrSingleton::AddLinkableContainers( vector< string > & linkable_container_vec )
+void StructureMgrSingleton::AddTopContainerIDs( vector< string > & container_ids )
 {
     vector< FeaStructure* > feastructvec = GetAllFeaStructs();
 
     for ( size_t i = 0; i < feastructvec.size(); i++ )
     {
-        feastructvec[i]->AddLinkableContainers( linkable_container_vec );
+        feastructvec[i]->AddTopContainerIDs( container_ids );
     }
 
     for ( int i = 0; i < (int)m_FeaMaterialVec.size(); i++ )
     {
-        m_FeaMaterialVec[i]->AddLinkableContainers( linkable_container_vec );
+        m_FeaMaterialVec[i]->AddTopContainerIDs( container_ids );
     }
 
     for ( int i = 0; i < (int)m_FeaPropertyVec.size(); i++ )
     {
-        m_FeaPropertyVec[i]->AddLinkableContainers( linkable_container_vec );
+        m_FeaPropertyVec[i]->AddTopContainerIDs( container_ids );
     }
 
     for ( int i = 0; i < (int)m_FeaAssemblyVec.size(); i++ )
     {
-        m_FeaAssemblyVec[i]->AddLinkableContainers( linkable_container_vec );
+        m_FeaAssemblyVec[i]->AddTopContainerIDs( container_ids );
     }
+
+    ParmContainer::AddTopContainerIDs( container_ids );
 }
 
 //==== Get All FeaStructures ====//

@@ -57,6 +57,21 @@ bool AdvLinkMgrSingleton::DuplicateLinkName( const string & name )
     return false;
 }
 
+//==== Rename a link, refusing a name another link has ====//
+bool AdvLinkMgrSingleton::SetLinkName( AdvLink* link_ptr, const string & name )
+{
+    if ( !link_ptr )
+    {
+        return false;
+    }
+    if ( link_ptr->GetName() != name && DuplicateLinkName( name ) )
+    {
+        return false;
+    }
+    link_ptr->SetName( name );
+    return true;
+}
+
 //==== Add A Link =====//
 AdvLink* AdvLinkMgrSingleton::AddLink( const string & name )
 {
@@ -87,41 +102,65 @@ AdvLink* AdvLinkMgrSingleton::AddLink( const string & name )
 
 void AdvLinkMgrSingleton::DelLink( AdvLink* link_ptr )
 {
-    if ( !link_ptr )
-    {
-        return;
-    }
-
-    if ( m_ActiveLink == link_ptr )
-    {
-        m_ActiveLink = nullptr;
-    }
-    m_EditLinkIndex = -1;
-
-    vector_remove_val( m_LinkVec, link_ptr );
-    AttributeMgr.DeregisterCollID( link_ptr->GetAttrCollection()->GetID() );
-
-    delete link_ptr;
+    vector < AdvLink * > link_ptrs = { link_ptr };
+    DelLink( link_ptrs );
 }
 
 void AdvLinkMgrSingleton::DelLink( int index )
 {
-    AdvLink * link_ptr = GetLink( index );
+    vector < int > indices = { index };
+    DelLink( indices );
+}
 
-    DelLink( link_ptr );
+void AdvLinkMgrSingleton::DelLink( vector < AdvLink* > link_ptrs )
+{
+    for ( int i = 0; i < link_ptrs.size(); i++ )
+    {
+        if ( !link_ptrs[i] )
+        {
+            return;
+        }
+    }
+
+    // each link once, so none is deleted twice
+    std::sort( link_ptrs.begin(), link_ptrs.end() );
+    link_ptrs.erase( std::unique( link_ptrs.begin(), link_ptrs.end() ), link_ptrs.end() );
+
+    for ( int i = 0; i < link_ptrs.size(); i++ )
+    {
+        if ( m_ActiveLink == link_ptrs[i] )
+        {
+            m_ActiveLink = nullptr;
+        }
+    }
+    m_EditLinkIndex = -1;
+
+    vector_remove_vector( m_LinkVec, link_ptrs );
+
+    for ( int i = 0; i < link_ptrs.size(); i++ )
+    {
+        AttributeMgr.DeregisterCollID( link_ptrs[i]->GetAttrCollection()->GetID() );
+        delete link_ptrs[i];
+    }
+}
+
+void AdvLinkMgrSingleton::DelLink( vector < int > indices )
+{
+    vector < AdvLink* > link_ptrs;
+    for ( int i = 0; i < indices.size(); i++ )
+    {
+        if ( !GetLink( indices[i] ) )
+        {
+            return;
+        }
+        link_ptrs.push_back( GetLink( indices[i] ) );
+    }
+    DelLink( link_ptrs );
 }
 
 void AdvLinkMgrSingleton::DelAllLinks( )
 {
-    m_EditLinkIndex = -1;
-    m_ActiveLink = nullptr;
-
-    for ( int i = 0 ; i < (int)m_LinkVec.size() ; i++ )
-    {
-        AttributeMgr.DeregisterCollID( m_LinkVec[i]->GetAttrCollection()->GetID() );
-        delete m_LinkVec[i];
-    }
-    m_LinkVec.clear();
+    DelLink( m_LinkVec );
 }
 
 void AdvLinkMgrSingleton::CheckLinks()
@@ -302,10 +341,11 @@ xmlNodePtr AdvLinkMgrSingleton::DecodeXml( xmlNodePtr & node )
     xmlNodePtr linkmgr_node = XmlUtil::GetNode( node, "AdvLinkMgr", 0 );
     if ( linkmgr_node )
     {
-        int num = XmlUtil::GetNumNames( linkmgr_node, "AdvLink" );
+        vector< xmlNodePtr > link_nodes = XmlUtil::GetNodes( linkmgr_node, "AdvLink" );
+        int num = ( int )link_nodes.size();
         for ( int i = 0 ; i < num ; i++ )
         {
-            xmlNodePtr link_node = XmlUtil::GetNode( linkmgr_node, "AdvLink", i );
+            xmlNodePtr link_node = link_nodes[i];
             if ( link_node )
             {
                 AdvLink* link = AddLink( "" );

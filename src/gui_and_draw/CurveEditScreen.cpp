@@ -23,11 +23,12 @@
 #include "Background.h"
 #include "GraphicSingletons.h"
 #include "SubSurfaceMgr.h"
+#include "ParmMgr.h"
 
 #include "VspUtil.h"
 
 //==== Constructor ====//
-CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17, "Edit Curve", "", 180, 425 )
+CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17, "Edit Curve", "XSecCurves.html", 180, 425 )
 {
     m_FLTK_Window->callback( staticCloseCB, this );
     m_MainLayout.SetGroupAndScreen( m_FLTK_Window, this );
@@ -271,8 +272,9 @@ CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17
     m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_TOP );
     m_XSecGlWin->getGraphicEngine()->getDisplay()->getViewport()->showGridOverlay( true );
 
-    m_FLTK_Window->resizable( m_MainLayout.GetGroup() );
+    // The view takes the window's growth; the tabs beside it keep their widgets as they are
     m_FLTK_Window->resizable( m_XSecGlWin );
+    m_MenuTabs->resizable( nullptr );
 
     // Placeholder Canvas pointer - required for Ca_X_Axis and Ca_Y_Axis but not shown in GUI
     // The canvas is hidden behind the VspGlWindow
@@ -330,10 +332,9 @@ CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17
     m_PtScroll->type( Fl_Scroll::VERTICAL_ALWAYS );
     m_PtScroll->box( FL_BORDER_BOX );
 
-    m_FLTK_Window->resizable(m_PtScroll);
-
     //==== Initialize Member Variables ====//
     m_FreezeAxis = false;
+    m_ShownView = -1;
     m_DeleteActive = false;
     m_SplitActive = false;
 
@@ -347,7 +348,7 @@ CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17
     m_ImageWOrig = 1;
     m_ImageHOrig = 1;
 
-    m_XSecCurve = nullptr;
+    m_XSecCurveID = string();
 }
 
 //==== Deconstructor ====//
@@ -367,7 +368,7 @@ void CurveEditScreen::Show()
     {
         m_XSecGlWin->show();
 
-        m_XSecGlWin->InitZoom();
+        m_XSecGlWin->ResetView();
     }
 
     Geom* geom_ptr = m_ScreenMgr->GetCurrGeom();
@@ -378,15 +379,15 @@ void CurveEditScreen::Show()
     }
 }
 
-void CurveEditScreen::SetXSecCurve( XSecCurve* xsc )
+void CurveEditScreen::SetXSecCurve( const string &xsc_id )
 {
-    m_XSecCurve = xsc;
+    m_XSecCurveID = xsc_id;
 }
 
 //==== Get the Active XSec Curve ====//
 XSecCurve* CurveEditScreen::GetXSecCurve()
 {
-    return m_XSecCurve;
+    return dynamic_cast< XSecCurve* >( ParmMgr.FindParmContainer( m_XSecCurveID ) );
 }
 
 //==== Update Curve Edit Screen ====//
@@ -434,17 +435,27 @@ bool CurveEditScreen::Update()
         VSPGraphic::Viewport* viewport = m_XSecGlWin->getGraphicEngine()->getDisplay()->getViewport();
         assert( viewport );
 
-        if ( edit_curve_xs->m_View() == vsp::VIEW_FRONT ) // X,Y
+        // Turning the camera to a view also centres it, so it is turned only when the view or the curve changes.  A zoom
+        // of one view or curve means nothing in another, so the new one shows the whole curve.
+        if ( edit_curve_xs->m_View() != m_ShownView || edit_curve_xs->GetID() != m_ShownCurveID )
         {
-            m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_TOP );
-        }
-        else if ( edit_curve_xs->m_View() == vsp::VIEW_TOP ) // X,Z
-        {
-            m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_LEFT );
-        }
-        else if ( edit_curve_xs->m_View() == vsp::VIEW_LEFT ) // Z,Y
-        {
-            m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_FRONT_YUP );
+            m_ShownView = edit_curve_xs->m_View();
+            m_ShownCurveID = edit_curve_xs->GetID();
+
+            if ( edit_curve_xs->m_View() == vsp::VIEW_FRONT ) // X,Y
+            {
+                m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_TOP );
+            }
+            else if ( edit_curve_xs->m_View() == vsp::VIEW_TOP ) // X,Z
+            {
+                m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_LEFT );
+            }
+            else if ( edit_curve_xs->m_View() == vsp::VIEW_LEFT ) // Z,Y
+            {
+                m_XSecGlWin->getGraphicEngine()->getDisplay()->changeView( VSPGraphic::Common::VSP_CAM_FRONT_YUP );
+            }
+
+            m_XSecGlWin->ResetView();
         }
 
         m_XSecGlWin->clear();
@@ -575,6 +586,14 @@ bool CurveEditScreen::Update()
                 if( bp )
                 {
                     m_EnforceG1Vec[i].Update( bp->GetID() );
+                }
+            }
+            else
+            {
+                BoolParm* bp = edit_curve_xs->m_G0Vec[i];
+                if( bp )
+                {
+                    m_G0Vec[i].Update( bp->GetID() );
                 }
             }
 
@@ -958,14 +977,17 @@ void CurveEditScreen::GuiDeviceCallBack( GuiDevice* gui_device )
         int new_pnt = edit_curve_xs->Split01();
         m_PntSelector.SetMinMaxLimits( 0, edit_curve_xs->GetNumPts() - 1 );
         m_PntSelector.SetIndex( new_pnt );
+        edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
     }
     else if ( gui_device == &m_DelButton )
     {
         edit_curve_xs->DeletePt(); // Try to delete currently selected point
+        edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
     }
     else if ( gui_device == &m_ConvertButton )
     {
         edit_curve_xs->ConvertTo( edit_curve_xs->m_ConvType() );
+        edit_curve_xs->ParmChanged( nullptr, Parm::SET_FROM_DEVICE );
     }
     else if ( gui_device == &m_PntSelector )
     {
@@ -1035,6 +1057,7 @@ void CurveEditScreen::GuiDeviceCallBack( GuiDevice* gui_device )
                 !strcmp( parm_id.c_str(), edit_curve_xs->m_RParmVec[j]->GetID().c_str() ) ||
                 !strcmp( parm_id.c_str(), edit_curve_xs->m_UParmVec[j]->GetID().c_str() ) ||
                 !strcmp( parm_id.c_str(), edit_curve_xs->m_EnforceG1Vec[j]->GetID().c_str() ) || 
+                !strcmp( parm_id.c_str(), edit_curve_xs->m_G0Vec[j]->GetID().c_str() ) ||
                 !strcmp( parm_id.c_str(), edit_curve_xs->m_FixedUVec[j]->GetID().c_str() ) )
             {
                 m_PntSelector.SetIndex( j );
@@ -1049,8 +1072,7 @@ void CurveEditScreen::GuiDeviceCallBack( GuiDevice* gui_device )
 
         if( gui_device == &m_ResetViewButton )
         {
-            m_XSecGlWin->relativePan( 0, 0 );
-            m_XSecGlWin->InitZoom();
+            m_XSecGlWin->ResetView();
         }
         else if( gui_device == &m_ColorPicker )
         {
@@ -1214,6 +1236,9 @@ void CurveEditScreen::RedrawXYSliders( int num_pts, int curve_type )
     m_EnforceG1Vec.clear();
     m_EnforceG1Vec.resize( num_pts );
 
+    m_G0Vec.clear();
+    m_G0Vec.resize( num_pts );
+
     m_FixedUCheckVec.clear();
     m_FixedUCheckVec.resize( num_pts );
 
@@ -1238,7 +1263,7 @@ void CurveEditScreen::RedrawXYSliders( int num_pts, int curve_type )
 
             for(int i = 0; i < num_inputs; i++ )
             {
-                m_PtLayout.AddInput( m_InputVecVec[i][n], "AUTO_UPDATE", "%9.4f" );
+                m_PtLayout.AddInput( m_InputVecVec[i][n], "AUTO_UPDATE", "%9.4f", 0, 0.5 );
 
                 m_PtLayout.AddX( gap_w );
             }
@@ -1252,7 +1277,9 @@ void CurveEditScreen::RedrawXYSliders( int num_pts, int curve_type )
     }
     else
     {
-        int input_w = ( m_PtLayout.GetRemainX() - (fix_u_w + scroll_w + (num_inputs + 2 ) * gap_w + num_inputs * button_w ) ) / num_inputs;
+        // G0 ties the next point to this one, where Cubic Bezier has G1.
+        int g0_w = 45;
+        int input_w = ( m_PtLayout.GetRemainX() - (fix_u_w + scroll_w + g0_w + (num_inputs + 2 ) * gap_w + num_inputs * button_w ) ) / num_inputs;
         m_PtLayout.SetInputWidth( input_w );
 
         for( int n = 0; n < num_pts; n++ )
@@ -1262,11 +1289,13 @@ void CurveEditScreen::RedrawXYSliders( int num_pts, int curve_type )
 
             for(int i = 0; i < num_inputs; i++ )
             {
-                m_PtLayout.AddInput( m_InputVecVec[i][n], "AUTO_UPDATE", "%9.4f" );
+                m_PtLayout.AddInput( m_InputVecVec[i][n], "AUTO_UPDATE", "%9.4f", 0, 0.5 );
 
                 m_PtLayout.AddX( gap_w );
             }
 
+            m_PtLayout.SetButtonWidth( g0_w );
+            m_PtLayout.AddButton( m_G0Vec[n], "G0" );
             m_PtLayout.SetButtonWidth( fix_u_w );
             m_PtLayout.AddButton( m_FixedUCheckVec[n], "Fix U" );
             m_PtLayout.ForceNewLine();

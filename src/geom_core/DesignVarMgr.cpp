@@ -7,6 +7,8 @@
 //
 //////////////////////////////////////////////////////////////////////
 
+#include <unordered_map>
+
 #include "DesignVarMgr.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
@@ -16,6 +18,8 @@ DesignVar:: DesignVar()
 {
     m_ParmID = "";
     m_XDDM_Type = vsp::XDDM_VAR;
+    m_LowerLimit = 0.0;
+    m_UpperLimit = 0.0;
 }
 
 bool DesignVarNameCompare( const DesignVar *dvA, const DesignVar *dvB )
@@ -86,7 +90,24 @@ bool DesignVarMgrSingleton::AddCurrVar()
     }
 
     Vehicle* veh = VehicleMgr.GetVehicle();
-    AddVar( m_WorkingParmID, veh->m_WorkingXDDMType.Get() );
+
+    // The limit sliders sit directly above the Add Variable button and are seeded from the
+    // parm when it is picked, so what they hold is what the user means.  Taking the parm's
+    // own limits here instead would throw away any narrowing that had been typed, with
+    // nothing to say it had happened.
+    double lowerlimit = veh->m_WorkingDVMin();
+    double upperlimit = veh->m_WorkingDVMax();
+
+    Parm *p = ParmMgr.FindParm( m_WorkingParmID );
+
+    // A zero width range means the sliders were never seeded -- fall back to the parm.
+    if ( p && lowerlimit == upperlimit )
+    {
+        lowerlimit = p->GetLowerLimit();
+        upperlimit = p->GetUpperLimit();
+    }
+
+    AddVar( m_WorkingParmID, veh->m_WorkingXDDMType.Get(), lowerlimit, upperlimit );
 
     return true;
 }
@@ -136,12 +157,56 @@ bool DesignVarMgrSingleton::AddVar( const string& parm_id, int xddmtype )
 
     dv->m_ParmID = parm_id;
     dv->m_XDDM_Type = xddmtype;
+    dv->m_LowerLimit = p->GetLowerLimit();
+    dv->m_UpperLimit = p->GetUpperLimit();
 
     m_VarVec.push_back( dv );
     SortVars();
     m_CurrVarIndex = -1;
 
     return true;
+}
+
+//==== Add New Variable ====//
+bool DesignVarMgrSingleton::AddVar( const string& parm_id, int xddmtype, double lowerlimit, double upperlimit )
+{
+    if ( CheckForDuplicateVar( parm_id ) )
+    {
+        return false;
+    }
+
+    if ( !AppendVar( parm_id, xddmtype, lowerlimit, upperlimit ) )
+    {
+        return false;
+    }
+
+    SortVars();
+    m_CurrVarIndex = -1;
+
+    return true;
+}
+
+//==== Append a Variable, Unsorted ====//
+DesignVar* DesignVarMgrSingleton::AppendVar( const string& parm_id, int xddmtype, double lowerlimit, double upperlimit )
+{
+    //==== Check If ParmIDs Are Valid ====//
+    Parm* p = ParmMgr.FindParm( parm_id );
+
+    if ( p == nullptr )
+    {
+        return nullptr;
+    }
+
+    DesignVar* dv = new DesignVar();
+
+    dv->m_ParmID = parm_id;
+    dv->m_XDDM_Type = xddmtype;
+    dv->m_LowerLimit = lowerlimit;
+    dv->m_UpperLimit = upperlimit;
+
+    m_VarVec.push_back( dv );
+
+    return dv;
 }
 
 //==== Check All Vars For Valid Parms ====//
@@ -156,14 +221,14 @@ void DesignVarMgrSingleton::CheckVars()
 
     check_links_stamp = ParmMgr.GetNumParmChanges();
 
-    deque< int > del_indices;
+    vector< int > del_indices;
     for ( int i = 0 ; i < ( int )m_VarVec.size() ; i++ )
     {
         Parm* pA = ParmMgr.FindParm( m_VarVec[i]->m_ParmID );
 
         if ( !pA )
         {
-            del_indices.push_front( i );
+            del_indices.push_back( i );
         }
     }
 
@@ -172,8 +237,10 @@ void DesignVarMgrSingleton::CheckVars()
         m_CurrVarIndex = -1;
     }
 
-    for ( int i = 0 ; i < ( int )del_indices.size() ; i++ )
+    // Last first, so each index still names the element it found
+    for ( int i = ( int )del_indices.size() - 1 ; i >= 0 ; i-- )
     {
+        delete m_VarVec[ del_indices[i] ];
         m_VarVec.erase( m_VarVec.begin() + del_indices[i] );
     }
 
@@ -216,15 +283,36 @@ void DesignVarMgrSingleton::ResetWorkingVar()
     m_WorkingParmID = string();
     Vehicle* veh = VehicleMgr.GetVehicle();
     veh->m_WorkingXDDMType = vsp::XDDM_VAR;
+    veh->m_WorkingDVMin = 0;
+    veh->m_WorkingDVMax = 0;
 }
 
 void DesignVarMgrSingleton::SetWorkingParmID( string parm_id )
 {
-    if ( !ParmMgr.FindParm( parm_id ) )
+    Parm *p = ParmMgr.FindParm( parm_id );
+
+    if ( !p )
     {
         parm_id = string();
     }
+
+    bool changed = ( parm_id != m_WorkingParmID );
+
     m_WorkingParmID = parm_id;
+
+    // Seed the limit sliders from the parm the user just picked, so they start at its own
+    // bounds and can be narrowed from there.  Left alone they would show the last
+    // variable's numbers, or zero and zero in a fresh session, and AddCurrVar takes the
+    // new variable's limits from them.
+    if ( p && changed )
+    {
+        Vehicle* veh = VehicleMgr.GetVehicle();
+        if ( veh )
+        {
+            veh->m_WorkingDVMin = p->GetLowerLimit();
+            veh->m_WorkingDVMax = p->GetUpperLimit();
+        }
+    }
 }
 
 void DesignVarMgrSingleton::WriteDesVarsDES( const string &newfile )
@@ -244,6 +332,20 @@ void DesignVarMgrSingleton::WriteDesVarsDES( const string &newfile )
         fprintf( fp, "%s:%s:%s:%s: %g\n", m_VarVec[i]->m_ParmID.c_str(), c_name.c_str(), g_name.c_str(), p_name.c_str(), p->Get() );
     }
 
+    fprintf( fp, "#\n" );
+    fprintf( fp, "#LIMITS\n" );
+    fprintf( fp, "#\n" );
+
+    for ( int i = 0 ; i < ( int )m_VarVec.size() ; i++ )
+    {
+        string c_name, g_name, p_name;
+        ParmMgr.GetNames( m_VarVec[i]->m_ParmID, c_name, g_name, p_name );
+
+        Parm *p = ParmMgr.FindParm( m_VarVec[i]->m_ParmID );
+
+        fprintf( fp, "%s:%s:%s:%s: %g %g\n", m_VarVec[i]->m_ParmID.c_str(), c_name.c_str(), g_name.c_str(), p_name.c_str(), m_VarVec[i]->m_LowerLimit, m_VarVec[i]->m_UpperLimit );
+    }
+
     fclose( fp );
 }
 
@@ -251,9 +353,17 @@ void DesignVarMgrSingleton::ReadDesVarsDES( const string &newfile )
 {
     FILE *fp;
     fp = fopen( newfile.c_str(), "r" );
+    if ( !fp )
+    {
+        return;
+    }
     char temp[255];
 
-    fgets( temp, 255, fp );
+    if ( !fgets( temp, 255, fp ) )
+    {
+        fclose( fp );
+        return;
+    }
     string line = temp;
     int nparm = atoi( line.c_str() );
 
@@ -262,9 +372,16 @@ void DesignVarMgrSingleton::ReadDesVarsDES( const string &newfile )
         DelAllVars();
         ResetWorkingVar();
 
+        // The variables read, by Parm ID, the first of each kept.
+        std::unordered_map< string, DesignVar* > read_vars;
+
         for ( int i = 0 ; i < nparm ; i++ )
         {
-            fgets( temp, 255, fp );
+            // A file shorter than its count ends the list.
+            if ( !fgets( temp, 255, fp ) )
+            {
+                break;
+            }
             line = temp;
 
             unsigned int istart = 0;
@@ -284,9 +401,49 @@ void DesignVarMgrSingleton::ReadDesVarsDES( const string &newfile )
             {
                 // Set with delayed updates.
                 p->Set( val );
-                AddVar( id, vsp::XDDM_VAR );
+                if ( read_vars.find( id ) == read_vars.end() )
+                {
+                    read_vars[ id ] = AppendVar( id, vsp::XDDM_VAR, p->GetLowerLimit(), p->GetUpperLimit() );
+                }
             }
         }
+
+        SortVars();
+        m_CurrVarIndex = -1;
+
+        // Read optional LIMITS section -- match lines by ParmID and apply lower/upper limits.
+        while ( fgets( temp, 255, fp ) != nullptr )
+        {
+            line = temp;
+
+            if ( line.empty() || line[0] == '#' )
+            {
+                continue;
+            }
+
+            unsigned int istart = 0;
+            unsigned int iend = line.find( ':', istart );
+            string id = line.substr( istart, iend - istart );
+
+            istart = iend + 1;
+            iend = line.find( ' ', istart );
+
+            istart = iend + 1;
+            iend = line.find( ' ', istart );
+            double lower = atof( line.substr( istart, iend - istart ).c_str() );
+
+            istart = iend + 1;
+            iend = line.length();
+            double upper = atof( line.substr( istart, iend - istart ).c_str() );
+
+            std::unordered_map< string, DesignVar* >::iterator iter = read_vars.find( id );
+            if ( iter != read_vars.end() )
+            {
+                iter->second->m_LowerLimit = lower;
+                iter->second->m_UpperLimit = upper;
+            }
+        }
+
         // Trigger update.
         VehicleMgr.GetVehicle()->Update();
     }
@@ -327,8 +484,8 @@ void DesignVarMgrSingleton::WriteDesVarsXDDM( const string &newfile )
 
         xmlSetProp( var_node, ( const xmlChar * )"ID", ( const xmlChar * )varname );
         XmlUtil::SetDoubleProp( var_node, "Value", p->Get() );
-        XmlUtil::SetDoubleProp( var_node, "Min", p->GetLowerLimit() );
-        XmlUtil::SetDoubleProp( var_node, "Max", p->GetUpperLimit() );
+        XmlUtil::SetDoubleProp( var_node, "Min", m_VarVec[i]->m_LowerLimit );
+        XmlUtil::SetDoubleProp( var_node, "Max", m_VarVec[i]->m_UpperLimit );
         xmlSetProp( var_node, ( const xmlChar * )"VSPID", ( const xmlChar * )m_VarVec[i]->m_ParmID.c_str() );
     }
 
@@ -339,9 +496,6 @@ void DesignVarMgrSingleton::WriteDesVarsXDDM( const string &newfile )
 
 void DesignVarMgrSingleton::ReadDesVarsXDDM( const string &newfile )
 {
-    DelAllVars();
-    ResetWorkingVar();
-
     //==== Read Xml File ====//
     xmlDocPtr doc;
 
@@ -350,33 +504,44 @@ void DesignVarMgrSingleton::ReadDesVarsXDDM( const string &newfile )
 
     //==== Build an XML tree from a the file ====//
     doc = xmlReadFile( newfile.c_str(), nullptr, 0 );
-//  if (doc == nullptr) return 0;
+    if ( doc == nullptr )
+    {
+        return;
+    }
 
     xmlNodePtr root = xmlDocGetRootElement( doc );
     if ( root == nullptr )
     {
         fprintf( stderr, "empty document\n" );
         xmlFreeDoc( doc );
-//      return 0;
+        return;
     }
+
+    DelAllVars();
+    ResetWorkingVar();
 
     vector< xmlNodePtr > vlist;
 
-    int num_v = XmlUtil::GetNumNames( root, "Variable" );
+    vector< xmlNodePtr > var_nodes = XmlUtil::GetNodes( root, "Variable" );
+    int num_v = ( int )var_nodes.size();
     for ( int i = 0 ; i < num_v ; i++ )
     {
-        xmlNodePtr var_node = XmlUtil::GetNode( root, "Variable", i );
+        xmlNodePtr var_node = var_nodes[i];
         vlist.push_back( var_node );
     }
 
-    int num_c = XmlUtil::GetNumNames( root, "Constant" );
+    vector< xmlNodePtr > cst_nodes = XmlUtil::GetNodes( root, "Constant" );
+    int num_c = ( int )cst_nodes.size();
     for ( int i = 0 ; i < num_c ; i++ )
     {
-        xmlNodePtr cst_node = XmlUtil::GetNode( root, "Constant", i );
+        xmlNodePtr cst_node = cst_nodes[i];
         vlist.push_back( cst_node );
     }
 
     int num_tot = num_v + num_c;
+
+    // The variables read, by Parm ID, the first of each kept.
+    std::unordered_map< string, DesignVar* > read_vars;
 
     for ( int i = 0 ; i < num_tot ; i++ )
     {
@@ -392,23 +557,32 @@ void DesignVarMgrSingleton::ReadDesVarsXDDM( const string &newfile )
             if ( p )
             {
                 double val = XmlUtil::FindDoubleProp( var_node, "Value", p->Get() );
+                double lowerlimit = XmlUtil::FindDoubleProp( var_node, "Min", p->GetLowerLimit() );
+                double upperlimit = XmlUtil::FindDoubleProp( var_node, "Max", p->GetUpperLimit() );
 
                 // Set with delayed updates.
                 p->Set( val );
 
                 const xmlChar* varstr = ( xmlChar* ) "Variable";
 
-                if( !xmlStrcmp( var_node->name, varstr ) )
+
+                if ( read_vars.find( varid ) == read_vars.end() )
                 {
-                    AddVar( varid, vsp::XDDM_VAR );
-                }
-                else
-                {
-                    AddVar( varid, vsp::XDDM_CONST );
+                    if( !xmlStrcmp( var_node->name, varstr ) )
+                    {
+                        read_vars[ varid ] = AppendVar( varid, vsp::XDDM_VAR, lowerlimit, upperlimit );
+                    }
+                    else
+                    {
+                        read_vars[ varid ] = AppendVar( varid, vsp::XDDM_CONST, lowerlimit, upperlimit );
+                    }
                 }
             }
         }
     }
+
+    SortVars();
+    m_CurrVarIndex = -1;
 
     // Trigger update.
     VehicleMgr.GetVehicle()->Update();

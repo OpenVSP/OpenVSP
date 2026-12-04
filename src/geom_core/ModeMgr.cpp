@@ -9,6 +9,7 @@
 
 #include "ModeMgr.h"
 #include "ParmMgr.h"
+#include "IDMgr.h"
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "VarPresetMgr.h"
@@ -88,7 +89,10 @@ void Mode::ApplySettings()
 
         SettingGroup * sg = VarPresetMgr.FindSettingGroup( gid );
 
-        sg->ApplySetting( sid );
+        if ( sg )
+        {
+            sg->ApplySetting( sid );
+        }
     }
 
     Vehicle* veh = VehicleMgr.GetVehicle();
@@ -151,7 +155,7 @@ vector < string > Mode::GetAllSettings() const
 
     for ( int i = 0; i < m_GroupSettingVec.size(); i++ )
     {
-        settings[i] = m_GroupSettingVec[i].first;
+        settings[i] = m_GroupSettingVec[i].second;
     }
     return settings;
 }
@@ -193,17 +197,18 @@ xmlNodePtr Mode::DecodeXml( xmlNodePtr &node )
 
         if ( settings_node )
         {
-            int num_set = XmlUtil::GetNumNames( settings_node, "Setting" );
+            vector< xmlNodePtr > setting_nodes = XmlUtil::GetNodes( settings_node, "Setting" );
+            int num_set = ( int )setting_nodes.size();
 
             for ( int i = 0; i < num_set; i++ )
             {
-                xmlNodePtr setting_node = XmlUtil::GetNode( settings_node, "Setting", i );
+                xmlNodePtr setting_node = setting_nodes[i];
 
                 if ( setting_node )
                 {
                     pair < string, string > set_pair;
-                    set_pair.first = ParmMgr.RemapID( XmlUtil::FindString( setting_node, "SettingGroupID", set_pair.first ) );
-                    set_pair.second = ParmMgr.RemapID( XmlUtil::FindString( setting_node, "SettingID", set_pair.second ) );
+                    set_pair.first = IDMgr.RemapRefID( XmlUtil::FindString( setting_node, "SettingGroupID", set_pair.first ) );
+                    set_pair.second = IDMgr.RemapRefID( XmlUtil::FindString( setting_node, "SettingID", set_pair.second ) );
                     m_GroupSettingVec.push_back( set_pair );
                 }
             }
@@ -355,11 +360,12 @@ xmlNodePtr ModeMgrSingleton::DecodeXml( xmlNodePtr &node )
 
     if ( ModeMgr_node )
     {
-        int num_modes = XmlUtil::GetNumNames( ModeMgr_node, "Mode" );
+        vector< xmlNodePtr > mode_nodes = XmlUtil::GetNodes( ModeMgr_node, "Mode" );
+        int num_modes = ( int )mode_nodes.size();
 
         for ( unsigned int i = 0; i < num_modes; i++ )
         {
-            xmlNodePtr mode_node = XmlUtil::GetNode( ModeMgr_node, "Mode", i );
+            xmlNodePtr mode_node = mode_nodes[i];
 
             if ( mode_node )
             {
