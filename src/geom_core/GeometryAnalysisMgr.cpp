@@ -1292,6 +1292,7 @@ string GeometryAnalysisCase::Evaluate()
 
         // The tags each mesh is given as it is intersected.
         MeshTagTable primary_tags;
+        MeshTagTable secondary_tags;
 
         switch ( m_GeometryAnalysisType() )
         {
@@ -1375,7 +1376,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
 
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
@@ -1458,7 +1459,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
                         primary_tm->LoadBndBox();
@@ -1618,7 +1619,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
                         primary_tm->LoadBndBox();
@@ -1711,7 +1712,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
                         DeleteTMeshVec( primary_tmv );
@@ -2054,7 +2055,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
 
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
@@ -2235,7 +2236,7 @@ string GeometryAnalysisCase::Evaluate()
 
                     if ( !primary_tmv.empty() && !secondary_tmv.empty() )
                     {
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
                         primary_tm->LoadBndBox();
@@ -2273,7 +2274,7 @@ string GeometryAnalysisCase::Evaluate()
                     {
                         m_LastResult = res->GetID();
 
-                        CSGMesh( primary_tmv );
+                        CSGMesh( primary_tmv, primary_tags );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
                         primary_tm->LoadBndBox();
@@ -2295,7 +2296,7 @@ string GeometryAnalysisCase::Evaluate()
 
                         TransformMeshVec( secondary_tmv, T );
 
-                        CSGMesh( secondary_tmv );
+                        CSGMesh( secondary_tmv, secondary_tags );
                         FlattenTMeshVec( secondary_tmv );
                         TMesh *secondary_tm = MergeTMeshVec( secondary_tmv );
                         secondary_tm->LoadBndBox();
@@ -2329,7 +2330,7 @@ string GeometryAnalysisCase::Evaluate()
                     {
                         m_LastResult = res->GetID();
 
-                        CSGMesh( primary_tmv, true );
+                        CSGMesh( primary_tmv, primary_tags, true );
                         FlattenTMeshVec( primary_tmv );
                         TMesh *primary_tm = MergeTMeshVec( primary_tmv );
 

@@ -563,7 +563,8 @@ string ProjectionMgrSingleton::PointVisibility( vector < TMesh* > &targetTMeshVe
                                                 bool poly_visible, const vector < string > & cutout_vec )
 {
     bool intSubsFlag = !cutout_vec.empty();
-    CSGMesh( targetTMeshVec, intSubsFlag, cutout_vec );
+    MeshTagTable table;
+    CSGMesh( targetTMeshVec, table, intSubsFlag, cutout_vec );
 
     for ( int i = 0; i < ( int )targetTMeshVec.size(); i++ )
     {

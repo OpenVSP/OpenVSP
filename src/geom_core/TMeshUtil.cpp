@@ -1285,7 +1285,8 @@ double FindMaxMinDistance( const vector< TMesh* > & mesh_vec_1, const vector< TM
 void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double > &azvec, const vector < double > & elvec, const vector < vec3d > & cen_vec, vector <TMesh *> &fov_vec, const string & resid, const vector<string> & cutout_vec )
 {
     bool intSubsFlag = !cutout_vec.empty();
-    CSGMesh( primary_tmv, intSubsFlag, cutout_vec );
+    MeshTagTable table;
+    CSGMesh( primary_tmv, table, intSubsFlag, cutout_vec );
 
     for ( int i = 0; i < ( int )primary_tmv.size(); i++ )
     {
@@ -2060,12 +2061,13 @@ void ExteriorInterferenceCheck( TMesh *primary_tm, TMesh *secondary_tm, const st
 
 void ExteriorInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* > & secondary_tmv, const string & resid, vector< TMesh* > & result_tmv )
 {
-    CSGMesh( primary_tmv );
+    MeshTagTable table;
+    CSGMesh( primary_tmv, table );
     FlattenTMeshVec( primary_tmv );
     TMesh *primary_tm = MergeTMeshVec( primary_tmv );
     primary_tm->LoadBndBox();
 
-    CSGMesh( secondary_tmv );
+    CSGMesh( secondary_tmv, table );
     FlattenTMeshVec( secondary_tmv );
     TMesh *secondary_tm = MergeTMeshVec( secondary_tmv );
     secondary_tm->LoadBndBox();
@@ -2078,13 +2080,14 @@ string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh
     bool intersect_flag = false;
     bool interference_flag = false;
 
-    CSGMesh( primary_tmv );
+    MeshTagTable table;
+    CSGMesh( primary_tmv, table );
     FlattenTMeshVec( primary_tmv );
     TMesh *primary_tm = MergeTMeshVec( primary_tmv );
     primary_tm->LoadBndBox();
     double vol_primary = primary_tm->ComputeTheoVol();
 
-    CSGMesh( secondary_tmv );
+    CSGMesh( secondary_tmv, table );
     FlattenTMeshVec( secondary_tmv );
     TMesh *secondary_tm = MergeTMeshVec( secondary_tmv );
     secondary_tm->LoadBndBox();
@@ -2384,7 +2387,7 @@ bool DecideIgnoreTri( int aType, const vector < int > & bTypes, const vector < b
     return ignoretri;
 }
 
-double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
+double IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
     //==== Scale To 1000 Units ====//
     BndBox bbox;
@@ -2466,7 +2469,7 @@ double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector <
         }
     }
     // Tag meshes before regular intersection
-    SubTagTris( (bool)intSubsFlag, tmv, sub_vec );
+    SubTagTris( (bool)intSubsFlag, tmv, table, sub_vec );
 
     //==== Check For Open Meshes and Merge or Delete Them ====//
     if ( mergeopen )
@@ -2508,9 +2511,9 @@ double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector <
     return scalefac;
 }
 
-void IntersectSplitClassify( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
+void IntersectSplitClassify( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
-    double scalefac = IntersectSplit( tmv, intSubsFlag, sub_vec, mergeopen );
+    double scalefac = IntersectSplit( tmv, table, intSubsFlag, sub_vec, mergeopen );
 
     //==== Determine Which Triangle Are Interior/Exterior ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2674,9 +2677,9 @@ void FindISectChains( TMesh *tmA, TMesh *tmB, vector < vector < TEdge* > > & ech
     // vec3d xyz = tmA->CompPnt( uw );
 }
 
-void CSGMesh( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec )
+void CSGMesh( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec )
 {
-    IntersectSplitClassify( tmv, intSubsFlag, sub_vec );
+    IntersectSplitClassify( tmv, table, intSubsFlag, sub_vec );
 
     // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
     vector < int > bTypes( tmv.size() );
@@ -2696,7 +2699,8 @@ void CSGMesh( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string >
 
 void MeshUnion( vector < TMesh * > &tmv )
 {
-    IntersectSplitClassify( tmv, false );
+    MeshTagTable table;
+    IntersectSplitClassify( tmv, table, false );
 
     //==== Mark which triangles to ignore ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2707,7 +2711,8 @@ void MeshUnion( vector < TMesh * > &tmv )
 
 void MeshCCEIntersect( vector < TMesh * > &tmv )
 {
-    double scalefac = IntersectSplit( tmv, false, vector < string > (), /* mergeopen */ false );
+    MeshTagTable table;
+    double scalefac = IntersectSplit( tmv, table, false, vector < string > (), /* mergeopen */ false );
 
     vec3d upish( 0.000001, 0.000001, 1.0 );
 
@@ -2729,7 +2734,8 @@ void MeshCCEIntersect( vector < TMesh * > &tmv )
 
 void MeshIntersect( vector < TMesh * > &tmv, bool mergeopen )
 {
-    IntersectSplitClassify( tmv, false, vector < string > (), mergeopen );
+    MeshTagTable table;
+    IntersectSplitClassify( tmv, table, false, vector < string > (), mergeopen );
 
     //==== Mark which triangles to ignore ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2741,7 +2747,8 @@ void MeshIntersect( vector < TMesh * > &tmv, bool mergeopen )
 // Subtract meshes i != 0 from mesh j == 0.
 void MeshSubtract( vector < TMesh* > & tmv )
 {
-    IntersectSplitClassify( tmv, false, vector < string > (), /* mergeopen */ false );
+    MeshTagTable table;
+    IntersectSplitClassify( tmv, table, false, vector < string > (), /* mergeopen */ false );
 
     vector < bool > mask( tmv.size(), false );
     mask[0] = true;
@@ -2757,7 +2764,8 @@ void MeshSubtract( vector < TMesh* > & tmv )
 
 void MeshCutAbovePlane( vector < TMesh* > & tmv, const vector <vec3d> & threepts )
 {
-    IntersectSplitClassify( tmv, false, vector < string > (), /* mergeopen */ false );
+    MeshTagTable table;
+    IntersectSplitClassify( tmv, table, false, vector < string > (), /* mergeopen */ false );
 
     tmv[0]->SetIgnoreOutsideAll();
     tmv[1]->SetIgnoreAbovePlane( threepts );
