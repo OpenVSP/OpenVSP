@@ -5013,7 +5013,7 @@ string Vehicle::WriteFacetFile( const string & file_name, int write_set, int sub
         for ( int i = 0; i < (int)mg_vec.size(); i++ )
         {
             WriteFacetTriParts( fid, offset, tri_count, part_count, mg_vec[i]->GetTMeshVecInSelf(), trivec_vec[i], nodvec_vec[i],
-                                mg_vec[i]->GetRoleShapeFlipNormal() );
+                                mg_vec[i]->GetTMeshTagTable(), mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
         // Note: The mesh geom created during the export is not deleted.

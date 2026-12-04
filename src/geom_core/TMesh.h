@@ -855,7 +855,7 @@ int  WriteGMshTris( FILE* fp, int node_offset, int tri_offset, const vector< TTr
 
 void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
                          const vector< TMesh* > &tmv, const vector< TTri* > &trivec, const vector< TNode* > &nodvec,
-                         bool flipnormal = false );
+                         const MeshTagTable &table, bool flipnormal = false );
 int  WriteNascartParts( FILE* fp, int off, const vector< TMesh* > &tmv );
 int  WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec, const MeshTagTable &table );
 int  WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, bool flipnormal = false );

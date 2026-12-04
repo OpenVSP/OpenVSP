@@ -529,7 +529,7 @@ int WriteGMshTris( FILE* fp, int node_offset, int tri_offset, const vector< TTri
 
 void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
                          const vector< TMesh* > &tmv, const vector< TTri* > &trivec, const vector< TNode* > &nodvec,
-                         bool flipnormal )
+                         const MeshTagTable &table, bool flipnormal )
 {
     vector < string > geom_ID_vec;
     geom_ID_vec.resize( tmv.size() );
@@ -540,14 +540,14 @@ void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
 
     vector < int > tri_offset;
     int materialID = 0;
-    vector < int > all_tag_vec = SubSurfaceMgr.GetAllTags();
+    vector < int > all_tag_vec = table.GetAllTags();
 
     for ( unsigned int i = 0; i < all_tag_vec.size(); i++ )
     {
         int tag_count = 0;
         for ( unsigned int j = 0; j < trivec.size(); j++ )
         {
-            if ( all_tag_vec[i] == SubSurfaceMgr.GetTag( trivec[j]->m_Tags ) )
+            if ( all_tag_vec[i] == table.GetTag( trivec[j]->m_Tags ) )
             {
                 tag_count++;
             }
@@ -574,11 +574,11 @@ void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
 
         for ( unsigned int j = 0; j < trivec.size(); j++ )
         {
-            if ( curr_tag == SubSurfaceMgr.GetTag( trivec[j]->m_Tags ) )
+            if ( curr_tag == table.GetTag( trivec[j]->m_Tags ) )
             {
                 if ( new_section )
                 {
-                    string name = SubSurfaceMgr.GetTagNames( trivec[j]->m_Tags );
+                    string name = table.GetTagNames( trivec[j]->m_Tags );
                     fprintf( fp, "%s\n", name.c_str() );
                     fprintf( fp, "%d 3\n", tri_offset[i] );
                     new_section = false;
