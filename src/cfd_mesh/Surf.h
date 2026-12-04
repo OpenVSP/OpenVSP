@@ -525,8 +525,6 @@ public:
         return m_PlanarUWAspect;
     }
 
-    void Subtag( bool tag_subs );
-
     friend bool refine_intersect_pt( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec2d &uwB );
     friend bool refine_intersect_pt_held( const vec3d& pt, Surf *sA, vec2d &uwA, Surf *sB, vec2d &uwB, int held );
 
