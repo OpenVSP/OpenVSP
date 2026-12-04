@@ -517,45 +517,6 @@ public:
     void WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat );
     // The combination a single tag numbers.
     vector< int > GetTagVec( const int &t ) const;
-    void WriteTagFiles( const string& file_name, vector < string > &all_fnames );
-    void WriteVSPGEOMKeyFile(const string & file_name, vector < string > &all_fnames );
-
-    // A part's own name and ID.  The tag maps are keyed by tag and a part is itself a tag --
-    // the first one in every tag combo -- so these are plain lookups.  GetTagNames and
-    // GetTagIDs return these same strings with the combo's subsurfaces appended.
-    std::string GetPartName( int part );
-    std::string GetPartID( int part );
-
-    // Get Comma Delimited list of names for a set of tags
-    std::string GetTagNames( const std::vector<int> & tags );
-    std::string GetTagNames( int indx );
-
-    std::string GetTagIDs( const std::vector<int>& tags );
-    std::string GetTagIDs( int indx );
-
-    string GetGID( const int& tag );
-
-    static bool MatchAnyPart( const vector < int > & tags, const vector < int > &parts );
-    bool MatchAnyPart( int singletag, const vector < int > &parts ) const;
-    static bool MatchPartAndTag( const vector < int > & tags, int part, int tag );
-    bool MatchPartAndTag( int singletag, int part, int tag ) const;
-    bool ExistPartAndTag( int part, int tag ) const;
-    void MakePartList( std::vector < int > & partvec ) const;
-
-    int GetTag( const std::vector<int> & tags );
-    int GetType( int part ) const;
-    int GetPlate( int part ) const;
-    int GetCopyIndex( int part ) const;
-    int GetThickThin( int part ) const;
-    double GetWmin( int part ) const;
-    double GetUscale( int part ) const;
-    double GetWscale( int part ) const;
-    static int GetPart( const std::vector<int> & tags );
-    int GetPart( int tag ) const;
-    void GetPartData( vector < string > &gidvec, vector < int > &partvec, vector < int > &surfvec );
-
-    std::map< std::vector<int>, int > GetSingleTagMap() const;
-    unsigned int GetNumTags() const;
 
     void SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tmv );
 
@@ -569,19 +530,6 @@ public:
 
     // The parts, subsurfaces and tags of the mesh, as it was made.
     MeshTagTable m_TagTable;
-
-    std::unordered_map< int, std::string > m_TagNames;
-    std::unordered_map< int, std::string > m_TagIDs;
-    std::vector< int > m_ThickVec;
-    std::vector< int > m_TypeVec;
-    std::vector< int > m_PlateVec;
-    std::vector< int > m_CopyIndxVec;
-    std::vector< double > m_WminVec;
-    std::vector< double > m_UscaleVec;
-    std::vector< double > m_WscaleVec;
-
-    std::vector< std::vector<int> > m_TagKeys;
-    std::map< std::vector<int>, int > m_SingleTagMap;
 
 protected:
 
