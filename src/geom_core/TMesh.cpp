@@ -3867,6 +3867,7 @@ xmlNodePtr TMesh::EncodeXml( xmlNodePtr & node )
     xmlNodePtr tmesh_node = xmlNewChild( node, nullptr, BAD_CAST "TMesh", nullptr );
     EncodeVertices( tmesh_node );
     EncodeTagList( tmesh_node );
+    EncodeQuads( tmesh_node );
     return tmesh_node;
 }
 
@@ -3947,6 +3948,20 @@ xmlNodePtr TMesh::EncodeTagList( xmlNodePtr & node )
     return tag_list_node;
 }
 
+// The quad each triangle was cut from, and where, so a polygon mesh can merge them again.
+xmlNodePtr TMesh::EncodeQuads( xmlNodePtr & node )
+{
+    vector < int > quadvec;
+    quadvec.reserve( 4 * m_TVec.size() );
+    for ( int i = 0 ; i < ( int ) m_TVec.size() ; i++ )
+    {
+        const TTri* t = m_TVec[i];
+        int quad[] = { t->m_iQuad, t->m_jref, t->m_kref, t->m_FanID };
+        quadvec.insert( quadvec.end(), quad, quad + 4 );
+    }
+    return XmlUtil::AddVectorIntNode( node, "Tri_Quads", quadvec );
+}
+
 void TMesh::DecodeTagList( xmlNodePtr & node )
 {
     xmlNodePtr tag_list_node = XmlUtil::GetNode( node, "Tag_List", 0 );
@@ -4000,6 +4015,7 @@ void TMesh::DecodeXml( xmlNodePtr & node )
     }
 
     DecodeTagList( node );
+    DecodeQuads( node );
 }
 
 void TMesh::DecodeTriList( xmlNodePtr & node, int num_tris )
@@ -4094,6 +4110,24 @@ void TMesh::DecodeVertices( xmlNodePtr & node )
     m_PlateNum = XmlUtil::FindInt( node, "PlateNum", m_PlateNum );
     m_ThickSurf = XmlUtil::FindInt( node, "ThickSurf", m_ThickSurf );
     m_SurfCfdType = XmlUtil::FindInt( node, "SurfCfdType", m_SurfCfdType );
+}
+
+void TMesh::DecodeQuads( xmlNodePtr & node )
+{
+    vector < int > quadvec = XmlUtil::ExtractVectorIntNode( node, "Tri_Quads" );
+    if ( quadvec.size() != 4 * m_TVec.size() )
+    {
+        return;
+    }
+
+    for ( int i = 0 ; i < ( int )m_TVec.size() ; i++ )
+    {
+        TTri* t = m_TVec[i];
+        t->m_iQuad = quadvec[ 4 * i ];
+        t->m_jref = quadvec[ 4 * i + 1 ];
+        t->m_kref = quadvec[ 4 * i + 2 ];
+        t->m_FanID = quadvec[ 4 * i + 3 ];
+    }
 }
 
 void TMesh::LoadGeomAttributes( const Geom* geomPtr )

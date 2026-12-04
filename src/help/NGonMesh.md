@@ -125,8 +125,6 @@ meshes.
 
 ## Limits
 
-- A mesh opened from a model file has lost the tables that say which component and surface each triangle came from,
-  so converting it finds no wakes.  Convert a mesh in the session that made it, or make the mesh again first.
 - An NGon mesh is not saved with the model.  When the file is opened again the component is there but empty;
   write the VSPGEOM file to keep the mesh, or make it again from its source.
 - Its faces cannot be edited.  Change the components, or their tessellation, and make it again.

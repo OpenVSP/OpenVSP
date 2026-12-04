@@ -399,3 +399,162 @@ def test_mesh_tags_survive_copy_and_paste( tmp_path ):
     after = str( tmp_path / 'after' )
     export_mesh( pasted[0], after )
     same_files( before, after, TAGGED + ( '.tri', '.tkey' ) )
+
+
+def written_exts( stem ):
+    """The endings of every file written beside stem.vspgeom."""
+    d, n = os.path.split( stem )
+    return sorted( f[ len( n ): ] for f in os.listdir( d ) if f.startswith( n + '.' ) )
+
+
+def take( words, n ):
+    """The next n words."""
+    return [ next( words ) for _ in range( n ) ]
+
+
+def vspgeom_levels( path ):
+    """The header and points of a .vspgeom, and each level's faces, parts, parents, wakes and alternate
+    triangles with their parts, coarsest level first, as the words written."""
+    lines = open( path ).read().splitlines()
+    words = iter( ' '.join( l.split( '#' )[0] for l in lines[1:] ).split() )
+    nmesh = int( take( words, 1 )[0] )
+    head = [ take( words, 3 ) for _ in range( nmesh ) ]
+    points = take( words, 3 * int( head[-1][0] ) )
+    levels = []
+    for _ in range( nmesh ):
+        faces = [ take( words, int( take( words, 1 )[0] ) ) for _ in range( int( take( words, 1 )[0] ) ) ]
+        lv = { 'faces': faces }
+        lv['parts'] = [ take( words, 2 + 2 * len( f ) ) for f in faces ]
+        lv['parents'] = [ take( words, 2 ) for f in faces ]
+        lv['wakes'] = []
+        for _ in range( int( take( words, 1 )[0] ) ):
+            n, part = take( words, 2 )
+            lv['wakes'].append( ( int( n ), part, take( words, abs( int( n ) ) ) ) )
+        lv['alts'] = []
+        for f in faces:
+            fid, ntri = take( words, 2 )
+            lv['alts'].append( take( words, 3 * int( ntri ) ) )
+        lv['altparts'] = [ take( words, 3 + 6 * ( len( a ) // 3 ) ) for a in lv['alts'] ]
+        levels.append( lv )
+    assert next( words, None ) is None
+    return head, points, levels
+
+
+def wake_chains( level ):
+    """A level's wakes, each a chain of nodes whichever way it runs."""
+    chains = []
+    for n, part, ids in level['wakes']:
+        chains.append( ( n > 0, part, min( tuple( ids ), tuple( reversed( ids ) ) ) ) )
+    return sorted( chains )
+
+
+def same_vspgeom( path_a, path_b ):
+    """b writes a's points, faces, parts and parents, and a's wakes, as chains whichever way they run and in
+    any order.  Each face's alternate triangles in b need only cover it: n - 2 triangles of its own nodes,
+    with its part and tag."""
+    head_a, points_a, levels_a = vspgeom_levels( path_a )
+    head_b, points_b, levels_b = vspgeom_levels( path_b )
+    assert head_a == head_b and points_a == points_b
+    for la, lb in zip( levels_a, levels_b ):
+        for sec in ( 'faces', 'parts', 'parents' ):
+            assert la[ sec ] == lb[ sec ], sec
+        assert wake_chains( la ) == wake_chains( lb )
+        for face, part, alt, altpart in zip( lb['faces'], lb['parts'], lb['alts'], lb['altparts'] ):
+            assert len( alt ) == 3 * ( len( face ) - 2 ) and set( alt ) == set( face )
+            assert altpart[1:3] == part[:2]
+
+
+def same_ngon_files( stem_a, stem_b ):
+    """The same files written beside both .vspgeom files, the .vspgeom the same as same_vspgeom has it and
+    every other file the same."""
+    exts = written_exts( stem_a )
+    assert written_exts( stem_b ) == exts
+    same_vspgeom( stem_a + '.vspgeom', stem_b + '.vspgeom' )
+    same_files( stem_a, stem_b, [ e for e in exts if e != '.vspgeom' ] )
+
+
+def prepare_geometry( stem, nref, body_wakes = False ):
+    """VSPAERO's panel mesh of the model, with nref coarser levels; its NGon mesh ID."""
+    vsp.SetVSP3FileName( stem + '.vsp3' )
+    cid = vsp.FindContainer( 'VSPAEROSettings', 0 )
+    vsp.SetParmVal( vsp.FindParm( cid, 'FindBodyWakesFlag', 'VSPAERO' ), float( body_wakes ) )
+    an = 'VSPAEROComputeGeometry'
+    vsp.SetAnalysisInputDefaults( an )
+    vsp.SetIntAnalysisInput( an, 'GeomSet', [ THICK ] )
+    vsp.SetIntAnalysisInput( an, 'ThinGeomSet', [ THIN ] )
+    vsp.SetIntAnalysisInput( an, 'NRef', [ nref ] )
+    vsp.ExecAnalysis( an )
+    return [ g for g in vsp.FindGeoms() if vsp.GetGeomTypeName( g ) == 'NGonMesh' ][0]
+
+
+def export_ngon( gid, stem ):
+    only_in( [ gid ], MESHA )
+    vsp.ExportFile( stem + '.vspgeom', MESHA, vsp.EXPORT_VSPGEOM )
+
+
+def test_reloaded_mesh_converts_to_the_same_ngon_mesh( tmp_path ):
+    """A MeshGeom saved and read back keeps which quad each triangle came from, so converting it gives
+    the polygon mesh, wakes and files that converting it before saving gave."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    ng = vsp.CreateNGonMeshGeom( a )
+    before = str( tmp_path / 'before' )
+    export_ngon( ng, before )
+    vsp.DeleteGeomVec( [ ng ] )
+
+    f = str( tmp_path / 'm.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+
+    after = str( tmp_path / 'after' )
+    export_ngon( vsp.CreateNGonMeshGeom( a ), after )
+    same_ngon_files( before, after )
+
+
+def part_uw( level ):
+    """The U and W of the nodes of each part and tag of a level, as written."""
+    uw = set()
+    for face, part in zip( level['faces'], level['parts'] ):
+        for i in range( len( face ) ):
+            uw.add( ( part[0], part[1], part[ 2 + 2 * i ], part[ 3 + 2 * i ] ) )
+    return uw
+
+
+def same_panel_mesh( stem_a, stem_b ):
+    """The same points, the same U and W on each part, and the same files beside the .vspgeom.  A panel
+    mesh made again from the same triangles may merge them into other faces, so the faces are not
+    compared."""
+    exts = written_exts( stem_a )
+    assert written_exts( stem_b ) == exts
+    head_a, points_a, levels_a = vspgeom_levels( stem_a + '.vspgeom' )
+    head_b, points_b, levels_b = vspgeom_levels( stem_b + '.vspgeom' )
+    assert points_a == points_b
+    assert [ part_uw( lv ) for lv in levels_a ] == [ part_uw( lv ) for lv in levels_b ]
+    same_files( stem_a, stem_b, [ e for e in exts if e != '.vspgeom' ] )
+
+
+def test_reloaded_mesh_prepares_the_same_panel_mesh( tmp_path ):
+    """A MeshGeom saved and read back keeps the fields its parts are tagged by -- surface, copy, plate,
+    thickness and the largest U and W -- and the quad each triangle came from, so Prepare Geometry of it
+    writes the files it wrote before saving."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    only_in( [ a ], THICK )
+    only_in( [], THIN )
+    ng = prepare_geometry( str( tmp_path / 'p' ), 1 )
+    before = str( tmp_path / 'before' )
+    export_ngon( ng, before )
+    vsp.DeleteGeomVec( [ ng ] )
+
+    f = str( tmp_path / 'm.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+
+    ng = prepare_geometry( str( tmp_path / 'q' ), 1 )
+    after = str( tmp_path / 'after' )
+    export_ngon( ng, after )
+    same_panel_mesh( before, after )
