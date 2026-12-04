@@ -1184,3 +1184,23 @@ def testACloneOfABodyOfRevolutionTakesTheOriginalsClustering():
     """
     live, reloaded = _live_and_reloaded_stl( _clustered_bor_clone )
     assert live == reloaded
+
+
+def _clustered_bor_conformal():
+    bor = vsp.AddGeom( "BODYOFREVOLUTION" )
+    vsp.AddGeom( "CONFORMAL", bor )
+    vsp.Update()
+    vsp.SetParmVal( bor, "LECluster", "Design", 0.02 )
+    vsp.SetParmVal( bor, "TECluster", "Design", 0.02 )
+    vsp.Update()
+
+
+def testAConformalOfABodyOfRevolutionTakesItsParentsClustering():
+    """A clustering change marks only the parent's tessellation dirty.
+
+    The conformal copies its parent's surfaces, which carry the clustering, when the parent's
+    surface or placement changes, so its exports kept the old clustering until the model was
+    saved and read back.
+    """
+    live, reloaded = _live_and_reloaded_stl( _clustered_bor_conformal )
+    assert live == reloaded

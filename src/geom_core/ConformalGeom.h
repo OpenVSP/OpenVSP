@@ -130,6 +130,7 @@ public:
 protected:
 
     virtual void UpdateSurf();
+    virtual void UpdatePreTess();
     virtual void UpdateCopyXFormParms();
     virtual void UpdateCopySurfParms();
     virtual void UpdateCopyTessParms();

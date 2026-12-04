@@ -479,6 +479,27 @@ void ConformalGeom::UpdateSurf()
 
 }
 
+// The parent's clustering, which a change to its tessellation alone sets on its main surfaces.
+void ConformalGeom::UpdatePreTess()
+{
+    Geom* parent_geom = m_Vehicle->FindGeom( GetConformalParent() );
+    if ( !parent_geom )
+    {
+        return;
+    }
+
+    int nsurf = m_MainSurfVec.size();
+    if ( nsurf > parent_geom->GetNumMainSurfs() )
+    {
+        nsurf = parent_geom->GetNumMainSurfs();
+    }
+
+    for ( int i = 0; i < nsurf; i++ )
+    {
+        m_MainSurfVec[i].CopyClustering( *parent_geom->GetMainSurfPtr( i ) );
+    }
+}
+
 void ConformalGeom::UpdateCopyXFormParms()
 {
     //===== Find Parent ====//

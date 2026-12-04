@@ -2916,6 +2916,11 @@ void Geom::UpdateStepChildren( bool fullupdate )
                 {
                     child->m_SurfDirty = true;
                 }
+                // A conformal takes this Geom's clustering.
+                if ( m_UpdateTess )
+                {
+                    child->m_TessDirty = true;
+                }
             }
 
             if ( child->GetType().m_Type == CLONE_GEOM_TYPE )
