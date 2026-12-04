@@ -10,6 +10,7 @@
 #include "MeshTagTable.h"
 #include "APIDefines.h"
 #include "FileUtil.h"
+#include "StringUtil.h"
 
 #include <algorithm>
 
@@ -732,4 +733,145 @@ void MeshTagTable::WriteNascartKeyFile( const string & filename ) const
 
         fclose( fp );
     }
+}
+
+void MeshTagTable::WriteControlSurfaceFile( const string & file_name, vector < string > &all_fnames ) const
+{
+    string base_name = GetBasename( file_name );
+    string csf_name = base_name + ".csf";
+
+    string base_path, base_fname;
+    GetPathFile( base_name, base_path, base_fname );
+    StringUtil::change_space_to_underscore( base_fname );
+
+    FILE* csf_file = fopen( csf_name.c_str(), "w" );
+    if ( !csf_file )
+    {
+        return;
+    }
+
+    all_fnames.push_back( csf_name );
+
+    vector < int > partvec;
+    MakePartList( partvec );
+
+    int ncsurf = 0;
+    for ( int ipart = 0; ipart < ( int )partvec.size(); ipart++ )
+    {
+        if ( ValidPart( partvec[ ipart ] ) )
+        {
+            ncsurf += GetPartRec( partvec[ ipart ] ).m_ControlSurfs.size();
+        }
+    }
+
+    int nhinge = m_Hinges.size();
+
+    fprintf( csf_file, "%d Control Surfaces\n", ncsurf + nhinge );
+
+    for ( int ipart = 0; ipart < ( int )partvec.size(); ipart++ )
+    {
+        int part = partvec[ ipart ];
+        if ( !ValidPart( part ) )
+        {
+            continue;
+        }
+        const MeshTagPart &p = GetPartRec( part );
+
+        for ( int ics = 0; ics < ( int )p.m_ControlSurfs.size(); ics++ )
+        {
+            const MeshTagControlSurf &cs = p.m_ControlSurfs[ ics ];
+
+            string vspaero_name = p.m_GeomName + "_Surf" + std::to_string( cs.m_CopyIndex ) + "_" + cs.m_Name;
+
+            fprintf( csf_file, "CSurf ID:     %s\n", cs.m_ID.c_str() );
+            fprintf( csf_file, "CSurf Name:   %s\n", cs.m_Name.c_str() );
+            fprintf( csf_file, "Geom ID:      %s\n", p.m_GeomID.c_str() );
+            fprintf( csf_file, "Geom Name:    %s\n", p.m_GeomName.c_str() );
+            fprintf( csf_file, "VSPAERO Name: %s\n", vspaero_name.c_str() );
+
+            string gname = p.m_GeomName;
+            StringUtil::change_space_to_underscore( gname );
+            string csname = cs.m_Name;
+            StringUtil::change_space_to_underscore( csname );
+
+            string tagfile_name = base_fname + "." + gname + "_Surf" + std::to_string( p.m_SurfNum ) + "_" + csname;
+
+            fprintf( csf_file, "Tagfile Name: %s\n", tagfile_name.c_str() );
+            fprintf( csf_file, "Surface #:    %d\n", p.m_SurfNum );
+            fprintf( csf_file, "Part #:       %d\n", part );
+
+            if ( cs.m_SurfSide == vsp::SS_CONTROL_UPPER_SURF )
+            {
+                fprintf( csf_file, "1 Upper\n" );
+            }
+            else if ( cs.m_SurfSide == vsp::SS_CONTROL_LOWER_SURF )
+            {
+                fprintf( csf_file, "1 Lower\n" );
+            }
+            else
+            {
+                fprintf( csf_file, "2 Both\n" );
+            }
+
+            for ( int ihinge = 0; ihinge < ( int )cs.m_HingeLines.size(); ihinge++ )
+            {
+                const MeshTagHingeLine &hl = cs.m_HingeLines[ ihinge ];
+                fprintf( csf_file, "2 Hinge UV\n" );
+                fprintf( csf_file, "%16.10g %16.10g\n", hl.m_StartUV.x(), hl.m_StartUV.y() );
+                fprintf( csf_file, "%16.10g %16.10g\n", hl.m_EndUV.x(), hl.m_EndUV.y() );
+
+                fprintf( csf_file, "%d Boundary UV\n", ( int )hl.m_BoundaryUV.size() );
+                for ( int j = 0; j < ( int )hl.m_BoundaryUV.size(); j++ )
+                {
+                    fprintf( csf_file, "%16.10g %16.10g\n", hl.m_BoundaryUV[j].x(), hl.m_BoundaryUV[j].y() );
+                }
+            }
+
+            for ( int ihinge = 0; ihinge < ( int )cs.m_HingeLines.size(); ihinge++ )
+            {
+                const MeshTagHingeLine &hl = cs.m_HingeLines[ ihinge ];
+                fprintf( csf_file, "2 Hinge XYZ\n" );
+                fprintf( csf_file, "%16.10g %16.10g %16.10g\n", hl.m_StartXYZ.x(), hl.m_StartXYZ.y(), hl.m_StartXYZ.z() );
+                fprintf( csf_file, "%16.10g %16.10g %16.10g\n", hl.m_EndXYZ.x(), hl.m_EndXYZ.y(), hl.m_EndXYZ.z() );
+
+                fprintf( csf_file, "%d Boundary XYZ\n", ( int )hl.m_BoundaryXYZ.size() );
+                for ( int j = 0; j < ( int )hl.m_BoundaryXYZ.size(); j++ )
+                {
+                    const vec3d &x = hl.m_BoundaryXYZ[j];
+                    fprintf( csf_file, "%16.10g %16.10g %16.10g\n", x.x(), x.y(), x.z() );
+                }
+            }
+        }
+    }
+
+    for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
+    {
+        const MeshTagHinge &h = m_Hinges[ ihinge ];
+
+        string tagfile_localname = base_fname + "." + h.m_Name + "_Hinge";
+        string vspaero_name = h.m_Name + "_Hinge";
+
+        fprintf( csf_file, "CSurf ID:     NONE\n" );
+        fprintf( csf_file, "CSurf Name:   NA\n" );
+        fprintf( csf_file, "Geom ID:      %s\n", h.m_GeomID.c_str() );
+        fprintf( csf_file, "Geom Name:    %s\n", h.m_Name.c_str() );
+        fprintf( csf_file, "VSPAERO Name: %s\n", vspaero_name.c_str() );
+
+        fprintf( csf_file, "Tagfile Name: %s\n", tagfile_localname.c_str() );
+        fprintf( csf_file, "Surface #:    0\n" ); // indexes from 0
+        fprintf( csf_file, "Part #:       0\n" ); // indexes from 1
+
+        fprintf( csf_file, "1 Hinge\n" );
+
+        fprintf( csf_file, "0 Hinge UV\n" );
+        fprintf( csf_file, "0 Boundary UV\n" );
+
+        fprintf( csf_file, "2 Hinge XYZ\n" );
+        fprintf( csf_file, "%16.10g %16.10g %16.10g\n", h.m_Start.x(), h.m_Start.y(), h.m_Start.z() );
+        fprintf( csf_file, "%16.10g %16.10g %16.10g\n", h.m_End.x(), h.m_End.y(), h.m_End.z() );
+
+        fprintf( csf_file, "0 Boundary XYZ\n" );
+    }
+
+    fclose( csf_file );
 }

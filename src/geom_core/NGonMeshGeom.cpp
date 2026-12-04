@@ -210,12 +210,7 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
 
         m_PGMulti.WriteVSPGEOMKeyFile( fname, all_fnames );
 
-        vector < string > gidvec;
-        vector < int > partvec;
-        vector < int > surfvec;
-        m_PGMulti.GetPartData( gidvec, partvec, surfvec );
-
-        m_Vehicle->WriteControlSurfaceFile( fname, gidvec, partvec, surfvec, all_fnames );
+        m_PGMulti.m_TagTable.WriteControlSurfaceFile( fname, all_fnames );
     }
 }
 

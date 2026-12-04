@@ -237,6 +237,8 @@ public:
     void WriteTKeyFile( const std::string & file_name ) const;
     void WriteNascartKeyFile( const std::string & filename ) const;
 
+    void WriteControlSurfaceFile( const std::string & file_name, std::vector < std::string > &all_fnames ) const;
+
 protected:
 
     std::string GetSingleTagName( int tag, bool &found ) const;
