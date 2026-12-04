@@ -1183,6 +1183,51 @@ void MeshTagTable::WriteControlSurfaceFile( const string & file_name, vector < s
     fclose( csf_file );
 }
 
+bool MeshTagTable::ReadTKeyFile( const string & file_name, map< int, string > &names )
+{
+    names.clear();
+
+    FILE* fid = fopen( file_name.c_str(), "r" );
+    if ( !fid )
+    {
+        return false;
+    }
+
+    // A header line, the file the key is for, the number of tags and a blank line, then one
+    // line per tag: its number, a comma, and its names.
+    char buff[4096];
+    int iline = 0;
+    while ( fgets( buff, sizeof( buff ), fid ) )
+    {
+        iline++;
+        if ( iline <= 4 )
+        {
+            continue;
+        }
+
+        string line( buff );
+        while ( !line.empty() && ( line.back() == '\n' || line.back() == '\r' ) )
+        {
+            line.pop_back();
+        }
+
+        string::size_type comma = line.find( ',' );
+        if ( comma == string::npos )
+        {
+            continue;
+        }
+
+        int tag = 0;
+        if ( sscanf( line.substr( 0, comma ).c_str(), "%d", &tag ) == 1 )
+        {
+            names[ tag ] = line.substr( comma + 1 );
+        }
+    }
+
+    fclose( fid );
+    return true;
+}
+
 //==== Save and load ====//
 namespace
 {

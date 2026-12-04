@@ -276,10 +276,10 @@ instead of building a new one, so a second export after the model has
 changed writes the old shape; delete the mesh before exporting
 again.</p>
 <h2 id="importing-a-mesh">Importing a Mesh</h2>
-<p>The importers read triangles and nothing else: no units, no names of
-parts and no surface curvature. OpenVSP's model has no units, so a mesh
-comes in at the numbers in the file; scale it to match the model
-(<em>Scale</em> on the XForm tab).</p>
+<p>The importers read triangles and little else: no units and no surface
+curvature, and only a Cart3D file's .tkey names its parts. OpenVSP's
+model has no units, so a mesh comes in at the numbers in the file; scale
+it to match the model (<em>Scale</em> on the XForm tab).</p>
 <table>
 <thead>
 <tr>
@@ -300,7 +300,8 @@ facet normals are read as given.</td>
 <td style="text-align: left;">Cart3D (.tri)</td>
 <td style="text-align: left;">Formatted or unformatted, single or double
 precision, told apart by the file's content. The component number of
-each triangle is kept as its tag.</td>
+each triangle is kept as its tag, named as the .tkey file beside it
+names it; without one the tags are named Tag1, Tag2 and so on.</td>
 </tr>
 <tr>
 <td style="text-align: left;">NASCART (.dat)</td>

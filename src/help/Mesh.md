@@ -63,14 +63,15 @@ model has changed writes the old shape; delete the mesh before exporting again.
 
 ## Importing a Mesh
 
-The importers read triangles and nothing else: no units, no names of parts and no surface curvature.  OpenVSP's
+The importers read triangles and little else: no units and no surface curvature, and only a Cart3D file's .tkey
+names its parts.  OpenVSP's
 model has no units, so a mesh comes in at the numbers in the file; scale it to match the model (*Scale* on the XForm
 tab).
 
 | Format            | Notes                                                                                     |
 |:------------------|:------------------------------------------------------------------------------------------|
 | Stereolith (.stl) | ASCII or binary, told apart by the file's content.  Several solids in one file make one mesh, in ASCII or as binary blocks, one per solid, as DATCOM writes them.  A binary file whose size does not match its facet count, such as one cut short, is refused.  The facet normals are read as given. |
-| Cart3D (.tri)     | Formatted or unformatted, single or double precision, told apart by the file's content.  The component number of each triangle is kept as its tag. |
+| Cart3D (.tri)     | Formatted or unformatted, single or double precision, told apart by the file's content.  The component number of each triangle is kept as its tag, named as the .tkey file beside it names it; without one the tags are named Tag1, Tag2 and so on. |
 | NASCART (.dat)    | Rotated as it is read, from NASCART's axes ($Y$ up) to OpenVSP's ($Z$ up): the file's $(x, y, z)$ becomes $(x, -z, y)$. |
 | XSec (.hrm)       | OpenVSP's cross section format.  Each component's grid of points is split into triangles, two per quadrilateral, and all components go into one mesh.  To keep the components apart as grids, import the same file as XSec as Wireframe instead (see [Wireframe](Wire.md)). |
 

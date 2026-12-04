@@ -39,6 +39,7 @@
 #include "DegenGeom.h"
 #include "DrawObj.h"
 #include "MeshTagBuilder.h"
+#include "FileUtil.h"
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
@@ -847,6 +848,62 @@ static bool ReadCart3DTriFormatted( const char* file_name, vector< vec3d > &pnt_
     return true;
 }
 
+// A part of table for each tag the file gave tm's triangles, in the order of the tags, named
+// as the .tkey file tkey_name names it, when there is one.  The triangles are given their parts.
+static void TagTableFromFileTags( TMesh* tm, const string & tkey_name, MeshTagTable &table )
+{
+    table.Clear();
+
+    std::set< int > file_tags;
+    for ( int t = 0; t < ( int )tm->m_TVec.size(); t++ )
+    {
+        if ( !tm->m_TVec[t]->m_Tags.empty() )
+        {
+            file_tags.insert( tm->m_TVec[t]->m_Tags[0] );
+        }
+    }
+
+    if ( file_tags.empty() )
+    {
+        return;
+    }
+
+    map< int, string > names;
+    MeshTagTable::ReadTKeyFile( tkey_name, names );
+
+    map< int, int > part_of;
+    for ( std::set< int >::const_iterator it = file_tags.begin(); it != file_tags.end(); ++it )
+    {
+        MeshTagPart p;
+        p.m_Kind = MeshTagPart::IMPORTED;
+        p.m_SurfNum = *it;
+
+        map< int, string >::const_iterator nit = names.find( *it );
+        if ( nit != names.end() )
+        {
+            p.m_GeomName = nit->second;
+        }
+        else
+        {
+            p.m_GeomName = "Tag" + std::to_string( *it );
+        }
+
+        part_of[ *it ] = table.AddPart( p );
+    }
+
+    for ( int t = 0; t < ( int )tm->m_TVec.size(); t++ )
+    {
+        vector< int > &tags = tm->m_TVec[t]->m_Tags;
+        if ( !tags.empty() )
+        {
+            tags = vector< int > { part_of[ tags[0] ] };
+            table.AddCombo( tags );
+        }
+    }
+
+    table.BuildSingleTagMap();
+}
+
 int MeshGeom::ReadTriFile( const char * file_name )
 {
     vector< vec3d > pnt_vec;
@@ -872,12 +929,8 @@ int MeshGeom::ReadTriFile( const char * file_name )
 
     // The file's tags are its components, and they stay tags: one mesh, with every triangle
     // carrying the tag it came in with.  That is what tells the parts apart on screen, where
-    // a mesh split up by component would only have shown one colour.
-    //
-    // The numbers are the file's own and are left as they are.  Nothing is registered with
-    // SubSurfaceMgr: its tag maps belong to whichever meshing operation ran last, and adding
-    // to them here would move the tag count out from under a CFD mesh already on screen,
-    // which sizes its draw objects to it.
+    // a mesh split up by component would only have shown one colour.  The mesh's tag table
+    // names them, below.
     TMesh* tMesh = new TMesh();
     tMesh->m_NameStr = GetName();
 
@@ -921,6 +974,8 @@ int MeshGeom::ReadTriFile( const char * file_name )
     }
 
     m_TMeshVec.push_back( tMesh );
+
+    TagTableFromFileTags( tMesh, GetBasename( file_name ) + ".tkey", m_TagTable );
 
     UpdateBBox();
 

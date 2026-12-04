@@ -445,6 +445,46 @@ def test_inserted_mesh_names_the_inserted_geoms( tmp_path ):
             assert got == want, ext
 
 
+def test_tagged_tri_import_keeps_its_tags_and_names( tmp_path ):
+    """A tagged .tri read back with its .tkey writes the same tags and the same key; read alone,
+    its tags are named by number."""
+    model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    first = str( tmp_path / 'first' )
+    export_mesh( a, first )
+
+    vsp.VSPRenew()
+    m = vsp.ImportFile( first + '.tri', vsp.IMPORT_CART3D_TRI, '' )
+    vsp.Update()
+    again = str( tmp_path / 'again' )
+    only_in( [ m ], MESHA )
+    vsp.ExportFile( again + '.tri', MESHA, vsp.EXPORT_CART3D )
+    assert tri_tags( again + '.tri' ) == tri_tags( first + '.tri' )
+    assert read_tkey( again + '.tkey' ) == read_tkey( first + '.tkey' )
+
+    # Saved and read back, the imported mesh keeps them too.
+    f = str( tmp_path / 'imp.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+    reread = str( tmp_path / 'reread' )
+    only_in( [ m ], MESHA )
+    vsp.ExportFile( reread + '.tri', MESHA, vsp.EXPORT_CART3D )
+    assert tri_tags( reread + '.tri' ) == tri_tags( first + '.tri' )
+    assert read_tkey( reread + '.tkey' ) == read_tkey( first + '.tkey' )
+
+    os.remove( first + '.tkey' )
+    vsp.VSPRenew()
+    m = vsp.ImportFile( first + '.tri', vsp.IMPORT_CART3D_TRI, '' )
+    vsp.Update()
+    bare = str( tmp_path / 'bare' )
+    vsp.ExportFile( bare + '.tri', vsp.SET_ALL, vsp.EXPORT_CART3D )
+    tkey = read_tkey( bare + '.tkey' )
+    assert tri_tags( bare + '.tri' ) == tri_tags( first + '.tri' )
+    assert tkey[1] == [ 'Tag1' ] and tkey[ max( tkey ) ] == [ 'Tag%d' % max( tkey ) ]
+
+
 def written_exts( stem ):
     """The endings of every file written beside stem.vspgeom."""
     d, n = os.path.split( stem )

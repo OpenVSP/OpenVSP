@@ -270,6 +270,9 @@ public:
 
     void WriteControlSurfaceFile( const std::string & file_name, std::vector < std::string > &all_fnames ) const;
 
+    // The names a .tkey file gives each tag, as written after its number.  False without the file.
+    static bool ReadTKeyFile( const std::string & file_name, std::map< int, std::string > &names );
+
     //==== Save and load ====//
     xmlNodePtr EncodeXml( xmlNodePtr & node ) const;
     // Replaces the table with the one saved under node, if there is one.
