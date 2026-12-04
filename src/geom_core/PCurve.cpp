@@ -1503,7 +1503,8 @@ void PCurve::EnforceG1( int new_index )
         return;
     }
 
-    for ( size_t i = 0; i < m_EnforceG1Vec.size(); i++ )
+    // An end point has a neighbor on one side only, so only the interior points are made G1.
+    for ( size_t i = 1; i + 1 < m_EnforceG1Vec.size(); i++ )
     {
         if ( m_EnforceG1Vec[i]->Get() )
         {

@@ -1296,3 +1296,22 @@ def testAFairingsCapCountFollowsItsTessellation():
     vsp.Update()
     assert vsp.GetParmVal( protub, "CapUMinTess", "EndCap" ) == 12
     assert_no_errors()
+
+
+def testAPropCurvesEndPointsTakeNoG1():
+    """G1 matches a point's slope on its two sides, so an end point, with one side, has none.
+
+    Setting an end point's G1 flag through the API read the neighbor past that end.
+    """
+    vsp.VSPRenew()
+    drop_errors()
+    prop = vsp.AddGeom( "PROP" )
+    vsp.Update()
+    for group in ( "Chord", "Thick", "CLI" ):
+        npt = len( [ p for p in vsp.GetGeomParmIDs( prop )
+                     if vsp.GetParmGroupName( p ) == group and vsp.GetParmName( p ).startswith( "G1_" ) ] )
+        for name in ( "G1_0", "G1_%d" % ( npt - 1 ) ):
+            vsp.SetParmVal( prop, name, group, 1.0 )
+            vsp.Update()
+            assert vsp.GetParmVal( prop, name, group ) == 0.0
+    assert_no_errors()
