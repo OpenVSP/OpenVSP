@@ -602,8 +602,6 @@ public:
     virtual TTri* FindTriNodes( TTri* ignoreTri, TNode* n0, TNode* n1 );
     virtual TTri* FindTriPnts( TTri* ignoreTri, TNode* n0, TNode* n1 );
 
-    virtual void SubTag( int part_num, bool tag_subs, const vector < string > & sub_vec = vector < string > () ); // Subtag all triangles, if split triangles exist tag them the same as their parent
-    virtual void RefreshTagMap();
     // Add the tags of the triangles still in use to table.
     virtual void RefreshTagMap( MeshTagTable &table );
 
@@ -730,18 +728,7 @@ void MergeRemoveOpenMeshes( vector<TMesh*> &tmv, MeshInfo* info, bool deleteopen
 void DeleteMarkedMeshes( vector<TMesh*> &tmv );
 void FlattenTMeshVec( vector<TMesh*> &tmv );
 void TransformMeshVec( vector<TMesh*> & meshVec, const Matrix4d & TransMat );
-vector< string > GetTMeshNames( vector<TMesh*> &tmv );
-vector< string > GetTMeshIDs( vector<TMesh*> &tmv );
-vector< int > GetTMeshThicks( vector<TMesh*> &tmv );
-vector< int > GetTMeshTypes( vector<TMesh*> &tmv );
-vector< int > GetTMeshPlateNum( vector<TMesh*> &tmv );
-vector< int > GetTMeshCopyIndex( vector<TMesh*> &tmv );
-vector< double > GetTMeshWmins( vector<TMesh*> &tmv );
-vector< double > GetTMeshUscale( vector<TMesh*> &tmv );
-vector< double > GetTMeshWscale( vector<TMesh*> &tmv );
 set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv );
-void SubTagTris( bool tag_subs, vector<TMesh*> &tmv, const vector < string > & sub_vec = vector < string > () );
-void RefreshTagMaps( vector<TMesh*> &tmv );
 void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table );
 bool TagMapsCover( const vector< TTri* > &trivec, const MeshTagTable &table );
 

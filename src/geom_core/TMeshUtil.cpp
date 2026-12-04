@@ -928,156 +928,6 @@ void TransformMeshVec( vector<TMesh*> & meshVec, const Matrix4d & TransMat )
     }
 }
 
-vector< string > GetTMeshNames( vector<TMesh*> &tmv )
-{
-    vector< string > names;
-    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
-    {
-        string plate;
-        if ( tmv[ i ]->m_PlateNum == -1 )
-        {
-            plate = "_S";
-        }
-        else
-        {
-            if ( tmv[i]->m_SurfType == vsp::NORMAL_SURF )
-            {
-                if ( tmv[ i ]->m_PlateNum == 0 )
-                {
-                    plate = "_V";
-                }
-                else if ( tmv[ i ]->m_PlateNum == 1 )
-                {
-                    plate = "_H";
-                }
-            }
-            else // WING_SURF with m_TMeshVec[ i ]->m_PlateNum == 0
-            {
-                plate = "_C";
-            }
-
-        }
-
-        names.push_back( tmv[i]->m_NameStr + plate + "_Surf" + std::to_string( ( long long )tmv[i]->m_SurfNum ) );
-    }
-
-    return names;
-}
-
-vector< string > GetTMeshIDs( vector<TMesh*> &tmv )
-{
-    vector< string > ids;
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        string plate;
-        if ( tmv[ i ]->m_PlateNum == -1 )
-        {
-            // plate; // empty string.
-        }
-        else
-        {
-            if ( tmv[i]->m_SurfType == vsp::NORMAL_SURF )
-            {
-                if ( tmv[ i ]->m_PlateNum == 0 )
-                {
-                    plate = "_V";
-                }
-                else if ( tmv[ i ]->m_PlateNum == 1 )
-                {
-                    plate = "_H";
-                }
-            }
-            else // WING_SURF with m_TMeshVec[ i ]->m_PlateNum == 0
-            {
-                plate = "_C";
-            }
-
-        }
-
-        ids.push_back( tmv[i]->m_OriginGeomID + plate + "_Surf" + std::to_string((long long)tmv[i]->m_SurfNum ) );
-    }
-
-    return ids;
-}
-
-vector< int > GetTMeshThicks( vector<TMesh*> &tmv )
-{
-    vector < int > thick;
-
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        thick.push_back( tmv[i]->m_ThickSurf );
-    }
-
-    return thick;
-}
-
-vector< int > GetTMeshTypes( vector<TMesh*> &tmv )
-{
-    vector< int > type;
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        type.push_back( tmv[i]->m_SurfType );
-    }
-
-    return type;
-}
-
-vector< int > GetTMeshPlateNum( vector<TMesh*> &tmv )
-{
-    vector< int > plate;
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        plate.push_back( tmv[i]->m_PlateNum );
-    }
-
-    return plate;
-}
-
-vector< int > GetTMeshCopyIndex( vector<TMesh*> &tmv )
-{
-    vector< int > copy_indx;
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        copy_indx.push_back( tmv[i]->m_CopyIndex );
-    }
-
-    return copy_indx;
-}
-
-vector< double > GetTMeshWmins( vector<TMesh*> &tmv )
-{
-    vector < double > wmin( tmv.size(), 0.0 );
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        wmin[i] = tmv[i]->m_Wmin;
-    }
-
-    return wmin;
-}
-
-vector< double > GetTMeshUscale( vector<TMesh*> &tmv )
-{
-    vector< double > uscale( tmv.size(), 0.0 );
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        uscale[i] = tmv[i]->m_Uscale;
-    }
-
-    return uscale;
-}
-
-vector< double > GetTMeshWscale( vector<TMesh*> &tmv )
-{
-    vector< double > wscale( tmv.size(), 0.0 );
-    for ( int i = 0; i < (int)tmv.size(); i++ )
-    {
-        wscale[i] = tmv[i]->m_Wscale;
-    }
-
-    return wscale;
-}
-
 set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv )
 {
     set< string > ids;
@@ -1086,43 +936,6 @@ set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv )
         ids.insert( tmv[i]->m_OriginGeomID );
     }
     return ids;
-}
-
-void SubTagTris( bool tag_subs, vector<TMesh*> &tmv, const vector < string > & sub_vec )
-{
-    // Clear out the current Subtag Maps
-    SubSurfaceMgr.ClearTagMaps();
-    SubSurfaceMgr.m_CompNames = GetTMeshNames( tmv );
-    SubSurfaceMgr.m_CompIDs = GetTMeshIDs( tmv );
-    SubSurfaceMgr.m_CompTypes = GetTMeshTypes( tmv );
-    SubSurfaceMgr.m_CompPlate = GetTMeshPlateNum( tmv );
-    SubSurfaceMgr.m_CompCopyIndex = GetTMeshCopyIndex( tmv );
-    SubSurfaceMgr.m_CompWmin = GetTMeshWmins( tmv );
-    SubSurfaceMgr.m_CompUscale = GetTMeshUscale( tmv );
-    SubSurfaceMgr.m_CompWscale = GetTMeshWscale( tmv );
-    SubSurfaceMgr.m_CompThick = GetTMeshThicks( tmv );
-    SubSurfaceMgr.SetSubSurfTags( tmv.size() );
-    SubSurfaceMgr.BuildCompNameMap();
-    SubSurfaceMgr.BuildCompIDMap();
-
-    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
-    {
-        tmv[i]->SubTag( i + 1, tag_subs, sub_vec );
-    }
-
-    SubSurfaceMgr.BuildSingleTagMap();
-}
-
-void RefreshTagMaps( vector<TMesh*> &tmv )
-{
-    SubSurfaceMgr.PartialClearTagMaps();
-
-    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
-    {
-        tmv[i]->RefreshTagMap();
-    }
-
-    SubSurfaceMgr.BuildSingleTagMap();
 }
 
 void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table )
@@ -4150,7 +3963,6 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
         }
         DeleteMarkedMeshes( tmv );
 
-        RefreshTagMaps( tmv );
         RefreshTagMaps( tmv, table );
     }
 

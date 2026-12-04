@@ -137,9 +137,6 @@ void LoadTagGeomData( MeshTagTable &table )
 
 void SubTagTris( bool tag_subs, vector< TMesh* > &tmv, MeshTagTable &table, const vector < string > & sub_vec )
 {
-    // The global tables too, for the files still written from them.
-    SubTagTris( tag_subs, tmv, sub_vec );
-
     table.Clear();
 
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )

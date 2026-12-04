@@ -47,7 +47,6 @@
 #include "Mathematics/Triangle.h"
 
 #include "Geom.h"
-#include "SubSurfaceMgr.h"
 #include "PntNodeMerge.h"
 
 #include "triangle.h"
@@ -7763,75 +7762,6 @@ void TMesh::SplitAliasEdges( TTri* orig_tri, TEdge* isect_edge )
                     }
                 }
             }
-        }
-    }
-}
-
-// Subtag triangles
-void TMesh::SubTag( int part_num, bool tag_subs, const vector < string > & sub_vec )
-{
-    // Subtag all triangles in a given TMesh
-    // Split tris will be subtagged the same as their parent
-    vector<SubSurface*> sub_surfs;
-    if ( tag_subs )
-    {
-        sub_surfs = SubSurfaceMgr.GetSubSurfs( m_OriginGeomID, m_SurfNum );
-
-        // If sub_vec is not empty, use only subsurfaces listed in sub_vec (i.e. whitelist).
-        if ( !sub_vec.empty() )
-        {
-            vector<SubSurface*> keep;
-            for ( int s = 0; s < sub_surfs.size(); s++ )
-            {
-                if ( vector_contains_val( sub_vec, sub_surfs[s]->GetID() ) )
-                {
-                    keep.push_back( sub_surfs[s] );
-                }
-            }
-            sub_surfs = keep;
-        }
-    }
-    int ss_num = ( int )sub_surfs.size();
-
-    for ( int t = 0 ; t < ( int )m_TVec.size(); t ++ )
-    {
-        TTri* tri = m_TVec[t];
-        tri->m_Tags.clear();
-        tri->m_Tags.push_back( part_num ); // Give Tri overall surface ID number
-        for ( int s = 0; s < ss_num; s++ )
-        {
-            if ( sub_surfs[s]->Subtag( tri ) )
-            {
-                tri->m_Tags.push_back( sub_surfs[s]->m_Tag );
-            }
-        }
-
-        SubSurfaceMgr.m_TagCombos.insert( tri->m_Tags );
-
-        for ( int st = 0; st < ( int )tri->m_SplitVec.size() ; st++ ) // Set split tris to have same tags as main tri
-        {
-            tri->m_SplitVec[st]->m_Tags = tri->m_Tags;
-        }
-    }
-}
-
-void TMesh::RefreshTagMap()
-{
-    for ( int t = 0 ; t < ( int )m_TVec.size(); t ++ )
-    {
-        TTri* tri = m_TVec[t];
-
-        for ( int st = 0; st < ( int )tri->m_SplitVec.size() ; st++ )
-        {
-            if ( !tri->m_SplitVec[st]->m_IgnoreTriFlag )
-            {
-                SubSurfaceMgr.m_TagCombos.insert( tri->m_SplitVec[st]->m_Tags );
-            }
-        }
-
-        if ( !tri->m_IgnoreTriFlag )
-        {
-            SubSurfaceMgr.m_TagCombos.insert( tri->m_Tags );
         }
     }
 }

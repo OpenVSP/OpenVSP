@@ -25,7 +25,6 @@
 #include "Mathematics/Ray.h"
 #include "Mathematics/Triangle.h"
 
-#include "SubSurfaceMgr.h"
 #include "PntNodeMerge.h"
 
 #include "triangle.h"
