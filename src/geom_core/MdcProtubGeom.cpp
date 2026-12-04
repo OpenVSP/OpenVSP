@@ -690,7 +690,6 @@ void MdcProtubGeom::UpdateSurf()
         m_CapUMaxOption.Set( ROUND_END_CAP );
         m_CapUMaxRelFlag.Set( false );
         m_CapUMaxLengthDim.Set( m_HProt[0]->Get() );
-        m_CapUMinTess.Set( m_TessU() );
     }
     else
     {
@@ -721,6 +720,15 @@ void MdcProtubGeom::UpdateSurf()
             TransformSurf( first + j, mat );
         }
         first += nsurf[k];
+    }
+}
+
+// A FAIRING's flat cap takes as many curves as the fairing has rows along it.
+void MdcProtubGeom::UpdatePreTess()
+{
+    if ( m_PType() == FAIRING )
+    {
+        m_CapUMinTess.Set( m_TessU() );
     }
 }
 

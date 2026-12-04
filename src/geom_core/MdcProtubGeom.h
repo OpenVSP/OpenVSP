@@ -96,6 +96,7 @@ protected:
     vector< PresetValue > m_DefaultValues;
 
     virtual void UpdateSurf();
+    virtual void UpdatePreTess();
 
     // The section shapes.
     enum { POINT, BOX, ELLIPSE };

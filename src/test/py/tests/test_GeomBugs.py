@@ -1279,3 +1279,20 @@ def testACustomGeomThatSetsItsXFormInUpdateSurfMoves():
     """
     live, reloaded = _live_and_reloaded_stl( _lifted_xform_part )
     assert live == reloaded
+
+
+def testAFairingsCapCountFollowsItsTessellation():
+    """A FAIRING's flat cap has as many curves as the fairing has rows along it.
+
+    Tess_U marks only the tessellation dirty, and the count was set where the surface is built,
+    so it kept the old Tess_U.
+    """
+    vsp.VSPRenew()
+    drop_errors()
+    protub = vsp.AddGeom( "MDC_PROTUB" )
+    vsp.SetParmVal( protub, "PTYPE", "Design", 6 )
+    vsp.Update()
+    vsp.SetParmVal( protub, "Tess_U", "Shape", 12 )
+    vsp.Update()
+    assert vsp.GetParmVal( protub, "CapUMinTess", "EndCap" ) == 12
+    assert_no_errors()
