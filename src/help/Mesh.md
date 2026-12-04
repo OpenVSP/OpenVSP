@@ -90,6 +90,8 @@ sub-surfaces, control surfaces and hinges -- made when the mesh is tagged.  The 
 come from that table, so they describe that mesh however many meshes have been made since, and the table is saved
 with the model, so a mesh read back or pasted writes the same files.  A part is named from its component's name, its
 plate and its surface number; a component whose name holds "_Surf" or "Wake" is named and numbered like any other.
+A mesh read from a file saved by OpenVSP 3.57 or earlier, which kept no table, names its parts and sub-surfaces
+Tag1, Tag2 and so on, after the tags its triangles were saved with.
 
 ## Converting a Mesh
 

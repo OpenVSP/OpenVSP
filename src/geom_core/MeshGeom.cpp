@@ -134,6 +134,75 @@ xmlNodePtr MeshGeom::EncodeXml( xmlNodePtr & node )
     return mesh_node;
 }
 
+// A table for triangles that carry tags but came with no table, as from a file saved before
+// meshes kept theirs: a part for each first tag, then a subsurface for each other tag, each
+// in the order of the tags and named Tag<n> for its tag.  The triangles' tags become the
+// numbers of their parts and subsurfaces.
+static void TagTableFromSavedTags( const vector< TMesh* > &tmv, MeshTagTable &table )
+{
+    std::set< int > part_tags;
+    std::set< int > ss_tags;
+    for ( int i = 0; i < ( int )tmv.size(); i++ )
+    {
+        for ( int t = 0; t < ( int )tmv[i]->m_TVec.size(); t++ )
+        {
+            const vector< int > &tags = tmv[i]->m_TVec[t]->m_Tags;
+            if ( !tags.empty() )
+            {
+                part_tags.insert( tags[0] );
+                ss_tags.insert( tags.begin() + 1, tags.end() );
+            }
+        }
+    }
+
+    if ( part_tags.empty() )
+    {
+        return;
+    }
+
+    table.Clear();
+
+    map< int, int > part_of;
+    for ( std::set< int >::const_iterator it = part_tags.begin(); it != part_tags.end(); ++it )
+    {
+        MeshTagPart p;
+        p.m_Kind = MeshTagPart::IMPORTED;
+        p.m_SurfNum = *it;
+        p.m_GeomName = "Tag" + std::to_string( *it );
+        part_of[ *it ] = table.AddPart( p );
+    }
+
+    map< int, int > ss_of;
+    int iss = 0;
+    for ( std::set< int >::const_iterator it = ss_tags.begin(); it != ss_tags.end(); ++it )
+    {
+        MeshTagSubSurf ss;
+        ss.m_Name = "Tag" + std::to_string( *it );
+        table.AddSubSurf( ss );
+        ss_of[ *it ] = table.GetSubSurfTag( iss );
+        iss++;
+    }
+
+    for ( int i = 0; i < ( int )tmv.size(); i++ )
+    {
+        for ( int t = 0; t < ( int )tmv[i]->m_TVec.size(); t++ )
+        {
+            vector< int > &tags = tmv[i]->m_TVec[t]->m_Tags;
+            if ( !tags.empty() )
+            {
+                tags[0] = part_of[ tags[0] ];
+                for ( int k = 1; k < ( int )tags.size(); k++ )
+                {
+                    tags[k] = ss_of[ tags[k] ];
+                }
+                table.AddCombo( tags );
+            }
+        }
+    }
+
+    table.BuildSingleTagMap();
+}
+
 //==== Decode XML ====//
 xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
 {
@@ -185,6 +254,12 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
         // What the triangles' tags mean.  A file saved without it leaves the table empty.
         m_TagTable.DecodeXml( mesh_node );
         RemapTagTableIDs( m_TagTable );
+
+        // Tagged triangles without a table name their own tags.
+        if ( m_TagTable.GetNumParts() == 0 )
+        {
+            TagTableFromSavedTags( m_TMeshVec, m_TagTable );
+        }
     }
 
     return mesh_node;

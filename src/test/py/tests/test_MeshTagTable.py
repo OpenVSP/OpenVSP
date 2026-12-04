@@ -485,6 +485,54 @@ def test_tagged_tri_import_keeps_its_tags_and_names( tmp_path ):
     assert tkey[1] == [ 'Tag1' ] and tkey[ max( tkey ) ] == [ 'Tag%d' % max( tkey ) ]
 
 
+LEGACY = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), 'MeshTagTableLegacy.vsp3' )
+
+
+def saved_tags( path ):
+    """The tags of each triangle of the MeshGeom a .vsp3 file saves, as saved."""
+    import xml.etree.ElementTree as ET
+    tag_list = next( ET.parse( path ).getroot().iter( 'Tag_List' ) )
+    counts = [ int( v ) for v in tag_list.find( 'Num_Tags' ).text.split( ',' ) if v.strip() ]
+    tags = [ int( v ) for v in tag_list.find( 'Tags' ).text.split( ',' ) if v.strip() ]
+    combos = []
+    k = 0
+    for n in counts:
+        combos.append( tuple( tags[k:k + n] ) )
+        k += n
+    return combos
+
+
+def test_mesh_saved_without_a_tag_table( tmp_path ):
+    """A file saved by OpenVSP 3.57.1 -- a pod with a rectangle, its CompGeom mesh and an NGon mesh -- holds
+    the mesh's tags but no table.  Read in, each first tag is a part named Tag<n> and each other tag a
+    subsurface, so the mesh's files write the tags it was saved with, numbered as the combinations sort, and
+    name them.  Saved and read back, it writes the same files."""
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( LEGACY )
+    vsp.Update()
+    types = sorted( vsp.GetGeomTypeName( g ) for g in vsp.FindGeoms() )
+    assert types == [ 'Mesh', 'NGonMesh', 'Pod' ]
+    m = [ g for g in vsp.FindGeoms() if vsp.GetGeomTypeName( g ) == 'Mesh' ][0]
+
+    before = str( tmp_path / 'before' )
+    export_mesh( m, before )
+    combos = saved_tags( LEGACY )
+    number = { c: i + 1 for i, c in enumerate( sorted( set( combos ) ) ) }
+    assert tri_tags( before + '.tri' ) == [ number[c] for c in combos ]
+    assert read_tkey( before + '.tkey' ) == { 1: [ 'Tag1' ], 2: [ 'Tag1', 'Tag2' ] }
+    parts, tags = read_vkey( before + '.vkey' )
+    assert [ p[3] for p in parts ] == [ 'Tag1' ]
+
+    f = str( tmp_path / 'l.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+    after = str( tmp_path / 'after' )
+    export_mesh( m, after )
+    same_files( before, after, ( '.tri', '.tkey', '.vkey', '.vspgeom', '.ALL.taglist' ) )
+
+
 def written_exts( stem ):
     """The endings of every file written beside stem.vspgeom."""
     d, n = os.path.split( stem )
