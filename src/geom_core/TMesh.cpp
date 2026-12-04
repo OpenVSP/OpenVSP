@@ -7836,6 +7836,27 @@ void TMesh::RefreshTagMap()
     }
 }
 
+void TMesh::RefreshTagMap( MeshTagTable &table )
+{
+    for ( int t = 0 ; t < ( int )m_TVec.size(); t ++ )
+    {
+        TTri* tri = m_TVec[t];
+
+        for ( int st = 0; st < ( int )tri->m_SplitVec.size() ; st++ )
+        {
+            if ( !tri->m_SplitVec[st]->m_IgnoreTriFlag )
+            {
+                table.AddCombo( tri->m_SplitVec[st]->m_Tags );
+            }
+        }
+
+        if ( !tri->m_IgnoreTriFlag )
+        {
+            table.AddCombo( tri->m_Tags );
+        }
+    }
+}
+
 vec3d TMesh::CompPnt( const vec3d & uw_pnt )
 {
     // Search through uw pnts to figure out which quad the uw_pnt is in

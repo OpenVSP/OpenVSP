@@ -22,6 +22,7 @@
 #include "Matrix4d.h"
 #include "BndBox.h"
 #include "XmlUtil.h"
+#include "MeshTagTable.h"
 
 #include <vector>               //jrg windows??
 #include <algorithm>            //jrg windows??
@@ -603,6 +604,8 @@ public:
 
     virtual void SubTag( int part_num, bool tag_subs, const vector < string > & sub_vec = vector < string > () ); // Subtag all triangles, if split triangles exist tag them the same as their parent
     virtual void RefreshTagMap();
+    // Add the tags of the triangles still in use to table.
+    virtual void RefreshTagMap( MeshTagTable &table );
 
     virtual void MakeNodePntUW(); // Swaps Node->m_Pnt with Node->m_UWPnt
     virtual void MakeNodePntXYZ();
@@ -739,6 +742,7 @@ vector< double > GetTMeshWscale( vector<TMesh*> &tmv );
 set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv );
 void SubTagTris( bool tag_subs, vector<TMesh*> &tmv, const vector < string > & sub_vec = vector < string > () );
 void RefreshTagMaps( vector<TMesh*> &tmv );
+void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table );
 bool TagMapsCover( const vector< TTri* > &trivec );
 
 double FindMinDistance(const vector< TMesh* > & tmesh_vec, const vector< TMesh* > & other_tmesh_vec, bool & intersect_flag );
@@ -880,7 +884,7 @@ class Results;
 
 void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbox,
                     bool degen, int intSubsFlag, bool halfFlag, bool deleteopen,
-                    const vector<string> &sub_vec,
+                    const vector<string> &sub_vec, MeshTagTable &table,
                     Results *res, MeshInfo &info );
 
 void PostIntersectTrim( vector<TMesh*> &tmv, vector<DegenGeom> &degenGeom, bool degen, int intSubsFlag, MeshInfo &info, Results *res );

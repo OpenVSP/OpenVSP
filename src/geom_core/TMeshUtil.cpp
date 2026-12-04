@@ -34,6 +34,7 @@
 
 #include "Geom.h"
 #include "SubSurfaceMgr.h"
+#include "MeshTagBuilder.h"
 
 #include "triangle.h"
 #include "triangle_api.h"
@@ -1122,6 +1123,18 @@ void RefreshTagMaps( vector<TMesh*> &tmv )
     }
 
     SubSurfaceMgr.BuildSingleTagMap();
+}
+
+void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table )
+{
+    table.ClearCombos();
+
+    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
+    {
+        tmv[i]->RefreshTagMap( table );
+    }
+
+    table.BuildSingleTagMap();
 }
 
 // True when the tag tables hold every tri's part and tag combination.
@@ -3901,7 +3914,7 @@ TMesh* GetMeshByID( const vector < TMesh* > &tmv, const string &id )
 
 void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbox,
                     bool degen, int intSubsFlag, bool halfFlag, bool deleteopen,
-                    const vector<string> &sub_vec,
+                    const vector<string> &sub_vec, MeshTagTable &table,
                     Results *res, MeshInfo &info )
 {
     TrimCoplanarPatches( tmv );
@@ -4018,7 +4031,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
     if ( !degen )
     {
         // Tag meshes before regular intersection
-        SubTagTris(( bool ) intSubsFlag, tmv, sub_vec );
+        SubTagTris(( bool ) intSubsFlag, tmv, table, sub_vec );
     }
 
     //==== Check For Open Meshes and Merge or Delete Them ====//
@@ -4131,6 +4144,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
         DeleteMarkedMeshes( tmv );
 
         RefreshTagMaps( tmv );
+        RefreshTagMaps( tmv, table );
     }
 
 }

@@ -1290,6 +1290,9 @@ string GeometryAnalysisCase::Evaluate()
         vector< TMesh* > primary_tmv;
         vector< TMesh* > secondary_tmv;
 
+        // The tags each mesh is given as it is intersected.
+        MeshTagTable primary_tags;
+
         switch ( m_GeometryAnalysisType() )
         {
             case vsp::EXTERNAL_INTERFERENCE:
@@ -2374,7 +2377,7 @@ string GeometryAnalysisCase::Evaluate()
 
                         IntersectTrim( primary_tmv, subSurfVec, bbox,
                                        /*degen*/ false, /* intSubsFlag */ m_UseSubSurfFlag(), /* halfFlag */ m_HalfMeshFlag(), /*deleteopen*/ false,
-                                       sub_vec, res, info );
+                                       sub_vec, primary_tags, res, info );
 
                         // Dummy to hold output DegenGeom, not used since 'degen' is false
                         vector< DegenGeom > dg;

@@ -1722,7 +1722,7 @@ void MeshGeom::IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int in
     }
 
     ::IntersectTrim( m_TMeshVec, m_SubSurfVec, m_BBox, degen, intSubsFlag, halfFlag,
-                     deleteopen, sub_vec, res, info );
+                     deleteopen, sub_vec, m_TagTable, res, info );
 
     //===== Reset Scale =====//
     m_Scale = 1;
