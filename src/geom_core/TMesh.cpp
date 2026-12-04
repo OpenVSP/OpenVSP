@@ -1855,7 +1855,7 @@ bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec,
 #endif
 
     // One triangulator, kept from tri to tri, reuses its buffers.
-    thread_local DelaBellaHolder holder;
+    static DelaBellaHolder holder;
     IDelaBella2 < double > * idb = holder.m_Idb;
 #ifdef DEBUG_TMESH
     idb->SetErrLog( dba_errlog, stdout );

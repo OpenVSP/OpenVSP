@@ -2699,7 +2699,7 @@ static bool CoincidentInside( TTri* tri, const vec3d &cen, const vector< TMesh* 
     double tol = zone.m_Tol;
 
     // Kept from call to call, so it is not allocated for every tri.
-    thread_local vector < TTri* > triVec;
+    static vector < TTri* > triVec;
     triVec.clear();
     meshVec[m]->m_TBox.FindTrisNear( cen, tol, triVec );
 
