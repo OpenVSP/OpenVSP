@@ -4892,16 +4892,17 @@ string Vehicle::WriteTaggedMSSTLFile( const string & file_name, int write_set, i
     FILE* file_id = fopen( file_name.c_str(), "w" );
     if ( file_id )
     {
-        std::vector< int > tags = SubSurfaceMgr.GetAllTags();
+        const MeshTagTable &key_table = KeyTagTable( mg_vec );
+        std::vector< int > tags = key_table.GetAllTags();
         for ( int i = 0; i < ( int ) tags.size(); i++ )
         {
-            std::string tagname = SubSurfaceMgr.GetTagNames( i );
+            std::string tagname = key_table.GetTagNames( i );
             fprintf( file_id, "solid %d_%s\n", tags[i], tagname.c_str() );
 
             for ( int j = 0 ; j < ( int )mg_vec.size() ; j++ )
             {
                 mesh_id = mg_geom_vec[j]->GetID(); // Set ID in case mesh already existed
-                WriteStlByTag( file_id, tags[i], trivec_vec[j], mg_vec[j]->GetTMeshTransMat(), mg_vec[j]->GetRoleShapeFlipNormal() );
+                WriteStlByTag( file_id, tags[i], trivec_vec[j], mg_vec[j]->GetTMeshTagTable(), mg_vec[j]->GetTMeshTransMat(), mg_vec[j]->GetRoleShapeFlipNormal() );
             }
             fprintf( file_id, "endsolid %d_%s\n", tags[i], tagname.c_str() );
         }

@@ -837,7 +837,7 @@ void BuildIndexedMesh( const vector< TMesh* > &tmv, const vector< TMesh* > &slic
 // dedicated IndexedTriMesh class.
 //=============================================================================
 
-void WriteStlByTag( FILE* file_id, int tag, const vector< TTri* > &trivec, const Matrix4d &trans, bool flipnormal = false );
+void WriteStlByTag( FILE* file_id, int tag, const vector< TTri* > &trivec, const MeshTagTable &table, const Matrix4d &trans, bool flipnormal = false );
 
 void WriteNascartPnts( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );
 void WriteCart3DPnts( FILE* fp, const vector< TNode* > &nodvec, const Matrix4d &xfm );

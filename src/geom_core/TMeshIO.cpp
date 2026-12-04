@@ -327,12 +327,12 @@ void BuildIndexedMesh( const vector< TMesh* > &tmv, const vector< TMesh* > &slic
 // dedicated IndexedTriMesh class.
 //=============================================================================
 
-void WriteStlByTag( FILE* file_id, int tag, const vector< TTri* > &trivec, const Matrix4d &trans, bool flipnormal )
+void WriteStlByTag( FILE* file_id, int tag, const vector< TTri* > &trivec, const MeshTagTable &table, const Matrix4d &trans, bool flipnormal )
 {
     for ( int i = 0 ; i < ( int )trivec.size() ; i++ )
     {
         TTri* ttri = trivec[i];
-        if ( SubSurfaceMgr.GetTag( ttri->m_Tags ) == tag )
+        if ( table.GetTag( ttri->m_Tags ) == tag )
         {
             TNode *na, *nb, *nc;
             TriNodes( ttri, flipnormal, na, nb, nc );
