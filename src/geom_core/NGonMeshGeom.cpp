@@ -7,6 +7,7 @@
 
 #include "NGonMeshGeom.h"
 #include "Vehicle.h"
+#include "MeshTagBuilder.h"
 #include "FileUtil.h"
 #include "APIDefines.h"
 #include "Vec3d.h"
@@ -109,6 +110,8 @@ xmlNodePtr NGonMeshGeom::EncodeXml( xmlNodePtr & node )
     Geom::EncodeXml( node );
     xmlNodePtr ngon_node = xmlNewChild( node, NULL, BAD_CAST "NGonMeshGeom", NULL );
 
+    m_PGMulti.EncodeXml( ngon_node );
+
     return ngon_node;
 }
 
@@ -120,7 +123,12 @@ xmlNodePtr NGonMeshGeom::DecodeXml( xmlNodePtr & node )
     xmlNodePtr ngon_node = XmlUtil::GetNode( node, "NGonMeshGeom", 0 );
     if ( ngon_node )
     {
-
+        // A file saved without the meshes leaves one empty mesh.
+        if ( m_PGMulti.DecodeXml( ngon_node ) )
+        {
+            RemapTagTableIDs( m_PGMulti.m_TagTable );
+        }
+        m_SurfDirty = true;
     }
 
     return ngon_node;

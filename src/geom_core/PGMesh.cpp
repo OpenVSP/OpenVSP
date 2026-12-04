@@ -5753,8 +5753,8 @@ void PGMulti::DumpGarbage()
 
 PGMesh* PGMulti::GetActiveMesh() const
 {
-    // The index can outlast the meshes: a saved NGon mesh reloads its active level, but not
-    // the levels themselves.
+    // The index can outlast the meshes: an NGon mesh read from a file saved without them reloads
+    // its active level, but not the levels themselves.
     int i = std::min( std::max( m_ActiveMesh, 0 ), ( int ) m_MeshVec.size() - 1 );
     return m_MeshVec[ i ];
 }
@@ -5952,6 +5952,509 @@ void PGMulti::SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tm
     {
         m_TagTable.BuildSingleTagMap();
     }
+}
+
+//==== Save and load ====//
+
+namespace
+{
+
+// A vector of index lists, as a count per list and the lists end to end.
+void EncodeIndexLists( xmlNodePtr node, const char * count_name, const char * index_name, const vector < vector < int > > &lists )
+{
+    vector < int > counts;
+    vector < int > indices;
+    counts.reserve( lists.size() );
+    for ( int i = 0; i < ( int )lists.size(); i++ )
+    {
+        counts.push_back( ( int )lists[i].size() );
+        indices.insert( indices.end(), lists[i].begin(), lists[i].end() );
+    }
+    XmlUtil::AddVectorIntNode( node, count_name, counts );
+    XmlUtil::AddVectorIntNode( node, index_name, indices );
+}
+
+// The lists, or false when the counts do not fit the indices.
+bool DecodeIndexLists( xmlNodePtr node, const char * count_name, const char * index_name, vector < vector < int > > &lists )
+{
+    vector < int > counts = XmlUtil::ExtractVectorIntNode( node, count_name );
+    vector < int > indices = XmlUtil::ExtractVectorIntNode( node, index_name );
+
+    lists.clear();
+    lists.reserve( counts.size() );
+    int k = 0;
+    for ( int i = 0; i < ( int )counts.size(); i++ )
+    {
+        if ( counts[i] < 0 || k + counts[i] > ( int )indices.size() )
+        {
+            return false;
+        }
+        lists.push_back( vector < int >( indices.begin() + k, indices.begin() + k + counts[i] ) );
+        k += counts[i];
+    }
+    return k == ( int )indices.size();
+}
+
+// Whether every index in lists is in [0, n).
+bool IndicesBelow( const vector < vector < int > > &lists, int n )
+{
+    for ( int i = 0; i < ( int )lists.size(); i++ )
+    {
+        for ( int j = 0; j < ( int )lists[i].size(); j++ )
+        {
+            if ( lists[i][j] < 0 || lists[i][j] >= n )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Numbers the points as the VSPGEOM writer does -- the coarsest level's, in the order of its
+// nodes, then those each finer level adds -- and lists them in that order.  A point no node
+// uses is numbered -1.
+vector < PGPoint* > NumberPoints( const PGMulti* pgmulti )
+{
+    list< PGPoint* >::const_iterator p;
+    for ( p = pgmulti->m_PointList.begin(); p != pgmulti->m_PointList.end(); ++p )
+    {
+        ( *p )->m_ID = -1;
+    }
+
+    vector < PGPoint* > pvec;
+    for ( int im = ( int )pgmulti->m_MeshVec.size() - 1; im >= 0; im-- )
+    {
+        const PGMesh* m = pgmulti->m_MeshVec[ im ];
+        list< PGNode* >::const_iterator n;
+        for ( n = m->m_NodeList.begin(); n != m->m_NodeList.end(); ++n )
+        {
+            PGPoint* pt = ( *n )->m_Pt;
+            if ( pt && pt->m_ID < 0 )
+            {
+                pt->m_ID = ( int )pvec.size();
+                pvec.push_back( pt );
+            }
+        }
+    }
+    return pvec;
+}
+
+// One level: each face's corners by point number, its tag, and the face over it in the next
+// coarser level, -1 for none.
+xmlNodePtr EncodePGMesh( xmlNodePtr node, const PGMesh* m, const PGMesh* coarser )
+{
+    xmlNodePtr mesh_node = xmlNewChild( node, nullptr, BAD_CAST "PGMesh", nullptr );
+
+    std::unordered_map < const PGFace*, int > coarse_index;
+    if ( coarser )
+    {
+        int i = 0;
+        list< PGFace* >::const_iterator f;
+        for ( f = coarser->m_FaceList.begin(); f != coarser->m_FaceList.end(); ++f )
+        {
+            coarse_index[ *f ] = i;
+            i++;
+        }
+    }
+
+    vector < vector < int > > loops;
+    vector < int > tags;
+    vector < int > parents;
+    loops.reserve( m->m_FaceList.size() );
+    tags.reserve( m->m_FaceList.size() );
+    parents.reserve( m->m_FaceList.size() );
+
+    vector < PGNode* > nodVec;
+    list< PGFace* >::const_iterator f;
+    for ( f = m->m_FaceList.begin(); f != m->m_FaceList.end(); ++f )
+    {
+        ( *f )->GetNodes( nodVec );
+
+        // The first node is repeated at the end.  A face whose edges do not make a loop has
+        // gaps in it, which are left out.
+        vector < int > loop;
+        for ( int i = 0; i + 1 < ( int )nodVec.size(); i++ )
+        {
+            if ( nodVec[i] && nodVec[i]->m_Pt && nodVec[i]->m_Pt->m_ID >= 0 )
+            {
+                loop.push_back( nodVec[i]->m_Pt->m_ID );
+            }
+        }
+        loops.push_back( loop );
+        tags.push_back( ( *f )->m_Tag );
+
+        int parent = -1;
+        const PGFace* fp = ( *f )->m_Parent;
+        if ( fp && fp != *f )
+        {
+            std::unordered_map < const PGFace*, int >::const_iterator it = coarse_index.find( fp );
+            if ( it != coarse_index.end() )
+            {
+                parent = it->second;
+            }
+        }
+        parents.push_back( parent );
+    }
+
+    EncodeIndexLists( mesh_node, "FaceNumNode", "FaceNode", loops );
+    XmlUtil::AddVectorIntNode( mesh_node, "FaceTag", tags );
+    XmlUtil::AddVectorIntNode( mesh_node, "FaceParent", parents );
+    return mesh_node;
+}
+
+// The U and W of each node a level's faces use, per tag, nodes in order of their points.  The
+// nodes are those EncodePGMesh saves: each face's but the last, which repeats the first.
+void EncodeNodeUW( xmlNodePtr mesh_node, const PGMesh* m, int npt )
+{
+    vector < const PGNode* > nodes( npt, nullptr );
+    vector < PGNode* > nodVec;
+    list< PGFace* >::const_iterator f;
+    for ( f = m->m_FaceList.begin(); f != m->m_FaceList.end(); ++f )
+    {
+        ( *f )->GetNodes( nodVec );
+        for ( int i = 0; i + 1 < ( int )nodVec.size(); i++ )
+        {
+            if ( nodVec[i] && nodVec[i]->m_Pt && nodVec[i]->m_Pt->m_ID >= 0 )
+            {
+                nodes[ nodVec[i]->m_Pt->m_ID ] = nodVec[i];
+            }
+        }
+    }
+
+    vector < vector < int > > node_tags;
+    vector < double > node_uw;
+    for ( int i = 0; i < npt; i++ )
+    {
+        if ( !nodes[i] )
+        {
+            continue;
+        }
+        vector < int > tags;
+        nodes[i]->GetTags( tags );
+        std::sort( tags.begin(), tags.end() );
+        for ( int j = 0; j < ( int )tags.size(); j++ )
+        {
+            vec2d uw;
+            nodes[i]->GetUW( tags[j], uw );
+            node_uw.push_back( uw.x() );
+            node_uw.push_back( uw.y() );
+        }
+        node_tags.push_back( tags );
+    }
+    EncodeIndexLists( mesh_node, "NodeNumUW", "NodeUWTag", node_tags );
+    XmlUtil::AddVectorDoubleNode( mesh_node, "NodeUW", node_uw );
+}
+
+// One level's faces as EncodePGMesh saved them: each face's corners by point, its tag and its
+// parent.  False when they do not hang together.
+bool DecodeFaces( xmlNodePtr mesh_node, int npt, vector < vector < int > > &loops, vector < int > &tags,
+                  vector < int > &parents )
+{
+    if ( !DecodeIndexLists( mesh_node, "FaceNumNode", "FaceNode", loops ) )
+    {
+        return false;
+    }
+    tags = XmlUtil::ExtractVectorIntNode( mesh_node, "FaceTag" );
+    parents = XmlUtil::ExtractVectorIntNode( mesh_node, "FaceParent" );
+
+    int nface = ( int )loops.size();
+    return IndicesBelow( loops, npt ) && ( int )tags.size() == nface && ( int )parents.size() == nface;
+}
+
+// Which points each level, finest first, has a node at.  The points are numbered as the VSPGEOM
+// writer numbers them: the coarsest level's nodes, then those each finer level adds.  So a level
+// has a node at each point the next coarser level has one at, at each point its faces use, and at
+// each point numbered after the coarser levels' up to the last its faces use; the finest level
+// has one at every point.
+vector < vector < bool > > HeldPoints( const vector < vector < vector < int > > > &loops, int npt )
+{
+    int nlevel = ( int )loops.size();
+    vector < vector < bool > > held( nlevel );
+    int first = 0;
+    for ( int im = nlevel - 1; im >= 0; im-- )
+    {
+        if ( im + 1 < nlevel )
+        {
+            held[ im ] = held[ im + 1 ];
+        }
+        else
+        {
+            held[ im ].assign( npt, false );
+        }
+
+        int last = first - 1;
+        for ( int i = 0; i < ( int )loops[ im ].size(); i++ )
+        {
+            for ( int j = 0; j < ( int )loops[ im ][ i ].size(); j++ )
+            {
+                int p = loops[ im ][ i ][ j ];
+                held[ im ][ p ] = true;
+                if ( p > last )
+                {
+                    last = p;
+                }
+            }
+        }
+        if ( im == 0 )
+        {
+            last = npt - 1;
+        }
+
+        for ( int p = first; p <= last; p++ )
+        {
+            held[ im ][ p ] = true;
+        }
+        if ( last >= first )
+        {
+            first = last + 1;
+        }
+    }
+    return held;
+}
+
+// Makes one level read by DecodeFaces in m: a node at each point it holds, made in the order of
+// the points, and the edges and faces around them.
+void DecodePGMesh( PGMesh* m, const vector < PGPoint* > &pvec, const vector < bool > &held,
+                   const vector < vector < int > > &loops, const vector < int > &tags, vector < PGNode* > &nodes,
+                   vector < PGFace* > &faces )
+{
+    int npt = ( int )pvec.size();
+    int nface = ( int )loops.size();
+    nodes.assign( npt, nullptr );
+    for ( int i = 0; i < npt; i++ )
+    {
+        if ( held[i] )
+        {
+            nodes[i] = m->AddNode( pvec[i] );
+        }
+    }
+
+    faces.clear();
+    faces.reserve( nface );
+    vector < PGNode* > nodVec;
+    for ( int i = 0; i < nface; i++ )
+    {
+        PGFace* f = m->AddFace();
+        f->m_Tag = tags[i];
+
+        const vector < int > &loop = loops[i];
+        int k = loop.size();
+        nodVec.clear();
+        for ( int j = 0; j < k; j++ )
+        {
+            int jnext = j + 1;
+            if ( jnext >= k )
+            {
+                jnext = 0;
+            }
+            PGEdge* e = m->AddEdge( nodes[ loop[j] ], nodes[ loop[ jnext ] ] );
+            f->AddEdge( e );
+            e->AddConnectFace( f );
+            nodVec.push_back( nodes[ loop[j] ] );
+        }
+        f->m_Nvec = PGFace::ComputeNormal( nodVec );
+        faces.push_back( f );
+    }
+}
+
+// The U and W saved by EncodeNodeUW, for the nodes, as DecodePGMesh made them, that the faces use.
+bool DecodeNodeUW( xmlNodePtr mesh_node, const vector < PGNode* > &nodes, const vector < vector < int > > &loops )
+{
+    vector < vector < int > > node_tags;
+    if ( !DecodeIndexLists( mesh_node, "NodeNumUW", "NodeUWTag", node_tags ) )
+    {
+        return false;
+    }
+    vector < double > node_uw = XmlUtil::ExtractVectorDoubleNode( mesh_node, "NodeUW" );
+
+    vector < bool > used( nodes.size(), false );
+    for ( int i = 0; i < ( int )loops.size(); i++ )
+    {
+        for ( int j = 0; j < ( int )loops[i].size(); j++ )
+        {
+            used[ loops[i][j] ] = true;
+        }
+    }
+
+    int inode = 0;
+    int iuw = 0;
+    for ( int i = 0; i < ( int )nodes.size(); i++ )
+    {
+        if ( !used[i] )
+        {
+            continue;
+        }
+        if ( inode >= ( int )node_tags.size() )
+        {
+            return false;
+        }
+        const vector < int > &tags = node_tags[ inode ];
+        if ( 2 * ( iuw + ( int )tags.size() ) > ( int )node_uw.size() )
+        {
+            return false;
+        }
+        for ( int j = 0; j < ( int )tags.size(); j++ )
+        {
+            nodes[i]->m_TagUWMap[ tags[j] ] = vec2d( node_uw[ 2 * iuw ], node_uw[ 2 * iuw + 1 ] );
+            iuw++;
+        }
+        inode++;
+    }
+    return inode == ( int )node_tags.size();
+}
+
+}
+
+// The points, then each level from the finest, then the tag table.  The finest level saves its
+// nodes' U and W, which the coarser levels' nodes share.  Edges, normals, triangulations and
+// wakes are not saved; they are found again when the mesh is read.
+xmlNodePtr PGMulti::EncodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr multi_node = xmlNewChild( node, nullptr, BAD_CAST "PGMulti", nullptr );
+
+    vector < PGPoint* > pvec = NumberPoints( this );
+    vector < vec3d > pnts;
+    pnts.reserve( pvec.size() );
+    for ( int i = 0; i < ( int )pvec.size(); i++ )
+    {
+        pnts.push_back( pvec[i]->m_Pnt );
+    }
+    XmlUtil::AddVectorVec3dNode( multi_node, "Points", pnts );
+
+    bool body_wakes = false;
+    for ( int i = 0; i < ( int )m_MeshVec.size(); i++ )
+    {
+        const PGMesh* coarser = nullptr;
+        if ( i + 1 < ( int )m_MeshVec.size() )
+        {
+            coarser = m_MeshVec[ i + 1 ];
+        }
+        xmlNodePtr mesh_node = EncodePGMesh( multi_node, m_MeshVec[i], coarser );
+        if ( i == 0 )
+        {
+            EncodeNodeUW( mesh_node, m_MeshVec[i], ( int )pvec.size() );
+        }
+
+        if ( !m_MeshVec[i]->m_BodyWakeVec.empty() || !m_MeshVec[i]->m_BodyNodeWakeVec.empty() )
+        {
+            body_wakes = true;
+        }
+    }
+    XmlUtil::AddIntNode( multi_node, "BodyWakes", ( int )body_wakes );
+
+    m_TagTable.EncodeXml( multi_node );
+
+    return multi_node;
+}
+
+// Replaces the meshes with those saved under node.  Returns false, leaving one empty mesh, when the
+// saved meshes do not hang together.
+bool PGMulti::DecodeXml( xmlNodePtr & node )
+{
+    xmlNodePtr multi_node = XmlUtil::GetNode( node, "PGMulti", 0 );
+    if ( !multi_node )
+    {
+        return false;
+    }
+
+    Clear();
+
+    vector < vec3d > pnts = XmlUtil::ExtractVectorVec3dNode( multi_node, "Points" );
+    vector < PGPoint* > pvec;
+    pvec.reserve( pnts.size() );
+    for ( int i = 0; i < ( int )pnts.size(); i++ )
+    {
+        pvec.push_back( AddPoint( pnts[i] ) );
+    }
+
+    vector< xmlNodePtr > mesh_nodes = XmlUtil::GetNodes( multi_node, "PGMesh" );
+    vector < vector < vector < int > > > loops( mesh_nodes.size() );
+    vector < vector < int > > tags( mesh_nodes.size() );
+    vector < vector < PGFace* > > faces( mesh_nodes.size() );
+    vector < vector < int > > parents( mesh_nodes.size() );
+    vector < PGNode* > finest;
+
+    bool ok = !mesh_nodes.empty();
+    for ( int im = 0; im < ( int )mesh_nodes.size() && ok; im++ )
+    {
+        ok = DecodeFaces( mesh_nodes[ im ], ( int )pvec.size(), loops[ im ], tags[ im ], parents[ im ] );
+    }
+
+    vector < vector < bool > > held;
+    if ( ok )
+    {
+        held = HeldPoints( loops, ( int )pvec.size() );
+    }
+
+    for ( int im = 0; im < ( int )mesh_nodes.size() && ok; im++ )
+    {
+        PGMesh* m = AddMesh();
+        vector < PGNode* > nodes;
+        DecodePGMesh( m, pvec, held[ im ], loops[ im ], tags[ im ], nodes, faces[ im ] );
+
+        // The coarser levels' nodes share the U and W of the finest level's.
+        if ( im == 0 )
+        {
+            ok = DecodeNodeUW( mesh_nodes[ im ], nodes, loops[ im ] );
+            finest = nodes;
+        }
+        else if ( ok )
+        {
+            for ( int i = 0; i < ( int )nodes.size(); i++ )
+            {
+                if ( nodes[i] && finest[i] )
+                {
+                    nodes[i]->m_TagUWMap = finest[i]->m_TagUWMap;
+                }
+            }
+        }
+    }
+
+    // Each face names the face over it in the next coarser level, which takes it as a child.
+    for ( int im = 0; im < ( int )faces.size() && ok; im++ )
+    {
+        for ( int i = 0; i < ( int )faces[ im ].size(); i++ )
+        {
+            int parent = parents[ im ][ i ];
+            if ( parent < 0 )
+            {
+                continue;
+            }
+            if ( im + 1 >= ( int )faces.size() || parent >= ( int )faces[ im + 1 ].size() )
+            {
+                ok = false;
+                break;
+            }
+            PGFace* f = faces[ im ][ i ];
+            f->m_Parent = faces[ im + 1 ][ parent ];
+            f->m_Parent->m_ChildVec.push_back( f );
+        }
+    }
+
+    if ( !ok )
+    {
+        Clear();
+        AddMesh();
+        m_TagTable.Clear();
+        return false;
+    }
+
+    // The wakes are found from the tags, so the table comes first.
+    m_TagTable.DecodeXml( multi_node );
+
+    bool body_wakes = XmlUtil::FindInt( multi_node, "BodyWakes", 0 ) != 0;
+    for ( int im = 0; im < ( int )m_MeshVec.size(); im++ )
+    {
+        m_MeshVec[ im ]->IdentifyWingWakes();
+        if ( body_wakes )
+        {
+            m_MeshVec[ im ]->IdentifyBodyWakes();
+            m_MeshVec[ im ]->IdentifyBodyNodeWakes();
+        }
+    }
+
+    return true;
 }
 
 void PGMulti::Report()

@@ -65,8 +65,8 @@ with any number of sides, with the wakes that shed from its trailing
 edges marked. It is the geometry VSPAERO runs on, and it is made from a
 <a href="Mesh.html">Mesh</a>, most often by VSPAERO itself when it
 prepares the geometry. Its job is to be inspected and written to a
-VSPAERO geometry file (.vspgeom); it has no shape parameters, and it is
-not saved with the model.</p>
+VSPAERO geometry file (.vspgeom); it has no shape parameters. It is
+saved with the model, every coarser level with it.</p>
 <table>
 <thead>
 <tr>
@@ -126,8 +126,8 @@ sub-surfaces, and the Mass tab's density controls are greyed.</p>
 <em>Convert</em> under Convert to NGon Mesh on a mesh's Other tab.</li>
 <li>Turn on <em>Show Non Manifold Edges</em> on the NGon mesh's Other
 tab, and fix the model where it shows defects.</li>
-<li>Click <em>Write VSPGEOM</em> to keep the mesh, which the model file
-does not save.</li>
+<li>Click <em>Write VSPGEOM</em> to write the VSPAERO geometry
+file.</li>
 </ol>
 <h2 id="where-an-ngon-mesh-comes-from">Where an NGon Mesh Comes
 From</h2>
@@ -309,11 +309,12 @@ per-group results.</td>
 first, so a set of files never mixes two meshes.</p>
 <h2 id="limits">Limits</h2>
 <ul>
-<li>An NGon mesh is not saved with the model. When the file is opened
-again the component is there but empty; write the VSPGEOM file to keep
-the mesh, or make it again from its source.</li>
 <li>Its faces cannot be edited. Change the components, or their
 tessellation, and make it again.</li>
+<li>It takes about a third of the room in the model file of the VSPGEOM
+file it writes. Read back, a face may be split into triangles along its
+other diagonal, and its wakes may be listed in another order or run the
+other way.</li>
 </ul>
 <h2 id="scripting">Scripting</h2>
 <table>

@@ -5,7 +5,7 @@ title:  'NGon Mesh'
 An NGon Mesh holds a polygon mesh: the surface of the model as faces with any number of sides, with the wakes that
 shed from its trailing edges marked.  It is the geometry VSPAERO runs on, and it is made from a [Mesh](Mesh.md), most
 often by VSPAERO itself when it prepares the geometry.  Its job is to be inspected and written to a VSPAERO geometry
-file (.vspgeom); it has no shape parameters, and it is not saved with the model.
+file (.vspgeom); it has no shape parameters.  It is saved with the model, every coarser level with it.
 
 | Topic                                                  | Tab   |
 |:-------------------------------------------------------|:------|
@@ -26,7 +26,7 @@ Mass tab's density controls are greyed.
 
 1. Prepare the VSPAERO geometry (*Prepare Solver*), or click *Convert* under Convert to NGon Mesh on a mesh's Other tab.
 2. Turn on *Show Non Manifold Edges* on the NGon mesh's Other tab, and fix the model where it shows defects.
-3. Click *Write VSPGEOM* to keep the mesh, which the model file does not save.
+3. Click *Write VSPGEOM* to write the VSPAERO geometry file.
 
 ## Where an NGon Mesh Comes From
 
@@ -125,9 +125,9 @@ meshes.
 
 ## Limits
 
-- An NGon mesh is not saved with the model.  When the file is opened again the component is there but empty;
-  write the VSPGEOM file to keep the mesh, or make it again from its source.
 - Its faces cannot be edited.  Change the components, or their tessellation, and make it again.
+- It takes about a third of the room in the model file of the VSPGEOM file it writes.  Read back, a face may be
+  split into triangles along its other diagonal, and its wakes may be listed in another order or run the other way.
 
 ## Scripting
 

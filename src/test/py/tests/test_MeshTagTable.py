@@ -624,6 +624,61 @@ def export_ngon( gid, stem ):
     vsp.ExportFile( stem + '.vspgeom', MESHA, vsp.EXPORT_VSPGEOM )
 
 
+def saved_ngon( path ):
+    """The NGon mesh as a .vsp3 file saves it."""
+    text = open( path ).read()
+    return text[ text.index( '<PGMulti>' ):text.index( '</PGMulti>' ) ]
+
+
+def test_ngon_mesh_survives_save_and_reload( tmp_path ):
+    """An NGon mesh with coarser levels and body wakes, saved and read back, writes the same .vspgeom --
+    every level, parents and wakes, as same_vspgeom has it -- and the same key, tag and control surface
+    files, even after a newer mesh.  Saved again, it saves the same."""
+    model()
+    ng = prepare_geometry( str( tmp_path / 'p' ), 2, body_wakes = True )
+    before = str( tmp_path / 'before' )
+    export_ngon( ng, before )
+    assert all( any( n < 0 for n, part, ids in lv['wakes'] ) for lv in vspgeom_levels( before + '.vspgeom' )[2] )
+
+    f = str( tmp_path / 'n.vsp3' )
+    vsp.WriteVSPFile( f )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( f )
+    vsp.Update()
+
+    only_in( vsp.FindGeomsWithName( 'Fuse_Surf2_body' ), ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+
+    after = str( tmp_path / 'after' )
+    export_ngon( ng, after )
+    exts = written_exts( before )
+    assert '.Hinge_A_Hinge.tag' in exts and '.csf' in exts and '.vkey' in exts
+    same_ngon_files( before, after )
+
+    f2 = str( tmp_path / 'n2.vsp3' )
+    vsp.WriteVSPFile( f2 )
+    assert saved_ngon( f2 ) == saved_ngon( f )
+
+
+def test_ngon_mesh_survives_copy_and_paste( tmp_path ):
+    """A pasted NGon mesh writes the same files as the one it was copied from, after a newer mesh.  None
+    of its IDs names a Geom or subsurface that was pasted, so none is remapped."""
+    model()
+    ng = prepare_geometry( str( tmp_path / 'p' ), 1 )
+    before = str( tmp_path / 'before' )
+    export_ngon( ng, before )
+
+    vsp.CopyGeomToClipboard( ng )
+    only_in( vsp.FindGeomsWithName( 'Fuse_Surf2_body' ), ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+    pasted = vsp.PasteGeomClipboard()
+    assert len( pasted ) == 1 and pasted[0] != ng
+
+    after = str( tmp_path / 'after' )
+    export_ngon( pasted[0], after )
+    same_ngon_files( before, after )
+
+
 def test_reloaded_mesh_converts_to_the_same_ngon_mesh( tmp_path ):
     """A MeshGeom saved and read back keeps which quad each triangle came from, so converting it gives
     the polygon mesh, wakes and files that converting it before saving gave."""
@@ -715,3 +770,78 @@ def test_wake_runs_once_along_two_edges_between_the_same_nodes( tmp_path ):
         assert len( lv['wakes'] ) == 1
         n, part, ids = lv['wakes'][0]
         assert all( ids[i] != ids[i + 2] for i in range( len( ids ) - 2 ) ), ids
+
+
+def folded_wings():
+    """Two wings of one chord and no sweep, the second at the first's tip folded up 30 degrees, and their
+    CompGeom mesh, all in THICK.  The mesh lies on the wings, so their panel mesh holds two edges between
+    the same two nodes, faces whose edges do not close and nodes no face uses."""
+    vsp.VSPRenew()
+    wings = []
+    for i in range( 2 ):
+        w = vsp.AddGeom( 'WING' )
+        vsp.SetParmVal( w, 'Sweep', 'XSec_1', 0.0 )
+        vsp.SetParmVal( w, 'Root_Chord', 'XSec_1', 2.0 )
+        vsp.SetParmVal( w, 'Tip_Chord', 'XSec_1', 2.0 )
+        vsp.SetParmVal( w, 'Sym_Planar_Flag', 'Sym', 0 )
+        wings.append( w )
+    vsp.SetParmVal( wings[1], 'Y_Rel_Location', 'XForm', 9.0 )
+    vsp.SetParmVal( wings[1], 'X_Rel_Rotation', 'XForm', 30.0 )
+    vsp.Update()
+    only_in( wings, THICK )
+    m = vsp.ComputeCompGeom( THICK, False, 0 )
+    vsp.SetSetFlag( m, THICK, True )
+    only_in( [], THIN )
+
+
+def broken_faces( path ):
+    """The faces a .vspgeom writes broken, with a missing node written as point 1 and marked as a FACE
+    ERROR, as the words written for each."""
+    broken = set()
+    for line in open( path ):
+        if 'FACE ERROR' in line:
+            broken.add( tuple( line.split( '#' )[0].split()[1:] ) )
+    return broken
+
+
+def same_vspgeom_but_broken_faces( path_a, path_b ):
+    """b writes a's header, points, parents and wakes as same_vspgeom has them, and a's faces and parts but
+    for those a wrote broken: a face of two nodes, two edges between the same nodes, reads back as none,
+    and a face with a node missing as the loop of the nodes it has.  The alternate triangles of such a
+    mesh are not compared."""
+    head_a, points_a, levels_a = vspgeom_levels( path_a )
+    head_b, points_b, levels_b = vspgeom_levels( path_b )
+    assert head_a == head_b and points_a == points_b
+    broken = broken_faces( path_a )
+    for la, lb in zip( levels_a, levels_b ):
+        assert la['parents'] == lb['parents']
+        assert wake_chains( la ) == wake_chains( lb )
+        for fa, fb, pa, pb in zip( la['faces'], lb['faces'], la['parts'], lb['parts'] ):
+            if tuple( fa ) in broken or len( fa ) == 2:
+                assert set( fb ) <= set( fa ) and pb[:2] == pa[:2]
+            else:
+                assert fa == fb and pa == pb
+
+
+def test_panel_mesh_of_surfaces_on_their_mesh_survives_save_and_reload( tmp_path ):
+    """The panel mesh of a wing on its mesh, and of the folded wings on theirs, saved and read back, is read
+    whole: the same header, points, parents and wakes, the same faces but for those written broken, and the
+    same key and tag files.  Its faces whose edges do not close and its nodes no face uses are kept."""
+    for make in ( wing_on_its_mesh, folded_wings ):
+        make()
+        ng = prepare_geometry( str( tmp_path / 'p' ), 1 )
+        before = str( tmp_path / ( make.__name__ + '_before' ) )
+        export_ngon( ng, before )
+
+        f = str( tmp_path / 'n.vsp3' )
+        vsp.WriteVSPFile( f )
+        vsp.VSPRenew()
+        vsp.ReadVSPFile( f )
+        vsp.Update()
+
+        after = str( tmp_path / ( make.__name__ + '_after' ) )
+        export_ngon( ng, after )
+        exts = written_exts( before )
+        assert written_exts( after ) == exts
+        same_vspgeom_but_broken_faces( before + '.vspgeom', after + '.vspgeom' )
+        same_files( before, after, [ e for e in exts if e != '.vspgeom' ] )

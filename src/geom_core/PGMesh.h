@@ -521,6 +521,9 @@ public:
 
     void SetTagTable( const MeshTagTable &table, const vector< TMesh* > &tmv );
 
+    xmlNodePtr EncodeXml( xmlNodePtr & node );
+    bool DecodeXml( xmlNodePtr & node );
+
     void Report();
 
     vector < PGMesh* > m_MeshVec;
