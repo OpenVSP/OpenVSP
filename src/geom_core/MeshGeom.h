@@ -156,7 +156,6 @@ public:
         return m_Wakes.size();
     }
 
-    virtual void WriteVSPGeom( const string file_name );
     virtual void WritePovRay( FILE* fid, int comp_num );
     virtual void WriteX3D( xmlNodePtr node );
     virtual void CreateGeomResults( Results* res );

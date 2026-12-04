@@ -6355,141 +6355,6 @@ void TMesh::WriteTRI( string fname, double scale )
     fclose( fp );
 }
 
-void TMesh::WriteVSPGeom( const string file_name )
-{
-    vector < vector < TEdge > > wakes;
-    IdentifyWakes( wakes );
-
-    //==== Open file ====//
-    FILE *file_id = fopen( file_name.c_str(), "w" );
-
-    fprintf( file_id, "# vspgeom v3\n" );
-    fprintf( file_id, "1\n" );  // Number of meshes.
-    fprintf( file_id, "%d %d %d\n", (int)m_NVec.size(),
-                                    (int)m_TVec.size(),
-                                    (int)wakes.size() );
-    WriteVSPGeomPnts( file_id );
-    WriteVSPGeomTris( file_id );
-    WriteVSPGeomParts( file_id );
-    WriteVSPGeomParents( file_id );
-    WriteVSPGeomWakes( file_id, wakes );
-    WriteVSPGeomAlternateTris( file_id );
-    WriteVSPGeomAlternateParts( file_id );
-
-    fclose( file_id );
-}
-
-void TMesh::WriteVSPGeomPnts( FILE* file_id )
-{
-    //==== Write Out Nodes ====//
-    vec3d v;
-    Matrix4d XFormMat;
-    fprintf( file_id, "%d\n", (int)m_NVec.size() );
-
-    for ( int i = 0 ; i < ( int )m_NVec.size() ; i++ )
-    {
-        TNode* tnode = m_NVec[i];
-        // Apply Transformations
-        v = XFormMat.xform( tnode->m_Pnt );
-        fprintf( file_id, "%16.10g %16.10g %16.10g\n", v.x(), v.y(), v.z() ); // , tnode->m_UWPnt.x(), tnode->m_UWPnt.y() );
-    }
-}
-
-void TMesh::WriteVSPGeomTris( FILE* file_id )
-{
-    fprintf( file_id, "%d\n", (int)m_TVec.size() );
-
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        fprintf(file_id, "3 %d %d %d\n", ttri->m_N0->m_ID + 1, ttri->m_N1->m_ID + 1, ttri->m_N2->m_ID + 1 );
-    }
-}
-
-void TMesh::WriteVSPGeomAlternateTris( FILE* file_id )
-{
-    //==== Write Out Tris ====//
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        fprintf(file_id, "%d 1 %d %d %d\n", t + 1, ttri->m_N0->m_ID + 1, ttri->m_N1->m_ID + 1, ttri->m_N2->m_ID + 1 );
-    }
-}
-
-void TMesh::WriteVSPGeomParts( FILE* file_id  )
-{
-    //==== Write Component IDs for each Tri =====//
-    int part, tag;
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        tag = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
-
-        fprintf( file_id, "%d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", part, tag,
-                 ttri->m_N0->m_UWPnt.x() / uscale, ttri->m_N0->m_UWPnt.y() / wscale,
-                 ttri->m_N1->m_UWPnt.x() / uscale, ttri->m_N1->m_UWPnt.y() / wscale,
-                 ttri->m_N2->m_UWPnt.x() / uscale, ttri->m_N2->m_UWPnt.y() / wscale );
-    }
-}
-
-void TMesh::WriteVSPGeomParents( FILE* file_id )
-{
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        fprintf( file_id, "%d %d\n", t + 1, t + 1 );
-    }
-}
-
-void TMesh::WriteVSPGeomAlternateParts( FILE* file_id  )
-{
-    //==== Write Component IDs for each Tri =====//
-    int part, tag;
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        tag = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
-
-        fprintf( file_id, "%d %d %d %16.10g %16.10g %16.10g %16.10g %16.10g %16.10g\n", t + 1, part, tag,
-                 ttri->m_N0->m_UWPnt.x() / uscale, ttri->m_N0->m_UWPnt.y() / wscale,
-                 ttri->m_N1->m_UWPnt.x() / uscale, ttri->m_N1->m_UWPnt.y() / wscale,
-                 ttri->m_N2->m_UWPnt.x() / uscale, ttri->m_N2->m_UWPnt.y() / wscale );
-    }
-}
-
-int TMesh::WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag )
-{
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        if ( SubSurfaceMgr.MatchPartAndTag( ttri->m_Tags, part, tag ) )
-        {
-            fprintf( file_id, "%d\n", t + tri_offset + 1 );
-        }
-    }
-    return tri_offset + m_TVec.size();
-}
-
-int TMesh::CountVSPGeomPartTagTris( int part, int tag )
-{
-    int count = 0;
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri* ttri = m_TVec[t];
-        if ( SubSurfaceMgr.MatchPartAndTag( ttri->m_Tags, part, tag ) )
-        {
-            count++;
-        }
-    }
-    return count;
-}
-
 // Wake edges are created such that N0.u < N1.u.
 // This comparator sorts first by sgn(N0.y), abs(N0.y), then N0.u and N1.u.
 static bool OrderWakeEdges( const TEdge &a, const TEdge &b )
@@ -6546,78 +6411,6 @@ static bool AboutEqualWakeEdges( const TEdge &a, const TEdge &b )
     return false;
 }
 
-// Called from: void TMesh::WriteVSPGeom( const string file_name )
-void TMesh::IdentifyWakes( vector < vector < TEdge > > &wakes )
-{
-    vector < TEdge > wakeedges;
-
-    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
-    {
-        TTri *ttri = m_TVec[t];
-        int we = ttri->WakeEdge();
-
-        if ( we > 0 )
-        {
-            TEdge e;
-            if ( we == 1 )
-            {
-                e = TEdge( ttri->m_N0, ttri->m_N1, ttri );
-            }
-            else if ( we == 2 )
-            {
-                e = TEdge( ttri->m_N1, ttri->m_N2, ttri );
-            }
-            else
-            {
-                e = TEdge( ttri->m_N2, ttri->m_N0, ttri );
-            }
-            e.SortNodesByU();
-            wakeedges.push_back( e );
-        }
-    }
-
-    sort( wakeedges.begin(), wakeedges.end(), OrderWakeEdges );
-
-    vector < TEdge >::iterator it;
-    it = unique( wakeedges.begin(), wakeedges.end(), AboutEqualWakeEdges );
-
-    wakeedges.resize( distance( wakeedges.begin(), it ) );
-
-    list < TEdge > wlist( wakeedges.begin(), wakeedges.end() );
-
-
-    wakes.clear();
-
-    while ( !wlist.empty() )
-    {
-        list < TEdge >::iterator wit = wlist.begin();
-
-        TwoEndedVector < TEdge > wake( *wit );
-        wit = wlist.erase( wit );
-
-        while ( wit != wlist.end() )
-        {
-            if ( AboutEqualWakeNodes( wake.back().m_N1, (*wit).m_N0 ) )
-            {
-                wake.push_back( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            else if ( AboutEqualWakeNodes( wake.front().m_N0, (*wit).m_N1 ) )
-            {
-                wake.push_front( *wit );
-                wlist.erase( wit );
-                wit = wlist.begin();
-                continue;
-            }
-            wit++;
-        }
-
-        wakes.push_back( wake.GetVector() );
-    }
-}
-
 // IdentifyWakes -- standalone version for pre-built indexed meshes (Indexed Mesh API)
 //
 // Differences from TMesh::IdentifyWakes above:
@@ -6627,7 +6420,7 @@ void TMesh::IdentifyWakes( vector < vector < TEdge > > &wakes )
 //     to handle edges that arrive reversed relative to the chain being built.
 //   - Populates polyvec with the XYZ vertex coordinates of each assembled wake polyline.
 //
-// Called by: MeshGeom::WriteVSPGeom, Vehicle::WriteVSPGeomFile
+// Called by: Vehicle::WriteVSPGeomFile
 void IdentifyWakes( const vector< TTri* > &trivec, vector< vector< TEdge > > &wakes, vector< vector< vec3d > > &polyvec )
 {
     vector < TEdge > wakeedges;
@@ -6726,39 +6519,6 @@ void IdentifyWakes( const vector< TTri* > &trivec, vector< vector< TEdge > > &wa
             polyvec[iwake][iwe] = wakes[iwake][iwe].m_N0->m_Pnt;
         }
         polyvec[iwake][iwe] = wakes[iwake][iwe - 1].m_N1->m_Pnt;
-    }
-}
-
-void TMesh::WriteVSPGeomWakes( FILE* file_id, vector < vector < TEdge > > &wakes )
-{
-    int nwake = wakes.size();
-
-    fprintf( file_id, "%d\n", nwake );
-
-    for ( int iwake = 0; iwake < nwake; iwake++ )
-    {
-        int iprt = 0;
-        int iwe;
-        int nwe = wakes[iwake].size();
-
-        fprintf( file_id, "%d ", nwe + 1 );
-
-        for ( iwe = 0; iwe < nwe; iwe++ )
-        {
-            fprintf( file_id, "%d", wakes[iwake][iwe].m_N0->m_ID + 1 );
-
-            if ( iprt < 9 )
-            {
-                fprintf( file_id, " " );
-                iprt++;
-            }
-            else
-            {
-                fprintf( file_id, "\n" );
-                iprt = 0;
-            }
-        }
-        fprintf( file_id, "%d\n", wakes[iwake][iwe - 1].m_N1->m_ID + 1 );
     }
 }
 

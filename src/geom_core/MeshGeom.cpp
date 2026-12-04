@@ -921,67 +921,6 @@ int MeshGeom::ReadTriFile( const char * file_name )
 }
 
 
-void MeshGeom::WriteVSPGeom( const string file_name )
-{
-    //==== Open file ====//
-    FILE *file_id = fopen( file_name.c_str(), "w" );
-
-    fprintf( file_id, "# vspgeom v3\n" );
-    fprintf( file_id, "1\n" );  // Number of meshes.
-
-    //==== Count Number of Points & Tris ====//
-    int num_pnts = 0;
-    int num_tris = 0;
-    int num_parts = 0;
-    int num_wakes = 0;
-    int i;
-
-    vector< TTri* > trivec;
-    vector< TNode* > nodvec;
-    BuildIndexedMesh( m_TMeshVec, m_SliceVec, m_ViewMeshFlag(), m_ViewSliceFlag(), trivec, nodvec );
-    IdentifyWakes( trivec, m_Wakes, m_PolyVec );
-    num_parts += GetNumIndexedParts();
-    num_pnts += (int)nodvec.size();
-    num_tris += (int)trivec.size();
-    num_wakes += GetNumWakes();
-
-    fprintf( file_id, "%d %d %d\n", num_pnts,
-                                    num_tris,
-                                    num_wakes );
-
-    //==== Dump Points ====//
-    WriteVSPGeomPnts( file_id, nodvec, GetTotalTransMat() );
-
-    fprintf( file_id, "%d\n", num_tris );
-
-    int offset = 0;
-    //==== Dump Tris ====//
-    offset = WriteVSPGeomTris( file_id, offset, trivec, nodvec );
-
-    WriteVSPGeomParts( file_id, trivec );
-
-    int tcount = 1;
-    WriteVSPGeomParents( file_id, tcount, trivec );
-
-    fprintf( file_id, "%d\n", num_wakes );
-
-    offset = 0;
-    // Wake line data.
-    offset = WriteVSPGeomWakes( file_id, offset, m_Wakes, nodvec );
-
-    m_SurfDirty = true;
-    Update();
-
-    offset = 0;
-    tcount = 1;
-    //==== Dump alternate Tris ====//
-    offset = WriteVSPGeomAlternateTris( file_id, offset, tcount, trivec, nodvec );
-
-    tcount = 1;
-    WriteVSPGeomAlternateParts( file_id, tcount, trivec );
-    fclose( file_id );
-}
-
 void MeshGeom::WritePovRay( FILE* fid, int comp_num )
 {
     // Make Sure FlattenTMeshVec has been called first
