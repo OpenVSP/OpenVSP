@@ -4762,6 +4762,18 @@ vector < string > Vehicle::GetPtCloudGeoms()
 }
 
 //==== Write STL File ====//
+// The tag table that names the tags of the meshes written together: the first mesh's.
+static const MeshTagTable & KeyTagTable( const vector< TMeshRole* > &mg_vec )
+{
+    static const MeshTagTable empty;
+
+    if ( mg_vec.empty() )
+    {
+        return empty;
+    }
+    return mg_vec[0]->GetTMeshTagTable();
+}
+
 string Vehicle::WriteSTLFile( const string & file_name, int write_set, int subsFlag, bool useMode, const string &modeID )
 {
     if ( useMode )
@@ -5110,14 +5122,14 @@ string Vehicle::WriteTRIFile( const string & file_name, int write_set, int subsF
 
     for ( i = 0 ; i < ( int )mg_vec.size() ; i++ )
     {
-        WriteCart3DParts( file_id, trivec_vec[i] );
+        WriteCart3DParts( file_id, trivec_vec[i], mg_vec[i]->GetTMeshTagTable() );
     }
 
     fclose( file_id );
 
     //==== Write Out tag key file ====//
 
-    SubSurfaceMgr.WriteTKeyFile(file_name);
+    KeyTagTable( mg_vec ).WriteTKeyFile( file_name );
 
     return mesh_id;
 }

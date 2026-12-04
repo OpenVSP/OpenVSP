@@ -9,6 +9,7 @@
 
 #include "MeshTagTable.h"
 #include "APIDefines.h"
+#include "FileUtil.h"
 
 #include <algorithm>
 
@@ -681,4 +682,32 @@ void MeshTagTable::GetPartData( vector < string > &gidvec, vector < int > &partv
         partvec.push_back( part );
         surfvec.push_back( sn );
     }
+}
+
+//==== Write Key File ====//
+void MeshTagTable::WriteTKeyFile( const string & file_name ) const
+{
+    // figure out basename
+    string base_name = GetBasename( file_name );
+    string key_name = base_name + ".tkey";
+
+    FILE* fid = fopen( key_name.c_str(), "w" );
+    if ( !fid )
+    {
+        return;
+    }
+
+    // Write Out Header Information
+    fprintf( fid, "# VSP Tag Key File\n" );
+    fprintf( fid, "%s\n", file_name.c_str() ); // Write out the file that this key information is for
+    fprintf( fid, "%d\n", ( int )( m_SingleTagMap.size() - 1 ) ); // Total number of tags ( the minus 1 is from the dummy tags )
+    fprintf( fid, "\n" );
+
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        // Write tag number and surface list to file
+        fprintf( fid, "%d,%s\n", GetTag( m_TagKeys[i] ), GetTagNames( m_TagKeys[i] ).c_str() );
+    }
+
+    fclose( fid );
 }

@@ -607,11 +607,11 @@ int WriteNascartParts( FILE* fp, int off, const vector< TMesh* > &tmv )
     return off + ( int )tmv.size();
 }
 
-int WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec )
+int WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec, const MeshTagTable &table )
 {
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
-        fprintf( fp, "%d \n", SubSurfaceMgr.GetTag( trivec[t]->m_Tags ) );
+        fprintf( fp, "%d \n", table.GetTag( trivec[t]->m_Tags ) );
     }
     return 0;
 }

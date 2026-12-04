@@ -233,6 +233,9 @@ public:
 
     void GetPartData( std::vector < std::string > &gidvec, std::vector < int > &partvec, std::vector < int > &surfvec ) const;
 
+    //==== Files ====//
+    void WriteTKeyFile( const std::string & file_name ) const;
+
 protected:
 
     std::string GetSingleTagName( int tag, bool &found ) const;
