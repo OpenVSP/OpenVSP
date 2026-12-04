@@ -77,6 +77,7 @@ Measure.cpp
 MeasureMgr.cpp
 MeshCommonSettings.cpp
 MeshGeom.cpp
+MeshTagBuilder.cpp
 MeshTagTable.cpp
 ModeMgr.cpp
 NGonMeshGeom.cpp
@@ -179,6 +180,7 @@ Measure.h
 MeasureMgr.h
 MeshCommonSettings.h
 MeshGeom.h
+MeshTagBuilder.h
 MeshTagTable.h
 ModeMgr.h
 NGonMeshGeom.h

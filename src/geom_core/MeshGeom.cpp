@@ -38,6 +38,7 @@
 #include "BndBox.h"
 #include "DegenGeom.h"
 #include "DrawObj.h"
+#include "MeshTagBuilder.h"
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
@@ -2011,7 +2012,7 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
         }
     }
     // Tag meshes before regular intersection
-    SubTagTris( true, m_TMeshVec );
+    SubTagTris( true, m_TMeshVec, m_TagTable );
 
     if ( ambcount > 0 )
     {

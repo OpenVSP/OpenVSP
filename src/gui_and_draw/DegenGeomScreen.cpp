@@ -8,6 +8,7 @@
 #include "DegenGeomScreen.h"
 #include "StringUtil.h"
 #include "MeshGeom.h"
+#include "MeshTagBuilder.h"
 #include "ModeMgr.h"
 #include "Geom.h"
 #include "Vehicle.h"
@@ -285,7 +286,7 @@ void DegenGeomScreen::GuiDeviceCallBack( GuiDevice* device )
             if ( geom_ptr )
             {
                 MeshGeom* mg = dynamic_cast<MeshGeom*>( geom_ptr );
-                SubTagTris( true, mg->m_TMeshVec );
+                SubTagTris( true, mg->m_TMeshVec, mg->m_TagTable );
 
                 if ( vehiclePtr->m_DegenGeomMeshType() == vsp::NGON_MESH_TYPE )
                 {

@@ -25,6 +25,7 @@
 #include "Parm.h"
 #include "TMesh.h"
 #include "Vec3d.h"
+#include "MeshTagTable.h"
 #include <set>
 #include <unordered_map>
 #include <cstdio>
@@ -107,6 +108,9 @@ public:
     vector < TMesh* > m_SliceVec;
     vector < vector < vec3d > > m_PolyVec;
     vector < vector < TEdge > > m_Wakes;
+
+    // The parts, subsurfaces and tags of m_TMeshVec, set when it was tagged.
+    MeshTagTable m_TagTable;
 
     // Scale Transformation Matrix
     Matrix4d m_ScaleMatrix;
