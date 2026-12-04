@@ -1139,3 +1139,48 @@ def testABodyOfRevolutionsClusteringReachesItsExports():
     default = _bor_stl( out, "default", None, False )
     assert live == reloaded
     assert live != default
+
+
+def _export_stl( out, name ):
+    stl = os.path.join( out, name + ".stl" )
+    vsp.ExportFile( stl, vsp.SET_ALL, vsp.EXPORT_STL )
+    assert_no_errors()
+    with open( stl ) as f:
+        return f.read()
+
+
+def _live_and_reloaded_stl( build ):
+    """The STL of the model build() makes, then of the same model saved and read back."""
+    vsp.VSPRenew()
+    drop_errors()
+    out = tempfile.mkdtemp()
+    build()
+    fname = os.path.join( out, "model.vsp3" )
+    vsp.WriteVSPFile( fname, vsp.SET_ALL )
+    live = _export_stl( out, "live" )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( fname )
+    vsp.Update()
+    reloaded = _export_stl( out, "reloaded" )
+    return live, reloaded
+
+
+def _clustered_bor_clone():
+    bor = vsp.AddGeom( "BODYOFREVOLUTION" )
+    vsp.Update()
+    clone = vsp.CloneGeomVec( [ bor ] )[0]
+    vsp.SetParmVal( clone, "Y_Location", "XForm", 20.0 )
+    vsp.Update()
+    vsp.SetParmVal( bor, "LECluster", "Design", 0.02 )
+    vsp.SetParmVal( bor, "TECluster", "Design", 0.02 )
+    vsp.Update()
+
+
+def testACloneOfABodyOfRevolutionTakesTheOriginalsClustering():
+    """A clustering change on the original marks the Clone's tessellation dirty only.
+
+    The Clone copies the original's surfaces, which carry the clustering, when its surface is
+    dirty, so its exports kept the old clustering until the model was saved and read back.
+    """
+    live, reloaded = _live_and_reloaded_stl( _clustered_bor_clone )
+    assert live == reloaded

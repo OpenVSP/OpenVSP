@@ -1211,6 +1211,27 @@ void CloneGeom::UpdateSurf()
     original_geom->GetMainSurfVecCopy( m_MainSurfVec );
 }
 
+// The original's clustering, which a change to its tessellation alone sets on its main surfaces.
+void CloneGeom::UpdatePreTess()
+{
+    Geom* original_geom = GetOriginalGeom();
+    if ( !original_geom )
+    {
+        return;
+    }
+
+    int nsurf = m_MainSurfVec.size();
+    if ( nsurf > original_geom->GetNumMainSurfs() )
+    {
+        nsurf = original_geom->GetNumMainSurfs();
+    }
+
+    for ( int i = 0; i < nsurf; i++ )
+    {
+        m_MainSurfVec[i].CopyClustering( *original_geom->GetMainSurfPtr( i ) );
+    }
+}
+
 // When the flag is copied, skip the base pass: it would overwrite the per-surface CFD types
 // that came with the surfaces.
 void CloneGeom::UpdateFlags()

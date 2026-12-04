@@ -375,6 +375,7 @@ public:
 
 protected:
     virtual void UpdateSurf() override;
+    virtual void UpdatePreTess() override;
 
     // The children that stand on a Clone of an MDC_BOD follow it as they follow the body.
     virtual void UpdateChildren( bool fullupdate ) override;
