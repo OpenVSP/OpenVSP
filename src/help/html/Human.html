@@ -222,7 +222,7 @@ Unit</em> to the units of the model.</li>
 <li>On the Pose tab choose a seated <em>Preset</em> (SEATED ERECT,
 PASSENGER, DRIVER, PILOT, ...) and click <em>Set</em>, then adjust the
 joints to fit the seat.</li>
-<li>Place it with the XForm tab, by the waist joint (Figure 3), and
+<li>Place it with the XForm tab, by the waist joint (Figure 5), and
 pitch it with <em>YRot</em> for a reclined seat. Attach a Super Cone
 Auxiliary to it to show the field of view (see <a
 href="#design-eye">Design Eye</a>).</li>
@@ -263,8 +263,8 @@ default.</p>
 <h2 id="units">Units</h2>
 <p><em>Length Unit</em> and <em>Mass Unit</em> say what units the human
 is built in. They are not display units: the body is built at its
-stature in the length unit, so a 1.756 m man is 1.756 model units tall
-with Length Unit M and 5.76 with Length Unit FT. Set them to the units
+stature in the length unit, so a 1.754 m man is 1.754 model units tall
+with Length Unit M and 5.75 with Length Unit FT. Set them to the units
 the rest of the model uses. The default is FT and LBM.</p>
 <p>Changing the length unit keeps the person the same size in the real
 world: the stature percentile stays, and the stature is restated in the
@@ -304,31 +304,39 @@ adults.</p>
 statistics.</td>
 </tr>
 <tr>
+<td style="text-align: left;">Percentiles</td>
+<td style="text-align: left;"><code>UsePctFlag</code></td>
+<td style="text-align: left;">on</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Set stature and BMI by percentile, within
+their range.</td>
+</tr>
+<tr>
 <td style="text-align: left;">Stature</td>
 <td style="text-align: left;"><code>Stature</code></td>
 <td style="text-align: left;">50th pct.</td>
-<td style="text-align: left;">5th to 95th</td>
+<td style="text-align: left;">0.5th to 99.5th</td>
 <td style="text-align: left;">Standing height, in the length unit.</td>
 </tr>
 <tr>
 <td style="text-align: left;">% Stature</td>
 <td style="text-align: left;"><code>Stature_pct</code></td>
 <td style="text-align: left;">0.5</td>
-<td style="text-align: left;">0.05 - 0.95</td>
+<td style="text-align: left;">0.005 - 0.995</td>
 <td style="text-align: left;">Stature percentile, as a fraction.</td>
 </tr>
 <tr>
 <td style="text-align: left;">BMI</td>
 <td style="text-align: left;"><code>BMI</code></td>
 <td style="text-align: left;">50th pct.</td>
-<td style="text-align: left;">16 - 55</td>
+<td style="text-align: left;">0.5th to 99.5th</td>
 <td style="text-align: left;">Body mass index, kg/m^2.</td>
 </tr>
 <tr>
 <td style="text-align: left;">% BMI</td>
 <td style="text-align: left;"><code>BMI_pct</code></td>
 <td style="text-align: left;">0.5</td>
-<td style="text-align: left;">0.05 - 0.95</td>
+<td style="text-align: left;">0.005 - 0.995</td>
 <td style="text-align: left;">BMI percentile, as a fraction.</td>
 </tr>
 <tr>
@@ -371,9 +379,10 @@ Volume.</td>
 </table>
 <h3 id="stature-and-bmi">Stature and BMI</h3>
 <p>Stature and BMI each have a value and a percentile; set either and
-the other follows. The percentiles come from the United States National
-Health and Nutrition Examination Survey (NHANES) of adults aged 20 and
-over, 2011-2014, separately for men and women [4]:</p>
+the other follows. The percentiles are those of adults aged 20 and over
+in the United States, separately for men and women, as measured by the
+National Health and Nutrition Examination Survey (NHANES) of 2015-2018
+[4, 10]:</p>
 <table>
 <thead>
 <tr>
@@ -386,39 +395,105 @@ over, 2011-2014, separately for men and women [4]:</p>
 </thead>
 <tbody>
 <tr>
+<td style="text-align: left;">0.5th</td>
+<td style="text-align: left;">1550</td>
+<td style="text-align: left;">1433</td>
+<td style="text-align: left;">17.2</td>
+<td style="text-align: left;">17.0</td>
+</tr>
+<tr>
 <td style="text-align: left;">5th</td>
-<td style="text-align: left;">1634</td>
-<td style="text-align: left;">1498</td>
-<td style="text-align: left;">20.7</td>
-<td style="text-align: left;">19.6</td>
+<td style="text-align: left;">1627</td>
+<td style="text-align: left;">1497</td>
+<td style="text-align: left;">20.8</td>
+<td style="text-align: left;">19.9</td>
 </tr>
 <tr>
 <td style="text-align: left;">50th</td>
-<td style="text-align: left;">1756</td>
-<td style="text-align: left;">1619</td>
-<td style="text-align: left;">27.7</td>
-<td style="text-align: left;">27.7</td>
+<td style="text-align: left;">1754</td>
+<td style="text-align: left;">1613</td>
+<td style="text-align: left;">28.5</td>
+<td style="text-align: left;">28.2</td>
 </tr>
 <tr>
 <td style="text-align: left;">95th</td>
-<td style="text-align: left;">1881</td>
-<td style="text-align: left;">1735</td>
-<td style="text-align: left;">39.8</td>
-<td style="text-align: left;">43.3</td>
+<td style="text-align: left;">1874</td>
+<td style="text-align: left;">1727</td>
+<td style="text-align: left;">41.0</td>
+<td style="text-align: left;">44.7</td>
+</tr>
+<tr>
+<td style="text-align: left;">99.5th</td>
+<td style="text-align: left;">1944</td>
+<td style="text-align: left;">1791</td>
+<td style="text-align: left;">51.9</td>
+<td style="text-align: left;">57.3</td>
 </tr>
 </tbody>
 </table>
-<p>Between the tabulated percentiles (5, 10, 15, 25, 50, 75, 85, 90 and
-95) the value is interpolated smoothly. Switching <em>Gender</em> keeps
-the percentiles, so a 95th percentile man becomes a 95th percentile
-woman, and shorter. The limits on <em>Stature</em> are the 5th and 95th
-percentile of the chosen sex.</p>
+<p>Each of the four is a smooth distribution fitted to the survey's
+measurements, weighted as the survey weights them to represent the
+population: a sinh-arcsinh distribution [11] of stature, and of the
+logarithm of BMI. Its four parameters set the center, the spread, the
+skew and the weight of the tails, so it follows the long upper tail of
+BMI as well as the nearly symmetric stature (Figures 2-3). The same
+measurements give exactly the percentiles NCHS publishes for them [4],
+and from the 0.5th to the 99.5th percentile the fitted curves stay
+within the survey's sampling uncertainty of them. Beyond those the
+survey has few people (about 25 men and 25 women past each), so the
+percentiles run from the 0.5th to the 99.5th, and the limits on
+<em>Stature</em> and <em>BMI</em> are the 0.5th and 99.5th percentile of
+the chosen sex (see <a href="#outside-the-percentiles">Outside the
+percentiles</a> to go past them). The survey files and the program that
+fits the distributions are in the OpenVSP source, in
+<code>src/geom_core/humanecdf</code>.</p>
+<p><img src="images/Human_stature.png"
+title="Figure 2. Stature percentiles"
+alt="Figure 2. Stature percentiles" /></p>
+<p><em>Figure 2. Stature at each percentile for men and women: the
+curves OpenVSP uses, and the survey's weighted percentiles with bars of
+two standard errors. The percentile axis is spaced as a normal
+distribution's, which spreads out the tails; the dotted lines mark the
+0.5th and 99.5th percentiles, the range offered.</em></p>
+<p><img src="images/Human_bmi.png" title="Figure 3. BMI percentiles"
+alt="Figure 3. BMI percentiles" /></p>
+<p><em>Figure 3. BMI at each percentile, as in Figure 2. The upper tail
+is long: a 99.5th percentile woman's BMI is twice the median.</em></p>
+<p>Switching <em>Gender</em> keeps the percentiles, so a 95th percentile
+man becomes a 95th percentile woman, and shorter.</p>
+<p>Among these adults stature and BMI are nearly independent (their
+correlation is under 0.07 for either sex), so the two percentiles can be
+chosen separately. A person at the 99th percentile of both is then far
+rarer than 1 in 100: about 1 in 10,000. Mass is not independent of
+stature, since taller people of the same build are heavier, so bound a
+range of occupants by stature and BMI rather than by stature and
+mass.</p>
 <p>These are percentiles of the general adult population. A population
 chosen for an occupation differs: military aircrew, for example, are
 selected for size and are leaner. For such a population set
 <em>Stature</em> and <em>Mass</em> (or <em>BMI</em>) from its own
 survey, such as ANSUR II for the U.S. Army [5]; the percentile controls
 then report where that person falls among the general population.</p>
+<h3 id="outside-the-percentiles">Outside the percentiles</h3>
+<p><em>Percentiles</em>, on by default, sets stature and BMI by
+percentile and keeps them within the 0.5th to 99.5th percentiles. Turn
+it off to build a person outside that range, such as a 2.05 m man or a
+BMI of 65:</p>
+<ul>
+<li><em>Stature</em> and <em>BMI</em> are set directly, and limited only
+to what people can be: a stature from 0.3 to 3 m, and a BMI from 5 to
+200.</li>
+<li><em>% Stature</em> and <em>% BMI</em> are greyed out. They still
+report where the person falls, and past the range they stop at 0.005 and
+0.995: a 2.05 m man reports 0.995.</li>
+<li>Switching <em>Gender</em> keeps the stature and BMI, not the
+percentiles.</li>
+</ul>
+<p>Past the range the body model extrapolates: each point of the body
+follows the same linear trend in stature and BMI beyond the people it
+was fitted to, so the further out, the less the shape can be trusted.
+Turning <em>Percentiles</em> back on brings stature and BMI back to the
+nearest end of the range.</p>
 <p>Mass, BMI and stature are tied together by</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">B</mi><mi mathvariant="normal">M</mi><mi mathvariant="normal">I</mi></mrow><mo>=</mo><mfrac><mi>m</mi><msup><mi>h</mi><mn>2</mn></msup></mfrac></mrow><annotation encoding="application/x-tex">
 \mathrm{BMI} = \frac{m}{h^2}
@@ -457,27 +532,27 @@ up and the person's right side toward
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>,
 the way a pilot sits in an aircraft whose nose points along
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">-X</annotation></semantics></math>
-(Figure 2). The origin is the waist joint, and it stays there whatever
+(Figure 4). The origin is the waist joint, and it stays there whatever
 the pose: the legs hang from it standing and fold in front of it seated
-(Figure 3). Place a seated occupant by the waist joint, not by the seat
+(Figure 5). Place a seated occupant by the waist joint, not by the seat
 or the feet.</p>
-<p><img src="images/Human_axes.png" title="Figure 2. Human axes"
-alt="Figure 2. Human axes" /></p>
-<p><em>Figure 2. A new human, its origin at the waist joint, and its
+<p><img src="images/Human_axes.png" title="Figure 4. Human axes"
+alt="Figure 4. Human axes" /></p>
+<p><em>Figure 4. A new human, its origin at the waist joint, and its
 axes. The person faces
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">-X</annotation></semantics></math>;
 the right hand is toward
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>.</em></p>
 <p><img src="images/Human_seated.png"
-title="Figure 3. Standing and seated"
-alt="Figure 3. Standing and seated" /></p>
-<p><em>Figure 3. The default human standing, as it is made, and in the
+title="Figure 5. Standing and seated"
+alt="Figure 5. Standing and seated" /></p>
+<p><em>Figure 5. The default human standing, as it is made, and in the
 Sitting preset. The origin is the same point of the body in
 both.</em></p>
 <h2 id="presets">Presets</h2>
 <p>The pose bends the body at the joints of its skeleton.
 <em>Preset</em> and <em>Set</em> at the top of the Pose tab put the
-human into a standard posture (Figures 4-5): Set replaces every joint
+human into a standard posture (Figures 6-7): Set replaces every joint
 angle and turns <em>R/L Sym</em> on or off as the posture needs. Choose
 the preset first and then adjust. In a script,
 <code>SetHumanPresetPose</code> does the same, with the enum in the
@@ -623,13 +698,13 @@ match the published figure of the posture. A neutral body posture is the
 posture the body relaxes into in weightlessness; it is the reference for
 workstation heights and reach on a spacecraft.</p>
 <p><img src="images/Human_presets_seated.png"
-title="Figure 4. Seated presets" alt="Figure 4. Seated presets" /></p>
-<p><em>Figure 4. The seated and weightless presets, as Set leaves them.
+title="Figure 6. Seated presets" alt="Figure 6. Seated presets" /></p>
+<p><em>Figure 6. The seated and weightless presets, as Set leaves them.
 RECUMBENT is meant to be reclined on the XForm tab with the
 seat.</em></p>
 <p><img src="images/Human_presets_other.png"
-title="Figure 5. Other presets" alt="Figure 5. Other presets" /></p>
-<p><em>Figure 5. The standing, kneeling, squatting, crawling and
+title="Figure 7. Other presets" alt="Figure 7. Other presets" /></p>
+<p><em>Figure 7. The standing, kneeling, squatting, crawling and
 reaching presets, as Set leaves them; CRAWLING is pitched forward 90
 degrees on the XForm tab.</em></p>
 <h2 id="joint-angles">Joint Angles</h2>
@@ -640,10 +715,10 @@ tab holds them in groups: Torso and Head, then Limbs, where each arm and
 leg joint is there twice, in a Right Arm and Left Arm column and a Right
 Leg and Left Leg column, Parms ending in <code>Rt</code> and
 <code>Lt</code>; the labels of the right column name each row for both
-(Figure 6).</p>
-<p><img src="images/Human_pose_tab.png" title="Figure 6. The Pose tab"
-alt="Figure 6. The Pose tab" /></p>
-<p><em>Figure 6. The Pose tab of a new human: the preset, the method,
+(Figure 8).</p>
+<p><img src="images/Human_pose_tab.png" title="Figure 8. The Pose tab"
+alt="Figure 8. The Pose tab" /></p>
+<p><em>Figure 8. The Pose tab of a new human: the preset, the method,
 the torso and head, and the limbs. ARAP's settings are greyed while the
 method is FAST, and the left side while R/L Sym is on.</em></p>
 <p>The left angles mean the same motions as the right: a positive
@@ -727,20 +802,20 @@ shoulder.</td>
 </table>
 <p>Back and Waist both bend the upper body forward; Back bends it
 higher, at the middle of the back, and Waist at the waist joint (Figure
-7). Side Bend is shared equally between the same two places. Twist turns
+9). Side Bend is shared equally between the same two places. Twist turns
 the chest about the spine, spread along its length so the trunk twists
-smoothly rather than at one joint (Figure 8). In all of them the legs
+smoothly rather than at one joint (Figure 10). In all of them the legs
 and the origin stay where they are. The head turns at the base of the
 neck, and the neck bends smoothly with it.</p>
 <p><img src="images/Human_pose_body.png"
-title="Figure 7. Back, waist and nod"
-alt="Figure 7. Back, waist and nod" /></p>
-<p><em>Figure 7. Back, Waist and Nod at 30. The tint shows the part that
+title="Figure 9. Back, waist and nod"
+alt="Figure 9. Back, waist and nod" /></p>
+<p><em>Figure 9. Back, Waist and Nod at 30. The tint shows the part that
 moved, as it was standing.</em></p>
 <p><img src="images/Human_pose_torso.png"
-title="Figure 8. Twist, side bend and the head"
-alt="Figure 8. Twist, side bend and the head" /></p>
-<p><em>Figure 8. Twist and Rotate seen from above; Side Bend and Tilt
+title="Figure 10. Twist, side bend and the head"
+alt="Figure 10. Twist, side bend and the head" /></p>
+<p><em>Figure 10. Twist and Rotate seen from above; Side Bend and Tilt
 seen from in front of the person.</em></p>
 <h3 id="arms">Arms</h3>
 <table>
@@ -814,7 +889,7 @@ length (internal rotation).</td>
 <p>The shoulder angles are measured from the arm hanging straight down,
 so with every other angle zero, Shoulder AB/AD 90 holds the arm straight
 out to the side and Shoulder FE 90 straight forward, whatever the body's
-size (Figure 9). The default arm hangs 20 degrees out from the body, as
+size (Figure 11). The default arm hangs 20 degrees out from the body, as
 the body model's arms do. Shoulder AB/AD and FE together swing the arm
 by one rotation, along the shortest arc from hanging, toward a direction
 between the side and the front: AB/AD 45 with FE 45 raises the arm about
@@ -823,7 +898,7 @@ meaning anywhere in its range, including with the arm straight forward
 or straight up. Shoulder IE then turns the upper arm about its own
 length, and the forearm and hand with it. It is easiest to see with the
 elbow bent: internal rotation swings the forearm in across the body, as
-in Figure 9.</p>
+in Figure 11.</p>
 <p>Raising an arm also moves the shoulder, as a real shoulder girdle
 does. The clavicle and shoulder blade turn in proportion to the arm's
 elevation from hanging, following the shoulder rhythm of the upper
@@ -846,9 +921,9 @@ with the palm against the thigh, a positive angle swings the fingertips
 back. The signs follow the joint coordinate system recommended by the
 International Society of Biomechanics (ISB) [17]: flexion, ulnar
 deviation and pronation are positive.</p>
-<p><img src="images/Human_pose_arm.png" title="Figure 9. Arm"
-alt="Figure 9. Arm" /></p>
-<p><em>Figure 9. Positive shoulder, elbow, forearm and wrist angles.
+<p><img src="images/Human_pose_arm.png" title="Figure 11. Arm"
+alt="Figure 11. Arm" /></p>
+<p><em>Figure 11. Positive shoulder, elbow, forearm and wrist angles.
 Shoulder AB/AD, Forearm and Wrist FE are seen from in front of the
 person and move the right arm; Shoulder FE, Elbow and Wrist Deviation
 are seen from the person's left and move the left arm; Shoulder IE is
@@ -911,10 +986,10 @@ hip [18]: the leg first swings forward by Hip FE, then out by Hip AB/AD
 from wherever Hip FE left it, and then turns about its length by Hip IE.
 So in a seated pose Hip AB/AD spreads the knees by its own angle, and
 Hip IE swings the lower legs: internal rotation of the thigh swings the
-foot outward (Figure 10).</p>
-<p><img src="images/Human_pose_leg.png" title="Figure 10. Leg"
-alt="Figure 10. Leg" /></p>
-<p><em>Figure 10. Positive hip, knee and ankle angles. Hip AB/AD and Hip
+foot outward (Figure 12).</p>
+<p><img src="images/Human_pose_leg.png" title="Figure 12. Leg"
+alt="Figure 12. Leg" /></p>
+<p><em>Figure 12. Positive hip, knee and ankle angles. Hip AB/AD and Hip
 IE are seen from in front of the person and move the right leg; Hip FE,
 Knee and Ankle are seen from the person's left and move the left
 leg.</em></p>
@@ -986,7 +1061,7 @@ shape, whatever pose came before.</p>
 <p>Both are computed with libigl [23].</p>
 <h2 id="design-eye">Design Eye</h2>
 <p>The human carries a <em>design eye</em> point between the eyes
-(Figure 2), which moves and turns with the head. Two things use it:</p>
+(Figure 4), which moves and turns with the head. Two things use it:</p>
 <ul>
 <li>A Super Cone <a href="Auxiliary.html">Auxiliary</a> component whose
 parent is a human is placed at the design eye and turned with the head,
@@ -1072,11 +1147,12 @@ Ergonomics Software," Digital Human Modeling Symposium, 2014.</li>
 <li>Park, B.-K. and Reed, M. P., "Parametric Body Shape Model of
 Standing Children Aged 3-11 Years," Ergonomics, Vol. 58, No. 10, 2015,
 pp. 1714-1725. doi:10.1080/00140139.2015.1033480</li>
-<li>Fryar, C. D., Gu, Q., Ogden, C. L. and Flegal, K. M.,
+<li>Fryar, C. D., Carroll, M. D., Gu, Q., Afful, J. and Ogden, C. L.,
 "Anthropometric Reference Data for Children and Adults: United States,
-2011-2014," Vital and Health Statistics, Series 3, No. 39, National
-Center for Health Statistics, DHHS Publication No. 2016-1604, 2016.
-Tables 9 and 11 (stature) and 14 and 15 (body mass index).</li>
+2015-2018," Vital and Health Statistics, Series 3, No. 46, National
+Center for Health Statistics, 2021. Tables 9 and 11 (stature) and 14 and
+15 (body mass index). <a
+href="https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf">https://www.cdc.gov/nchs/data/series/sr_03/sr03-046-508.pdf</a></li>
 <li>Gordon, C. C., Blackwell, C. L., Bradtmiller, B., Parham, J. L.,
 Barrientos, P., Paquette, S. P., Corner, B. D., Carson, J. M., Venezia,
 J. C., Rockwell, B. M., Mucher, M. and Kristensen, S., "2012
@@ -1096,7 +1172,16 @@ the Center of Mass of a Seated Crewmember," International Conference on
 Applied Human Factors and Ergonomics (AHFE), Miami, 2010. NASA NTRS
 20100008465. Table 1.</li>
 <li>NASA, "Man-Systems Integration Standards," NASA-STD-3000, Volume I,
-Revision B, 1995. Figure 3.3.4.3-1.</li>
+Revision B, 1995. Figure 5.3.4.3-1.</li>
+<li>Centers for Disease Control and Prevention, National Center for
+Health Statistics, "National Health and Nutrition Examination Survey
+Data, 2015-2016 and 2017-2018: Demographics (DEMO_I, DEMO_J) and Body
+Measures (BMX_I, BMX_J)," U.S. Department of Health and Human Services,
+Hyattsville, MD. <a
+href="https://wwwn.cdc.gov/nchs/nhanes/">https://wwwn.cdc.gov/nchs/nhanes/</a></li>
+<li>Jones, M. C. and Pewsey, A., "Sinh-arcsinh Distributions,"
+Biometrika, Vol. 96, No. 4, 2009, pp. 761-780.
+doi:10.1093/biomet/asp053</li>
 <li>Mount, F. E., Whitmore, M. and Stealey, S. L., "Evaluation of
 Neutral Body Posture on Shuttle Mission STS-57 (SPACEHAB-1),"
 NASA/TM-2003-104805, NASA Johnson Space Center, 2003. Table 1.</li>

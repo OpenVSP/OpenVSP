@@ -45,7 +45,7 @@ def main():
     P = T.reshape( -1, 3 )
     feet = P[ P[ :, 2 ] < P[ :, 2 ].min() + 0.03 ]
     check( feet[ :, 0 ].min() < -0.1 and feet[ :, 0 ].max() < 0.1, "the toes point along -X: the human faces -X" )
-    check( abs( P[ :, 2 ].max() - P[ :, 2 ].min() - 1.756 ) < 0.01, "a 50th percentile man is 1.756 m tall in M" )
+    check( abs( P[ :, 2 ].max() - P[ :, 2 ].min() - 1.754 ) < 0.01, "a 50th percentile man is 1.754 m tall in M" )
 
     c0, c1, p0, p1 = moved( { "ShoulderABADRt": 30 } )
     check( c0[ 1 ] > 0.2, "the right arm is on the +Y side" )
@@ -111,8 +111,8 @@ def main():
     vsp.SetParmVal( h, "GenderFlag", "Anthropometric", vsp.FEMALE )
     vsp.Update()
     check( abs( vsp.GetParmVal( h, "Stature_pct", "Anthropometric" ) - 0.95 ) < 1e-9 and
-           abs( vsp.GetParmVal( h, "Stature", "Anthropometric" ) - 1735 / 304.8 ) < 1e-3,
-           "switching to female keeps the 95th percentile, 1735 mm" )
+           abs( vsp.GetParmVal( h, "Stature", "Anthropometric" ) - 1727 / 304.8 ) < 1e-3,
+           "switching to female keeps the 95th percentile, 1727 mm" )
     m0 = vsp.GetParmVal( h, "Mass", "Anthropometric" )
     bmi = vsp.GetParmVal( h, "BMI", "Anthropometric" )
     vsp.SetParmVal( h, "Stature_pct", "Anthropometric", 0.5 )
@@ -145,8 +145,38 @@ def main():
     vsp.Update()
     vsp.SetParmVal( h, "GenderFlag", "Anthropometric", vsp.FEMALE )
     vsp.Update()
-    check( abs( vsp.GetParmVal( h, "Stature", "Anthropometric" ) - 1.619 ) < 1e-3,
-           "switching to female after the unit gives the female 50th percentile, 1619 mm" )
+    check( abs( vsp.GetParmVal( h, "Stature", "Anthropometric" ) - 1.613 ) < 1e-3,
+           "switching to female after the unit gives the female 50th percentile, 1613 mm" )
+
+    # Outside the percentiles: a 2.05 m man and a BMI of 65 with Percentiles off.
+    vsp.VSPRenew()
+    h = vsp.AddGeom( "HUMAN" )
+    vsp.SetParmVal( h, "LenUnit", "Anthropometric", vsp.LEN_M )
+    vsp.SetParmVal( h, "UsePctFlag", "Anthropometric", 0.0 )
+    vsp.Update()
+    vsp.SetParmVal( h, "Stature", "Anthropometric", 2.05 )
+    vsp.SetParmVal( h, "BMI", "Anthropometric", 65.0 )
+    vsp.Update()
+    st = vsp.FindParm( h, "Stature", "Anthropometric" )
+    bm = vsp.FindParm( h, "BMI", "Anthropometric" )
+    check( abs( vsp.GetParmVal( st ) - 2.05 ) < 1e-12 and abs( vsp.GetParmVal( bm ) - 65.0 ) < 1e-12 and
+           abs( vsp.GetParmVal( h, "Stature_pct", "Anthropometric" ) - 0.995 ) < 1e-12 and
+           abs( vsp.GetParmVal( h, "BMI_pct", "Anthropometric" ) - 0.995 ) < 1e-12,
+           "with Percentiles off a 2.05 m man and a BMI of 65 stand, and report the 99.5th percentile" )
+    check( abs( vsp.GetParmLowerLimit( st ) - 0.3 ) < 1e-12 and abs( vsp.GetParmUpperLimit( st ) - 3.0 ) < 1e-12 and
+           abs( vsp.GetParmLowerLimit( bm ) - 5.0 ) < 1e-12 and abs( vsp.GetParmUpperLimit( bm ) - 200.0 ) < 1e-12,
+           "with Percentiles off stature runs from 0.3 to 3 m and BMI from 5 to 200" )
+    check( abs( vsp.GetParmVal( h, "Z_Len", "BBox" ) - 2.05 ) < 0.02, "the 2.05 m man is built 2.05 m tall" )
+    vsp.SetParmVal( h, "GenderFlag", "Anthropometric", vsp.FEMALE )
+    vsp.Update()
+    check( abs( vsp.GetParmVal( st ) - 2.05 ) < 1e-12 and abs( vsp.GetParmVal( bm ) - 65.0 ) < 1e-12,
+           "with Percentiles off switching Gender keeps the stature and BMI" )
+    vsp.SetParmVal( h, "UsePctFlag", "Anthropometric", 1.0 )
+    vsp.Update()
+    check( abs( vsp.GetParmVal( st ) - vsp.GetParmUpperLimit( st ) ) < 1e-12 and
+           abs( vsp.GetParmVal( bm ) - vsp.GetParmUpperLimit( bm ) ) < 1e-12 and
+           abs( vsp.GetParmVal( h, "Stature_pct", "Anthropometric" ) - 0.995 ) < 1e-9,
+           "turning Percentiles back on brings stature and BMI to the nearest end of the range" )
 
     # The shoulder is measured from the vertical: AB/AD 90 with every other angle zero holds the arm level, out to the
     # side; FE 90 holds it level, forward.

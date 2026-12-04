@@ -283,8 +283,82 @@ def fig_presets():
                                               [ "FORWARD_REACH", "OVERHEAD_REACH", "SPAN", "WALKING" ] ] )
 
 
+
+def percentile_curve( sex, pct_parm, value_parm, p ):
+    """VSP's value of value_parm at each percentile p (fractions) of pct_parm, for a human of sex, in mm and kg."""
+    vsp.VSPRenew()
+    h = vsp.AddGeom( "HUMAN" )
+    vsp.SetParmVal( h, "LenUnit", "Anthropometric", vsp.LEN_MM )
+    vsp.SetParmVal( h, "MassUnit", "Anthropometric", vsp.MASS_UNIT_KG )
+    vsp.SetParmVal( h, "GenderFlag", "Anthropometric", sex )
+    vsp.Update()
+    out = []
+    for q in p:
+        vsp.SetParmVal( h, pct_parm, "Anthropometric", q )
+        vsp.Update()
+        out.append( vsp.GetParmVal( h, value_parm, "Anthropometric" ) )
+    return np.array( out )
+
+
+def nhanes_table():
+    """The weighted NHANES 2015-2018 percentiles and their standard errors, as src/geom_core/humanecdf wrote them."""
+    import csv
+    path = os.path.join( HERE, "..", "..", "..", "geom_core", "humanecdf", "nhanes_2015_2018_percentiles.csv" )
+    with open( path ) as f:
+        return list( csv.DictReader( f ) )
+
+
+def fig_percentile( variable, value_parm, pct_parm, ylabel, name, yticks ):
+    import matplotlib.pyplot as plt
+    from scipy import stats
+
+    rows = [ r for r in nhanes_table() if r[ "variable" ] == variable ]
+    lo = vsp.FindParm( vsp.AddGeom( "HUMAN" ), pct_parm, "Anthropometric" )
+    pmin, pmax = vsp.GetParmLowerLimit( lo ), vsp.GetParmUpperLimit( lo )
+    p = stats.norm.cdf( np.linspace( stats.norm.ppf( pmin ), stats.norm.ppf( pmax ), 121 ) )
+
+    fig = plt.figure( figsize = ( fl.PAGE_W, 3.6 ) )
+    ax = fig.add_axes( [ 0.09, 0.14, 0.88, 0.82 ] )
+    for sex, key, col in ( ( vsp.MALE, "male", "#1F5FA8" ), ( vsp.FEMALE, "female", "#C0392B" ) ):
+        ax.plot( stats.norm.ppf( p ), percentile_curve( sex, pct_parm, value_parm, p ), color = col, lw = 1.4,
+                 label = "%s, OpenVSP" % key.capitalize() )
+        # The survey's percentiles over the range offered; past it too few people pin them down.
+        mine = [ r for r in rows
+                 if r[ "sex" ] == key and pmin - 1e-9 <= float( r[ "percentile" ] ) / 100.0 <= pmax + 1e-9 ]
+        q = np.array( [ float( r[ "percentile" ] ) for r in mine ] ) / 100.0
+        v = np.array( [ float( r[ "data" ] ) for r in mine ] )
+        se = np.array( [ float( r[ "se" ] ) for r in mine ] )
+        ax.errorbar( stats.norm.ppf( q ), v, yerr = 2.0 * se, fmt = "o", ms = 3.2, mfc = "white", mec = col, mew = 0.8,
+                     ecolor = col, elinewidth = 0.6, capsize = 0, label = "%s, NHANES 2015-2018" % key.capitalize() )
+    for b in ( pmin, pmax ):
+        ax.axvline( stats.norm.ppf( b ), color = "0.5", lw = 0.6, ls = ":" )
+    ticks = [ 0.5, 1, 2, 5, 10, 25, 50, 75, 90, 95, 98, 99, 99.5 ]
+    ax.set_xticks( stats.norm.ppf( np.array( ticks ) / 100.0 ) )
+    ax.set_xticklabels( [ "%g" % t for t in ticks ] )
+    ax.set_xlim( stats.norm.ppf( 0.003 ), stats.norm.ppf( 0.997 ) )
+    ax.set_yticks( yticks )
+    ax.set_xlabel( "Percentile" )
+    ax.set_ylabel( ylabel )
+    ax.legend( loc = "upper left", frameon = False )
+    for s in ax.spines.values():
+        s.set_linewidth( 0.6 )
+    ax.tick_params( width = 0.6 )
+    fig.savefig( os.path.join( mf.OUT, name + ".png" ), dpi = mf.DPI, metadata = { "Software": None } )
+    plt.close( fig )
+    print( "made " + name )
+
+
+def fig_stature():
+    fig_percentile( "stature", "Stature", "Stature_pct", "Stature, mm", "Human_stature",
+                    np.arange( 1400, 2001, 100 ) )
+
+
+def fig_bmi():
+    fig_percentile( "bmi", "BMI", "BMI_pct", "BMI, kg/m$^2$", "Human_bmi", np.arange( 15, 61, 5 ) )
+
+
 FIGS = { "axes": fig_axes, "seated": fig_seated, "surface": fig_surface, "presets": fig_presets, "body": fig_body,
-         "torso": fig_torso, "arm": fig_arm, "leg": fig_leg }
+         "torso": fig_torso, "arm": fig_arm, "leg": fig_leg, "stature": fig_stature, "bmi": fig_bmi }
 
 if __name__ == "__main__":
     mf.style()
