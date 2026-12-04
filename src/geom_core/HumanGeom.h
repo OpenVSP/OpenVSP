@@ -19,7 +19,6 @@
 #include "GeomInterface.h"
 
 #include "Vec3d.h"
-#include "Vsp1DCurve.h"
 #include "HumanTetRig.h"
 #include "Matrix4d.h"
 #include "Parm.h"
@@ -286,12 +285,6 @@ protected:
     static void ComputeResultsSkel( const REAL_T Q[][6], const vector < double > &X, const REAL_T Ybar[][3], vector < vec3d > &Y );
 
 private:
-
-    static Vsp1DCurve m_MaleStatureECDF;
-    static Vsp1DCurve m_FemaleStatureECDF;
-
-    static Vsp1DCurve m_MaleBMIECDF;
-    static Vsp1DCurve m_FemaleBMIECDF;
 
     static std::unordered_set < int > m_VertCopySet;
     // m_VertCopySet contains the lower indices [0:NUM_MESH_VERT-1] that were double-referenced instead of reflected to

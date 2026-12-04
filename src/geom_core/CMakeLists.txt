@@ -167,6 +167,7 @@ GroupTransformations.h
 HingeGeom.h
 HumanBezier.h
 HumanBezierData.h
+HumanECDFData.h
 HumanGeom.h
 HumanTetRig.h
 HumanTetData.h

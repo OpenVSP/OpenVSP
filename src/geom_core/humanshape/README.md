@@ -2,7 +2,9 @@
 
 This directory holds the **original, full-resolution** anthropometric data for
 `HumanGeom`, the script that reduces it into the form actually compiled into
-OpenVSP, and the program that generates the Human's Bezier surface data.
+OpenVSP, and the program that generates the Human's Bezier surface data.  The
+distributions of stature and BMI behind the percentile controls are made in
+`../humanecdf`.
 
 ## Files
 

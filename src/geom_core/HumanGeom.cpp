@@ -31,6 +31,72 @@
 #include "VspSurf.h"
 #include "BndBox.h"
 #include "DrawObj.h"
+#include "HumanECDFData.h"
+
+// The distributions of stature and BMI, from HumanECDFData.h (src/geom_core/humanecdf/human_ecdf.py):
+// sinh-arcsinh distributions fitted to the US adults of NHANES 2015-2018, stature in mm and ln( BMI ).
+
+// Phi, the standard normal CDF.
+static double NormalCDF( double z )
+{
+    return 0.5 * std::erfc( -z * 0.70710678118654752 );
+}
+
+// Phi^-1, for 0 < p < 1: Abramowitz and Stegun 26.2.23 (error under 4.5e-4), then Halley's method on
+// Phi, which converges cubically: three steps reach full precision.
+static double NormalQuantile( double p )
+{
+    double q = p < 0.5 ? p : 1.0 - p;
+    double t = std::sqrt( -2.0 * std::log( q ) );
+    double z = t - ( 2.515517 + t * ( 0.802853 + t * 0.010328 ) ) /
+                   ( 1.0 + t * ( 1.432788 + t * ( 0.189269 + t * 0.001308 ) ) );
+    if ( p < 0.5 )
+    {
+        z = -z;
+    }
+
+    for ( int i = 0; i < 3; i++ )
+    {
+        // ( Phi( z ) - p ) / Phi'( z ); Phi'( z ) = exp( -z^2 / 2 ) / sqrt( 2 pi ).
+        double u = ( NormalCDF( z ) - p ) * 2.5066282746310002 * std::exp( 0.5 * z * z );
+        z -= u / ( 1.0 + 0.5 * z * u );
+    }
+    return z;
+}
+
+// The value at the fraction p of the sinh-arcsinh distribution { mu, sigma, epsilon, delta }.
+static double ShashQuantile( const double d[4], double p )
+{
+    return d[0] + d[1] * std::sinh( ( std::asinh( NormalQuantile( p ) ) + d[2] ) / d[3] );
+}
+
+// The fraction of the sinh-arcsinh distribution { mu, sigma, epsilon, delta } below x.
+static double ShashCDF( const double d[4], double x )
+{
+    return NormalCDF( std::sinh( d[3] * std::asinh( ( x - d[0] ) / d[1] ) - d[2] ) );
+}
+
+// Stature (mm) at the stature percentile p (a fraction), and the percentile of a stature.
+static double StatureAtPct( int gender, double p )
+{
+    return ShashQuantile( gender == vsp::MALE ? human_male_stature_shash : human_female_stature_shash, p );
+}
+
+static double StaturePct( int gender, double stature_mm )
+{
+    return ShashCDF( gender == vsp::MALE ? human_male_stature_shash : human_female_stature_shash, stature_mm );
+}
+
+// BMI at the BMI percentile p (a fraction), and the percentile of a BMI.
+static double BMIAtPct( int gender, double p )
+{
+    return std::exp( ShashQuantile( gender == vsp::MALE ? human_male_bmi_shash : human_female_bmi_shash, p ) );
+}
+
+static double BMIPct( int gender, double bmi )
+{
+    return ShashCDF( gender == vsp::MALE ? human_male_bmi_shash : human_female_bmi_shash, std::log( bmi ) );
+}
 
 // The rotation by the rotation vector w ( radians, right handed ).
 static Matrix4d RotVecMat( const vec3d &w )
@@ -57,10 +123,6 @@ static Matrix4d RotPart( const Matrix4d &T )
 
 std::unordered_set < int > HumanGeom::m_VertCopySet;
 vector < int > HumanGeom::m_FullSrc;
-Vsp1DCurve HumanGeom::m_MaleStatureECDF;
-Vsp1DCurve HumanGeom::m_FemaleStatureECDF;
-Vsp1DCurve HumanGeom::m_MaleBMIECDF;
-Vsp1DCurve HumanGeom::m_FemaleBMIECDF;
 
 //==== Constructor ====//
 HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
@@ -103,16 +165,21 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_GenderFlag.Init( "GenderFlag", "Anthropometric", this, vsp::MALE, vsp::MALE, vsp::FEMALE );
     m_GenderFlag.SetDescript( "Gender" );
 
-    m_Stature.Init( "Stature", "Anthropometric", this, 1755.0*Get_mm2UX(), 1500.0*Get_mm2UX(), 2000.0*Get_mm2UX() );
+    // Limits wide enough for either sex until the sex sets them.
+    m_Stature.Init( "Stature", "Anthropometric", this, StatureAtPct( vsp::MALE, 0.5 ) * Get_mm2UX(),
+                    StatureAtPct( vsp::FEMALE, HUMAN_ECDF_PMIN ) * Get_mm2UX(), StatureAtPct( vsp::MALE, HUMAN_ECDF_PMAX ) * Get_mm2UX() );
     m_Stature.SetDescript( "Height of person" );
 
-    m_Stature_pct.Init( "Stature_pct", "Anthropometric", this, .5, 0.05, 0.95 );
+    m_Stature_pct.Init( "Stature_pct", "Anthropometric", this, .5, HUMAN_ECDF_PMIN, HUMAN_ECDF_PMAX );
     m_Stature_pct.SetDescript( "Percentile height" );
 
-    m_BMI.Init( "BMI", "Anthropometric", this, 20.0, 16.0, 55.0 );
+    // Limits wide enough for either sex until the sex sets them.
+    m_BMI.Init( "BMI", "Anthropometric", this, BMIAtPct( vsp::MALE, 0.5 ),
+                std::min( BMIAtPct( vsp::MALE, HUMAN_ECDF_PMIN ), BMIAtPct( vsp::FEMALE, HUMAN_ECDF_PMIN ) ),
+                std::max( BMIAtPct( vsp::MALE, HUMAN_ECDF_PMAX ), BMIAtPct( vsp::FEMALE, HUMAN_ECDF_PMAX ) ) );
     m_BMI.SetDescript( "Body mass index of person" );
 
-    m_BMI_pct.Init( "BMI_pct", "Anthropometric", this, .5, 0.05, 0.95 );
+    m_BMI_pct.Init( "BMI_pct", "Anthropometric", this, .5, HUMAN_ECDF_PMIN, HUMAN_ECDF_PMAX );
     m_BMI_pct.SetDescript( "Percentile BMI" );
 
     m_Mass.Init("Mass", "Anthropometric", this, 1, 0, 1e6 );
@@ -234,19 +301,6 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     if ( m_FullSrc.empty() )
     {
         SetupFullMesh();
-
-        // 20 & over.  From NHANES
-        vector < double > cprob = {.05, .10, .15, .25, .50, .75, .85, .90, .95};
-        vector < double > msta = {1634, 1662, 1680, 1706, 1756, 1808, 1837, 1854, 1881};
-        vector < double > fsta = {1498, 1527, 1543, 1568, 1619, 1664, 1690, 1707, 1735};
-        vector < double > mbmi = {20.7, 22.2, 23.0, 24.6, 27.7, 31.6, 34.0, 36.1, 39.8};
-        vector < double > fbmi = {19.6, 21.0, 22.0, 23.6, 27.7, 33.2, 36.5, 39.3, 43.3};
-
-        m_MaleStatureECDF.InterpolatePCHIP( msta, cprob, false );
-        m_FemaleStatureECDF.InterpolatePCHIP( fsta, cprob, false );
-
-        m_MaleBMIECDF.InterpolatePCHIP( mbmi, cprob, false );
-        m_FemaleBMIECDF.InterpolatePCHIP( fbmi, cprob, false );
     }
 
     m_MainSurfVec.clear();
@@ -443,97 +497,55 @@ void HumanGeom::ValidateParms( )
         m_AnkleLt = m_AnkleRt();
     }
 
-    // The stature's limits depend on the unit and on the sex.
+    // The limits of stature and BMI depend on the sex, and the stature's on the unit.  A change of either keeps the
+    // percentiles: the limits open while the values are restated from them.
     if ( UpdatedParm( m_LenUnit.GetID() ) || UpdatedParm( m_GenderFlag.GetID() ) )
     {
         m_Stature.SetLowerLimit( 0.0 );
         m_Stature.SetUpperLimit( 1e5 );
+        m_BMI.SetLowerLimit( 0.0 );
+        m_BMI.SetUpperLimit( 1e3 );
 
         double sf = Get_mm2UX();
 
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_Stature = m_MaleStatureECDF.CompPnt( m_Stature_pct() ) * sf;
+        m_Stature = StatureAtPct( m_GenderFlag(), m_Stature_pct() ) * sf;
+        m_BMI = BMIAtPct( m_GenderFlag(), m_BMI_pct() );
 
-            m_Stature.SetLowerLimit( 1634 * sf );
-            m_Stature.SetUpperLimit( 1881 * sf );
-        }
-        else
-        {
-            m_Stature = m_FemaleStatureECDF.CompPnt( m_Stature_pct() ) * sf;
-
-            m_Stature.SetLowerLimit( 1498 * sf );
-            m_Stature.SetUpperLimit( 1735 * sf );
-        }
+        m_Stature.SetLowerLimit( StatureAtPct( m_GenderFlag(), HUMAN_ECDF_PMIN ) * sf );
+        m_Stature.SetUpperLimit( StatureAtPct( m_GenderFlag(), HUMAN_ECDF_PMAX ) * sf );
+        m_BMI.SetLowerLimit( BMIAtPct( m_GenderFlag(), HUMAN_ECDF_PMIN ) );
+        m_BMI.SetUpperLimit( BMIAtPct( m_GenderFlag(), HUMAN_ECDF_PMAX ) );
     }
 
     if( UpdatedParm( m_Stature.GetID() ) )
     {
-        double p;
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_MaleStatureECDF.FindNearest( p, m_Stature() / Get_mm2UX() );
-        }
-        else
-        {
-            m_FemaleStatureECDF.FindNearest( p, m_Stature() / Get_mm2UX() );
-        }
-        m_Stature_pct = p;
+        m_Stature_pct = StaturePct( m_GenderFlag(), m_Stature() / Get_mm2UX() );
     }
     else
     {
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_Stature = m_MaleStatureECDF.CompPnt( m_Stature_pct() ) * Get_mm2UX();
-        }
-        else
-        {
-            m_Stature = m_FemaleStatureECDF.CompPnt( m_Stature_pct() ) * Get_mm2UX();
-        }
+        m_Stature = StatureAtPct( m_GenderFlag(), m_Stature_pct() ) * Get_mm2UX();
     }
 
     if( UpdatedParm( m_Mass.GetID() ) )
     {
         double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_BMI = ConvertMass( m_Mass(), m_MassUnit(), vsp::MASS_UNIT_KG ) / ( sta_m * sta_m );
+        // The BMI may have stopped at a limit.
+        m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
 
-        double p;
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_MaleBMIECDF.FindNearest( p, m_BMI() );
-        }
-        else
-        {
-            m_FemaleBMIECDF.FindNearest( p, m_BMI() );
-        }
-        m_BMI_pct = p;
+        m_BMI_pct = BMIPct( m_GenderFlag(), m_BMI() );
     }
     else if( UpdatedParm( m_BMI.GetID() ) )
     {
         double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
 
-        double p;
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_MaleBMIECDF.FindNearest( p, m_BMI() );
-        }
-        else
-        {
-            m_FemaleBMIECDF.FindNearest( p, m_BMI() );
-        }
-        m_BMI_pct = p;
+        m_BMI_pct = BMIPct( m_GenderFlag(), m_BMI() );
     }
     else
     {
-        if ( m_GenderFlag() == vsp::MALE )
-        {
-            m_BMI = m_MaleBMIECDF.CompPnt( m_BMI_pct() );
-        }
-        else
-        {
-            m_BMI = m_FemaleBMIECDF.CompPnt( m_BMI_pct() );
-        }
+        m_BMI = BMIAtPct( m_GenderFlag(), m_BMI_pct() );
+
         double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
     }

@@ -15,9 +15,10 @@ def test_stature_limits_follow_the_sex():
     vsp.SetParmVal( hid, "GenderFlag", "Anthropometric", vsp.FEMALE )
     vsp.Update()
     st = vsp.FindParm( hid, "Stature", "Anthropometric" )
-    assert abs( vsp.GetParmLowerLimit( st ) - 1.498 ) < 1e-9
-    assert abs( vsp.GetParmUpperLimit( st ) - 1.735 ) < 1e-9
-    assert abs( vsp.GetParmVal( st ) - 1.619 ) < 1e-3
+    # The 0.5th and 99.5th percentiles and the median of women's stature (src/geom_core/HumanECDFData.h).
+    assert abs( vsp.GetParmLowerLimit( st ) - 1.432561014 ) < 1e-8
+    assert abs( vsp.GetParmUpperLimit( st ) - 1.790880147 ) < 1e-8
+    assert abs( vsp.GetParmVal( st ) - 1.612807316 ) < 1e-8
 
 
 def super_cone_bounds( size_first ):
