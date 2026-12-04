@@ -2023,16 +2023,15 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
     // Create vectors of triangle tags for inlets and exits
     vector<int> fwd_ss_tags;
     vector<int> bwd_ss_tags;
-    vector< SubSurface* > subsurf_vec = SubSurfaceMgr.GetSubSurfs();
-    for ( int i = 0; i < subsurf_vec.size(); i++ )
+    for ( int i = 0; i < m_TagTable.GetNumSubSurfs(); i++ )
     {
-        if ( vector_contains_val( InletSS_vec, subsurf_vec[i]->GetID() ) )
+        if ( vector_contains_val( InletSS_vec, m_TagTable.GetSubSurf( i ).m_ID ) )
         {
-            fwd_ss_tags.push_back( i + 1 + m_TMeshVec.size() );
+            fwd_ss_tags.push_back( m_TagTable.GetSubSurfTag( i ) );
         }
-        else if ( vector_contains_val( ExitSS_vec, subsurf_vec[i]->GetID() ) )
+        else if ( vector_contains_val( ExitSS_vec, m_TagTable.GetSubSurf( i ).m_ID ) )
         {
-            bwd_ss_tags.push_back( i + 1 + m_TMeshVec.size() );
+            bwd_ss_tags.push_back( m_TagTable.GetSubSurfTag( i ) );
         }
     }
 
