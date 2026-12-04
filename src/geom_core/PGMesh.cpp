@@ -358,10 +358,10 @@ bool PGNode::BodyWakeNode( const PGMesh *m, int & part ) const
         int tag = it->first;
         vec2d uw = it->second;
 
-        part = m->m_PGMulti->GetPart( tag );
-        int type = m->m_PGMulti->GetType( part );
-        double uscale = m->m_PGMulti->GetUscale( part );
-        int thick = m->m_PGMulti->GetThickThin( part );
+        part = m->m_PGMulti->m_TagTable.GetPart( tag );
+        int type = m->m_PGMulti->m_TagTable.GetType( part );
+        double uscale = m->m_PGMulti->m_TagTable.GetUscale( part );
+        int thick = m->m_PGMulti->m_TagTable.GetThickThin( part );
 
         if ( type == vsp::NORMAL_SURF )
         {
@@ -843,11 +843,11 @@ void PGEdge::PrintWingWakeEdgeData( const PGMesh *m ) const
         PGFace *f = m_FaceVec[i];
 
         int tag = f->m_Tag;
-        int part = m->m_PGMulti->GetPart( tag );
-        int type = m->m_PGMulti->GetType( part );
-        double wmin = m->m_PGMulti->GetWmin( part );
+        int part = m->m_PGMulti->m_TagTable.GetPart( tag );
+        int type = m->m_PGMulti->m_TagTable.GetType( part );
+        double wmin = m->m_PGMulti->m_TagTable.GetWmin( part );
 
-        int thick = m->m_PGMulti->GetThickThin( part );
+        int thick = m->m_PGMulti->m_TagTable.GetThickThin( part );
 
         if ( type == vsp::WING_SURF )
         {
@@ -917,11 +917,11 @@ bool PGEdge::WingWakeEdge( const PGMesh *m, int &part ) const
         PGFace *f = m_FaceVec[i];
 
         int tag = f->m_Tag;
-        part = m->m_PGMulti->GetPart( tag );
-        int type = m->m_PGMulti->GetType( part );
-        double wmin = m->m_PGMulti->GetWmin( part );
+        part = m->m_PGMulti->m_TagTable.GetPart( tag );
+        int type = m->m_PGMulti->m_TagTable.GetType( part );
+        double wmin = m->m_PGMulti->m_TagTable.GetWmin( part );
 
-        int thick = m->m_PGMulti->GetThickThin( part );
+        int thick = m->m_PGMulti->m_TagTable.GetThickThin( part );
 
         if ( type == vsp::WING_SURF )
         {
@@ -956,11 +956,11 @@ bool PGEdge::BodyWakeEdge( const PGMesh *m, int &part ) const
         PGFace *f = m_FaceVec[i];
 
         int tag = f->m_Tag;
-        part = m->m_PGMulti->GetPart( tag );
-        int type = m->m_PGMulti->GetType( part );
-        double uscale = m->m_PGMulti->GetUscale( part );
+        part = m->m_PGMulti->m_TagTable.GetPart( tag );
+        int type = m->m_PGMulti->m_TagTable.GetType( part );
+        double uscale = m->m_PGMulti->m_TagTable.GetUscale( part );
 
-        int thick = m->m_PGMulti->GetThickThin( part );
+        int thick = m->m_PGMulti->m_TagTable.GetThickThin( part );
 
         if ( type == vsp::NORMAL_SURF )
         {
@@ -3893,7 +3893,7 @@ int PGMesh::CleanIntersectionChain( const vector < PGEdge * > &chain, double len
     {
         len[ie] = dist( nodVec[ie]->m_Pt->m_Pnt, nodVec[ie + 1]->m_Pt->m_Pnt );
         PGEdge *e = chain[ie];
-        subsurf[ie] = m_PGMulti->GetPart( e->m_FaceVec[0]->m_Tag ) == m_PGMulti->GetPart( e->m_FaceVec[1]->m_Tag );
+        subsurf[ie] = m_PGMulti->m_TagTable.GetPart( e->m_FaceVec[0]->m_Tag ) == m_PGMulti->m_TagTable.GetPart( e->m_FaceVec[1]->m_Tag );
     }
 
     int ntotal = 0;
@@ -4371,8 +4371,8 @@ void PGMesh::CullOrphanThinRegions( const double tol )
         PGFace* f = m_Regions[i];
 
         region_tag[ i ] = f->m_Tag;
-        int part = m_PGMulti->GetPart( region_tag[ i ] );
-        region_thick[ i ] = m_PGMulti->GetThickThin( part );
+        int part = m_PGMulti->m_TagTable.GetPart( region_tag[ i ] );
+        region_thick[ i ] = m_PGMulti->m_TagTable.GetThickThin( part );
         tag_area[ region_tag[ i ] ] += region_area[ i ];
     }
 
@@ -4971,10 +4971,10 @@ void PGMesh::WriteVSPGeomParts( FILE* file_id, bool flipnormal )
         int npt = nodVec.size() - 1;
 
         tag = ( *f )->m_Tag;
-        int part = m_PGMulti->GetPart( tag );
+        int part = m_PGMulti->m_TagTable.GetPart( tag );
 
-        double uscale = m_PGMulti->GetUscale( part );
-        double wscale = m_PGMulti->GetWscale( part );
+        double uscale = m_PGMulti->m_TagTable.GetUscale( part );
+        double wscale = m_PGMulti->m_TagTable.GetWscale( part );
 
         fprintf( file_id, "%d %d", part, tag );
 
@@ -5123,10 +5123,10 @@ void PGMesh::WriteVSPGeomAlternateParts( FILE* file_id, bool flipnormal )
         int npt = nodVec.size();
 
         tag = ( *f )->m_Tag;
-        int part = m_PGMulti->GetPart( tag );
+        int part = m_PGMulti->m_TagTable.GetPart( tag );
 
-        double uscale = m_PGMulti->GetUscale( part );
-        double wscale = m_PGMulti->GetWscale( part );
+        double uscale = m_PGMulti->m_TagTable.GetUscale( part );
+        double wscale = m_PGMulti->m_TagTable.GetWscale( part );
 
         fprintf( file_id, "%d %d %d", (*f)->m_ID, part, tag );
 
@@ -5168,7 +5168,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const vector < int > &parts )
     {
         int singletag = ( *f )->m_Tag;
 
-        if ( m_PGMulti->MatchAnyPart( singletag, parts ) )
+        if ( m_PGMulti->m_TagTable.MatchAnyPart( singletag, parts ) )
         {
             count++;
         }
@@ -5180,7 +5180,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const vector < int > &parts )
     {
         int singletag = ( *f )->m_Tag;
 
-        if ( m_PGMulti->MatchAnyPart( singletag, parts ) )
+        if ( m_PGMulti->m_TagTable.MatchAnyPart( singletag, parts ) )
         {
             fprintf( file_id, "%d\n", iface );
         }
@@ -5199,7 +5199,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const int part, const int tag )
     {
         int singletag = ( *f )->m_Tag;
 
-        if ( m_PGMulti->MatchPartAndTag( singletag, part, tag ) )
+        if ( m_PGMulti->m_TagTable.MatchPartAndTag( singletag, part, tag ) )
         {
             count++;
         }
@@ -5211,7 +5211,7 @@ void PGMesh::WriteTagFile( FILE* file_id, const int part, const int tag )
     {
         int singletag = ( *f )->m_Tag;
 
-        if ( m_PGMulti->MatchPartAndTag( singletag, part, tag ) )
+        if ( m_PGMulti->m_TagTable.MatchPartAndTag( singletag, part, tag ) )
         {
             fprintf( file_id, "%d\n", iface );
         }
@@ -5350,7 +5350,7 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi, const MeshTagTable &table )
                 TTri *ts = tj->m_SplitVec[ s ];
                 if ( !ts->m_IgnoreTriFlag )
                 {
-                    int tag = m_PGMulti->GetTag( ts->m_Tags );
+                    int tag = m_PGMulti->m_TagTable.GetTag( ts->m_Tags );
                     AddFace( nod[ ts->m_N0->m_ID ],
                              nod[ ts->m_N1->m_ID ],
                              nod[ ts->m_N2->m_ID ],
@@ -5370,7 +5370,7 @@ void PGMesh::BuildFromTMesh( const TMesh* tmi, const MeshTagTable &table )
         {
             if ( !tj->m_IgnoreTriFlag )
             {
-                int tag = m_PGMulti->GetTag( tj->m_Tags );
+                int tag = m_PGMulti->m_TagTable.GetTag( tj->m_Tags );
                 AddFace( nod[ tj->m_N0->m_ID ],
                          nod[ tj->m_N1->m_ID ],
                          nod[ tj->m_N2->m_ID ],
@@ -5436,7 +5436,7 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable 
                     TTri *ts = tj->m_SplitVec[ s ];
                     if ( !ts->m_IgnoreTriFlag )
                     {
-                        int tag = m_PGMulti->GetTag( ts->m_Tags );
+                        int tag = m_PGMulti->m_TagTable.GetTag( ts->m_Tags );
                         AddFace( nod[ ts->m_N0->m_ID ],
                                  nod[ ts->m_N1->m_ID ],
                                  nod[ ts->m_N2->m_ID ],
@@ -5456,7 +5456,7 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable 
             {
                 if ( !tj->m_IgnoreTriFlag )
                 {
-                    int tag = m_PGMulti->GetTag( tj->m_Tags );
+                    int tag = m_PGMulti->m_TagTable.GetTag( tj->m_Tags );
                     AddFace( nod[ tj->m_N0->m_ID ],
                              nod[ tj->m_N1->m_ID ],
                              nod[ tj->m_N2->m_ID ],
@@ -6536,34 +6536,14 @@ int PGMulti::GetTag( const vector<int> & tags )
     }
 }
 
-vector< int > PGMulti::GetTagVec( const int &tin )
+vector< int > PGMulti::GetTagVec( const int &tin ) const
 {
-    vector < int > ret;
-
-    int t = tin;
-
-    if ( t > 1000 )
-    {
-        t -= 1000;
-    }
-
-    t -= 1;
-
-    if ( t >=0 && t < m_TagKeys.size() )
-    {
-        ret = m_TagKeys[ t ];
-        if ( GetTag( ret ) == tin )
-        {
-            return ret;
-        }
-        printf( "Error in PGMesh::GetTagVec.  Unable to invert %d.\n", tin );
-    }
-    else
+    vector < int > ret = m_TagTable.GetTagKey( tin );
+    if ( ret.size() == 1 && ret[0] == -1 )
     {
         printf( "Error in PGMesh::GetTagVec.  Out of range %d.\n", tin );
     }
-
-    return vector<int> { -1 };
+    return ret;
 }
 
 int PGMulti::GetType( const int part ) const
@@ -6733,79 +6713,13 @@ void PGMulti::Report()
 {
     ResetPointNumbers();
 
-    printf( "m_TagNames %d entries\n", (int)m_TagNames.size() );
-    for ( auto it = m_TagNames.begin(); it != m_TagNames.end(); it++ )
+    const vector< vector< int > > &keys = m_TagTable.GetTagKeys();
+    printf( "%d tags\n", (int)keys.size() );
+    for ( int i = 0; i < ( int )keys.size(); i++ )
     {
-        printf( "%d %s\n", it->first, it->second.c_str() );
+        printf( "%d %s\n", m_TagTable.GetTag( keys[i] ), m_TagTable.GetTagNames( keys[i] ).c_str() );
     }
     printf( "\n" );
-
-    printf( "m_TagIDs %d entries\n", (int)m_TagIDs.size() );
-    for ( auto it = m_TagIDs.begin(); it != m_TagIDs.end(); it++ )
-    {
-        printf( "%d %s\n", it->first, it->second.c_str() );
-    }
-    printf( "\n" );
-
-    printf( "m_ThickVec %d entries\n", (int)m_ThickVec.size() );
-    for ( int i = 0; i < m_ThickVec.size(); i++ )
-    {
-        printf( "%d %d\n", i, m_ThickVec[i] );
-    }
-    printf( "\n" );
-
-    printf( "m_TypeVec %d entries\n", (int)m_TypeVec.size() );
-    for ( int i = 0; i < m_TypeVec.size(); i++ )
-    {
-        printf( "%d %d\n", i, m_TypeVec[i] );
-    }
-    printf( "\n" );
-
-    printf( "m_WminVec %d entries\n", (int)m_WminVec.size() );
-    for ( int i = 0; i < m_WminVec.size(); i++ )
-    {
-        printf( "%d %g\n", i, m_WminVec[i] );
-    }
-    printf( "\n" );
-
-    printf( "m_TagKeys %d entries\n", (int)m_TagKeys.size() );
-    for ( int i = 0; i < m_TagKeys.size(); i++ )
-    {
-        printf( "%d     ", i + 1 );
-        for ( int j = 0; j < m_TagKeys[i].size(); j++ )
-        {
-            printf( "%d ", m_TagKeys[i][j] );
-        }
-        printf( "\n" );
-    }
-    printf( "\n" );
-
-    printf( "m_SingleTagMap %d entries\n", (int)m_SingleTagMap.size() );
-    for ( auto it = m_SingleTagMap.begin(); it != m_SingleTagMap.end(); it++ )
-    {
-        printf( "%d     ", it->second );
-        for ( int j = 0; j < (it->first).size(); j++ )
-        {
-            printf( "%d ", (it->first)[j] );
-        }
-        printf( "\n" );
-    }
-    printf( "\n" );
-
-    printf( "GetGID( tag )\n" );
-    for ( int i = 0; i < m_TagKeys.size(); i++ )
-    {
-        printf( "%d %s\n", i + 1, GetGID( i + 1 ).c_str() );
-    }
-    printf( "\n" );
-
-    printf( "GetPart( tag )\n" );
-    for ( int i = 0; i < m_TagKeys.size(); i++ )
-    {
-        printf( "%d %d\n", i + 1, GetPart( i + 1 ) );
-    }
-    printf( "\n" );
-
 
     PGMesh *pgm = GetActiveMesh();
 

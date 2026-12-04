@@ -96,7 +96,7 @@ makes such seams; put each component in one set only.
 number with three or more, and the number of pairs of points joined by more than one edge.  A model made only of
 closed, thick components should report zero for all three.
 
-*Report* prints the mesh's tables -- tag names and IDs, which tags are thick or thin surfaces, and their types --
+*Report* prints the mesh's tags -- each tag's number and the names of its component, surface and sub-surfaces --
 to the console OpenVSP was started from.
 
 *Triangulate* splits every polygon into triangles.  It is for a solver that needs triangles; VSPAERO takes the

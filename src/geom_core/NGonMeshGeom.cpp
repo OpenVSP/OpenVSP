@@ -265,7 +265,7 @@ void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
     vec3d zeroV = trans.xform( vec3d( 0.0, 0.0, 0.0 ) );
     PGMesh *pgm = pgmulti->GetActiveMesh();
 
-    unsigned int num_uniq_tags = pgmulti->GetNumTags();
+    unsigned int num_uniq_tags = pgmulti->m_TagTable.GetNumTags();
 
     // Resize only when the tag count changes -- reusing the existing DrawObjs preserves
     // their point/normal vector allocations from the previous update.
@@ -283,7 +283,7 @@ void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
     unordered_map<int, DrawObj*> face_dobj_map;
     unordered_map<int, DrawObj*> outline_dobj_map;
     map< std::vector<int>, int >::const_iterator mit;
-    map< std::vector<int>, int > tagMap = pgmulti->GetSingleTagMap();
+    const map< std::vector<int>, int > &tagMap = pgmulti->m_TagTable.GetSingleTagMap();
     int cnt = 0;
     for ( mit = tagMap.begin(); mit != tagMap.end() ; ++mit )
     {
@@ -576,7 +576,7 @@ void PGMeshRole::LoadPGDrawObjs( vector < DrawObj > &draw_obj_vec, int drawtype,
         return;
     }
 
-    unsigned int num_uniq_tags = pgmulti->GetNumTags();
+    unsigned int num_uniq_tags = pgmulti->m_TagTable.GetNumTags();
 
     // BuildPGDrawObjs makes one pair per tag; anything else means they are not built yet.
     if ( draw_obj_vec.size() < num_uniq_tags * 2 )

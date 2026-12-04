@@ -515,6 +515,8 @@ public:
 
     void WriteVSPGeom( FILE* file_id, const Matrix4d & XFormMat, bool flipnormal = false );
     void WriteVSPGeomPnts( FILE* file_id, const Matrix4d & XFormMat );
+    // The combination a single tag numbers.
+    vector< int > GetTagVec( const int &t ) const;
     void WriteTagFiles( const string& file_name, vector < string > &all_fnames );
     void WriteVSPGEOMKeyFile(const string & file_name, vector < string > &all_fnames );
 
@@ -541,7 +543,6 @@ public:
     void MakePartList( std::vector < int > & partvec ) const;
 
     int GetTag( const std::vector<int> & tags );
-    vector< int > GetTagVec( const int &t );
     int GetType( int part ) const;
     int GetPlate( int part ) const;
     int GetCopyIndex( int part ) const;
