@@ -374,7 +374,14 @@ void PCurve::Update()
         }
         break;
     case vsp::CEDIT:
-        m_Curve.SetCubicControlPoints( valvec, tvec, false );
+        if ( tvec.size() >= 4 )
+        {
+            m_Curve.SetCubicControlPoints( valvec, tvec, false );
+        }
+        else
+        {
+            m_Curve.InterpolateLinear( valvec, tvec, false );
+        }
         break;
     }
 

@@ -1315,3 +1315,30 @@ def testAPropCurvesEndPointsTakeNoG1():
             vsp.Update()
             assert vsp.GetParmVal( prop, name, group ) == 0.0
     assert_no_errors()
+
+
+def _prop_with_cubic_twist():
+    prop = vsp.AddGeom( "PROP" )
+    vsp.Update()
+    vsp.SetParmVal( prop, "CrvType", "Twist", vsp.CEDIT )
+    vsp.Update()
+    assert vsp.GetParmVal( prop, "CrvType", "Twist" ) == vsp.CEDIT
+
+
+def _prop_with_linear_twist():
+    prop = vsp.AddGeom( "PROP" )
+    vsp.Update()
+    vsp.SetParmVal( prop, "CrvType", "Twist", vsp.LINEAR )
+    vsp.Update()
+
+
+def testAPropCurveOfTooFewPointsForACubicIsDrawnLinear():
+    """A cubic Bezier curve takes four points or more.
+
+    The curve type set directly to a cubic, on a curve of three points, left it no segments, and
+    the next update read the empty curve.
+    """
+    live, reloaded = _live_and_reloaded_stl( _prop_with_cubic_twist )
+    assert live == reloaded
+    linear, unused = _live_and_reloaded_stl( _prop_with_linear_twist )
+    assert live == linear
