@@ -53,6 +53,7 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
     m_GenderChoice.AddItem( "MALE", vsp::MALE );
     m_GenderChoice.AddItem( "FEMALE", vsp::FEMALE );
     m_AnthropoLayout.AddChoice( m_GenderChoice, "Gender" );
+    m_AnthropoLayout.AddButton( m_UsePctToggle, "Percentiles" );
     m_AnthropoLayout.AddYGap();
 
     m_AnthropoLayout.AddSlider( m_StatureSlider, "Stature", 100, "%7.3f" );
@@ -297,12 +298,16 @@ bool HumanGeomScreen::Update()
     m_MassUnitChoice.Update( human_ptr->m_MassUnit.GetID() );
 
     m_GenderChoice.Update( human_ptr->m_GenderFlag.GetID() );
+    m_UsePctToggle.Update( human_ptr->m_UsePctFlag.GetID() );
 
     m_StatureSlider.SetMinBound( human_ptr->m_Stature.GetLowerLimit() );
     m_StatureSlider.SetMaxBound( human_ptr->m_Stature.GetUpperLimit() );
 
     m_StatureSlider.Update( human_ptr->m_Stature.GetID() );
     m_StaturePctSlider.Update( human_ptr->m_Stature_pct.GetID() );
+
+    m_BMISlider.SetMinBound( human_ptr->m_BMI.GetLowerLimit() );
+    m_BMISlider.SetMaxBound( human_ptr->m_BMI.GetUpperLimit() );
 
     m_BMISlider.Update( human_ptr->m_BMI.GetID() );
     m_BMIPctSlider.Update( human_ptr->m_BMI_pct.GetID() );

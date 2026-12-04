@@ -52,9 +52,9 @@ percentile.  It stays within two.  Simpler distributions do not: a normal distri
 percentile by 0.9 cm, about five standard errors, and a lognormal distribution of BMI misses women's 1st percentile by
 1.6, about fifteen, because even the logarithm of BMI is skewed.
 
-`HumanGeom` offers the 0.5th to 99.5th percentiles, and limits stature and BMI to them.  The survey has about 25 men
-and 25 women beyond each of those, too few to pin the distribution down further out, or to estimate their standard
-errors: `nhanes_2015_2018_percentiles.csv` shows the 0.25th and 99.75th percentiles for comparison, but the jackknife
+`HumanGeom` offers the 0.5th to 99.5th percentiles, and limits stature and BMI to them unless its Percentiles
+switch (`UsePctFlag`) is off.  The survey has about 25 men and 25 women beyond each of those, too few to pin the
+distribution down further out, or to estimate their standard errors: `nhanes_2015_2018_percentiles.csv` shows the 0.25th and 99.75th percentiles for comparison, but the jackknife
 standard errors there are too small to trust.
 
 Among these adults stature and BMI are nearly independent (weighted correlation 0.07 for men, -0.04 for women), so

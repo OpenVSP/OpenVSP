@@ -153,6 +153,8 @@ public:
 
     virtual void ValidateParms( );
 
+    virtual xmlNodePtr DecodeXml( xmlNodePtr & node );
+
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec );
     virtual void BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_vec );
     virtual void SetMarkerVisibility( Geom* placer, vector< DrawObj > &marker_vec );
@@ -200,6 +202,8 @@ public:
     IntParm m_PresetPose;  // Used by GUI when set preset pose is triggered.
 
     IntParm m_GenderFlag;
+
+    BoolParm m_UsePctFlag;
 
     Parm m_Stature;
     Parm m_Stature_pct;
@@ -302,6 +306,9 @@ private:
     int m_TetGender;
     vector < double > m_TetVars;
 
+    // The length unit the stature was last stated in.
+    int m_PrevLenUnit;
+
     // The closed full mesh: the half mesh, then the mirrors of its vertices off the centre plane.
     // Its vertex i is m_MainVerts[ m_FullSrc[i] ].
     static vector < int > m_FullSrc;
@@ -342,6 +349,7 @@ protected:
                             const double &twist, Matrix4d &T );
 
     double Get_mm2UX();
+    static double mm2Unit( int len_unit );
 };
 
 #endif // !defined(VSP_HUMAN_GEOM__INCLUDED_)

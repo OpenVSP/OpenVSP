@@ -92,3 +92,120 @@ def test_a_mass_past_the_bmi_limit_stops_with_it():
     vsp.Update()
     assert get( hid, "BMI" ) == pytest.approx( 51.88, abs = 0.005 )
     assert get( hid, "Mass" ) == pytest.approx( get( hid, "BMI" ) * get( hid, "Stature" ) ** 2, rel = 1e-9 )
+
+
+# With the percentiles off (UsePctFlag), stature and BMI are not limited by the percentiles; the percentiles follow,
+# stopping at their own limits.
+
+def percentiles_off( sex ):
+    hid = human( sex )
+    vsp.SetParmVal( hid, "UsePctFlag", "Anthropometric", 0.0 )
+    vsp.Update()
+    return hid
+
+
+def test_with_the_percentiles_off_a_stature_past_them_stands():
+    hid = percentiles_off( vsp.MALE )
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 2.05 )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 2.05, abs = 1e-12 )
+    assert get( hid, "Stature_pct" ) == pytest.approx( 0.995, abs = 1e-12 )
+    assert vsp.GetParmVal( hid, "Z_Len", "BBox" ) == pytest.approx( 2.05, abs = 0.02 )
+
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 1.40 )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 1.40, abs = 1e-12 )
+    assert get( hid, "Stature_pct" ) == pytest.approx( 0.005, abs = 1e-12 )
+
+
+def test_with_the_percentiles_off_a_bmi_past_them_stands():
+    hid = percentiles_off( vsp.FEMALE )
+    vsp.SetParmVal( hid, "BMI", "Anthropometric", 65.0 )
+    vsp.Update()
+    assert get( hid, "BMI" ) == pytest.approx( 65.0, abs = 1e-12 )
+    assert get( hid, "BMI_pct" ) == pytest.approx( 0.995, abs = 1e-12 )
+    assert get( hid, "Mass" ) == pytest.approx( 65.0 * get( hid, "Stature" ) ** 2, rel = 1e-9 )
+
+    vsp.SetParmVal( hid, "Mass", "Anthropometric", 40.0 )
+    vsp.Update()
+    assert get( hid, "BMI" ) == pytest.approx( 40.0 / get( hid, "Stature" ) ** 2, rel = 1e-9 )
+
+
+def test_with_the_percentiles_off_they_do_not_set_the_stature_or_bmi():
+    hid = percentiles_off( vsp.MALE )
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 2.05 )
+    vsp.SetParmVal( hid, "BMI", "Anthropometric", 22.0 )
+    vsp.Update()
+    vsp.SetParmVal( hid, "Stature_pct", "Anthropometric", 0.3 )
+    vsp.SetParmVal( hid, "BMI_pct", "Anthropometric", 0.3 )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 2.05, abs = 1e-12 )
+    assert get( hid, "BMI" ) == pytest.approx( 22.0, abs = 1e-12 )
+    assert get( hid, "Stature_pct" ) == pytest.approx( 0.995, abs = 1e-12 )
+
+
+def test_with_the_percentiles_off_a_change_of_sex_or_unit_keeps_the_stature():
+    hid = percentiles_off( vsp.MALE )
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 2.05 )
+    vsp.SetParmVal( hid, "BMI", "Anthropometric", 22.0 )
+    vsp.Update()
+    vsp.SetParmVal( hid, "GenderFlag", "Anthropometric", vsp.FEMALE )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 2.05, abs = 1e-12 )
+    assert get( hid, "BMI" ) == pytest.approx( 22.0, abs = 1e-12 )
+
+    vsp.SetParmVal( hid, "LenUnit", "Anthropometric", vsp.LEN_MM )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 2050.0, abs = 1e-9 )
+    vsp.SetParmVal( hid, "LenUnit", "Anthropometric", vsp.LEN_FT )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 2050.0 / 304.8, abs = 1e-12 )
+
+
+def test_a_stature_past_the_percentiles_is_saved_and_read( tmp_path ):
+    hid = percentiles_off( vsp.MALE )
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 2.05 )
+    vsp.SetParmVal( hid, "BMI", "Anthropometric", 60.0 )
+    vsp.Update()
+    path = str( tmp_path / "tall.vsp3" )
+    vsp.WriteVSPFile( path )
+
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( path )
+    vsp.Update()
+    hid = vsp.FindGeoms()[ 0 ]
+    assert get( hid, "UsePctFlag" ) == 0.0
+    assert get( hid, "Stature" ) == pytest.approx( 2.05, abs = 1e-12 )
+    assert get( hid, "BMI" ) == pytest.approx( 60.0, abs = 1e-12 )
+
+
+def test_turning_the_percentiles_back_on_brings_the_stature_into_their_range():
+    hid = percentiles_off( vsp.MALE )
+    vsp.SetParmVal( hid, "Stature", "Anthropometric", 2.05 )
+    vsp.SetParmVal( hid, "BMI", "Anthropometric", 60.0 )
+    vsp.Update()
+    vsp.SetParmVal( hid, "UsePctFlag", "Anthropometric", 1.0 )
+    vsp.Update()
+    assert get( hid, "Stature" ) == pytest.approx( 1.944042657, abs = 1e-8 )
+    assert get( hid, "BMI" ) == pytest.approx( 51.88, abs = 0.005 )
+    assert get( hid, "Stature_pct" ) == pytest.approx( 0.995, abs = 1e-9 )
+    assert get( hid, "BMI_pct" ) == pytest.approx( 0.995, abs = 1e-9 )
+
+
+def test_a_file_saved_in_meters_reads_back_in_meters( tmp_path ):
+    vsp.VSPRenew()
+    hid = vsp.AddGeom( "HUMAN" )
+    vsp.Update()
+    vsp.SetParmVal( hid, "Stature_pct", "Anthropometric", 0.8 )
+    vsp.Update()
+    vsp.SetParmVal( hid, "LenUnit", "Anthropometric", vsp.LEN_M )
+    vsp.Update()
+    s = get( hid, "Stature" )
+    path = str( tmp_path / "m.vsp3" )
+    vsp.WriteVSPFile( path )
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( path )
+    vsp.Update()
+    hid = vsp.FindGeoms()[ 0 ]
+    assert get( hid, "Stature" ) == pytest.approx( s, abs = 1e-12 )
+    assert get( hid, "Stature_pct" ) == pytest.approx( 0.8, abs = 1e-9 )

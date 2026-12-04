@@ -49,6 +49,8 @@ protected:
 
     Choice m_GenderChoice;
 
+    ToggleButton m_UsePctToggle;
+
     SliderAdjRangeInput m_StatureSlider;
     SliderAdjRangeInput m_StaturePctSlider;
 

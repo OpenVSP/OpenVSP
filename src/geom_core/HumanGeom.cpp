@@ -87,6 +87,12 @@ static double StaturePct( int gender, double stature_mm )
     return ShashCDF( gender == vsp::MALE ? human_male_stature_shash : human_female_stature_shash, stature_mm );
 }
 
+// With the percentiles off, stature and BMI are kept only within the range of people who have lived.
+#define HUMAN_STATURE_MIN_MM 300.0
+#define HUMAN_STATURE_MAX_MM 3000.0
+#define HUMAN_BMI_MIN 5.0
+#define HUMAN_BMI_MAX 200.0
+
 // BMI at the BMI percentile p (a fraction), and the percentile of a BMI.
 static double BMIAtPct( int gender, double p )
 {
@@ -141,6 +147,7 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_LenUnit.Init( "LenUnit", "Anthropometric", this, vsp::LEN_FT, vsp::LEN_MM, vsp::LEN_YD );
     m_LenUnit.SetDescript( "Length unit" );
+    m_PrevLenUnit = m_LenUnit();
 
     m_MassUnit.Init( "MassUnit", "Anthropometric", this, vsp::MASS_UNIT_LBM, vsp::MASS_UNIT_G, vsp::MASS_LBFSEC2IN );
     m_MassUnit.SetDescript( "Mass unit" );
@@ -164,6 +171,9 @@ HumanGeom::HumanGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_GenderFlag.Init( "GenderFlag", "Anthropometric", this, vsp::MALE, vsp::MALE, vsp::FEMALE );
     m_GenderFlag.SetDescript( "Gender" );
+
+    m_UsePctFlag.Init( "UsePctFlag", "Anthropometric", this, true, false, true );
+    m_UsePctFlag.SetDescript( "Set stature and BMI by percentile, and limit them to the range of the percentiles" );
 
     // Limits wide enough for either sex until the sex sets them.
     m_Stature.Init( "Stature", "Anthropometric", this, StatureAtPct( vsp::MALE, 0.5 ) * Get_mm2UX(),
@@ -452,9 +462,14 @@ void HumanVertRole::BuildDesignEyeVec( vector < vec3d > & eyevec ) const
 
 double HumanGeom::Get_mm2UX()
 {
+    return mm2Unit( m_LenUnit() );
+}
+
+double HumanGeom::mm2Unit( int len_unit )
+{
     double sf = 1.0;
 
-    switch ( m_LenUnit() )
+    switch ( len_unit )
     {
         case vsp::LEN_MM:
             sf = 1.0;
@@ -497,58 +512,100 @@ void HumanGeom::ValidateParms( )
         m_AnkleLt = m_AnkleRt();
     }
 
-    // The limits of stature and BMI depend on the sex, and the stature's on the unit.  A change of either keeps the
-    // percentiles: the limits open while the values are restated from them.
-    if ( UpdatedParm( m_LenUnit.GetID() ) || UpdatedParm( m_GenderFlag.GetID() ) )
+    // Stature and BMI.  With the percentiles on, each is set by its percentile or sets it, and both are limited to the
+    // range of the percentiles; with them off, the percentiles only follow.
+    int g = m_GenderFlag();
+    double sf = Get_mm2UX();
+    bool use_pct = m_UsePctFlag();
+
+    // The limits open while the values are restated.
+    m_Stature.SetLowerLimit( 0.0 );
+    m_Stature.SetUpperLimit( 1e12 );
+    m_BMI.SetLowerLimit( 0.0 );
+    m_BMI.SetUpperLimit( 1e12 );
+
+    // A change of unit restates the stature in the new unit.
+    if ( m_PrevLenUnit != m_LenUnit() )
     {
-        m_Stature.SetLowerLimit( 0.0 );
-        m_Stature.SetUpperLimit( 1e5 );
-        m_BMI.SetLowerLimit( 0.0 );
-        m_BMI.SetUpperLimit( 1e3 );
-
-        double sf = Get_mm2UX();
-
-        m_Stature = StatureAtPct( m_GenderFlag(), m_Stature_pct() ) * sf;
-        m_BMI = BMIAtPct( m_GenderFlag(), m_BMI_pct() );
-
-        m_Stature.SetLowerLimit( StatureAtPct( m_GenderFlag(), HUMAN_ECDF_PMIN ) * sf );
-        m_Stature.SetUpperLimit( StatureAtPct( m_GenderFlag(), HUMAN_ECDF_PMAX ) * sf );
-        m_BMI.SetLowerLimit( BMIAtPct( m_GenderFlag(), HUMAN_ECDF_PMIN ) );
-        m_BMI.SetUpperLimit( BMIAtPct( m_GenderFlag(), HUMAN_ECDF_PMAX ) );
+        m_Stature = m_Stature() * sf / mm2Unit( m_PrevLenUnit );
+        m_PrevLenUnit = m_LenUnit();
     }
 
-    if( UpdatedParm( m_Stature.GetID() ) )
+    // A change of sex keeps the percentiles, while they are on; otherwise it keeps the stature and BMI.
+    if ( use_pct && UpdatedParm( m_GenderFlag.GetID() ) )
     {
-        m_Stature_pct = StaturePct( m_GenderFlag(), m_Stature() / Get_mm2UX() );
+        m_Stature = StatureAtPct( g, m_Stature_pct() ) * sf;
+        m_BMI = BMIAtPct( g, m_BMI_pct() );
+    }
+
+    if ( use_pct )
+    {
+        m_Stature.SetLowerLimit( StatureAtPct( g, HUMAN_ECDF_PMIN ) * sf );
+        m_Stature.SetUpperLimit( StatureAtPct( g, HUMAN_ECDF_PMAX ) * sf );
+        m_BMI.SetLowerLimit( BMIAtPct( g, HUMAN_ECDF_PMIN ) );
+        m_BMI.SetUpperLimit( BMIAtPct( g, HUMAN_ECDF_PMAX ) );
+        m_Stature_pct.Activate();
+        m_BMI_pct.Activate();
     }
     else
     {
-        m_Stature = StatureAtPct( m_GenderFlag(), m_Stature_pct() ) * Get_mm2UX();
+        m_Stature.SetLowerLimit( HUMAN_STATURE_MIN_MM * sf );
+        m_Stature.SetUpperLimit( HUMAN_STATURE_MAX_MM * sf );
+        m_BMI.SetLowerLimit( HUMAN_BMI_MIN );
+        m_BMI.SetUpperLimit( HUMAN_BMI_MAX );
+        m_Stature_pct.Deactivate();
+        m_BMI_pct.Deactivate();
     }
+
+    // The percentiles stop at their limits, so past them they report the 0.5th or 99.5th.
+    if ( !use_pct || UpdatedParm( m_Stature.GetID() ) )
+    {
+        m_Stature_pct = StaturePct( g, m_Stature() / sf );
+    }
+    else
+    {
+        m_Stature = StatureAtPct( g, m_Stature_pct() ) * sf;
+    }
+
+    double sta_m = 0.001 * m_Stature() / sf;
 
     if( UpdatedParm( m_Mass.GetID() ) )
     {
-        double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_BMI = ConvertMass( m_Mass(), m_MassUnit(), vsp::MASS_UNIT_KG ) / ( sta_m * sta_m );
         // The BMI may have stopped at a limit.
         m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
 
-        m_BMI_pct = BMIPct( m_GenderFlag(), m_BMI() );
+        m_BMI_pct = BMIPct( g, m_BMI() );
     }
-    else if( UpdatedParm( m_BMI.GetID() ) )
+    else if( !use_pct || UpdatedParm( m_BMI.GetID() ) )
     {
-        double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
 
-        m_BMI_pct = BMIPct( m_GenderFlag(), m_BMI() );
+        m_BMI_pct = BMIPct( g, m_BMI() );
     }
     else
     {
-        m_BMI = BMIAtPct( m_GenderFlag(), m_BMI_pct() );
+        m_BMI = BMIAtPct( g, m_BMI_pct() );
 
-        double sta_m = 0.001 * m_Stature() / Get_mm2UX();
         m_Mass = ConvertMass( m_BMI() * sta_m * sta_m, vsp::MASS_UNIT_KG, m_MassUnit() );
     }
+}
+
+xmlNodePtr HumanGeom::DecodeXml( xmlNodePtr & node )
+{
+    // A file may hold a stature or BMI past the percentiles' range, saved with them off; open the limits so it reads
+    // whole, for ValidateParms to close them.
+    m_Stature.SetLowerLimit( 0.0 );
+    m_Stature.SetUpperLimit( 1e12 );
+    m_BMI.SetLowerLimit( 0.0 );
+    m_BMI.SetUpperLimit( 1e12 );
+
+    xmlNodePtr n = Geom::DecodeXml( node );
+
+    // The stature read is in the unit read.
+    m_PrevLenUnit = m_LenUnit();
+
+    return n;
 }
 
 // The preset poses: R/L Sym; Back, Waist, TorsoTwist, TorsoBend, Nod, RotateHead, HeadTilt; then for
