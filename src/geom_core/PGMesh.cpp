@@ -2328,6 +2328,8 @@ void PGMesh::CleanUnused()
 PGNode* PGMesh::AddNode( PGPoint *pptr )
 {
     PGNode* nptr = new PGNode( pptr );
+    // Room for the four edges most nodes have, so they are not added one allocation at a time.
+    nptr->m_EdgeVec.reserve( 4 );
     m_NodeList.push_back( nptr );
     nptr->m_List_it = --m_NodeList.end();
 
@@ -2361,6 +2363,8 @@ PGEdge* PGMesh::AddEdge( PGNode* n0, PGNode* n1 )
     if ( !e )
     {
         e = new PGEdge( n0, n1 );
+        // Room for the two faces of a manifold edge.
+        e->m_FaceVec.reserve( 2 );
 
         m_EdgeList.push_back( e );
         e->m_List_it = --m_EdgeList.end();
@@ -2670,6 +2674,7 @@ PGFace* PGMesh::AddFace( PGNode* n0, PGNode* n1, PGNode* n2,
                          const vec3d & norm, const int iQuad, const int tag, const int jref, const int kref, const int fanid )
 {
     PGFace *f = AddFace( );
+    f->m_EdgeVec.reserve( 3 );
     f->m_Nvec = norm;
     f->m_iQuad = iQuad;
     f->m_Tag = tag;
@@ -5684,6 +5689,7 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
         fnew->m_jref_max = (*f)->m_jref_max;
         fnew->m_ChildVec.push_back( (*f) );
 
+        fnew->m_EdgeVec.reserve( (*f)->m_EdgeVec.size() );
         vector < PGEdge * >::iterator ei;
         for( ei = (*f)->m_EdgeVec.begin(); ei != (*f)->m_EdgeVec.end(); ++ei )
         {
