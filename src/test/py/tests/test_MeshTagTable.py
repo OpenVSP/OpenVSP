@@ -12,6 +12,66 @@ MESHA = vsp.SET_FIRST_USER + 2
 ONLY = vsp.SET_FIRST_USER + 3
 
 
+def put( gid, thick ):
+    vsp.SetSetFlag( gid, THICK, thick )
+    vsp.SetSetFlag( gid, THIN, not thick )
+
+
+def model():
+    """A fuselage named with the token, a wing with a flap and a line, a symmetric three-blade prop,
+    a pod on a hinge, and a thin tail and pod."""
+    vsp.VSPRenew()
+    fus = vsp.AddGeom( 'FUSELAGE' )
+    vsp.SetGeomName( fus, 'Fuse_Surf2_body' )
+    vsp.SetParmVal( fus, 'Length', 'Design', 12.0 )
+    vsp.AddSubSurf( fus, vsp.SS_RECTANGLE )
+    put( fus, True )
+
+    wing = vsp.AddGeom( 'WING' )
+    vsp.SetGeomName( wing, 'Main Wing' )
+    vsp.SetParmVal( wing, 'X_Rel_Location', 'XForm', 4.0 )
+    vsp.AddSubSurf( wing, vsp.SS_CONTROL )
+    vsp.AddSubSurf( wing, vsp.SS_LINE )
+    put( wing, True )
+
+    prop = vsp.AddGeom( 'PROP' )
+    vsp.SetGeomName( prop, 'Prop' )
+    vsp.SetParmVal( prop, 'NumBlade', 'Design', 3 )
+    vsp.SetParmVal( prop, 'X_Rel_Location', 'XForm', 3.0 )
+    vsp.SetParmVal( prop, 'Y_Rel_Location', 'XForm', 4.0 )
+    vsp.SetParmVal( prop, 'Sym_Planar_Flag', 'Sym', vsp.SYM_XZ )
+    put( prop, True )
+
+    hinge = vsp.AddGeom( 'HINGE' )
+    vsp.SetGeomName( hinge, 'Hinge_A' )
+    vsp.SetParmVal( hinge, 'X_Rel_Location', 'XForm', 10.0 )
+    pod = vsp.AddGeom( 'POD', hinge )
+    vsp.SetGeomName( pod, 'Pod_child' )
+    vsp.SetParmVal( pod, 'Z_Rel_Location', 'XForm', 1.0 )
+    put( pod, True )
+
+    tail = vsp.AddGeom( 'WING' )
+    vsp.SetGeomName( tail, 'Tail' )
+    vsp.SetParmVal( tail, 'X_Rel_Location', 'XForm', 11.0 )
+    vsp.SetParmVal( tail, 'Z_Rel_Location', 'XForm', 2.0 )
+    vsp.SetParmVal( tail, 'TotalSpan', 'WingGeom', 4.0 )
+    vsp.AddSubSurf( tail, vsp.SS_CONTROL )
+    put( tail, False )
+
+    tpod = vsp.AddGeom( 'POD' )
+    vsp.SetGeomName( tpod, 'ThinPod' )
+    vsp.SetParmVal( tpod, 'Y_Rel_Location', 'XForm', 7.0 )
+    put( tpod, False )
+
+    vsp.Update()
+    return { 'fus': fus, 'wing': wing, 'prop': prop, 'hinge': hinge, 'pod': pod, 'tail': tail, 'tpod': tpod }
+
+
+def only_in( gids, s ):
+    for g in vsp.FindGeoms():
+        vsp.SetSetFlag( g, s, g in gids )
+
+
 def read_tkey( path ):
     """{ tag: [ names ] }"""
     lines = open( path ).read().splitlines()
@@ -24,6 +84,22 @@ def read_tkey( path ):
     return tags
 
 
+def read_vkey( path ):
+    """[ part fields ], [ tag fields ]"""
+    return read_vkey_text( open( path ).read() )
+
+
+def read_vkey_text( text ):
+    lines = text.splitlines()
+    npart = int( lines[2] )
+    parts = [ l.split( ',' ) for l in lines[5:5 + npart] ]
+    k = 5 + npart + 1
+    ntag = int( lines[k] )
+    tags = [ l.split( ',' ) for l in lines[k + 3:k + 3 + ntag] ]
+    assert len( parts ) == npart and len( tags ) == ntag
+    return parts, tags
+
+
 def test_wake_in_a_geom_name_is_an_ordinary_tag( tmp_path ):
     """Only a CFDMesh wake is numbered past 1000; a component named for one is not."""
     vsp.VSPRenew()
@@ -32,3 +108,53 @@ def test_wake_in_a_geom_name_is_an_ordinary_tag( tmp_path ):
     vsp.Update()
     vsp.ExportFile( str( tmp_path / 'w.tri' ), vsp.SET_ALL, vsp.EXPORT_CART3D )
     assert read_tkey( str( tmp_path / 'w.tkey' ) ) == { 1: [ 'Wake Rake_S_Surf0' ] }
+
+
+def test_prop_copies_plates_and_control_surfaces( tmp_path ):
+    """Prop blades number one Geom copy per symmetric copy; thin bodies are plates; control surfaces
+    and the hinge reach the tag files and the control surface file."""
+    model()
+    stem = str( tmp_path / 'p' )
+    vsp.SetVSP3FileName( stem + '.vsp3' )
+    an = 'VSPAEROComputeGeometry'
+    vsp.SetAnalysisInputDefaults( an )
+    vsp.SetIntAnalysisInput( an, 'GeomSet', [ THICK ] )
+    vsp.SetIntAnalysisInput( an, 'ThinGeomSet', [ THIN ] )
+    vsp.ExecAnalysis( an )
+
+    parts, tags = read_vkey( stem + '.vkey' )
+    prop = [ p for p in parts if p[3] == 'Prop_S' ]
+    assert [ int( p[2] ) for p in prop ] == [ 0, 1, 2, 3, 4, 5 ]
+    assert [ int( p[7] ) for p in prop ] == [ 1, 1, 1, 2, 2, 2 ]
+    gc = [ int( p[8] ) for p in prop ]
+    assert gc[0] == gc[1] == gc[2] and gc[3] == gc[4] == gc[5] and gc[0] != gc[3]
+    wing = [ p for p in parts if p[3] == 'Main Wing_S' ]
+    assert len( wing ) == 2 and wing[0][8] == wing[1][8]
+
+    plates = { p[3]: int( p[6] ) for p in parts if p[3].startswith( 'ThinPod' ) or p[3].startswith( 'Tail' ) }
+    assert plates == { 'ThinPod_V': 1, 'ThinPod_H': 2, 'Tail_C': 3 }
+
+    csf = open( stem + '.csf' ).read()
+    assert 'Hinge_A_Hinge' in csf
+    assert csf.splitlines()[0].endswith( 'Control Surfaces' )
+    assert os.path.exists( stem + '.Hinge_A_Hinge.tag' )
+    hinge = open( stem + '.Hinge_A_Hinge.tag' ).read().split()
+    assert int( hinge[0] ) > 0
+
+
+def test_ngon_mesh_writes_its_own_keys( tmp_path ):
+    """A polygon mesh keeps the tags of the mesh it was made from."""
+    g = model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    ng = vsp.CreateNGonMeshGeom( a )
+    only_in( [ ng ], MESHA )
+    vsp.ExportFile( str( tmp_path / 'first.vspgeom' ), MESHA, vsp.EXPORT_VSPGEOM )
+    only_in( [ g['fus'] ], ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+    vsp.ExportFile( str( tmp_path / 'later.vspgeom' ), MESHA, vsp.EXPORT_VSPGEOM )
+    for ext in ( '.vspgeom', '.vkey', '.csf', '.ALL.taglist' ):
+        a1 = open( str( tmp_path / ( 'first' + ext ) ) ).read().replace( 'first', 'X' )
+        a2 = open( str( tmp_path / ( 'later' + ext ) ) ).read().replace( 'later', 'X' )
+        assert a1 == a2, ext
+    parts, tags = read_vkey( str( tmp_path / 'later.vkey' ) )
+    assert any( p[3] == 'Fuse_Surf2_body_S' and p[2] == '0' for p in parts )

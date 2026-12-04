@@ -250,6 +250,7 @@ public:
     std::vector < int > GetHingeParts( int ihinge ) const;
 
     //==== Files ====//
+    void WriteVSPGEOMKeyFile( const std::string & file_name, std::vector < std::string > &all_fnames ) const;
     void WriteTKeyFile( const std::string & file_name ) const;
     void WriteNascartKeyFile( const std::string & filename ) const;
 

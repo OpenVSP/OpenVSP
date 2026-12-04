@@ -209,7 +209,7 @@ void NGonMeshGeom::WriteVSPGEOM( string fname, vector < string > &all_fnames )
 
         //==== Write Out tag key file ====//
 
-        m_PGMulti.WriteVSPGEOMKeyFile( fname, all_fnames );
+        m_PGMulti.m_TagTable.WriteVSPGEOMKeyFile( fname, all_fnames );
 
         m_PGMulti.m_TagTable.WriteControlSurfaceFile( fname, all_fnames );
     }

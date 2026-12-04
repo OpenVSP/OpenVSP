@@ -708,6 +708,112 @@ vector < int > MeshTagTable::GetHingeParts( int ihinge ) const
 }
 
 //==== Write Key File ====//
+void MeshTagTable::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &all_fnames ) const
+{
+    // figure out basename
+    string base_name = GetBasename( file_name );
+    string key_name = base_name + ".vkey";
+
+    FILE* fid = fopen( key_name.c_str(), "w" );
+    if ( !fid )
+    {
+        return;
+    }
+
+    all_fnames.push_back( key_name );
+
+    // The parts any tag reaches.  The count in the header and the lines below must agree --
+    // the reader takes the header at its word and reads exactly that many.
+    vector < int > allparts;
+    MakePartList( allparts );
+
+    vector < int > partvec;
+    partvec.reserve( allparts.size() );
+    for ( int i = 0 ; i < ( int )allparts.size() ; i++ )
+    {
+        if ( ValidPart( allparts[i] ) )
+        {
+            partvec.push_back( allparts[i] );
+        }
+    }
+
+    int npart = partvec.size();
+
+    // Write Out Header Information
+    fprintf( fid, "# VSPGEOM v3 Tag Key File\n" );
+    fprintf( fid, "%s\n", file_name.c_str() ); // Write out the file that this key information is for
+
+    fprintf( fid, "%d\n", npart );
+    fprintf( fid, "\n" );
+
+    fprintf( fid, "# part#,geom#,surf#,gname,gid,thick,plate,copy#,geomcopy#\n" );
+
+    for ( int i = 0 ; i < npart ; i++ )
+    {
+        int part = partvec[i];
+        const MeshTagPart &p = GetPartRec( part );
+
+        // A part that is not a Geom surface -- a CFDMesh wake, the symmetry plane, the far
+        // field -- has no surface number.  It is written as zero, not left empty: the reader
+        // splits this line on commas with strtok, which runs empty fields together.
+        int snum = 0;
+        if ( p.m_Kind == MeshTagPart::SURF )
+        {
+            snum = p.m_SurfNum;
+        }
+
+        int gnum = FindGNum( p.m_GeomID );
+
+        int plate = p.m_PlateNum + 1; // (-1=S, 0=V,C, 1=H) + 1
+        int gcnum = FindGCNum( p.m_GeomID, p.m_CopyIndex );
+
+        if ( p.m_SurfType != vsp::NORMAL_SURF && plate != 0 )  // Not NORMAL and Not a S -- i.e. WING and C
+        {
+            plate = 3;
+        }
+        // At this point, plate = 0 = S, 1 = V, 2 = H, 3 = C
+
+        // Write tag number and surface list to file
+        fprintf( fid, "%d,%d,%d,%s,%s,%d,%d,%d,%d\n", part, gnum, snum, p.GetKeyName().c_str(), p.m_GeomID.c_str(),
+                 ( int )p.m_Thick, plate, p.m_CopyIndex + 1, gcnum + 1 );
+    }
+
+    fprintf( fid, "\n" );
+    fprintf( fid, "%d\n", ( int )( m_SingleTagMap.size() - 1 ) ); // Total number of tags ( the minus 1 is from the dummy tags )
+    fprintf( fid, "\n" );
+
+    fprintf( fid, "# tag#,part#,ssname1,ssname2,...,ssid1,ssid2,...\n" );
+
+    for ( int i = 0 ; i < ( int )m_TagKeys.size() ; i++ )
+    {
+        const vector < int > &key = m_TagKeys[i];
+
+        string ssnames;
+        string ssids;
+        for ( int k = 1 ; k < ( int )key.size() ; k++ )
+        {
+            bool found;
+            string name = GetSingleTagName( key[k], found );
+            if ( !found )
+            {
+                name = "Error_SubSurf";
+            }
+            string id = GetSingleTagID( key[k], found );
+            if ( !found )
+            {
+                id = "Error_SubSurf";
+            }
+            ssnames += "," + name;
+            ssids += "," + id;
+        }
+
+        // Write tag number and surface list to file
+        fprintf( fid, "%d,%d%s%s\n", GetTag( key ), GetPart( key ), ssnames.c_str(), ssids.c_str() );
+    }
+    fclose( fid );
+}
+
+//==== Write Key File ====//
 void MeshTagTable::WriteTKeyFile( const string & file_name ) const
 {
     // figure out basename
