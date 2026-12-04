@@ -616,15 +616,15 @@ int WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec, const MeshTagTabl
     return 0;
 }
 
-int WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, bool flipnormal )
+int WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, const MeshTagTable &table, bool flipnormal )
 {
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
         TTri* ttri = trivec[t];
-        int tag  = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        int part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+        int tag  = table.GetTag( ttri->m_Tags );
+        int part = table.GetPart( ttri->m_Tags );
+        double uscale = table.GetUscale( part );
+        double wscale = table.GetWscale( part );
 
         // One UW pair per node, in the order the nodes were written.
         TNode *na, *nb, *nc;
@@ -637,15 +637,15 @@ int WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, bool flipno
     return 0;
 }
 
-int WriteVSPGeomAlternateParts( FILE* file_id, int &tcount, const vector< TTri* > &trivec, bool flipnormal )
+int WriteVSPGeomAlternateParts( FILE* file_id, int &tcount, const vector< TTri* > &trivec, const MeshTagTable &table, bool flipnormal )
 {
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
         TTri* ttri = trivec[t];
-        int tag  = SubSurfaceMgr.GetTag( ttri->m_Tags );
-        int part = SubSurfaceMgr.GetPart( ttri->m_Tags );
-        double uscale = SubSurfaceMgr.m_CompUscale[ part - 1 ];
-        double wscale = SubSurfaceMgr.m_CompWscale[ part - 1 ];
+        int tag  = table.GetTag( ttri->m_Tags );
+        int part = table.GetPart( ttri->m_Tags );
+        double uscale = table.GetUscale( part );
+        double wscale = table.GetWscale( part );
 
         // See WriteVSPGeomParts: the UW pairs follow the order the nodes were written in.
         TNode *na, *nb, *nc;
@@ -664,7 +664,7 @@ int WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag, c
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
         TTri* ttri = trivec[t];
-        if ( SubSurfaceMgr.MatchPartAndTag( ttri->m_Tags, part, tag ) )
+        if ( MeshTagTable::MatchPartAndTag( ttri->m_Tags, part, tag ) )
         {
             fprintf( file_id, "%d\n", t + tri_offset + 1 );
         }
@@ -677,7 +677,7 @@ int CountVSPGeomPartTagTris( int part, int tag, const vector< TTri* > &trivec )
     int count = 0;
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
-        if ( SubSurfaceMgr.MatchPartAndTag( trivec[t]->m_Tags, part, tag ) )
+        if ( MeshTagTable::MatchPartAndTag( trivec[t]->m_Tags, part, tag ) )
         {
             count++;
         }
@@ -690,7 +690,7 @@ int WriteVSPGeomParts( FILE* file_id, int tri_offset, const vector < int > &part
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
         TTri* ttri = trivec[t];
-        if ( SubSurfaceMgr.MatchAnyPart( ttri->m_Tags, parts ) )
+        if ( MeshTagTable::MatchAnyPart( ttri->m_Tags, parts ) )
         {
             fprintf( file_id, "%d\n", t + tri_offset + 1 );
         }
@@ -704,7 +704,7 @@ int CountVSPGeomParts( const vector < int > &parts, const vector< TTri* > &trive
     for ( int t = 0 ; t < ( int )trivec.size() ; t++ )
     {
         TTri* ttri = trivec[t];
-        if ( SubSurfaceMgr.MatchAnyPart( ttri->m_Tags, parts ) )
+        if ( MeshTagTable::MatchAnyPart( ttri->m_Tags, parts ) )
         {
             count++;
         }
@@ -718,6 +718,38 @@ void WriteVSPGeomParents( FILE* file_id, int &tcount, const vector< TTri* > &tri
     {
         fprintf( file_id, "%d %d\n", tcount, tcount );
         tcount++;
+    }
+}
+
+void TriTagFaceWriter::WritePartTag( FILE* file_id, int part, int tag )
+{
+    int tagcount = 0;
+    for ( int i = 0; i < ( int ) m_TriVecVec.size(); i++ )
+    {
+        tagcount += CountVSPGeomPartTagTris( part, tag, m_TriVecVec[i] );
+    }
+    fprintf( file_id, "%d\n\n", tagcount );
+
+    int tri_offset = 0;
+    for ( int i = 0; i < ( int ) m_TriVecVec.size(); i++ )
+    {
+        tri_offset = WriteVSPGeomPartTagTris( file_id, tri_offset, part, tag, m_TriVecVec[i] );
+    }
+}
+
+void TriTagFaceWriter::WriteParts( FILE* file_id, const vector < int > &parts )
+{
+    int tagcount = 0;
+    for ( int i = 0; i < ( int ) m_TriVecVec.size(); i++ )
+    {
+        tagcount += CountVSPGeomParts( parts, m_TriVecVec[i] );
+    }
+    fprintf( file_id, "%d\n\n", tagcount );
+
+    int tri_offset = 0;
+    for ( int i = 0; i < ( int ) m_TriVecVec.size(); i++ )
+    {
+        tri_offset = WriteVSPGeomParts( file_id, tri_offset, parts, m_TriVecVec[i] );
     }
 }
 
@@ -736,7 +768,7 @@ int WriteVSPGeomWakes( FILE* file_id, int offset, const vector< vector< TEdge > 
         if ( nwe > 1 )
         {
             TTri *t = wakes[iwake][0].GetParTri();
-            part = SubSurfaceMgr.GetPart( t->m_Tags );
+            part = MeshTagTable::GetPart( t->m_Tags );
         }
 
         fprintf( file_id, "%d %d ", nwe + 1, part );

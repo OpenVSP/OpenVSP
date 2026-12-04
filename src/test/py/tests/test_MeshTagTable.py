@@ -100,6 +100,60 @@ def read_vkey_text( text ):
     return parts, tags
 
 
+def tri_tags( path ):
+    tok = open( path ).read().split()
+    npt, ntri = int( tok[0] ), int( tok[1] )
+    return [ int( t ) for t in tok[2 + 3 * npt + 3 * ntri:2 + 3 * npt + 4 * ntri] ]
+
+
+def vspgeom_part_tags( path ):
+    """( part, tag ) of each triangle."""
+    lines = open( path ).read().splitlines()
+    npt, ntri = ( int( v ) for v in lines[2].split()[:2] )
+    k = 3 + npt + 1 + ntri
+    return [ ( int( l.split()[0] ), int( l.split()[1] ) ) for l in lines[k:k + ntri] ]
+
+
+def test_mesh_a_writes_its_own_keys_after_mesh_b( tmp_path ):
+    """Mesh A, then mesh B, then A's exports: the key files name A's parts and tags."""
+    g = model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    only_in( [ a ], MESHA )
+    vsp.ExportFile( str( tmp_path / 'a_first.tri' ), MESHA, vsp.EXPORT_CART3D )
+    first = read_tkey( str( tmp_path / 'a_first.tkey' ) )
+
+    only_in( [ g['fus'] ], ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+
+    tri = str( tmp_path / 'a.tri' )
+    vsp.ExportFile( tri, MESHA, vsp.EXPORT_CART3D )
+    tkey = read_tkey( str( tmp_path / 'a.tkey' ) )
+    assert tkey == first
+    assert set( tri_tags( tri ) ) <= set( tkey )
+    assert any( 'Main Wing_S_Surf0' == v[0] for v in tkey.values() )
+
+    vsp.ExportFile( str( tmp_path / 'a.vspgeom' ), MESHA, vsp.EXPORT_VSPGEOM )
+    parts, tags = read_vkey( str( tmp_path / 'a.vkey' ) )
+    assert len( parts ) == 1 + 2 + 6 + 1
+    pt = vspgeom_part_tags( str( tmp_path / 'a.vspgeom' ) )
+    assert { t for p, t in pt } <= { int( t[0] ) for t in tags }
+
+    vsp.ExportFile( str( tmp_path / 'a.dat' ), MESHA, vsp.EXPORT_NASCART )
+    names = [ l.split()[1] for l in open( str( tmp_path / 'a.key' ) ).read().splitlines()[1:] ]
+    assert 'Main' in names[1] and len( names ) == len( tkey )
+
+
+def test_surf_token_in_a_geom_name( tmp_path ):
+    """The key file names a part by its Geom and surface, not by cutting its name at "_Surf"."""
+    model()
+    vsp.ExportFile( str( tmp_path / 'm.vspgeom' ), THICK, vsp.EXPORT_VSPGEOM )
+    parts, tags = read_vkey( str( tmp_path / 'm.vkey' ) )
+    fus = [ p for p in parts if p[3].startswith( 'Fuse' ) ]
+    assert len( fus ) == 1
+    assert fus[0][2] == '0' and fus[0][3] == 'Fuse_Surf2_body_S'
+    assert os.path.exists( str( tmp_path / 'm.Fuse_Surf2_body_Surf0_SS_RECT_0.tag' ) )
+
+
 def test_wake_in_a_geom_name_is_an_ordinary_tag( tmp_path ):
     """Only a CFDMesh wake is numbered past 1000; a component named for one is not."""
     vsp.VSPRenew()
@@ -140,6 +194,22 @@ def test_prop_copies_plates_and_control_surfaces( tmp_path ):
     assert os.path.exists( stem + '.Hinge_A_Hinge.tag' )
     hinge = open( stem + '.Hinge_A_Hinge.tag' ).read().split()
     assert int( hinge[0] ) > 0
+
+
+def test_control_surface_file_and_tag_files_follow_the_mesh( tmp_path ):
+    """Tag files and the control surface file of mesh A, written after mesh B, are A's."""
+    g = model()
+    a = vsp.ComputeCompGeom( THICK, False, 0 )
+    only_in( [ a ], MESHA )
+    vsp.ExportFile( str( tmp_path / 'first.vspgeom' ), MESHA, vsp.EXPORT_VSPGEOM )
+    only_in( [ g['fus'] ], ONLY )
+    vsp.ComputeCompGeom( ONLY, False, 0 )
+    vsp.ExportFile( str( tmp_path / 'later.vspgeom' ), MESHA, vsp.EXPORT_VSPGEOM )
+    for ext in ( '.vkey', '.csf', '.ALL.taglist', '.ControlSurfaces.taglist', '.Hinges.taglist',
+                 '.Main_Wing_Surf0_SS_CONT_0.tag', '.Hinge_A_Hinge.tag' ):
+        a1 = open( str( tmp_path / ( 'first' + ext ) ) ).read().replace( 'first', 'X' )
+        a2 = open( str( tmp_path / ( 'later' + ext ) ) ).read().replace( 'later', 'X' )
+        assert a1 == a2, ext
 
 
 def test_ngon_mesh_writes_its_own_keys( tmp_path ):

@@ -5408,18 +5408,21 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
             }
         }
 
-        // The tag tables describe the last mesh tagged, which may not be these.  Retag them for
-        // writing, and give them their own tags back after.
+        // Each mesh's tags are named by its own table.  A mesh without one -- read from a file,
+        // say -- is retagged for writing, and given its own tags back after.
         vector< TTri* > saved_tris;
         vector< vector< int > > saved_tags;
         bool covered = true;
         for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            if ( !TagMapsCover( trivec_vec[i] ) )
+            if ( !TagMapsCover( trivec_vec[i], mg_vec[i]->GetTMeshTagTable() ) )
             {
                 covered = false;
             }
         }
+
+        MeshTagTable retag_table;
+        vector< const MeshTagTable* > tables( mg_vec.size(), &retag_table );
 
         if ( !covered )
         {
@@ -5451,7 +5454,20 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                     }
                 }
             }
-            SubTagTris( subsFlag, tag_tmv );
+            SubTagTris( subsFlag, tag_tmv, retag_table );
+        }
+        else
+        {
+            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
+            {
+                tables[i] = &mg_vec[i]->GetTMeshTagTable();
+            }
+        }
+
+        const MeshTagTable *key_table = &retag_table;
+        if ( covered )
+        {
+            key_table = &KeyTagTable( mg_vec );
         }
 
         fprintf( file_id, "%d %d %d\n", num_pnts,
@@ -5476,7 +5492,7 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
 
         for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            WriteVSPGeomParts( file_id, trivec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
+            WriteVSPGeomParts( file_id, trivec_vec[i], *tables[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
 
         //==== Write parents ====//
@@ -5520,272 +5536,21 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
         tcount = 1;
         for ( i = 0; i < ( int ) mg_vec.size(); i++ )
         {
-            WriteVSPGeomAlternateParts( file_id, tcount, trivec_vec[i], mg_vec[i]->GetRoleShapeFlipNormal() );
+            WriteVSPGeomAlternateParts( file_id, tcount, trivec_vec[i], *tables[i], mg_vec[i]->GetRoleShapeFlipNormal() );
         }
         fclose( file_id );
 
 
-        int ntagfile = 0;
-        int ncsffile = 0;
+        vector < string > all_files;
 
-        std::vector < int > partvec;
-        SubSurfaceMgr.MakePartList( partvec );
-        vector < SubSurface* > ssurfs = SubSurfaceMgr.GetSubSurfs();
-
-        for ( int ipart = 0; ipart < partvec.size(); ipart++ )
-        {
-            int part = partvec[ ipart ];
-
-            for ( int iss = 0; iss < ssurfs.size(); iss++ )
-            {
-                SubSurface *ssurf = ssurfs[iss];
-                int tag = ssurf->m_Tag;
-
-                if ( SubSurfaceMgr.ExistPartAndTag( part, tag ) )
-                {
-                    ntagfile++;
-
-                    if ( ssurf->GetType() == vsp::SS_CONTROL )
-                    {
-                        ncsffile++;
-                    }
-                }
-            }
-        }
-
-
-
-        vector < string > gidvec;
-        vector < int > partvec2;
-        vector < int > surfvec;
-        SubSurfaceMgr.GetPartData( gidvec, partvec2, surfvec );
-
-        int nhingefile = 0;
-        vector < string > hinges;
-        vector < vector < int > > hingedescendantparts;
-        Vehicle *veh = VehicleMgr.GetVehicle();
-        if ( veh )
-        {
-            // Check all geoms, whether they are in mesh or not.
-            std::vector< std::string > comps = veh->GetGeomVec();
-            for ( int icomp = 0; icomp < comps.size(); icomp++ )
-            {
-                Geom * g = veh->FindGeom( comps[icomp] );
-                if ( g )
-                {
-                    // A Clone of a hinge articulates its children the same way, so it is a
-                    // control surface too.
-                    if ( Geom::CastTo< JointRole >( g ) )
-                    {
-                        ntagfile++;
-                        nhingefile++;
-
-                        hinges.push_back( comps[icomp] );
-
-                        vector < string > descendants;
-                        g->BuildRigidAttachedDescendantList( descendants );
-
-                        vector < int > descpart;
-                        for ( int ides = 0; ides < descendants.size(); ides++ )
-                        {
-                            vector < int > indvec;
-                            vector_find_val_multiple( gidvec, descendants[ ides ], indvec );
-
-                            for ( int iind = 0; iind < indvec.size(); iind++ )
-                            {
-                                descpart.push_back( partvec2[ indvec[ iind ] ] );
-                            }
-                        }
-
-                        hingedescendantparts.push_back( descpart );
-                    }
-                }
-            }
-        }
-
-        if ( ntagfile > 0 )
-        {
-            string base_name = GetBasename( file_name );
-
-            string base_path, base_fname;
-            GetPathFile( base_name, base_path, base_fname );
-
-            StringUtil::change_space_to_underscore( base_fname );
-            string base_path_nospace = base_path + "/" + base_fname;
-
-            string taglist_name = base_name + ".ALL.taglist";
-            string csf_taglist_name = base_name + ".ControlSurfaces.taglist";
-            string hinge_taglist_name = base_name + ".Hinges.taglist";
-
-            FILE* taglist_fid = fopen( taglist_name.c_str(), "w" );
-            FILE* csf_taglist_fid = NULL;
-            if ( ncsffile > 0 )
-            {
-                csf_taglist_fid = fopen( csf_taglist_name.c_str(), "w" );
-            }
-
-            FILE* hinge_taglist_fid = nullptr;
-            if ( nhingefile > 0 )
-            {
-                hinge_taglist_fid = fopen( hinge_taglist_name.c_str(), "w" );
-            }
-
-            if ( taglist_fid )
-            {
-
-                fprintf( taglist_fid, "%d\n", ntagfile );
-
-                if ( csf_taglist_fid )
-                {
-                    fprintf( csf_taglist_fid, "%d\n", ncsffile );
-                }
-
-                for ( int ipart = 0; ipart < partvec.size(); ipart++ )
-                {
-                    int part = partvec[ ipart ];
-
-                    for ( int iss = 0; iss < ssurfs.size(); iss++ )
-                    {
-                        SubSurface *ssurf = ssurfs[iss];
-                        int tag = ssurf->m_Tag;
-
-                        if ( SubSurfaceMgr.ExistPartAndTag( part, tag ) )
-                        {
-                            vector < int > parttag;
-                            parttag.push_back( part );
-                            parttag.push_back( tag );
-
-                            string str = SubSurfaceMgr.m_TagNames[ part ];
-                            string gname;
-                            string sname;
-                            StringUtil::split_comp_tag_name( str, gname, sname );
-
-                            StringUtil::change_space_to_underscore( gname );
-                            StringUtil::change_space_to_underscore( sname );
-
-                            string tname = SubSurfaceMgr.m_TagNames[tag];
-                            StringUtil::change_space_to_underscore( tname );
-
-                            string ptagname = gname + sname + "_" + tname;
-
-                            string tagfile_name = base_path_nospace + "." + ptagname + ".tag";
-                            string tagfile_localname = base_fname + "." + ptagname;
-
-                            fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
-
-                            if ( csf_taglist_fid )
-                            {
-                                if ( ssurf->GetType() == vsp::SS_CONTROL )
-                                {
-                                    fprintf( csf_taglist_fid, "%s\n", tagfile_localname.c_str() );
-                                }
-                            }
-
-                            FILE* fid = fopen( tagfile_name.c_str(), "w" );
-                            if ( fid )
-                            {
-                                int tagcount = 0;
-                                for ( i = 0; i < ( int ) mg_vec.size(); i++ )
-                                {
-                                    tagcount += CountVSPGeomPartTagTris( part, tag, trivec_vec[i] );
-                                }
-                                fprintf( fid, "%d\n\n", tagcount );
-
-                                int tri_offset = 0;
-                                for ( i = 0; i < ( int ) mg_vec.size(); i++ )
-                                {
-                                    tri_offset = WriteVSPGeomPartTagTris( fid, tri_offset, part, tag, trivec_vec[i] );
-                                }
-
-                                fclose( fid );
-                            }
-                        }
-                    }
-                }
-                if ( csf_taglist_fid )
-                {
-                    fclose( csf_taglist_fid );
-                }
-
-                if ( hinge_taglist_fid )
-                {
-                    fprintf( hinge_taglist_fid, "%d\n", nhingefile );
-                }
-
-                for ( int ihinge = 0; ihinge < nhingefile; ihinge++ )
-                {
-                    Geom * g = veh->FindGeom( hinges[ ihinge ] );
-                    if ( g )
-                    {
-                        string hingename = g->GetName() + "_Hinge";
-                        // The taglist records the space-substituted name, so the file has to be
-                        // written under that same name -- and under the space-substituted path --
-                        // or the reader cannot find it.  This is what the part tags above do.
-                        StringUtil::change_space_to_underscore( hingename );
-
-                        string tagfile_name = base_path_nospace + "." + hingename + ".tag";
-                        string tagfile_localname = base_fname + "." + hingename;
-
-                        fprintf( taglist_fid, "%s\n", tagfile_localname.c_str() );
-
-                        if ( hinge_taglist_fid )
-                        {
-                            fprintf( hinge_taglist_fid, "%s\n", tagfile_localname.c_str() );
-                        }
-
-                        FILE* fid = fopen( tagfile_name.c_str(), "w" );
-                        if ( fid )
-                        {
-                            // trivec_vec holds one entry per mesh, not one per Geom, so
-                            // this is counted over the meshes, as every other loop here does.
-                            int tagcount = 0;
-                            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
-                            {
-                                tagcount += CountVSPGeomParts( hingedescendantparts[ ihinge ], trivec_vec[i] );
-                            }
-                            fprintf( fid, "%d\n\n", tagcount );
-
-                            int tri_offset = 0;
-                            for ( i = 0; i < ( int ) mg_vec.size(); i++ )
-                            {
-                                tri_offset = WriteVSPGeomParts( fid, tri_offset, hingedescendantparts[ ihinge ], trivec_vec[i] );
-                            }
-
-                            fclose( fid );
-                        }
-                    }
-                }
-                if ( hinge_taglist_fid )
-                {
-                    fclose( hinge_taglist_fid );
-                }
-
-                fclose( taglist_fid );
-            }
-            else
-            {
-                // These two were opened before the block above, so they have to be closed
-                // even when the main list could not be opened and that block never ran.
-                if ( csf_taglist_fid )
-                {
-                    fclose( csf_taglist_fid );
-                }
-                if ( hinge_taglist_fid )
-                {
-                    fclose( hinge_taglist_fid );
-                }
-            }
-        }
-
-
+        TriTagFaceWriter faces( trivec_vec );
+        key_table->WriteTagFiles( file_name, string(), faces, all_files );
 
         //==== Write Out tag key file ====//
 
-        SubSurfaceMgr.WriteVSPGEOMKeyFile( file_name );
+        key_table->WriteVSPGEOMKeyFile( file_name, all_files );
 
-
-        vector < string > all_files;
-        WriteControlSurfaceFile( file_name, gidvec, partvec2, surfvec, all_files );
+        key_table->WriteControlSurfaceFile( file_name, all_files );
 
         for ( i = 0; i < ( int ) saved_tris.size(); i++ )
         {

@@ -743,7 +743,7 @@ set< string > GetTMeshPtrIDs( const vector<TMesh*> &tmv );
 void SubTagTris( bool tag_subs, vector<TMesh*> &tmv, const vector < string > & sub_vec = vector < string > () );
 void RefreshTagMaps( vector<TMesh*> &tmv );
 void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table );
-bool TagMapsCover( const vector< TTri* > &trivec );
+bool TagMapsCover( const vector< TTri* > &trivec, const MeshTagTable &table );
 
 double FindMinDistance(const vector< TMesh* > & tmesh_vec, const vector< TMesh* > & other_tmesh_vec, bool & intersect_flag );
 double FindMaxMinDistance( const vector< TMesh* > & mesh_1, const vector< TMesh* > & mesh_2 );
@@ -858,8 +858,8 @@ void WriteFacetTriParts( FILE* fp, int &offset, int &tri_count, int &part_count,
                          const MeshTagTable &table, bool flipnormal = false );
 int  WriteNascartParts( FILE* fp, int off, const vector< TMesh* > &tmv );
 int  WriteCart3DParts( FILE* fp, const vector< TTri* > &trivec, const MeshTagTable &table );
-int  WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, bool flipnormal = false );
-int  WriteVSPGeomAlternateParts( FILE* file_id, int &tcount, const vector< TTri* > &trivec, bool flipnormal = false );
+int  WriteVSPGeomParts( FILE* file_id, const vector< TTri* > &trivec, const MeshTagTable &table, bool flipnormal = false );
+int  WriteVSPGeomAlternateParts( FILE* file_id, int &tcount, const vector< TTri* > &trivec, const MeshTagTable &table, bool flipnormal = false );
 
 int  WriteVSPGeomPartTagTris( FILE* file_id, int tri_offset, int part, int tag, const vector< TTri* > &trivec );
 int  CountVSPGeomPartTagTris( int part, int tag, const vector< TTri* > &trivec );
@@ -867,6 +867,19 @@ int  WriteVSPGeomParts( FILE* file_id, int tri_offset, const vector < int > &par
 int  CountVSPGeomParts( const vector < int > &parts, const vector< TTri* > &trivec );
 
 void WriteVSPGeomParents( FILE* file_id, int &tcount, const vector< TTri* > &trivec );
+
+// The tag files' triangles, numbered across several indexed meshes in turn.
+class TriTagFaceWriter : public MeshTagFaceWriter
+{
+public:
+    TriTagFaceWriter( const vector< vector< TTri* > > &trivec_vec ) : m_TriVecVec( trivec_vec )   {}
+
+    void WritePartTag( FILE* file_id, int part, int tag ) override;
+    void WriteParts( FILE* file_id, const vector < int > &parts ) override;
+
+protected:
+    const vector< vector< TTri* > > &m_TriVecVec;
+};
 
 void IdentifyWakes( const vector< TTri* > &trivec, vector< vector< TEdge > > &wakes, vector< vector< vec3d > > &polyvec );
 int  WriteVSPGeomWakes( FILE* file_id, int offset, const vector< vector< TEdge > > &wakes, const vector< TNode* > &nodvec );

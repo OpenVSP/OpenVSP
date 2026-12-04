@@ -1137,14 +1137,13 @@ void RefreshTagMaps( vector<TMesh*> &tmv, MeshTagTable &table )
     table.BuildSingleTagMap();
 }
 
-// True when the tag tables hold every tri's part and tag combination.
-bool TagMapsCover( const vector< TTri* > &trivec )
+// True when table holds every tri's part and tag combination.
+bool TagMapsCover( const vector< TTri* > &trivec, const MeshTagTable &table )
 {
-    int ncomp = ( int )SubSurfaceMgr.m_CompUscale.size();
     for ( int i = 0 ; i < ( int )trivec.size() ; i++ )
     {
-        int part = SubSurfaceMgr.GetPart( trivec[i]->m_Tags );
-        if ( part < 1 || part > ncomp || SubSurfaceMgr.GetTag( trivec[i]->m_Tags ) < 0 )
+        int part = table.GetPart( trivec[i]->m_Tags );
+        if ( !table.ValidPart( part ) || table.GetTag( trivec[i]->m_Tags ) < 0 )
         {
             return false;
         }
