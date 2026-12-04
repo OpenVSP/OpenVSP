@@ -191,6 +191,7 @@ public:
     virtual Matrix4d GetTMeshTransMat() const override;
     virtual Matrix4d GetTMeshScaleMat() const override;
     virtual const map< vector < int >, int > & GetTMeshSingleTagMap() const override;
+    virtual const MeshTagTable & GetTMeshTagTable() const override;
     virtual int GetTMeshColorStartDegree() const override;
     virtual const vector< TMesh* > & GetTMeshSliceVec() const override;
 

@@ -2595,6 +2595,20 @@ const map< vector < int >, int > & CloneGeom::GetTMeshSingleTagMap() const
     return mesh->GetTMeshSingleTagMap();
 }
 
+// The original's tag table, so the triangles' tags name the same parts.
+const MeshTagTable & CloneGeom::GetTMeshTagTable() const
+{
+    static const MeshTagTable empty;
+
+    TMeshRole* mesh = GetOriginalTMesh();
+    if ( !mesh )
+    {
+        return empty;
+    }
+
+    return mesh->GetTMeshTagTable();
+}
+
 // Placed at this Geom, not at the original.
 Matrix4d CloneGeom::GetTMeshTransMat() const
 {

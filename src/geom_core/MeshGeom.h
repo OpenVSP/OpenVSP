@@ -59,6 +59,9 @@ public:
     // whose global map the last meshing run rebuilds.
     virtual const map< vector < int >, int > & GetTMeshSingleTagMap() const = 0;
 
+    // The parts, subsurfaces and tags of the triangles.
+    virtual const MeshTagTable & GetTMeshTagTable() const = 0;
+
     // Colour wheel start for the first subsurface tag; zero is red.
     virtual int GetTMeshColorStartDegree() const = 0;
 
@@ -239,6 +242,11 @@ public:
     virtual const map< vector < int >, int > & GetTMeshSingleTagMap() const
     {
         return m_SingleTagMap;
+    }
+
+    virtual const MeshTagTable & GetTMeshTagTable() const
+    {
+        return m_TagTable;
     }
 
 protected:
