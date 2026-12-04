@@ -20,6 +20,7 @@
 
 #include "Vec2d.h"
 #include "Vec3d.h"
+#include "XmlUtil.h"
 
 #include <cstdio>
 #include <map>
@@ -259,6 +260,11 @@ public:
                         std::vector < std::string > &all_fnames ) const;
 
     void WriteControlSurfaceFile( const std::string & file_name, std::vector < std::string > &all_fnames ) const;
+
+    //==== Save and load ====//
+    xmlNodePtr EncodeXml( xmlNodePtr & node ) const;
+    // Replaces the table with the one saved under node, if there is one.
+    xmlNodePtr DecodeXml( xmlNodePtr & node );
 
 protected:
 

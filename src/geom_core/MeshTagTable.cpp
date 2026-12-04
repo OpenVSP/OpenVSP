@@ -1182,3 +1182,213 @@ void MeshTagTable::WriteControlSurfaceFile( const string & file_name, vector < s
 
     fclose( csf_file );
 }
+
+//==== Save and load ====//
+namespace
+{
+
+void EncodeVec2dVec( xmlNodePtr node, const char * name, const vector < vec2d > &pts )
+{
+    vector < double > d;
+    d.reserve( 2 * pts.size() );
+    for ( int i = 0; i < ( int )pts.size(); i++ )
+    {
+        d.push_back( pts[i].x() );
+        d.push_back( pts[i].y() );
+    }
+    XmlUtil::AddVectorDoubleNode( node, name, d );
+}
+
+vector < vec2d > DecodeVec2dVec( xmlNodePtr node, const char * name )
+{
+    vector < double > d = XmlUtil::ExtractVectorDoubleNode( node, name );
+    vector < vec2d > pts;
+    for ( int i = 0; i + 1 < ( int )d.size(); i += 2 )
+    {
+        pts.push_back( vec2d( d[i], d[i + 1] ) );
+    }
+    return pts;
+}
+
+}
+
+xmlNodePtr MeshTagTable::EncodeXml( xmlNodePtr & node ) const
+{
+    xmlNodePtr table_node = xmlNewChild( node, nullptr, BAD_CAST "MeshTagTable", nullptr );
+
+    for ( int i = 0; i < ( int )m_Parts.size(); i++ )
+    {
+        const MeshTagPart &p = m_Parts[i];
+        xmlNodePtr part_node = xmlNewChild( table_node, nullptr, BAD_CAST "Part", nullptr );
+        XmlUtil::AddIntNode( part_node, "Kind", p.m_Kind );
+        XmlUtil::AddStringNode( part_node, "GeomID", p.m_GeomID );
+        XmlUtil::AddStringNode( part_node, "GeomName", p.m_GeomName );
+        XmlUtil::AddIntNode( part_node, "SurfNum", p.m_SurfNum );
+        XmlUtil::AddIntNode( part_node, "MainSurfNum", p.m_MainSurfNum );
+        XmlUtil::AddIntNode( part_node, "NumMainSurfs", p.m_NumMainSurfs );
+        XmlUtil::AddIntNode( part_node, "CopyIndex", p.m_CopyIndex );
+        XmlUtil::AddIntNode( part_node, "PlateNum", p.m_PlateNum );
+        XmlUtil::AddIntNode( part_node, "SurfType", p.m_SurfType );
+        XmlUtil::AddIntNode( part_node, "Thick", ( int )p.m_Thick );
+        XmlUtil::AddDoubleNode( part_node, "Wmin", p.m_Wmin );
+        XmlUtil::AddDoubleNode( part_node, "Uscale", p.m_Uscale );
+        XmlUtil::AddDoubleNode( part_node, "Wscale", p.m_Wscale );
+
+        for ( int ics = 0; ics < ( int )p.m_ControlSurfs.size(); ics++ )
+        {
+            const MeshTagControlSurf &cs = p.m_ControlSurfs[ ics ];
+            xmlNodePtr cs_node = xmlNewChild( part_node, nullptr, BAD_CAST "ControlSurf", nullptr );
+            XmlUtil::AddStringNode( cs_node, "ID", cs.m_ID );
+            XmlUtil::AddStringNode( cs_node, "Name", cs.m_Name );
+            XmlUtil::AddIntNode( cs_node, "SurfSide", cs.m_SurfSide );
+            XmlUtil::AddIntNode( cs_node, "CopyIndex", cs.m_CopyIndex );
+
+            for ( int ih = 0; ih < ( int )cs.m_HingeLines.size(); ih++ )
+            {
+                const MeshTagHingeLine &hl = cs.m_HingeLines[ ih ];
+                xmlNodePtr hl_node = xmlNewChild( cs_node, nullptr, BAD_CAST "HingeLine", nullptr );
+                XmlUtil::AddVec2dNode( hl_node, "StartUV", hl.m_StartUV );
+                XmlUtil::AddVec2dNode( hl_node, "EndUV", hl.m_EndUV );
+                EncodeVec2dVec( hl_node, "BoundaryUV", hl.m_BoundaryUV );
+                XmlUtil::AddVec3dNode( hl_node, "StartXYZ", hl.m_StartXYZ );
+                XmlUtil::AddVec3dNode( hl_node, "EndXYZ", hl.m_EndXYZ );
+                XmlUtil::AddVectorVec3dNode( hl_node, "BoundaryXYZ", hl.m_BoundaryXYZ );
+            }
+        }
+    }
+
+    for ( int i = 0; i < ( int )m_SubSurfs.size(); i++ )
+    {
+        xmlNodePtr ss_node = xmlNewChild( table_node, nullptr, BAD_CAST "SubSurf", nullptr );
+        XmlUtil::AddStringNode( ss_node, "ID", m_SubSurfs[i].m_ID );
+        XmlUtil::AddStringNode( ss_node, "Name", m_SubSurfs[i].m_Name );
+        XmlUtil::AddIntNode( ss_node, "Type", m_SubSurfs[i].m_Type );
+    }
+
+    for ( int i = 0; i < ( int )m_Hinges.size(); i++ )
+    {
+        const MeshTagHinge &h = m_Hinges[i];
+        xmlNodePtr h_node = xmlNewChild( table_node, nullptr, BAD_CAST "Hinge", nullptr );
+        XmlUtil::AddStringNode( h_node, "GeomID", h.m_GeomID );
+        XmlUtil::AddStringNode( h_node, "Name", h.m_Name );
+        XmlUtil::AddVec3dNode( h_node, "Start", h.m_Start );
+        XmlUtil::AddVec3dNode( h_node, "End", h.m_End );
+        for ( int j = 0; j < ( int )h.m_DescendantIDs.size(); j++ )
+        {
+            XmlUtil::AddStringNode( h_node, "DescendantID", h.m_DescendantIDs[j] );
+        }
+    }
+
+    // The combinations, end to end behind a count each; the numbering follows from them.
+    vector < int > ncombo;
+    vector < int > combos;
+    set< vector < int > >::const_iterator it;
+    for ( it = m_TagCombos.begin(); it != m_TagCombos.end(); ++it )
+    {
+        ncombo.push_back( ( int )it->size() );
+        combos.insert( combos.end(), it->begin(), it->end() );
+    }
+    XmlUtil::AddVectorIntNode( table_node, "NumComboTags", ncombo );
+    XmlUtil::AddVectorIntNode( table_node, "ComboTags", combos );
+
+    return table_node;
+}
+
+xmlNodePtr MeshTagTable::DecodeXml( xmlNodePtr & node )
+{
+    Clear();
+
+    xmlNodePtr table_node = XmlUtil::GetNode( node, "MeshTagTable", 0 );
+    if ( !table_node )
+    {
+        return table_node;
+    }
+
+    vector< xmlNodePtr > part_nodes = XmlUtil::GetNodes( table_node, "Part" );
+    for ( int i = 0; i < ( int )part_nodes.size(); i++ )
+    {
+        xmlNodePtr part_node = part_nodes[i];
+        MeshTagPart p;
+        p.m_Kind = XmlUtil::FindInt( part_node, "Kind", p.m_Kind );
+        p.m_GeomID = XmlUtil::FindString( part_node, "GeomID", p.m_GeomID );
+        p.m_GeomName = XmlUtil::FindString( part_node, "GeomName", p.m_GeomName );
+        p.m_SurfNum = XmlUtil::FindInt( part_node, "SurfNum", p.m_SurfNum );
+        p.m_MainSurfNum = XmlUtil::FindInt( part_node, "MainSurfNum", p.m_MainSurfNum );
+        p.m_NumMainSurfs = XmlUtil::FindInt( part_node, "NumMainSurfs", p.m_NumMainSurfs );
+        p.m_CopyIndex = XmlUtil::FindInt( part_node, "CopyIndex", p.m_CopyIndex );
+        p.m_PlateNum = XmlUtil::FindInt( part_node, "PlateNum", p.m_PlateNum );
+        p.m_SurfType = XmlUtil::FindInt( part_node, "SurfType", p.m_SurfType );
+        p.m_Thick = XmlUtil::FindInt( part_node, "Thick", ( int )p.m_Thick ) != 0;
+        p.m_Wmin = XmlUtil::FindDouble( part_node, "Wmin", p.m_Wmin );
+        p.m_Uscale = XmlUtil::FindDouble( part_node, "Uscale", p.m_Uscale );
+        p.m_Wscale = XmlUtil::FindDouble( part_node, "Wscale", p.m_Wscale );
+
+        vector< xmlNodePtr > cs_nodes = XmlUtil::GetNodes( part_node, "ControlSurf" );
+        for ( int ics = 0; ics < ( int )cs_nodes.size(); ics++ )
+        {
+            MeshTagControlSurf cs;
+            cs.m_ID = XmlUtil::FindString( cs_nodes[ ics ], "ID", cs.m_ID );
+            cs.m_Name = XmlUtil::FindString( cs_nodes[ ics ], "Name", cs.m_Name );
+            cs.m_SurfSide = XmlUtil::FindInt( cs_nodes[ ics ], "SurfSide", cs.m_SurfSide );
+            cs.m_CopyIndex = XmlUtil::FindInt( cs_nodes[ ics ], "CopyIndex", cs.m_CopyIndex );
+
+            vector< xmlNodePtr > hl_nodes = XmlUtil::GetNodes( cs_nodes[ ics ], "HingeLine" );
+            for ( int ih = 0; ih < ( int )hl_nodes.size(); ih++ )
+            {
+                MeshTagHingeLine hl;
+                hl.m_StartUV = XmlUtil::ExtractVec2dNode( hl_nodes[ ih ], "StartUV" );
+                hl.m_EndUV = XmlUtil::ExtractVec2dNode( hl_nodes[ ih ], "EndUV" );
+                hl.m_BoundaryUV = DecodeVec2dVec( hl_nodes[ ih ], "BoundaryUV" );
+                hl.m_StartXYZ = XmlUtil::ExtractVec3dNode( hl_nodes[ ih ], "StartXYZ" );
+                hl.m_EndXYZ = XmlUtil::ExtractVec3dNode( hl_nodes[ ih ], "EndXYZ" );
+                hl.m_BoundaryXYZ = XmlUtil::ExtractVectorVec3dNode( hl_nodes[ ih ], "BoundaryXYZ" );
+                cs.m_HingeLines.push_back( hl );
+            }
+            p.m_ControlSurfs.push_back( cs );
+        }
+        AddPart( p );
+    }
+
+    vector< xmlNodePtr > ss_nodes = XmlUtil::GetNodes( table_node, "SubSurf" );
+    for ( int i = 0; i < ( int )ss_nodes.size(); i++ )
+    {
+        MeshTagSubSurf ss;
+        ss.m_ID = XmlUtil::FindString( ss_nodes[i], "ID", ss.m_ID );
+        ss.m_Name = XmlUtil::FindString( ss_nodes[i], "Name", ss.m_Name );
+        ss.m_Type = XmlUtil::FindInt( ss_nodes[i], "Type", ss.m_Type );
+        AddSubSurf( ss );
+    }
+
+    vector< xmlNodePtr > h_nodes = XmlUtil::GetNodes( table_node, "Hinge" );
+    for ( int i = 0; i < ( int )h_nodes.size(); i++ )
+    {
+        MeshTagHinge h;
+        h.m_GeomID = XmlUtil::FindString( h_nodes[i], "GeomID", h.m_GeomID );
+        h.m_Name = XmlUtil::FindString( h_nodes[i], "Name", h.m_Name );
+        h.m_Start = XmlUtil::ExtractVec3dNode( h_nodes[i], "Start" );
+        h.m_End = XmlUtil::ExtractVec3dNode( h_nodes[i], "End" );
+        vector< xmlNodePtr > d_nodes = XmlUtil::GetNodes( h_nodes[i], "DescendantID" );
+        for ( int j = 0; j < ( int )d_nodes.size(); j++ )
+        {
+            h.m_DescendantIDs.push_back( XmlUtil::ExtractString( d_nodes[j] ) );
+        }
+        AddHinge( h );
+    }
+
+    vector < int > ncombo = XmlUtil::ExtractVectorIntNode( table_node, "NumComboTags" );
+    vector < int > combos = XmlUtil::ExtractVectorIntNode( table_node, "ComboTags" );
+    int k = 0;
+    for ( int i = 0; i < ( int )ncombo.size(); i++ )
+    {
+        if ( k + ncombo[i] > ( int )combos.size() )
+        {
+            break;
+        }
+        AddCombo( vector < int >( combos.begin() + k, combos.begin() + k + ncombo[i] ) );
+        k += ncombo[i];
+    }
+
+    BuildSingleTagMap();
+
+    return table_node;
+}

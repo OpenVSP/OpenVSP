@@ -128,6 +128,8 @@ xmlNodePtr MeshGeom::EncodeXml( xmlNodePtr & node )
         m_TMeshVec[i]->EncodeXml( mesh_node );
     }
 
+    m_TagTable.EncodeXml( mesh_node );
+
     return mesh_node;
 }
 
@@ -178,6 +180,9 @@ xmlNodePtr MeshGeom::DecodeXml( xmlNodePtr & node )
             // Load this geom properties into each TMesh
             m_TMeshVec[i]->LoadGeomAttributes( this );
         }
+
+        // What the triangles' tags mean.  A file saved without it leaves the table empty.
+        m_TagTable.DecodeXml( mesh_node );
     }
 
     return mesh_node;

@@ -84,6 +84,12 @@ its own component numbers.  With *Sub* on in the Geom Browser, the mesh is drawn
 taken in turn from a sequence of 256 distinct colors.  *Start Color* on the Other tab sets where in the sequence the
 first color is.  It also colors the outlines a projected area draws.
 
+Each mesh keeps its own table of what its tags mean -- the component, surface and plate of each part, and the
+sub-surfaces, control surfaces and hinges -- made when the mesh is tagged.  The key and tag files written for a mesh
+come from that table, so they describe that mesh however many meshes have been made since, and the table is saved
+with the model, so a mesh read back or pasted writes the same files.  A part is named from its component's name, its
+plate and its surface number; a component whose name holds "_Surf" or "Wake" is named and numbered like any other.
+
 ## Converting a Mesh
 
 The Other tab converts a mesh into two other components.  Each is a new component; the mesh is left as it was.
