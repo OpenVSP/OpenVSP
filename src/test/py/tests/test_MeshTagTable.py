@@ -228,3 +228,47 @@ def test_ngon_mesh_writes_its_own_keys( tmp_path ):
         assert a1 == a2, ext
     parts, tags = read_vkey( str( tmp_path / 'later.vkey' ) )
     assert any( p[3] == 'Fuse_Surf2_body_S' and p[2] == '0' for p in parts )
+
+
+def cfd_run( tmp_path, name ):
+    stem = str( tmp_path / name )
+    for t, ext in ( ( vsp.CFD_TRI_TYPE, '.tri' ), ( vsp.CFD_TKEY_TYPE, '.tkey' ), ( vsp.CFD_VSPGEOM_TYPE, '.vspgeom' ),
+                    ( vsp.CFD_DAT_TYPE, '.dat' ), ( vsp.CFD_KEY_TYPE, '.key' ) ):
+        vsp.SetComputationFileName( t, stem + ext )
+    vsp.SetCFDMeshVal( vsp.CFD_MAX_EDGE_LEN, 1.0 )
+    vsp.SetCFDMeshVal( vsp.CFD_MIN_EDGE_LEN, 0.1 )
+    vsp.ComputeCFDMesh( vsp.SET_ALL, vsp.SET_NONE, vsp.CFD_TRI_TYPE | vsp.CFD_TKEY_TYPE | vsp.CFD_VSPGEOM_TYPE |
+                        vsp.CFD_DAT_TYPE | vsp.CFD_KEY_TYPE )
+    return stem
+
+
+def test_cfd_mesh_keys( tmp_path ):
+    """CFDMesh names parts from their fields too: the token in a Geom name, a wake past 1000, the
+    control surface file and the tag files under TaggedRegions."""
+    vsp.VSPRenew()
+    body = vsp.AddGeom( 'POD' )
+    vsp.SetGeomName( body, 'Body_Surf3' )
+    vsp.SetParmVal( body, 'Length', 'Design', 8.0 )
+    wing = vsp.AddGeom( 'WING' )
+    vsp.SetParmVal( wing, 'X_Rel_Location', 'XForm', 3.0 )
+    vsp.AddSubSurf( wing, vsp.SS_CONTROL )
+    vsp.SetCFDWakeFlag( wing, True )
+    vsp.Update()
+
+    # A CompGeom first, whose tags must not leak into the CFD files.
+    vsp.ComputeCompGeom( vsp.SET_ALL, False, 0 )
+    stem = cfd_run( tmp_path, 'c' )
+
+    tkey = read_tkey( stem + '.tkey' )
+    assert set( tri_tags( stem + '.tri' ) ) <= set( tkey )
+    assert any( t > 1000 and v == [ 'WingGeom1_Wake' ] for t, v in tkey.items() )
+    parts, tags = read_vkey( stem + '.vkey' )
+    body_part = [ p for p in parts if p[3].startswith( 'Body' ) ]
+    assert body_part[0][2] == '0' and body_part[0][3] == 'Body_Surf3_S'
+    assert 'CSurf Name:   SS_CONT_0' in open( stem + '.csf' ).read()
+    assert os.path.exists( str( tmp_path / 'TaggedRegions.OpenVSP' / 'c.WingGeom_Surf0_SS_CONT_0.tag' ) )
+
+    # A CompGeom after the CFD mesh does not change what the CFD mesh is drawn or numbered with.
+    vsp.ComputeCompGeom( vsp.SET_ALL, False, 0 )
+    stem2 = cfd_run( tmp_path, 'd' )
+    assert read_tkey( stem2 + '.tkey' ) == tkey

@@ -3085,15 +3085,10 @@ void CfdMeshMgrSingleton::WriteNASCART_Obj_Tri_Gmsh( const string &dat_fn, const
 
         WriteTagFiles( vspgeom_fn, allFaceVec, allTagsVec, allTagVec, allowquads );
 
-        vector < string > gidvec;
-        vector < int > partvec;
-        vector < int > surfvec;
-        SubSurfaceMgr.GetPartData( gidvec, partvec, surfvec );
-
         vector < string > all_files;
         m_TagTable.WriteVSPGEOMKeyFile( vspgeom_fn, all_files );
 
-        m_Vehicle->WriteControlSurfaceFile( vspgeom_fn, gidvec, partvec, surfvec, all_files );
+        m_TagTable.WriteControlSurfaceFile( vspgeom_fn, all_files );
     }
 }
 
