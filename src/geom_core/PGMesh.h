@@ -22,6 +22,7 @@
 #include "BlockPool.h"
 #include "Matrix4d.h"
 #include "MeshTagTable.h"
+#include "SmallVec.h"
 
 #include <cmath>
 #include <cassert>
@@ -150,7 +151,7 @@ public:
     virtual ~PGNode();
 
     PGNodeList::iterator m_List_it;
-    vector< PGEdge* > m_EdgeVec;       // All PGEdges Which Use This PGNode
+    SmallVec< PGEdge*, 6 > m_EdgeVec;       // All PGEdges Which Use This PGNode
 
     PGPoint *m_Pt;
 
@@ -209,7 +210,7 @@ public:
 
     int m_ID;
 
-    vector< PGFace* > m_FaceVec;
+    SmallVec< PGFace*, 2 > m_FaceVec;
 
     bool ContainsNodes( const PGNode* in0, const PGNode* in1 ) const;
     bool ContainsNode( const PGNode* in ) const;
@@ -325,7 +326,7 @@ public:
     int m_kref_max;  // max kref of K-type region span; -1 if not a K-type region
     int m_jref_max;  // max jref of J-type region span; -1 if not a J-type region
 
-    vector< PGEdge* > m_EdgeVec;
+    SmallVec< PGEdge*, 6 > m_EdgeVec;
     vector < PGNode* > m_TriNodeVec;
 
     vector< PGFace* > m_ChildVec;

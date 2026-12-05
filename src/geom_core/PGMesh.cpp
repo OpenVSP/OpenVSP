@@ -138,7 +138,7 @@ void PGNode::GetConnectFaces( vector< PGFace* > & cfVec ) const
     cfVec.clear();
     for ( int i = 0 ; i < ( int )m_EdgeVec.size() ; i++ )
     {
-        vector< PGFace* > fvec = m_EdgeVec[i]->m_FaceVec;
+        vector< PGFace* > fvec( m_EdgeVec[i]->m_FaceVec.begin(), m_EdgeVec[i]->m_FaceVec.end() );
 
         for ( int j = 0; j < ( int )fvec.size(); j++ )
         {
@@ -688,7 +688,7 @@ void PGEdge::NodesForgetEdge() const
 
 void PGEdge::SortFaces()
 {
-    sort( m_FaceVec.begin(), m_FaceVec.end() );
+    std::sort( m_FaceVec.begin(), m_FaceVec.end() );
 }
 
 bool PGEdge::SameFaces( const PGEdge *e2 ) const
@@ -2058,7 +2058,7 @@ bool PGFace::SplitEdge( PGEdge *e0, PGEdge *e1 )
 void PGFace::GetHullEdges( vector < PGEdge* > & evec ) const
 {
     // Initialize to full edge set.
-    evec = m_EdgeVec;
+    evec.assign( m_EdgeVec.begin(), m_EdgeVec.end() );
 
     while ( vector_remove_consecutive_duplicates( evec ) );
 }
@@ -2544,7 +2544,7 @@ void PGMesh::RemoveEdgeMergeFaces( PGEdge* e, void ( * facemergeproperties ) ( P
             ev0.insert( ev0.end(), ev1.begin(), ev1.end());
 
             // Assign combined loop to f0.
-            f0->m_EdgeVec = ev0;
+            f0->m_EdgeVec.assign( ev0.begin(), ev0.end() );
 
             RemoveEdge( e );
 
@@ -2620,7 +2620,7 @@ void PGMesh::RemoveEdgesMergeFaces( const vector < PGEdge* > &edges, void ( * fa
             ev0.insert( ev0.end(), ev1.begin(), ev1.end());
 
             // Assign combined loop to f0.
-            f0->m_EdgeVec = ev0;
+            f0->m_EdgeVec.assign( ev0.begin(), ev0.end() );
 
             for ( int i = 0; i < edges.size(); i++ )
             {
@@ -2653,8 +2653,8 @@ void PGMesh::SwapEdge( PGEdge* e )
          f1->m_EdgeVec.size() == 3 )
     {
         // Grab edge loops.
-        vector < PGEdge * > ev0 = f0->m_EdgeVec;
-        vector < PGEdge * > ev1 = f1->m_EdgeVec;
+        vector < PGEdge * > ev0( f0->m_EdgeVec.begin(), f0->m_EdgeVec.end() );
+        vector < PGEdge * > ev1( f1->m_EdgeVec.begin(), f1->m_EdgeVec.end() );
 
         // Find edge in each loop.
         int i0 = vector_find_val( ev0, e );
@@ -2696,8 +2696,8 @@ void PGMesh::SwapEdge( PGEdge* e )
                 vector < PGEdge * > ev0new = { e, eb, ec };
                 vector < PGEdge * > ev1new = { e, ed, ea };
 
-                f0->m_EdgeVec = ev0new;
-                f1->m_EdgeVec = ev1new;
+                f0->m_EdgeVec.assign( ev0new.begin(), ev0new.end() );
+                f1->m_EdgeVec.assign( ev1new.begin(), ev1new.end() );
             }
         }
     }
@@ -3873,7 +3873,7 @@ void PGMesh::SplitFace( PGFace *f0, PGEdge *e )
     PGNode * n0 = e->m_N0;
     PGNode * n1 = e->m_N1;
 
-    vector < PGEdge * > ev = f0->m_EdgeVec;
+    vector < PGEdge * > ev( f0->m_EdgeVec.begin(), f0->m_EdgeVec.end() );
     int nev = ev.size();
 
     // Find n0 split.
@@ -3941,7 +3941,7 @@ void PGMesh::SplitFace( PGFace *f0, PGEdge *e )
         ev0.push_back( ev[i] );
     }
     ev0.push_back( e );
-    f0->m_EdgeVec = ev0;
+    f0->m_EdgeVec.assign( ev0.begin(), ev0.end() );
 
     for ( int i = isplit; i < nev; i++ )
     {
@@ -3953,7 +3953,7 @@ void PGMesh::SplitFace( PGFace *f0, PGEdge *e )
         ev[i]->AddConnectFace( f1 );
     }
     ev1.push_back( e );
-    f1->m_EdgeVec = ev1;
+    f1->m_EdgeVec.assign( ev1.begin(), ev1.end() );
 
     e->AddConnectFace( f0 );
     e->AddConnectFace( f1 );
@@ -6101,7 +6101,7 @@ void PGMesh::BuildFromPGMesh( const PGMesh* pgm )
         fnew->m_ChildVec.push_back( (*f) );
 
         fnew->m_EdgeVec.reserve( (*f)->m_EdgeVec.size() );
-        vector < PGEdge * >::iterator ei;
+        SmallVec< PGEdge *, 6 >::iterator ei;
         for( ei = (*f)->m_EdgeVec.begin(); ei != (*f)->m_EdgeVec.end(); ++ei )
         {
             PGEdge *eadd = edgs[ (*ei)->m_ID ];
