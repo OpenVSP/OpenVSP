@@ -69,6 +69,7 @@ Quat.h
 RepeatedPointSpline.h
 SimpleFeatureTess.h
 SimpleTess.h
+SmallVec.h
 StackTrace.h
 StlHelper.h
 StreamUtil.h
