@@ -130,8 +130,6 @@ protected:
     Matrix4d m_Transform;
 
     XSecCurve *m_XSCurve;
-
-    virtual void ChangeID( const string &id );
 };
 
 // A user defined skinning station at an arbitrary position around the cross section.

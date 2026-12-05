@@ -87,9 +87,9 @@ const XSec* XSecSurf::FindConstXSec( int index ) const
 //==== Find XSec Index Given ID ====//
 int XSecSurf::FindXSecIndex( const string &ID ) const
 {
-    for( int i = 0; i < static_cast<int>( m_XSecIDVec.size() ); i++ )
+    for( int i = 0; i < static_cast<int>( m_XSecPtrVec.size() ); i++ )
     {
-        if( m_XSecIDVec[i] == ID )
+        if( m_XSecPtrVec[i]->GetID() == ID )
         {
             return i;
         }
@@ -101,23 +101,11 @@ int XSecSurf::FindXSecIndex( const string &ID ) const
 string XSecSurf::GetXSecID( int index ) const
 {
     string id;
-    if ( index >= 0 && index < ( int )m_XSecIDVec.size() )
+    if ( index >= 0 && index < ( int )m_XSecPtrVec.size() )
     {
-        id = m_XSecIDVec[index];
+        id = m_XSecPtrVec[index]->GetID();
     }
     return id;
-}
-
-//==== Change XSecID ====//
-void XSecSurf::ChangeXSecID( const string &oldID, const string &newID )
-{
-    for( int i = 0; i < static_cast<int>( m_XSecIDVec.size() ); i++ )
-    {
-        if( m_XSecIDVec[i] == oldID )
-        {
-            m_XSecIDVec[i] = newID;
-        }
-    }
 }
 
 XSecCurve* XSecSurf::CreateXSecCurve( int type )
@@ -260,18 +248,15 @@ void XSecSurf::DeleteAllXSecs()
         delete m_XSecPtrVec[i];
     }
     m_XSecPtrVec.clear();
-
-    m_XSecIDVec.clear();
 }
 
 //==== Delete The XSecs From Index On ====//
 void XSecSurf::DeleteXSecsFrom( int index )
 {
-    while ( index >= 0 && ( int )m_XSecIDVec.size() > index )
+    while ( index >= 0 && ( int )m_XSecPtrVec.size() > index )
     {
-        XSec* xs = FindXSec( ( int )m_XSecIDVec.size() - 1 );
-        vector_remove_val( m_XSecPtrVec, xs );
-        m_XSecIDVec.pop_back();
+        XSec* xs = m_XSecPtrVec.back();
+        m_XSecPtrVec.pop_back();
         delete xs;
     }
 }
@@ -286,15 +271,13 @@ string XSecSurf::InsertXSec( int type, int index )
     if ( xs )               // Valid XSec?
     {
         id = xs->GetID();
-        if ( index < ( int )m_XSecIDVec.size() )
+        if ( index < ( int )m_XSecPtrVec.size() )
         {
             m_XSecPtrVec.insert( m_XSecPtrVec.begin() + index + 1, xs );
-            m_XSecIDVec.insert( m_XSecIDVec.begin() + index + 1, xs->GetID() );
         }
         else
         {
             m_XSecPtrVec.push_back( xs );
-            m_XSecIDVec.push_back( xs->GetID() );
         }
     }
     return id;
@@ -311,7 +294,6 @@ string XSecSurf::AddXSec( int type )
         m_XSecPtrVec.push_back( xs );
 
         id = xs->GetID();
-        m_XSecIDVec.push_back( id );
     }
     return id;
 }
@@ -331,7 +313,6 @@ string XSecSurf::AddXSecCopy( XSec* copy_xs )
             xs->CopyFrom( copy_xs );
             xs->SetParentContainer( GetID() );
             id = xs->GetID();
-            m_XSecIDVec.push_back( id );
         }
     }
     return id;
@@ -340,7 +321,7 @@ string XSecSurf::AddXSecCopy( XSec* copy_xs )
 //==== Cut XSec ====//
 void XSecSurf::CutXSec( int index )
 {
-    if ( (int)m_XSecIDVec.size() <= m_CutMinNumXSecs )
+    if ( (int)m_XSecPtrVec.size() <= m_CutMinNumXSecs )
     {
         return;
     }
@@ -354,7 +335,6 @@ void XSecSurf::CutXSec( int index )
     CopyXSec( index );
 
     vector_remove_val( m_XSecPtrVec, xs );
-    m_XSecIDVec.erase( m_XSecIDVec.begin() + index );
     delete xs;
 }
 
@@ -380,7 +360,7 @@ void XSecSurf::CopyXSec( int index )
     if ( !veh->GetSavedXSec() )
     {
         veh->SetSavedXSec( CreateXSec( xs->GetXSecCurve()->GetType() ) );
-        // Do not add to m_XSecPtrVec or add ID to m_XSecIDVec
+        // Do not add to m_XSecPtrVec
     }
 
     //==== Copy Data ====//
@@ -561,7 +541,6 @@ void XSecSurf::PasteXSec( int index )
     HandPastedAttributes( xs, new_xs );
     ReleaseParmRefs( refs );
 
-    vector_remove_val( m_XSecIDVec, xs->GetID() );
     vector_remove_val( m_XSecPtrVec, xs );
 
     delete xs;
@@ -649,10 +628,7 @@ void XSecSurf::ChangeXSecShape( int index, int type )
         nxs->DeleteAttributes();
         nxs->TakeIdentityOf( xs );
 
-        m_XSecIDVec.insert( m_XSecIDVec.begin() + index, nxs->GetID() );
-
         //==== Remove Old XSec ====//
-        m_XSecIDVec.erase( m_XSecIDVec.begin() + index + 1 );
         vector_remove_val( m_XSecPtrVec, xs );
         delete xs;
         

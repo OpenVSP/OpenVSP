@@ -37,7 +37,6 @@ public:
     const XSec* FindConstXSec( int index ) const;
     int FindXSecIndex( const string &id ) const;
     string GetXSecID( int index ) const;
-    void ChangeXSecID( const string &oldID, const string &newID );
     string AddXSec( int type );
     string AddXSecCopy( XSec* xs );
     void CutXSec( int index );
@@ -94,7 +93,7 @@ public:
 
     int NumXSec() const
     {
-        return m_XSecIDVec.size();
+        return m_XSecPtrVec.size();
     }
 
     virtual string GetName() const;
@@ -106,7 +105,6 @@ protected:
     XSec* CreateXSec( int type );
 
     vector< XSec* > m_XSecPtrVec;
-    vector< string > m_XSecIDVec;
 
     int m_XSecType;
 
