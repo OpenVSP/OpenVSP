@@ -3,6 +3,7 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
 ADD_SUBDIRECTORY( scripttest )
 ADD_SUBDIRECTORY( py )
 ADD_SUBDIRECTORY( dba_test )
+ADD_SUBDIRECTORY( coincident_pnts )
 
 # The C++ API test suites built into apitest.  They write their files without naming a
 # path, so they run from their own directory in the build tree.
