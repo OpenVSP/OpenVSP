@@ -1,0 +1,16 @@
+CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
+
+INCLUDE_DIRECTORIES(
+    ${CPPTEST_INCLUDE_DIRS}
+    ${UTIL_INCLUDE_DIR}
+)
+
+ADD_EXECUTABLE( small_vec_test
+    small_vec_test.cpp
+)
+
+TARGET_LINK_LIBRARIES( small_vec_test
+    ${CPPTEST_LIBRARIES}
+)
+
+ADD_TEST( NAME SmallVec COMMAND $<TARGET_FILE:small_vec_test> )
