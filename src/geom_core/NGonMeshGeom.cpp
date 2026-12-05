@@ -314,9 +314,10 @@ void PGMeshRole::BuildPGDrawObjs( vector < DrawObj > &draw_obj_vec ) const
         }
     }
 
+    // Kept from face to face, so it is not allocated for each.
+    vector< PGNode* > nodVec;
     for ( PGFaceList::iterator f = pgm->m_FaceList.begin() ; f != pgm->m_FaceList.end(); ++f )
     {
-        vector< PGNode* > nodVec;
         (*f)->GetNodesAsTris( nodVec );
         vec3d norm = trans.xform( (*f)->m_Nvec ) - zeroV;
         norm.normalize();
