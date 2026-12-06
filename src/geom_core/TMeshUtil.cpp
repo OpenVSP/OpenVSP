@@ -2303,7 +2303,7 @@ void IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsF
     {
         for ( int j = i + 1 ; j < ( int )tmv.size() ; j++ )
         {
-            tmv[i]->Intersect( tmv[j] );
+            tmv[i]->Intersect( tmv[j], false, false, true );
         }
     }
 
@@ -4065,7 +4065,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
     {
         for ( int j = i + 1 ; j < ( int )tmv.size() ; j++ )
         {
-            tmv[i]->Intersect( tmv[j] );
+            tmv[i]->Intersect( tmv[j], false, false, true );
         }
     }
 

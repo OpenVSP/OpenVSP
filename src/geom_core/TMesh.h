@@ -469,7 +469,7 @@ public:
     // As SplitBox, with data holding each of m_TriVec's tris in order.
     void SplitBox( vector < TBoxTri > & data );
     void AddTri( TTri* t );
-    virtual void Intersect( TBndBox* iBox, double tol, bool UWFlag = false, bool checkSharedEdges = false );
+    virtual void Intersect( TBndBox* iBox, double tol, double snapTol, bool UWFlag = false, bool checkSharedEdges = false );
     virtual void RayCast( const vec3d & orig, const vec3d & dir, double len, vector<double> & tParmVec, vector <TTri*> & triVec ) const;
     virtual void FindTrisNear( const vec3d & pnt, double tol, vector < TTri* > & triVec ) const;
 
@@ -532,7 +532,8 @@ public:
     void RemoveIsectEdges();
     // tm must live until this mesh's Split() and DeterIntExt() are done: the intersection edges point at
     // tm's tris until DeterIntExt() clears them.
-    void Intersect( TMesh* tm, bool UWFlag = false, bool checkSharedEdges = false );
+    // wideSnap names the ends by the features within twenty split tolerances rather than one.
+    void Intersect( TMesh* tm, bool UWFlag = false, bool checkSharedEdges = false, bool wideSnap = false );
     bool CheckIntersect( TMesh* tm );
     double MinDistance( TMesh* tm, double curr_min_dist, vec3d &p1, vec3d &p2 );
     bool CheckIntersect( const vec3d &org, const vec3d &norm );

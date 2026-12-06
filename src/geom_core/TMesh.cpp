@@ -3178,7 +3178,46 @@ static void SetISectEnds( TISectEdge* ie, TTri* other_tri, const int loc[2][2], 
     }
 }
 
-void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkSharedEdges )
+// The ends e0, e1 of the intersection of t0 and t1, at loc[i][t], index[i][t] on tri t, renamed by the
+// features within snapTol of them and put where every pair of tris that names them the same puts
+// them; an end with no name keeps its computed point and an unknown place.  pnt[i][t] is end i as
+// tri t sees it.  False when both ends are one point: they have one name, or one point on each tri.
+static bool SnapISectEnds( TTri* t0, TTri* t1, int loc[2][2], int index[2][2], const vec3d & e0, const vec3d & e1,
+                           double snapTol, vec3d pnt[2][2] )
+{
+    vec3d tri[2][3] = { { t0->m_N0->m_Pnt, t0->m_N1->m_Pnt, t0->m_N2->m_Pnt },
+                        { t1->m_N0->m_Pnt, t1->m_N1->m_Pnt, t1->m_N2->m_Pnt } };
+    const vec3d * const tp[2] = { tri[0], tri[1] };
+    vec3d e[2] = { e0, e1 };
+    ISectName name[2];
+    bool named[2];
+    for ( int i = 0 ; i < 2 ; i++ )
+    {
+        vec3d p;
+        named[i] = SnapISectEnd( tp, snapTol, loc[i], index[i], name[i], p );
+        for ( int t = 0 ; t < 2 ; t++ )
+        {
+            if ( named[i] )
+            {
+                pnt[i][t] = ISectEndPntOn( tri[t], loc[i][t], index[i][t], p );
+            }
+            else
+            {
+                loc[i][t] = ISECT_UNKNOWN;
+                index[i][t] = -1;
+                pnt[i][t] = e[i];
+            }
+        }
+    }
+    if ( named[0] && named[1] &&
+         ( ISectNameEqual( name[0], name[1] ) || ( pnt[0][0] == pnt[1][0] && pnt[0][1] == pnt[1][1] ) ) )
+    {
+        return false;
+    }
+    return true;
+}
+
+void TBndBox::Intersect( TBndBox* iBox, double tol, double snapTol, bool UWFlag, bool checkSharedEdges )
 {
 #ifdef DEBUG_TMESH
     static int fig = 0;
@@ -3200,14 +3239,14 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
     {
         for ( i = 0 ; i < 8 ; i++ )
         {
-            iBox->Intersect( m_SBoxVec[i], tol, UWFlag, checkSharedEdges );
+            iBox->Intersect( m_SBoxVec[i], tol, snapTol, UWFlag, checkSharedEdges );
         }
     }
     else if ( iBox->m_SBoxVec[0] )
     {
         for ( i = 0 ; i < 8 ; i++ )
         {
-            iBox->m_SBoxVec[i]->Intersect( this, tol, UWFlag, checkSharedEdges );
+            iBox->m_SBoxVec[i]->Intersect( this, tol, snapTol, UWFlag, checkSharedEdges );
         }
     }
     else
@@ -3402,25 +3441,34 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                             int index[2][2];
                             ISectEndPlaces( t0, t1, made, loc, index );
 
+                            // Both ends at one point touch with no edge.
+                            vec3d pnt[2][2];
+                            if ( !SnapISectEnds( t0, t1, loc, index, e0, e1, snapTol, pnt ) )
+                            {
+                                t0->m_ContactFlag = true;
+                                t1->m_ContactFlag = true;
+                                continue;
+                            }
+
                             TISectEdge* ie0 = new TISectEdge();
                             int info = TNode::HAS_UW | TNode::HAS_XYZ;
                             ie0->m_N0 = new TNode();
-                            ie0->m_N0->m_Pnt = e0;
-                            ie0->m_N0->m_UWPnt = t0->CompUW( e0 );
+                            ie0->m_N0->m_Pnt = pnt[0][0];
+                            ie0->m_N0->m_UWPnt = t0->CompUW( pnt[0][0] );
                             ie0->m_N0->SetCoordInfo( info );
                             ie0->m_N1 = new TNode();
-                            ie0->m_N1->m_Pnt = e1;
-                            ie0->m_N1->m_UWPnt = t0->CompUW( e1 );
+                            ie0->m_N1->m_Pnt = pnt[1][0];
+                            ie0->m_N1->m_UWPnt = t0->CompUW( pnt[1][0] );
                             ie0->m_N1->SetCoordInfo( info );
 
                             TISectEdge* ie1 = new TISectEdge();
                             ie1->m_N0 = new TNode();
-                            ie1->m_N0->m_Pnt = e0;
-                            ie1->m_N0->m_UWPnt = t1->CompUW( e0 );
+                            ie1->m_N0->m_Pnt = pnt[0][1];
+                            ie1->m_N0->m_UWPnt = t1->CompUW( pnt[0][1] );
                             ie1->m_N0->SetCoordInfo( info );
                             ie1->m_N1 = new TNode();
-                            ie1->m_N1->m_Pnt = e1;
-                            ie1->m_N1->m_UWPnt = t1->CompUW( e1 );
+                            ie1->m_N1->m_Pnt = pnt[1][1];
+                            ie1->m_N1->m_UWPnt = t1->CompUW( pnt[1][1] );
                             ie1->m_N1->SetCoordInfo( info );
 
                             SetISectEnds( ie0, t1, loc, index, 0 );
@@ -4608,7 +4656,7 @@ void TMesh::MergeTMeshes( const TMesh* tm, bool sharenodes )
     m_InGroup.erase( std::unique( m_InGroup.begin(), m_InGroup.end() ), m_InGroup.end() );
 }
 
-void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges )
+void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges, bool wideSnap )
 {
     // Absolute in UW space, relative to the model length in XYZ.
     double tol = 1.0e-6;
@@ -4616,7 +4664,16 @@ void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges )
     {
         tol = 1.0e-9 * m_ModelLen;
     }
-    m_TBox.Intersect( &tm->m_TBox, tol, UWFlag, checkSharedEdges );
+    // The ends are named by the features within SplitTri's on-edge tolerance of them, or within twenty:
+    // features a few split tolerances apart -- a curve end beside a tri corner, another mesh's vertex
+    // beside an edge -- would otherwise leave an edge that short, against which no triangulation of the
+    // split tri has good angles.
+    double snapTol = 1.0e-8 * m_ModelLen;
+    if ( wideSnap )
+    {
+        snapTol = 2.0e-7 * m_ModelLen;
+    }
+    m_TBox.Intersect( &tm->m_TBox, tol, snapTol, UWFlag, checkSharedEdges );
 
     if ( !UWFlag && m_RecordTouches && tm->m_RecordTouches )
     {
