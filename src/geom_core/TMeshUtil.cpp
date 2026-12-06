@@ -2575,7 +2575,9 @@ TMesh* OctantSplitMesh( TMesh* tm )
     bb.Update( vec3d() ); // Make sure origin is in BBox
     double len = 2.1 * bb.DiagDist();
 
-    // Slice along X, Y, Z = 0 planes to make sure all triangles lie in a single octant.
+    // Slice along X, Y, Z = 0 planes to make sure all triangles lie in a single octant.  The slices
+    // live until the split, as Intersect requires.
+    vector < TMesh* > slices;
     for ( int idir = 0; idir < 3; idir++ )
     {
         vec3d org, norm;
@@ -2587,9 +2589,10 @@ TMesh* OctantSplitMesh( TMesh* tm )
 
         tm->Intersect( slice );
 
-        delete slice;
+        slices.push_back( slice );
     }
     tm->Split();
+    DeleteTMeshVec( slices );
 
     TMesh *flat_tm = new TMesh;
     flat_tm->CopyFlatten( tm );

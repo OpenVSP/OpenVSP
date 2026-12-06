@@ -291,6 +291,18 @@ bool TEdge::DuplicateEdge( TEdge * other )
     return false;
 }
 
+TISectEdge::TISectEdge()
+{
+    m_OtherTri = nullptr;
+    for ( int i = 0 ; i < 2 ; i++ )
+    {
+        m_End[i].m_OwnLoc = ISECT_UNKNOWN;
+        m_End[i].m_OwnIndex = -1;
+        m_End[i].m_OtherLoc = ISECT_UNKNOWN;
+        m_End[i].m_OtherIndex = -1;
+    }
+}
+
 //=======================================================================//
 //=======================================================================//
 //=======================================================================//
@@ -851,7 +863,7 @@ bool TTri::SplitTri( bool dumpCase )
     }
 
     //==== Delete Duplicate Edges ====//
-    vector< TEdge* > noDupVec;
+    vector< TISectEdge* > noDupVec;
     noDupVec.push_back( m_ISectEdgeVec[0] );
     for ( i = 1 ; i < ( int )m_ISectEdgeVec.size() ; i++ )
     {
@@ -878,7 +890,7 @@ bool TTri::SplitTri( bool dumpCase )
     }
     m_ISectEdgeVec = noDupVec;
 
-    vector< TEdge* > keepVec;
+    vector< TISectEdge* > keepVec;
     for ( i = 0 ; i < ( int )m_ISectEdgeVec.size(); i++ )
     {
         bool keep = true;
@@ -3116,6 +3128,56 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
 // meshes.
 static void RecordTouch( TTri* t0, TTri* t1 );
 
+// The location of tri_tri_intersect's loc as an ISectSnap location.
+static int ISectLocOf( int loc )
+{
+    if ( loc == TRI_TRI_INTERIOR )
+    {
+        return ISECT_INTERIOR;
+    }
+    if ( loc == TRI_TRI_EDGE )
+    {
+        return ISECT_EDGE;
+    }
+    if ( loc == TRI_TRI_VERTEX )
+    {
+        return ISECT_VERTEX;
+    }
+    return ISECT_UNKNOWN;
+}
+
+// Where the ends of t0 and t1's intersection lie on each, from the edges that made them: end i at
+// loc[i][t], index[i][t] on tri t, as ISectSnap locations.
+static void ISectEndPlaces( TTri* t0, TTri* t1, const int made[6], int loc[2][2], int index[2][2] )
+{
+    tri_tri_end ends[2];
+    tri_tri_intersection_ends( t0->m_N0->m_Pnt.v, t0->m_N1->m_Pnt.v, t0->m_N2->m_Pnt.v,
+                               t1->m_N0->m_Pnt.v, t1->m_N1->m_Pnt.v, t1->m_N2->m_Pnt.v,
+                               made, ends );
+    for ( int i = 0 ; i < 2 ; i++ )
+    {
+        for ( int t = 0 ; t < 2 ; t++ )
+        {
+            loc[i][t] = ISectLocOf( ends[i].loc[t] );
+            index[i][t] = ends[i].index[t];
+        }
+    }
+}
+
+// Where the ends of an intersection edge lie, from the side of tri own (0 or 1) of the intersection
+// that made it with other_tri.
+static void SetISectEnds( TISectEdge* ie, TTri* other_tri, const int loc[2][2], const int index[2][2], int own )
+{
+    ie->m_OtherTri = other_tri;
+    for ( int i = 0 ; i < 2 ; i++ )
+    {
+        ie->m_End[i].m_OwnLoc = loc[i][ own ];
+        ie->m_End[i].m_OwnIndex = index[i][ own ];
+        ie->m_End[i].m_OtherLoc = loc[i][ 1 - own ];
+        ie->m_End[i].m_OtherIndex = index[i][ 1 - own ];
+    }
+}
+
 void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkSharedEdges )
 {
 #ifdef DEBUG_TMESH
@@ -3175,10 +3237,12 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                 vec3d e0;
                 vec3d e1;
 
+                int made[6];
+
                 int iflag = tri_tri_intersection_test_3d(
                                 t0->m_N0->m_Pnt.v, t0->m_N1->m_Pnt.v, t0->m_N2->m_Pnt.v,
                                 t1->m_N0->m_Pnt.v, t1->m_N1->m_Pnt.v, t1->m_N2->m_Pnt.v,
-                                &coplanarFlag, e0.v, e1.v );
+                                &coplanarFlag, e0.v, e1.v, made );
 
                 if ( iflag && !UWFlag )
                 {
@@ -3216,7 +3280,7 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
 
                             // Create the new edges
 
-                            TEdge* ie0 = new TEdge();
+                            TISectEdge* ie0 = new TISectEdge();
                             int info = TNode::HAS_UW | TNode::HAS_XYZ;
                             ie0->m_N0 = new TNode();
                             ie0->m_N0->SetUWPnt( e0 );
@@ -3229,7 +3293,7 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                             ie0->m_N1->MakePntUW();
                             ie0->m_N1->SetCoordInfo( info );
 
-                            TEdge* ie1 = new TEdge();
+                            TISectEdge* ie1 = new TISectEdge();
                             ie1->m_N0 = new TNode();
                             ie1->m_N0->SetUWPnt( e0 );
                             ie1->m_N0->SetXYZPnt( e0xyz );
@@ -3334,7 +3398,11 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                                 continue;
                             }
 
-                            TEdge* ie0 = new TEdge();
+                            int loc[2][2];
+                            int index[2][2];
+                            ISectEndPlaces( t0, t1, made, loc, index );
+
+                            TISectEdge* ie0 = new TISectEdge();
                             int info = TNode::HAS_UW | TNode::HAS_XYZ;
                             ie0->m_N0 = new TNode();
                             ie0->m_N0->m_Pnt = e0;
@@ -3345,7 +3413,7 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                             ie0->m_N1->m_UWPnt = t0->CompUW( e1 );
                             ie0->m_N1->SetCoordInfo( info );
 
-                            TEdge* ie1 = new TEdge();
+                            TISectEdge* ie1 = new TISectEdge();
                             ie1->m_N0 = new TNode();
                             ie1->m_N0->m_Pnt = e0;
                             ie1->m_N0->m_UWPnt = t1->CompUW( e0 );
@@ -3354,6 +3422,9 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkShare
                             ie1->m_N1->m_Pnt = e1;
                             ie1->m_N1->m_UWPnt = t1->CompUW( e1 );
                             ie1->m_N1->SetCoordInfo( info );
+
+                            SetISectEnds( ie0, t1, loc, index, 0 );
+                            SetISectEnds( ie1, t0, loc, index, 1 );
 
                             t0->m_ISectEdgeVec.push_back( ie0 );
                             t1->m_ISectEdgeVec.push_back( ie1 );
@@ -5435,6 +5506,15 @@ void TMesh::DeterIntExt( const vector< TMesh* >& meshVec, const vec3d &dir )
     }
 
     ClearTouches();
+
+    // Nothing reads the other meshes' tris after this.
+    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
+    {
+        for ( int i = 0 ; i < ( int )m_TVec[t]->m_ISectEdgeVec.size() ; i++ )
+        {
+            m_TVec[t]->m_ISectEdgeVec[i]->m_OtherTri = nullptr;
+        }
+    }
 }
 
 // An edge of a split tri, by its nodes in address order.
@@ -7952,13 +8032,13 @@ void TMesh::StressTest()
 
         if ( iflag && !coplanarFlag )
         {
-            TEdge* ie0 = new TEdge();
+            TISectEdge* ie0 = new TISectEdge();
             ie0->m_N0 = new TNode();
             ie0->m_N0->m_Pnt = e0;
             ie0->m_N1 = new TNode();
             ie0->m_N1->m_Pnt = e1;
 
-            TEdge* ie1 = new TEdge();
+            TISectEdge* ie1 = new TISectEdge();
             ie1->m_N0 = new TNode();
             ie1->m_N0->m_Pnt = e0;
             ie1->m_N1 = new TNode();
@@ -8119,7 +8199,7 @@ void TMesh::SplitAliasEdges( TTri* orig_tri, TEdge* isect_edge )
                             }
 
                             // Create Fake Edge
-                            TEdge *n_edge = new TEdge();
+                            TISectEdge *n_edge = new TISectEdge();
                             n_edge->m_N0 = new TNode();
                             n_edge->m_N1 = new TNode();
                             n_edge->SetParTri(ta);

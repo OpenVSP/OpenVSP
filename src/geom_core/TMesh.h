@@ -24,6 +24,7 @@
 #include "BlockPool.h"
 #include "XmlUtil.h"
 #include "MeshTagTable.h"
+#include "ISectSnap.h"
 
 #include <vector>               //jrg windows??
 #include <algorithm>            //jrg windows??
@@ -276,6 +277,27 @@ protected:
 
 };
 
+// Where an end of an intersection edge lies on the tri that holds the edge (own) and on the tri of
+// the other mesh that made it (other), as ISectSnap locations: inside, on edge index (from node
+// index to index + 1) or at node index.  Unknown where the intersection could not say exactly.
+struct TISectEnd
+{
+    int m_OwnLoc;
+    int m_OwnIndex;
+    int m_OtherLoc;
+    int m_OtherIndex;
+};
+
+// An edge where a tri meets a tri of another mesh, and where its ends lie on both.
+class TISectEdge : public TEdge
+{
+public:
+    TISectEdge();
+
+    TTri* m_OtherTri; // The other mesh's tri; set until DeterIntExt is done, while that mesh lives.
+    TISectEnd m_End[2];
+};
+
 
 
 class TTri
@@ -396,7 +418,7 @@ public:
 
     vec3d m_Norm;
 
-    vector< TEdge* > m_ISectEdgeVec;        // List of Intersection Edges
+    vector< TISectEdge* > m_ISectEdgeVec;   // List of Intersection Edges
     vector< TTri* > m_SplitVec;             // List of split tris
     vector< TNode* > m_NVec;                // Nodes for split tris
     vector< TEdge* > m_EVec;                // Edges for split tris
@@ -508,6 +530,8 @@ public:
     void LoadGeomAttributes( const Geom* geomPtr );
     int  RemoveDegenerate();
     void RemoveIsectEdges();
+    // tm must live until this mesh's Split() and DeterIntExt() are done: the intersection edges point at
+    // tm's tris until DeterIntExt() clears them.
     void Intersect( TMesh* tm, bool UWFlag = false, bool checkSharedEdges = false );
     bool CheckIntersect( TMesh* tm );
     double MinDistance( TMesh* tm, double curr_min_dist, vec3d &p1, vec3d &p2 );
