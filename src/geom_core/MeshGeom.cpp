@@ -1731,7 +1731,7 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
             ( *pit )->m_Pnt = XFormMat.xform( ( *pit )->m_Pnt );
         }
 
-        pgm->MergeCoincidentNodes();
+        pgm->MergeCoincidentNodes( DecideModelLen() );
         // pgm->MergeDuplicateEdges();
 
         pgm->PolygonizeMesh();

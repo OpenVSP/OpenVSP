@@ -329,7 +329,8 @@ public:
     void RemoveNegativeiQuadFaces();
 
     void MergeNodes( PGNode* na, PGNode* nb );
-    int MergeCoincidentNodes();
+    // len: the model length the merge tolerance is relative to.
+    int MergeCoincidentNodes( double len );
 
     void MergeEdges( PGEdge *ea, PGEdge *eb );
     int MergeDuplicateEdges();

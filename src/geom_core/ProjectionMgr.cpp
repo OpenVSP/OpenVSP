@@ -910,6 +910,8 @@ Results* ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vec
 bool ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector < TMesh* > &boundaryTMeshVec, const vec3d & dir, bool diskSegmentBreakdown,
                                       Results* res, vector < TMesh* > &solutionTMeshVec, vector < vector < vec3d > > &solutionPolyVec3d )
 {
+    SetModelLenToBox( targetTMeshVec, boundaryTMeshVec );
+
     Matrix4d mat;
     mat.rotatealongX( dir );
     Matrix4d matinv = mat;
@@ -976,7 +978,8 @@ bool ProjectionMgrSingleton::Project( vector < TMesh* > &targetTMeshVec, vector 
 
                 pgm->BuildFromTMesh( btm, MeshTagTable() );
 
-                pgm->MergeCoincidentNodes();
+                // The model length in clipper units.
+                pgm->MergeCoincidentNodes( btm->m_ModelLen * scale );
 
                 pgm->PolygonizeMesh();
 

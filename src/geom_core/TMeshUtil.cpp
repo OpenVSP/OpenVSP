@@ -3342,7 +3342,7 @@ TMesh* MakeCutter( TMesh *tm, const vec3d &norm )
     }
 
     // Merge Nodes and Edges to make topologically correct.
-    pgm->MergeCoincidentNodes();
+    pgm->MergeCoincidentNodes( tm->m_ModelLen );
 
     // Build vector of boundary edges.
     vector < PGEdge* > boundary_edges;
@@ -3922,7 +3922,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
             tm->CopyAttributes( tmv[i] );
             delete tmv[ i ];
 
-            pgm->MergeCoincidentNodes();
+            pgm->MergeCoincidentNodes( tm->m_ModelLen );
 
             pgm->PolygonizeMesh();
 

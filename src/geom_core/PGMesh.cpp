@@ -2765,26 +2765,24 @@ void PGMesh::MergeNodes( PGNode* na, PGNode* nb )
     RemoveNode( nb );
 }
 
-int PGMesh::MergeCoincidentNodes()
+int PGMesh::MergeCoincidentNodes( double len )
 {
     vector< vec3d > allPntVec( m_NodeList.size() );
 
     // Make vector copy of list so nodes can be removed from list without invalidating active list iterator.
     vector< PGNode* > nVec( m_NodeList.begin(), m_NodeList.end() );
 
-    BndBox box;
     for ( int i = 0; i < nVec.size(); i++ )
     {
         PGNode *n = nVec[ i ];
         allPntVec[ i ] = n->m_Pt->m_Pnt;
-        box.Update( allPntVec[ i ] );
     }
 
     PntNodeCloud pnCloud;
     pnCloud.AddPntNodes( allPntVec );
 
     // Nodes closer than this fraction of the model size are one node.
-    double tol = 5.5e-7 * box.GetLargestDist();
+    double tol = 5.5e-7 * len;
 
     IndexPntNodes( pnCloud, tol * tol );
 

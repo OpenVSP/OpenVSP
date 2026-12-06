@@ -235,7 +235,7 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const vec3d & v, cons
     pgm->BuildFromTMesh( tm, table );
     // Merge coincident nodes.  This fixes the mesh topology, changing from disconnected
     // triangles with duplicate nodes and edges to a coehesive mesh that can be walked.
-    pgm->MergeCoincidentNodes();
+    pgm->MergeCoincidentNodes( tm->m_ModelLen );
 
     // Identify silhouette edge loops.  Silhouette edges are those where the dot product
     // between the face normal vector and v differs in sign for the two faces across the edge.
@@ -332,7 +332,7 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < v
     pgm->BuildFromTMesh( tm, table );
     // Merge coincident nodes.  This fixes the mesh topology, changing from disconnected
     // triangles with duplicate nodes and edges to a coehesive mesh that can be walked.
-    pgm->MergeCoincidentNodes();
+    pgm->MergeCoincidentNodes( tm->m_ModelLen );
 
     vector < vector < vector < PGEdge * > > > silhouetteLoopVecVec;
     vector < vector < PGFace* > > shadowVec;
