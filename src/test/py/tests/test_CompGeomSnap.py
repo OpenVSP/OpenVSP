@@ -108,3 +108,15 @@ def test_a_face_beside_an_edge_splits_the_tris_on_both_sides( tmp_path, gap ):
     wet, nopen, smallest = compgeom( tmp_path, [ box_tris( *BIG ), small ] )
     assert nopen == 0
     assert wet == pytest.approx( 600.72, abs=1e-5 )
+
+
+@pytest.mark.parametrize( "gap", [ ( 1e-7, 5e-8 ), ( 1e-6, 5e-7 ), ( 2e-6, 1e-6 ) ] )
+def test_corners_beside_corners_along_a_line_meet( tmp_path, gap ):
+    # The second box's face x = 5 crosses the top face beside its grid line x = 5, both faces' grid
+    # vertices on z = 0 a gap apart, joined by their edges, so the weld leaves them: the curve's ends
+    # there are one point in both meshes, and no tri of the split is a sliver
+    second = box_tris( ( 5.0 + gap[0], gap[1], -5.0 ), ( 15.0, 10.0 + gap[1], 5.0 ), ( 2, 2, 2 ) )
+    wet, nopen, smallest = compgeom( tmp_path, [ box_tris( *BIG ), second ] )
+    assert nopen == 0
+    assert wet == pytest.approx( 950.0, abs=1e-4 )
+    assert smallest > 1.0
