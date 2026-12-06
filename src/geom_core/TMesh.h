@@ -225,7 +225,6 @@ public:
 //  TNode* mapNode;
 
     int m_IsectFlag;
-    bool m_ScaleMark; // Already scaled, within one ApplyScale.
 
     enum { HAS_UNKNOWN = 0, HAS_XYZ = 1, HAS_UW = 2 };
 
@@ -739,7 +738,6 @@ double SetModelLenToBox( vector<TMesh*> &tmv );
 double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 );
 // The model length the meshes carry: the first one's, or zero when there are none.
 double GetModelLen( const vector<TMesh*> &tmv );
-void ApplyScale( double scalefac, vector<TMesh*> &tmv );
 void MergeRemoveOpenMeshes( vector<TMesh*> &tmv, MeshInfo* info, bool deleteopen = true );
 void DeleteMarkedMeshes( vector<TMesh*> &tmv );
 void FlattenTMeshVec( vector<TMesh*> &tmv );

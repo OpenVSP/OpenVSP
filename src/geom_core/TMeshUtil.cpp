@@ -770,61 +770,6 @@ double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 )
     return len;
 }
 
-// Scale every node of the meshes and their split tris once, though tris share them.
-static void ScaleNodeOnce( TNode* n, double scalefac )
-{
-    if ( !n->m_ScaleMark )
-    {
-        n->m_ScaleMark = true;
-        n->m_Pnt = n->m_Pnt * ( scalefac );
-    }
-}
-
-void ApplyScale( double scalefac, vector<TMesh*> &tmv )
-{
-    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
-    {
-        for ( int j = 0 ; j < ( int )tmv[i]->m_NVec.size() ; j++ )
-        {
-            ScaleNodeOnce( tmv[i]->m_NVec[j], scalefac );
-        }
-        //==== Split Tris ====//
-        for ( int j = 0 ; j < ( int )tmv[i]->m_TVec.size() ; j++ )
-        {
-            TTri* t = tmv[i]->m_TVec[j];
-            for ( int k = 0 ; k < ( int )t->m_NVec.size() ; k++ )
-            {
-                ScaleNodeOnce( t->m_NVec[k], scalefac );
-            }
-        }
-
-        for ( int j = 0 ; j < (int)tmv[i]->m_XYZPnts.size() ; j++ )
-        {
-            for ( int k = 0 ; k < (int)tmv[i]->m_XYZPnts[j].size() ; k++ )
-            {
-                tmv[i]->m_XYZPnts[j][k] = tmv[i]->m_XYZPnts[j][k] * ( scalefac );
-            }
-        }
-    }
-
-    // Clear the marks for the next scaling.
-    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
-    {
-        for ( int j = 0 ; j < ( int )tmv[i]->m_NVec.size() ; j++ )
-        {
-            tmv[i]->m_NVec[j]->m_ScaleMark = false;
-        }
-        for ( int j = 0 ; j < ( int )tmv[i]->m_TVec.size() ; j++ )
-        {
-            TTri* t = tmv[i]->m_TVec[j];
-            for ( int k = 0 ; k < ( int )t->m_NVec.size() ; k++ )
-            {
-                t->m_NVec[k]->m_ScaleMark = false;
-            }
-        }
-    }
-}
-
 void MergeRemoveOpenMeshes( vector<TMesh*> &tmv, MeshInfo* info, bool deleteopen )
 {
     int i, j;

@@ -1380,10 +1380,6 @@ void HumanGeom::ApplyScale( double currentScale )
 {
 }
 
-void HumanGeom::ScaleTriangles()
-{
-}
-
 void HumanGeom::CreateDegenGeom( vector<DegenGeom> &dgs, bool preview, const int & n_ref )
 {
     if ( !IsHumanMeshRep() )
