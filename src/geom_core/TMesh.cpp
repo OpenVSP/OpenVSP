@@ -5227,6 +5227,200 @@ int WeldMeshVertices( const vector< TMesh* > & tmv )
     return nweld;
 }
 
+// The index of point p in pnts, added with no mesh when new.
+static int CornerIndex( const vec3d & p, std::map< vec3d, int, bool ( * )( const vec3d &, const vec3d & ) > & index, vector< vec3d > & pnts )
+{
+    std::pair< std::map< vec3d, int, bool ( * )( const vec3d &, const vec3d & ) >::iterator, bool > ins = index.insert( std::make_pair( p, ( int )pnts.size() ) );
+    if ( ins.second )
+    {
+        pnts.push_back( p );
+    }
+    return ins.first->second;
+}
+
+// The root of a in the union of corners up.
+static int CornerRoot( vector< int > & up, int a )
+{
+    while ( up[a] != a )
+    {
+        up[a] = up[ up[a] ];
+        a = up[a];
+    }
+    return a;
+}
+
+// Moves corners of different meshes that an intersection named one vertex-vertex end, and that the weld
+// left apart, to one point, so both meshes hold one point there: the corners an end joins, and those
+// joined to them by other ends, move to the first of them in lexicographic order.  A group that holds two
+// points of one mesh would collapse that mesh's tris, and is left alone, as is a group whose move would
+// turn a tri over.  Every node at a moved corner's coordinates moves, the intersection edges' too.
+// Returns the number of groups moved.
+int ShareCornerPnts( const vector< TMesh* > & tmv )
+{
+    // The corners of different points that vertex-vertex ends join, and the meshes holding each.
+    std::map< vec3d, int, bool ( * )( const vec3d &, const vec3d & ) > index( ISectPntLess );
+    vector< vec3d > pnts;
+    vector< std::pair< int, int > > joins;
+    vector< std::pair< int, TMesh* > > held;
+    for ( int m = 0 ; m < ( int )tmv.size() ; m++ )
+    {
+        for ( int t = 0 ; t < ( int )tmv[m]->m_TVec.size() ; t++ )
+        {
+            TTri* tri = tmv[m]->m_TVec[t];
+            for ( int i = 0 ; i < ( int )tri->m_ISectEdgeVec.size() ; i++ )
+            {
+                TISectEdge* ie = tri->m_ISectEdgeVec[i];
+                for ( int k = 0 ; k < 2 ; k++ )
+                {
+                    const TISectEnd & end = ie->m_End[k];
+                    if ( !ie->m_OtherTri || end.m_OwnLoc != ISECT_VERTEX || end.m_OtherLoc != ISECT_VERTEX )
+                    {
+                        continue;
+                    }
+                    const vec3d & a = tri->GetTriNode( end.m_OwnIndex )->m_Pnt;
+                    const vec3d & b = ie->m_OtherTri->GetTriNode( end.m_OtherIndex )->m_Pnt;
+                    if ( a == b )
+                    {
+                        continue;
+                    }
+                    int ia = CornerIndex( a, index, pnts );
+                    int ib = CornerIndex( b, index, pnts );
+                    joins.push_back( std::make_pair( ia, ib ) );
+                    held.push_back( std::make_pair( ia, tmv[m] ) );
+                    held.push_back( std::make_pair( ib, ie->m_OtherTri->GetTMeshPtr() ) );
+                }
+            }
+        }
+    }
+    if ( joins.empty() )
+    {
+        return 0;
+    }
+
+    vector< int > up( pnts.size() );
+    for ( int i = 0 ; i < ( int )pnts.size() ; i++ )
+    {
+        up[i] = i;
+    }
+    for ( int j = 0 ; j < ( int )joins.size() ; j++ )
+    {
+        int ra = CornerRoot( up, joins[j].first );
+        int rb = CornerRoot( up, joins[j].second );
+        if ( ra != rb )
+        {
+            up[ std::max( ra, rb ) ] = std::min( ra, rb );
+        }
+    }
+
+    // Each group's point, the first of its corners; whether it holds two points of one mesh.
+    vector< int > first( pnts.size(), -1 );
+    for ( int i = 0 ; i < ( int )pnts.size() ; i++ )
+    {
+        int r = CornerRoot( up, i );
+        if ( first[r] < 0 || ISectPntLess( pnts[i], pnts[ first[r] ] ) )
+        {
+            first[r] = i;
+        }
+    }
+    vector< bool > keep( pnts.size(), false );
+    std::sort( held.begin(), held.end() );
+    held.erase( std::unique( held.begin(), held.end() ), held.end() );
+    std::map< std::pair< int, TMesh* >, int > count;
+    for ( int h = 0 ; h < ( int )held.size() ; h++ )
+    {
+        int r = CornerRoot( up, held[h].first );
+        if ( ++count[ std::make_pair( r, held[h].second ) ] > 1 )
+        {
+            keep[r] = true;
+        }
+    }
+
+    // Groups whose move would turn a tri over.
+    for ( int m = 0 ; m < ( int )tmv.size() ; m++ )
+    {
+        for ( int t = 0 ; t < ( int )tmv[m]->m_TVec.size() ; t++ )
+        {
+            TTri* tri = tmv[m]->m_TVec[t];
+            vec3d p[3];
+            int moved[3] = { -1, -1, -1 };
+            bool any = false;
+            for ( int k = 0 ; k < 3 ; k++ )
+            {
+                p[k] = tri->GetTriNode( k )->m_Pnt;
+                std::map< vec3d, int, bool ( * )( const vec3d &, const vec3d & ) >::const_iterator it = index.find( p[k] );
+                if ( it != index.end() )
+                {
+                    moved[k] = CornerRoot( up, it->second );
+                    any = true;
+                }
+            }
+            if ( !any )
+            {
+                continue;
+            }
+            vec3d before = cross( p[1] - p[0], p[2] - p[0] );
+            for ( int k = 0 ; k < 3 ; k++ )
+            {
+                if ( moved[k] >= 0 )
+                {
+                    p[k] = pnts[ first[ moved[k] ] ];
+                }
+            }
+            vec3d after = cross( p[1] - p[0], p[2] - p[0] );
+            if ( dot( before, after ) <= 0.0 )
+            {
+                for ( int k = 0 ; k < 3 ; k++ )
+                {
+                    if ( moved[k] >= 0 )
+                    {
+                        keep[ moved[k] ] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    int nmoved = 0;
+    for ( int i = 0 ; i < ( int )pnts.size() ; i++ )
+    {
+        if ( first[i] >= 0 && !keep[i] )
+        {
+            nmoved++;
+        }
+    }
+
+    for ( int m = 0 ; m < ( int )tmv.size() ; m++ )
+    {
+        for ( int t = 0 ; t < ( int )tmv[m]->m_TVec.size() ; t++ )
+        {
+            TTri* tri = tmv[m]->m_TVec[t];
+            vector< TNode* > nodes;
+            nodes.push_back( tri->m_N0 );
+            nodes.push_back( tri->m_N1 );
+            nodes.push_back( tri->m_N2 );
+            for ( int i = 0 ; i < ( int )tri->m_ISectEdgeVec.size() ; i++ )
+            {
+                nodes.push_back( tri->m_ISectEdgeVec[i]->m_N0 );
+                nodes.push_back( tri->m_ISectEdgeVec[i]->m_N1 );
+            }
+            for ( int n = 0 ; n < ( int )nodes.size() ; n++ )
+            {
+                std::map< vec3d, int, bool ( * )( const vec3d &, const vec3d & ) >::const_iterator it = index.find( nodes[n]->m_Pnt );
+                if ( it == index.end() )
+                {
+                    continue;
+                }
+                int r = CornerRoot( up, it->second );
+                if ( !keep[r] )
+                {
+                    nodes[n]->m_Pnt = pnts[ first[r] ];
+                }
+            }
+        }
+    }
+    return nmoved;
+}
+
 void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges, bool wideSnap )
 {
     // Absolute in UW space, relative to the model length in XYZ.

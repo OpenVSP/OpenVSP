@@ -2310,6 +2310,9 @@ void IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsF
         }
     }
 
+    // Corners of different meshes that an end names as one, which the weld left apart, become one point.
+    ShareCornerPnts( tmv );
+
     //==== Split Intersected Tri in Mesh ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
     {
@@ -4074,6 +4077,9 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
             tmv[i]->Intersect( tmv[j], false, false, true );
         }
     }
+
+    // Corners of different meshes that an end names as one, which the weld left apart, become one point.
+    ShareCornerPnts( tmv );
 
     //==== Split Intersected Tri in Mesh ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
