@@ -742,6 +742,15 @@ double SetModelLenToBox( vector<TMesh*> &tmv )
     return len;
 }
 
+double GetModelLen( const vector<TMesh*> &tmv )
+{
+    if ( tmv.empty() )
+    {
+        return 0.0;
+    }
+    return tmv[0]->m_ModelLen;
+}
+
 double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 )
 {
     BndBox bbox;
@@ -1138,6 +1147,9 @@ double FindMaxMinDistance( const vector< TMesh* > & mesh_vec_1, const vector< TM
 
 void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double > &azvec, const vector < double > & elvec, const vector < vec3d > & cen_vec, vector <TMesh *> &fov_vec, const string & resid, const vector<string> & cutout_vec )
 {
+    // Fields of view take the meshes' model length.
+    double len = GetModelLen( primary_tmv );
+
     bool intSubsFlag = !cutout_vec.empty();
     MeshTagTable table;
     CSGMesh( primary_tmv, table, intSubsFlag, cutout_vec );
@@ -1169,6 +1181,7 @@ void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double 
         if ( fov_vec[ icen ] )
         {
             fov = fov_vec[ icen ];
+            fov->m_ModelLen = len;
             fov->LoadBndBox();
         }
 
@@ -2623,6 +2636,7 @@ TMesh* OctantSplitMesh( TMesh* tm )
         vec3d org, norm;
         norm.v[ idir ] = 1;
         TMesh * slice = MakeSlice( org, norm, len );
+        slice->m_ModelLen = tm->m_ModelLen;
 
         slice->LoadBndBox();
 
@@ -3086,7 +3100,7 @@ TMesh* MakeSlice( const int &swdir, const double & len )
     return tm;
 }
 
-double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, int numSlices, int swdir, vector < double > &slicevec, bool mpslice, bool tesselate, bool autoBounds, double start, double end, int slctype )
+double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, double len, int numSlices, int swdir, vector < double > &slicevec, bool mpslice, bool tesselate, bool autoBounds, double start, double end, int slctype )
 {
     int s, i, j;
     double offset = 0.0001; // Amount to extend slicing bounds.
@@ -3157,6 +3171,7 @@ double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, int numSlices, int 
     for ( s = 0 ; s < numSlices ; s++ )
     {
         TMesh* tm = new TMesh();
+        tm->m_ModelLen = len;
 
         tm->m_ThickSurf = false;
         tm->m_SurfCfdType = slctype;
@@ -4425,7 +4440,7 @@ void AreaSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, const BndBox &bbo
     // small quads let the octree reject most of the model for each one, where a quad spanning
     // the whole section has to be tested against everything.
     bool tesselate = true;
-    MakeSlices( slicevec, tbbox, numSlices, vsp::X_DIR, loc_vec, mpslice, tesselate, autoBounds, start, end, slctype );
+    MakeSlices( slicevec, tbbox, GetModelLen( tmv ), numSlices, vsp::X_DIR, loc_vec, mpslice, tesselate, autoBounds, start, end, slctype );
 
     // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
     vector < int > bTypes( tmv.size() );
@@ -4560,7 +4575,7 @@ void MassSlice( vector<TMesh*> &tmv, vector<TMesh*> &slicevec, BndBox &bbox,
 
     vector < double > slice_fill_vec;
 
-    double sliceW = MakeSlices( slicevec, bbox, numSlices, idir, slice_fill_vec );
+    double sliceW = MakeSlices( slicevec, bbox, GetModelLen( tmv ), numSlices, idir, slice_fill_vec );
 
     // Fill vector of cfdtypes so we don't have to pass TMeshVec all the way down.
     vector < int > bTypes( tmv.size());

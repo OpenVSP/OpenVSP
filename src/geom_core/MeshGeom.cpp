@@ -1904,6 +1904,8 @@ void MeshGeom::AreaSlice( int numSlices, const vec3d &norm_axis,
     //==== Create Results ====//
     Results* res = ResultsMgr.CreateResults( "Slice", "Planar slicing results." );
 
+    SetModelLen( m_TMeshVec, DecideModelLen() );
+
     ::AreaSlice( m_TMeshVec, m_SliceVec, m_BBox, numSlices, norm_axis, autoBounds, start, end, measureduct, res );
 
     res->Add( new NameValData( "Mesh_GeomID", GetID(), "GeomID of MeshGeom created." ) );
@@ -1960,6 +1962,10 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
 {
     //==== Update Bnd Box ====//
     UpdateBBox();
+
+    //==== Tolerances Relative To The Mesh's Size ====//
+    double len = DecideModelLen();
+    SetModelLen( m_TMeshVec, len );
 
     // Get y, z dimensions of bounding box
     vec3d center = m_BBox.GetCenter();
@@ -2404,6 +2410,8 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
         thicksurf[i] = m_TMeshVec[i]->m_ThickSurf;
     }
 
+    SetModelLen( m_SliceVec, len );
+
     //==== Load Bnding Box ====//
     for ( int islice = 0 ; islice < ( int )m_SliceVec.size() ; islice++ )
     {
@@ -2481,6 +2489,8 @@ void MeshGeom::MassSlice( vector < DegenGeom > &degenGeom, bool degen, int numSl
         res = ResultsMgr.CreateResults( "Mass_Properties", "Mass properties results." );
         res->Add( new NameValData( "Mesh_GeomID", GetID(), "GeomID of MeshGeom created." ) );
     }
+
+    SetModelLen( m_TMeshVec, DecideModelLen() );
 
     ::MassSlice( m_TMeshVec, m_SliceVec, m_BBox, degenGeom, degen, numSlices, idir, totalMass,
                  centerOfGrav, IxxIyyIzz, IxyIxzIyz, m_PointMassVec, res );

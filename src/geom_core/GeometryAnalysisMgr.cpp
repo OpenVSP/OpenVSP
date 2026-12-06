@@ -2367,6 +2367,7 @@ string GeometryAnalysisCase::Evaluate()
             case vsp::COMP_GEOM:
             {
                 primary_tmv = GetPrimaryTMeshVec();
+                SetModelLenToBox( primary_tmv );
 
                 if ( !primary_tmv.empty() )
                 {
@@ -2378,7 +2379,7 @@ string GeometryAnalysisCase::Evaluate()
                         // Hold MeshInfo for communication from IntersectTrim to PostIntersectTrim
                         MeshInfo info;
 
-                        // Mesh BBox output for scaling.
+                        // Mesh BBox output.
                         BndBox bbox;
 
                         // Debugging subsurface mesh output.
@@ -2436,6 +2437,7 @@ string GeometryAnalysisCase::Evaluate()
             {
                 BndBox bbox;
                 primary_tmv = GetPrimaryTMeshVec( bbox );
+                SetModelLenToBox( primary_tmv );
 
                 if ( !primary_tmv.empty() )
                 {
@@ -2598,6 +2600,7 @@ string GeometryAnalysisCase::Evaluate()
             {
 
                 primary_tmv = GetPrimaryTMeshVec();
+                SetModelLenToBox( primary_tmv );
 
                 if ( !primary_tmv.empty() )
                 {

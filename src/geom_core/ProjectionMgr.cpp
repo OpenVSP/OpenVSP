@@ -608,6 +608,12 @@ string ProjectionMgrSingleton::PointVisibility( vector < TMesh* > &targetTMeshVe
         TMesh *tm = new TMesh();
         tm->CopyFlatten( target_tm );
 
+        // A field of view takes the target's model length.
+        if ( fov_vec[ i ] )
+        {
+            fov_vec[ i ]->m_ModelLen = target_tm->m_ModelLen;
+        }
+
         Matrix4d centranslatemat;
         PointOcclusionPath( tm, cen_vec[ i ], fov_vec[ i ], centranslatemat, pthsvec[ i ] );
     }

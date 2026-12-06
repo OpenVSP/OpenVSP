@@ -1659,6 +1659,7 @@ void SSIntersect::Intersect()
 
     vector < TMesh* > comptmv = geom->CreateTMeshVec( false );
     vector < TMesh* > inttmv = igeom->CreateTMeshVec( false );
+    SetModelLenToBox( comptmv, inttmv );
 
     vector < vector < vec3d > > uwchains;
 

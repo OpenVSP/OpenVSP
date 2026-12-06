@@ -737,6 +737,8 @@ void SetModelLen( vector<TMesh*> &tmv, double len );
 double SetModelLenToBox( vector<TMesh*> &tmv );
 // The same over the meshes of both vectors.
 double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 );
+// The model length the meshes carry: the first one's, or zero when there are none.
+double GetModelLen( const vector<TMesh*> &tmv );
 void ApplyScale( double scalefac, vector<TMesh*> &tmv );
 void MergeRemoveOpenMeshes( vector<TMesh*> &tmv, MeshInfo* info, bool deleteopen = true );
 void DeleteMarkedMeshes( vector<TMesh*> &tmv );
@@ -804,7 +806,8 @@ void WriteInsideMStl( const string &file_name, TMesh* tm, int minside );
 void MakeThreePts( const vec3d & org, const vec3d & norm, vector <vec3d> &threepts );
 TMesh* MakeSlice( const vec3d & org, const vec3d & norm, const double & len );
 TMesh* MakeSlice( const int &swdir, const double & len );
-double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, int numSlices, int swdir, vector < double > &slicevec, bool mpslice = true, bool tesselate = true, bool autoBounds = true, double start = 0, double end = 0, int slctype = vsp::CFD_STRUCTURE );
+// len: the model length the slices take.
+double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, double len, int numSlices, int swdir, vector < double > &slicevec, bool mpslice = true, bool tesselate = true, bool autoBounds = true, double start = 0, double end = 0, int slctype = vsp::CFD_STRUCTURE );
 
 double CalcMeshDeviation( TMesh *tm, const vec3d &cen, const vec3d &norm );
 void FitPlaneToMesh( TMesh *tm, vec3d &cen, vec3d &norm );
