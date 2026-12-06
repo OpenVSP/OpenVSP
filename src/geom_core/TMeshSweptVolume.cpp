@@ -111,7 +111,7 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, PGMesh *pgm, const vector 
         vec3d n = trivec[i]->m_Norm;
         n.normalize();
 
-        vec3d c = 1e-6 * n + ( trivec[i]->m_N0->m_Pnt + trivec[i]->m_N1->m_Pnt + trivec[i]->m_N2->m_Pnt ) / 3.0;
+        vec3d c = 1.0e-7 * tm->m_ModelLen * n + ( trivec[i]->m_N0->m_Pnt + trivec[i]->m_N1->m_Pnt + trivec[i]->m_N2->m_Pnt ) / 3.0;
 
         C( i, 0 ) = c.v[ 0 ];
         C( i, 1 ) = c.v[ 1 ];
@@ -170,7 +170,7 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, Eigen::MatrixXi &F, Eigen:
         vec3d n = trivec[i]->m_Norm;
         n.normalize();
 
-        vec3d c = 1e-6 * n + ( trivec[i]->m_N0->m_Pnt + trivec[i]->m_N1->m_Pnt + trivec[i]->m_N2->m_Pnt ) / 3.0;
+        vec3d c = 1.0e-7 * tm->m_ModelLen * n + ( trivec[i]->m_N0->m_Pnt + trivec[i]->m_N1->m_Pnt + trivec[i]->m_N2->m_Pnt ) / 3.0;
 
         C( i, 0 ) = c.v[ 0 ];
         C( i, 1 ) = c.v[ 1 ];

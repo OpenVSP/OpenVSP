@@ -1950,8 +1950,8 @@ void MeshGeom::WaveStartEnd( const double &sliceAngle, const vec3d &center )
         }
 
         // Offset slightly to ensure good intersection when aircraft face lies on cutting plane
-        WaveDragMgr.m_StartX[itheta] += 1e-3;
-        WaveDragMgr.m_EndX[itheta] -= 1e-3;
+        WaveDragMgr.m_StartX[itheta] += 1.0e-4 * m_ModelLen;
+        WaveDragMgr.m_EndX[itheta] -= 1.0e-4 * m_ModelLen;
     }
 }
 
@@ -2352,13 +2352,13 @@ void MeshGeom::WaveDragSlice( int numSlices, double sliceAngle, int coneSections
     vector<double> tubeslicesX;
     if ( Flow_vec.size() > 0 ) // Tubes exist, slice just inside them
     {
-        tubeslicesX.push_back( tubestart + 0.001 );
-        tubeslicesX.push_back( tubeend - 0.001 );
+        tubeslicesX.push_back( tubestart + 1.0e-4 * len );
+        tubeslicesX.push_back( tubeend - 1.0e-4 * len );
     }
     else // Tubes don't exist, slice just outside the aircraft
     {
-        tubeslicesX.push_back( tubestart - 0.001 );
-        tubeslicesX.push_back( tubeend + 0.001 );
+        tubeslicesX.push_back( tubestart - 1.0e-4 * len );
+        tubeslicesX.push_back( tubeend + 1.0e-4 * len );
     }
 
     //==== Build Tube Slice Mesh Objects =====//

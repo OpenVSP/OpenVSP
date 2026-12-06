@@ -1326,7 +1326,7 @@ void LookAtVisibility( TMesh *primary_tm, const MeshTagTable &table, const vec3d
     delete primary_tm;
 
     // visible from
-    sv->SetIgnoreShadow( disp, 1e-6 );
+    sv->SetIgnoreShadow( disp, 1.0e-7 * sv->m_ModelLen );
     sv->FlattenInPlace();
 
     sv->ComputeVisibleArea( dir, n2, table );
@@ -3103,7 +3103,7 @@ TMesh* MakeSlice( const int &swdir, const double & len )
 double MakeSlices( vector<TMesh*> &tmv, const BndBox & bbox, double len, int numSlices, int swdir, vector < double > &slicevec, bool mpslice, bool tesselate, bool autoBounds, double start, double end, int slctype )
 {
     int s, i, j;
-    double offset = 0.0001; // Amount to extend slicing bounds.
+    double offset = 1.0e-5 * len; // Amount to extend slicing bounds.
 
     int dir1, dir2;
     if ( swdir == vsp::X_DIR )

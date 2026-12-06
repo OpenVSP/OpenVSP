@@ -5307,9 +5307,9 @@ string Vehicle::WriteVSPGeomFile( const string &file_name, int write_set, int de
                 if ( half_flag )
                 {
                     // This check is to ensure any triangles remaining from the positive bodies on the symmetry plane are removed.
-                    // Absolute tolerance here, would be perhaps better as a fraction of the triangle's edge lengths.  Comparison
-                    // based on triangle center location, so it should be reliable.
-                    IgnoreYLessThan( mg->m_TMeshVec, -1e-5 );
+                    // Tolerance relative to the model size; would be perhaps better as a fraction of the triangle's edge lengths.
+                    // Comparison based on triangle center location, so it should be reliable.
+                    IgnoreYLessThan( mg->m_TMeshVec, -1.0e-6 * mg->DecideModelLen() );
 
                     // Purge ignored tris.
                     FlattenTMeshVec( mg->m_TMeshVec );
