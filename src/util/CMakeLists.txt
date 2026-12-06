@@ -32,6 +32,7 @@ DrawObj.cpp
 DXFUtil.cpp
 FastFormat.cpp
 FileUtil.cpp
+ISectSnap.cpp
 LocaleUtil.cpp
 PntNodeMerge.cpp
 ProcessUtil.cpp
@@ -62,6 +63,7 @@ DXFUtil.h
 FastFormat.h
 FileUtil.h
 GuiDeviceEnums.h
+ISectSnap.h
 LocaleUtil.h
 PntNodeMerge.h
 ProcessUtil.h
