@@ -5611,6 +5611,45 @@ static bool OnISectEdge( TTri* tri, TNode* a, TNode* b, double tol )
     return false;
 }
 
+// End k of intersection edge ie.
+static vec3d ISectEndPnt( TISectEdge* ie, int k )
+{
+    if ( k == 1 )
+    {
+        return ie->m_N1->GetXYZPnt();
+    }
+    return ie->m_N0->GetXYZPnt();
+}
+
+// Whether end i of the tri's intersection edges, end i % 2 of edge i / 2, is within tol of the tri's
+// perimeter, by its corners c, or of an end of another of its intersection edges.
+static bool ISectEndMet( TTri* tri, int i, const vec3d c[3], double tol2 )
+{
+    int n = ( int )tri->m_ISectEdgeVec.size();
+    vec3d p = ISectEndPnt( tri->m_ISectEdgeVec[ i / 2 ], i % 2 );
+
+    bool met = false;
+    for ( int e = 0 ; e < 3 && !met ; e++ )
+    {
+        double t;
+        vec3d pon;
+        if ( pointSegDistSquared( p, c[e], c[ ( e + 1 ) % 3 ], t, pon ) <= tol2 )
+        {
+            met = true;
+        }
+    }
+    for ( int j = 0 ; j < n && !met ; j++ )
+    {
+        if ( j != i / 2 &&
+             ( dist_squared( p, tri->m_ISectEdgeVec[j]->m_N0->GetXYZPnt() ) <= tol2 ||
+               dist_squared( p, tri->m_ISectEdgeVec[j]->m_N1->GetXYZPnt() ) <= tol2 ) )
+        {
+            met = true;
+        }
+    }
+    return met;
+}
+
 // Whether every intersection edge of the tri ends on its perimeter or at another intersection edge, so
 // the curves through it are unbroken.  An end anywhere else is a curve the intersection lost.
 static bool ISectEdgesClosed( TTri* tri, double tol )
@@ -5618,40 +5657,11 @@ static bool ISectEdgesClosed( TTri* tri, double tol )
     double tol2 = tol * tol;
     vec3d c[3] = { tri->m_N0->GetXYZPnt(), tri->m_N1->GetXYZPnt(), tri->m_N2->GetXYZPnt() };
     int n = ( int )tri->m_ISectEdgeVec.size();
-    for ( int i = 0 ; i < n ; i++ )
+    for ( int i = 0 ; i < 2 * n ; i++ )
     {
-        for ( int k = 0 ; k < 2 ; k++ )
+        if ( !ISectEndMet( tri, i, c, tol2 ) )
         {
-            TNode* nd = tri->m_ISectEdgeVec[i]->m_N0;
-            if ( k == 1 )
-            {
-                nd = tri->m_ISectEdgeVec[i]->m_N1;
-            }
-            vec3d p = nd->GetXYZPnt();
-
-            bool met = false;
-            for ( int e = 0 ; e < 3 && !met ; e++ )
-            {
-                double t;
-                vec3d pon;
-                if ( pointSegDistSquared( p, c[e], c[ ( e + 1 ) % 3 ], t, pon ) <= tol2 )
-                {
-                    met = true;
-                }
-            }
-            for ( int j = 0 ; j < n && !met ; j++ )
-            {
-                if ( j != i &&
-                     ( dist_squared( p, tri->m_ISectEdgeVec[j]->m_N0->GetXYZPnt() ) <= tol2 ||
-                       dist_squared( p, tri->m_ISectEdgeVec[j]->m_N1->GetXYZPnt() ) <= tol2 ) )
-                {
-                    met = true;
-                }
-            }
-            if ( !met )
-            {
-                return false;
-            }
+            return false;
         }
     }
     return true;
