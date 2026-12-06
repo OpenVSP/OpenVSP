@@ -431,6 +431,7 @@ public:
     double m_Density;
     bool m_InvalidFlag;
     bool m_ContactFlag; // Touches another tri where the intersection left no edge.
+    unsigned char m_AlongISectMask; // Of a split tri: bit e set when its edge e lies along an intersection edge.
     int m_iQuad;
     int m_ID;
     int m_jref;

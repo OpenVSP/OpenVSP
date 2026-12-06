@@ -18,6 +18,7 @@
 #include <windows.h>
 #endif
 
+#include <climits>
 #include <cmath>
 #include <vector>
 #include <algorithm>
@@ -480,6 +481,7 @@ TTri::TTri( TMesh* tmesh )
     m_IgnoreTriFlag = false;
     m_InvalidFlag  = false;
     m_ContactFlag = false;
+    m_AlongISectMask = 0;
     m_Density = 1.0;
     m_TMesh = tmesh;
     m_PEArr[0] = m_PEArr[1] = m_PEArr[2] = nullptr;
@@ -824,6 +826,86 @@ void TTri::RemoveDuplicateEdges()
     m_EVec = keep;
 }
 
+// Nodes a and b in address order.
+static std::pair< TNode*, TNode* > OrderedNodePair( TNode* a, TNode* b )
+{
+    if ( std::less< TNode* >()( b, a ) )
+    {
+        return std::make_pair( b, a );
+    }
+    return std::make_pair( a, b );
+}
+
+// The last of the pieces sorted in from that starts at node n; the first piece when none does.
+static int PieceFrom( const vector< std::pair< TNode*, int > > & from, TNode* n )
+{
+    vector< std::pair< TNode*, int > >::const_iterator it = std::upper_bound( from.begin(), from.end(), std::make_pair( n, INT_MAX ) );
+    if ( it == from.begin() || ( it - 1 )->first != n )
+    {
+        return 0;
+    }
+    return ( it - 1 )->second;
+}
+
+// The nodes along each of tri's edges, from its first corner to its second, and the pieces between them,
+// while m_EVec holds only the edges' pieces.
+static void EdgeChains( TTri* tri, vector< TNode* > nodes[3], vector< int > pieces[3] )
+{
+    // Each piece by the node it starts from.
+    vector< std::pair< TNode*, int > > from( tri->m_EVec.size() );
+    for ( int j = 0 ; j < ( int )tri->m_EVec.size() ; j++ )
+    {
+        from[j] = std::make_pair( tri->m_EVec[j]->m_N0, j );
+    }
+    std::sort( from.begin(), from.end() );
+    for ( int k = 0 ; k < 3 ; k++ )
+    {
+        nodes[k].clear();
+        pieces[k].clear();
+        TNode* cur = tri->GetTriNode( k );
+        TNode* end = tri->GetTriNode( k + 1 );
+        nodes[k].push_back( cur );
+        while ( cur != end && ( int )pieces[k].size() < ( int )tri->m_EVec.size() )
+        {
+            int j = PieceFrom( from, cur );
+            pieces[k].push_back( j );
+            cur = tri->m_EVec[j]->m_N1;
+            nodes[k].push_back( cur );
+        }
+    }
+}
+
+// Marks the pieces of one of the tri's edges between nodes a and b, both on that edge, as along an
+// intersection edge.  False when no edge holds both.
+static bool MarkEdgeRun( const vector< TNode* > nodes[3], const vector< int > pieces[3], TNode* a, TNode* b, vector< bool > & along )
+{
+    for ( int k = 0 ; k < 3 ; k++ )
+    {
+        int ia = -1;
+        int ib = -1;
+        for ( int n = 0 ; n < ( int )nodes[k].size() ; n++ )
+        {
+            if ( nodes[k][n] == a )
+            {
+                ia = n;
+            }
+            if ( nodes[k][n] == b )
+            {
+                ib = n;
+            }
+        }
+        if ( ia >= 0 && ib >= 0 )
+        {
+            for ( int n = std::min( ia, ib ) ; n < std::max( ia, ib ) ; n++ )
+            {
+                along[ pieces[k][n] ] = true;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 //==== Split A Triangle Along Edges in ISectEdges Vec =====//
 bool TTri::SplitTri( bool dumpCase )
 {
@@ -954,6 +1036,7 @@ bool TTri::SplitTri( bool dumpCase )
     }
     vector< int > matchNodeIndex;       // Nodes Index Which Correspond to pVec
     matchNodeIndex.resize( pVec.size(), -1 );
+    vector< bool > alongISect( 3, false );            // Whether each m_EVec lies along an intersection edge
 
     //==== Add Edge Nodes ====//
     for ( i = 0 ; i < ( int )pVec.size() ; i++ )
@@ -1008,6 +1091,7 @@ bool TTri::SplitTri( bool dumpCase )
             se->m_N1 = sn;
             m_EVec[jnear]->m_N0 = sn;               // Change Split Edge
             m_EVec.push_back( se );
+            alongISect.push_back( false );
         }
     }
 
@@ -1062,10 +1146,20 @@ bool TTri::SplitTri( bool dumpCase )
     }
 
     //==== Add Edges ====//
+    // An intersection edge from one node of a tri edge to another lies along it: the pieces between them
+    // are marked, as a segment over them would cross the nodes between.
+    vector< TNode* > chainNodes[3];
+    vector< int > chainPieces[3];
+    EdgeChains( this, chainNodes, chainPieces );
     for ( i = 0 ; i < ( int )matchNodeIndex.size() ; i += 2 )
     {
         int ind0 = matchNodeIndex[i];
         int ind1 = matchNodeIndex[i + 1];
+
+        if ( ind0 != ind1 && !uwflag && MarkEdgeRun( chainNodes, chainPieces, m_NVec[ind0], m_NVec[ind1], alongISect ) )
+        {
+            continue;
+        }
 
         if ( ind0 != ind1 )
         {
@@ -1075,10 +1169,12 @@ bool TTri::SplitTri( bool dumpCase )
                 if      ( m_EVec[j]->m_N0 == m_NVec[ind0] && m_EVec[j]->m_N1 == m_NVec[ind1] )
                 {
                     existFlag = 1;
+                    alongISect[j] = true;
                 }
                 else if ( m_EVec[j]->m_N0 == m_NVec[ind1] && m_EVec[j]->m_N1 == m_NVec[ind0] )
                 {
                     existFlag = 1;
+                    alongISect[j] = true;
                 }
             }
 
@@ -1088,6 +1184,7 @@ bool TTri::SplitTri( bool dumpCase )
                 se->m_N0 = m_NVec[ind0];
                 se->m_N1 = m_NVec[ind1];
                 m_EVec.push_back( se );
+                alongISect.push_back( true );
             }
         }
     }
@@ -1155,6 +1252,7 @@ bool TTri::SplitTri( bool dumpCase )
                             m_EVec[j]->m_N0 = en2;
                             m_EVec[j]->m_N1 = en0;
                             m_EVec.push_back( se );
+                            alongISect.push_back( alongISect[j] );
                         }
                         else if ( u > uvMaxTol && v >= uvMinTol && v <= uvMaxTol )
                         {
@@ -1165,6 +1263,7 @@ bool TTri::SplitTri( bool dumpCase )
                             m_EVec[j]->m_N0 = en2;
                             m_EVec[j]->m_N1 = en1;
                             m_EVec.push_back( se );
+                            alongISect.push_back( alongISect[j] );
                         }
                         else if ( v < uvMinTol && u >= uvMinTol && u <= uvMaxTol )
                         {
@@ -1175,6 +1274,7 @@ bool TTri::SplitTri( bool dumpCase )
                             m_EVec[i]->m_N0 = en2;
                             m_EVec[i]->m_N1 = en0;
                             m_EVec.push_back( se );
+                            alongISect.push_back( alongISect[i] );
                         }
                         else if ( v > uvMaxTol && u >= uvMinTol && u <= uvMaxTol )
                         {
@@ -1185,6 +1285,7 @@ bool TTri::SplitTri( bool dumpCase )
                             m_EVec[i]->m_N0 = en3;
                             m_EVec[i]->m_N1 = en0;
                             m_EVec.push_back( se );
+                            alongISect.push_back( alongISect[i] );
                         }
                         else
                         {
@@ -1230,6 +1331,8 @@ bool TTri::SplitTri( bool dumpCase )
 
                             m_EVec.push_back( se1 );
                             m_EVec.push_back( se0 );
+                            alongISect.push_back( alongISect[j] );
+                            alongISect.push_back( alongISect[i] );
                         }
 
                         if ( findCross )
@@ -1245,6 +1348,17 @@ bool TTri::SplitTri( bool dumpCase )
             }
         }
     }
+
+    // The edges along intersection edges, by their nodes in address order.
+    vector< std::pair< TNode*, TNode* > > alongPairs;
+    for ( i = 0 ; i < ( int )m_EVec.size() ; i++ )
+    {
+        if ( alongISect[i] )
+        {
+            alongPairs.push_back( OrderedNodePair( m_EVec[i]->m_N0, m_EVec[i]->m_N1 ) );
+        }
+    }
+    std::sort( alongPairs.begin(), alongPairs.end() );
 
     RemoveDuplicateEdges();
 
@@ -1301,6 +1415,19 @@ bool TTri::SplitTri( bool dumpCase )
             TNode* tmp = t->m_N1;
             t->m_N1 = t->m_N2;
             t->m_N2 = tmp;
+        }
+    }
+
+    //==== Mark Split Tri Edges Along Intersection Edges ====//
+    for ( i = 0 ; i < ( int )m_SplitVec.size() ; i++ )
+    {
+        TTri* t = m_SplitVec[i];
+        for ( int e = 0 ; e < 3 ; e++ )
+        {
+            if ( std::binary_search( alongPairs.begin(), alongPairs.end(), OrderedNodePair( t->GetTriNode( e ), t->GetTriNode( e + 1 ) ) ) )
+            {
+                t->m_AlongISectMask |= 1 << e;
+            }
         }
     }
     return erflag;
@@ -5580,6 +5707,7 @@ struct TSubEdge
     TNode* m_A;
     TNode* m_B;
     int m_Leaf;
+    bool m_AlongISect;
 };
 
 static bool SubEdgeLess( const TSubEdge &x, const TSubEdge &y )
@@ -5634,38 +5762,6 @@ static void RegionJoin( vector < int > & up, int a, int b )
     {
         up[a] = b;
     }
-}
-
-// The squared distance from p to the segment p0-p1, however short the segment is.
-static double SegDistSquared( const vec3d &p, const vec3d &p0, const vec3d &p1 )
-{
-    vec3d d = p1 - p0;
-    double len2 = dot( d, d );
-    double t = 0.0;
-    if ( len2 > 0.0 )
-    {
-        t = dot( p - p0, d ) / len2;
-        t = std::max( 0.0, std::min( 1.0, t ) );
-    }
-    return dist_squared( p, p0 + d * t );
-}
-
-// Whether a-b lies along one of the tri's intersection edges: both ends within tol of it.
-static bool OnISectEdge( TTri* tri, TNode* a, TNode* b, double tol )
-{
-    double tol2 = tol * tol;
-    vec3d pa = a->GetXYZPnt();
-    vec3d pb = b->GetXYZPnt();
-    for ( int i = 0 ; i < ( int )tri->m_ISectEdgeVec.size() ; i++ )
-    {
-        vec3d p0 = tri->m_ISectEdgeVec[i]->m_N0->GetXYZPnt();
-        vec3d p1 = tri->m_ISectEdgeVec[i]->m_N1->GetXYZPnt();
-        if ( SegDistSquared( pa, p0, p1 ) <= tol2 && SegDistSquared( pb, p0, p1 ) <= tol2 )
-        {
-            return true;
-        }
-    }
-    return false;
 }
 
 // End k of intersection edge ie.
@@ -5816,6 +5912,7 @@ void TMesh::BuildRegions( vector < TTri* > & leaves, vector < int > & leaf_paren
                 se.m_A = sn[e];
                 se.m_B = sn[ ( e + 1 ) % 3 ];
                 se.m_Leaf = first + s;
+                se.m_AlongISect = ( sub->m_AlongISectMask >> e ) & 1;
                 if ( std::less < TNode* >()( se.m_B, se.m_A ) )
                 {
                     std::swap( se.m_A, se.m_B );
@@ -5823,8 +5920,7 @@ void TMesh::BuildRegions( vector < TTri* > & leaves, vector < int > & leaf_paren
                 edges.push_back( se );
             }
         }
-        // Nodes closer than this were merged by the split; an edge this close to an intersection edge
-        // lies along it.
+        // Nodes closer than this were merged by the split.
         double tol = 1.0e-8 * m_ModelLen;
         for ( int c = 0 ; c < 3 ; c++ )
         {
@@ -5848,7 +5944,14 @@ void TMesh::BuildRegions( vector < TTri* > & leaves, vector < int > & leaf_paren
 
             TNode* a = edges[i].m_A;
             TNode* b = edges[i].m_B;
-            bool barrier = ( a->m_IsectFlag && b->m_IsectFlag ) || OnISectEdge( tri, a, b, tol );
+            bool barrier = a->m_IsectFlag && b->m_IsectFlag;
+            for ( int q = i ; q < j ; q++ )
+            {
+                if ( edges[q].m_AlongISect )
+                {
+                    barrier = true;
+                }
+            }
 
             if ( !barrier && j - i == 2 )
             {
