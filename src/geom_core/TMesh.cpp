@@ -906,6 +906,259 @@ static bool MarkEdgeRun( const vector< TNode* > nodes[3], const vector< int > pi
     return false;
 }
 
+// Whether the intersection named end k of intersection edge ie.
+static bool ISectEndNamed( TISectEdge* ie, int k )
+{
+    const TISectEnd & end = ie->m_End[k];
+    return end.m_OwnLoc != ISECT_UNKNOWN && end.m_OtherLoc != ISECT_UNKNOWN && ie->m_OtherTri;
+}
+
+// The name of end k of intersection edge ie of tri.  False when the intersection left it unnamed.
+static bool ISectEndName( TTri* tri, TISectEdge* ie, int k, ISectName & name )
+{
+    const TISectEnd & end = ie->m_End[k];
+    if ( !ISectEndNamed( ie, k ) )
+    {
+        return false;
+    }
+    TTri* o = ie->m_OtherTri;
+    vec3d own[3] = { tri->m_N0->m_Pnt, tri->m_N1->m_Pnt, tri->m_N2->m_Pnt };
+    vec3d other[3] = { o->m_N0->m_Pnt, o->m_N1->m_Pnt, o->m_N2->m_Pnt };
+    return MakeISectName( own, end.m_OwnLoc, end.m_OwnIndex, other, end.m_OtherLoc, end.m_OtherIndex, name );
+}
+
+// A node of tri's split made by an intersection, at p and uw; its index in m_NVec.
+static int AddISectNode( TTri* tri, const vec3d & p, const vec3d & uw )
+{
+    TNode* sn = new TNode();
+    sn->m_IsectFlag = 1;
+    tri->m_NVec.push_back( sn );
+    sn->SetXYZPnt( p );
+    sn->SetUWPnt( uw );
+    return ( int )tri->m_NVec.size() - 1;
+}
+
+// A named end on an edge of the tri being split: its parameter along the edge, its name and its index.
+struct TEdgeEnd
+{
+    double m_T;
+    ISectName m_Name;
+    int m_I;
+};
+
+static bool EdgeEndLess( const TEdgeEnd & a, const TEdgeEnd & b )
+{
+    if ( a.m_T != b.m_T )
+    {
+        return a.m_T < b.m_T;
+    }
+    if ( !ISectNameEqual( a.m_Name, b.m_Name ) )
+    {
+        return ISectNameLess( a.m_Name, b.m_Name );
+    }
+    return a.m_I < b.m_I;
+}
+
+// Splits the piece of the tri's edge that holds parameter t at node sn.  pieces lists the edge's pieces
+// by the parameter each starts at, in order.
+static void SplitEdgePiece( TTri* tri, vector< std::pair< double, TEdge* > > & pieces, double t, TNode* sn, vector< bool > & along )
+{
+    int j = 0;
+    while ( j + 1 < ( int )pieces.size() && pieces[ j + 1 ].first <= t )
+    {
+        j++;
+    }
+    TEdge* piece = pieces[j].second;
+    TEdge* se = new TEdge();
+    se->m_N0 = piece->m_N0;
+    se->m_N1 = sn;
+    piece->m_N0 = sn;
+    tri->m_EVec.push_back( se );
+    along.push_back( false );
+    pieces[j].second = se;
+    pieces.insert( pieces.begin() + j + 1, std::make_pair( t, piece ) );
+}
+
+// Places the ends p of tri's intersection edges whose names put them at a corner or on an edge: a
+// corner takes its node; the ends on an edge take one node per name, in order along it.  An end within
+// tol of the node before it on the edge, or of the edge's corners, takes that node.  The nodes are made,
+// and split the edge, in the order of the ends, each at the point of the end of least name that takes
+// it.
+static void PlaceNamedEdgeEnds( TTri* tri, const vector< vec3d > & p, const vector< vec3d > & uw, const vector< bool > & named,
+                                const vector< ISectName > & names, double tol, vector< int > & match, vector< bool > & along )
+{
+    vector< TEdgeEnd > onEdge[3];
+    for ( int i = 0 ; i < ( int )p.size() ; i++ )
+    {
+        if ( !named[i] )
+        {
+            continue;
+        }
+        const TISectEnd & end = tri->m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ];
+        int k = end.m_OwnIndex;
+        if ( end.m_OwnLoc == ISECT_VERTEX )
+        {
+            match[i] = k;
+        }
+        else if ( end.m_OwnLoc == ISECT_EDGE )
+        {
+            // Along the edge from its lesser corner, as the tri across the edge measures it too.
+            vec3d c0 = tri->GetTriNode( k )->m_Pnt;
+            vec3d c1 = tri->GetTriNode( k + 1 )->m_Pnt;
+            if ( ISectPntLess( c1, c0 ) )
+            {
+                std::swap( c0, c1 );
+            }
+            vec3d d = c1 - c0;
+            TEdgeEnd ee;
+            ee.m_T = dot( p[i] - c0, d ) / dot( d, d );
+            ee.m_Name = names[i];
+            ee.m_I = i;
+            onEdge[k].push_back( ee );
+        }
+    }
+
+    // The ends of one node lie together along an edge, in the order both tris on it see; first[i] is the
+    // first end, in index order, that takes end i's node, side[i] and param[i] the edge and where along
+    // it from the tri's own corner.
+    vector< int > first( p.size(), -1 );
+    vector< int > side( p.size(), -1 );
+    vector< double > param( p.size(), 0.0 );
+    for ( int k = 0 ; k < 3 ; k++ )
+    {
+        std::sort( onEdge[k].begin(), onEdge[k].end(), EdgeEndLess );
+        int prev = -1;
+        for ( int e = 0 ; e < ( int )onEdge[k].size() ; e++ )
+        {
+            int i = onEdge[k][e].m_I;
+            side[i] = k;
+            param[i] = onEdge[k][e].m_T;
+            if ( ISectPntLess( tri->GetTriNode( k + 1 )->m_Pnt, tri->GetTriNode( k )->m_Pnt ) )
+            {
+                param[i] = 1.0 - param[i];
+            }
+            if ( prev >= 0 && ( ISectNameEqual( onEdge[k][e].m_Name, onEdge[k][ prev ].m_Name ) ||
+                                dist( p[i], p[ onEdge[k][ prev ].m_I ] ) < tol ) )
+            {
+                int f = first[ onEdge[k][ prev ].m_I ];
+                first[i] = std::min( f, i );
+                for ( int q = prev ; q < e && i < f ; q++ )
+                {
+                    if ( first[ onEdge[k][q].m_I ] == f )
+                    {
+                        first[ onEdge[k][q].m_I ] = i;
+                    }
+                }
+                continue;
+            }
+            if ( dist( p[i], tri->GetTriNode( k )->m_Pnt ) < tol )
+            {
+                match[i] = k;
+                continue;
+            }
+            if ( dist( p[i], tri->GetTriNode( k + 1 )->m_Pnt ) < tol )
+            {
+                match[i] = ( k + 1 ) % 3;
+                continue;
+            }
+            first[i] = i;
+            prev = e;
+        }
+    }
+
+    // The end of least name of each node, whose point the node takes, by the first end of the node.
+    vector< int > least( p.size(), -1 );
+    for ( int i = 0 ; i < ( int )p.size() ; i++ )
+    {
+        int f = first[i];
+        if ( f >= 0 && ( least[f] < 0 || ISectNameLess( names[i], names[ least[f] ] ) ) )
+        {
+            least[f] = i;
+        }
+    }
+
+    vector< std::pair< double, TEdge* > > pieces[3];
+    for ( int k = 0 ; k < 3 ; k++ )
+    {
+        pieces[k].push_back( std::make_pair( 0.0, tri->m_EVec[k] ) );
+    }
+    for ( int i = 0 ; i < ( int )p.size() ; i++ )
+    {
+        int f = first[i];
+        if ( f < 0 )
+        {
+            continue;
+        }
+        if ( f == i )
+        {
+            int l = least[i];
+            match[i] = AddISectNode( tri, p[l], uw[l] );
+            SplitEdgePiece( tri, pieces[ side[i] ], param[l], tri->m_NVec[ match[i] ], along );
+        }
+        else
+        {
+            match[i] = match[f];
+        }
+    }
+}
+
+// Places the ends p of tri's intersection edges whose names put them inside it, in order: an end takes
+// the node of an earlier end of its name, else the first node already made within tol of it, else a
+// new node.
+static void PlaceNamedInsideEnds( TTri* tri, const vector< vec3d > & p, const vector< vec3d > & uw, const vector< bool > & named,
+                                  const vector< ISectName > & names, double tol, vector< int > & match )
+{
+    vector< TEdgeEnd > inside;
+    for ( int i = 0 ; i < ( int )p.size() ; i++ )
+    {
+        if ( named[i] && tri->m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ].m_OwnLoc == ISECT_INTERIOR )
+        {
+            TEdgeEnd ee;
+            ee.m_T = 0.0;
+            ee.m_Name = names[i];
+            ee.m_I = i;
+            inside.push_back( ee );
+        }
+    }
+    std::sort( inside.begin(), inside.end(), EdgeEndLess );
+
+    // The first end of each end's name.
+    vector< int > first( p.size(), -1 );
+    for ( int e = 0 ; e < ( int )inside.size() ; e++ )
+    {
+        first[ inside[e].m_I ] = inside[e].m_I;
+        if ( e > 0 && ISectNameEqual( inside[e].m_Name, inside[ e - 1 ].m_Name ) )
+        {
+            first[ inside[e].m_I ] = first[ inside[ e - 1 ].m_I ];
+        }
+    }
+
+    for ( int i = 0 ; i < ( int )p.size() ; i++ )
+    {
+        if ( first[i] < 0 )
+        {
+            continue;
+        }
+        if ( first[i] != i )
+        {
+            match[i] = match[ first[i] ];
+            continue;
+        }
+        for ( int j = 0 ; j < ( int )tri->m_NVec.size() ; j++ )
+        {
+            if ( dist( p[i], tri->m_NVec[j]->m_Pnt ) < tol )
+            {
+                match[i] = j;
+                break;
+            }
+        }
+        if ( match[i] == -1 )
+        {
+            match[i] = AddISectNode( tri, p[i], uw[i] );
+        }
+    }
+}
+
 //==== Split A Triangle Along Edges in ISectEdges Vec =====//
 bool TTri::SplitTri( bool dumpCase )
 {
@@ -1038,9 +1291,29 @@ bool TTri::SplitTri( bool dumpCase )
     matchNodeIndex.resize( pVec.size(), -1 );
     vector< bool > alongISect( 3, false );            // Whether each m_EVec lies along an intersection edge
 
+    // The ends the intersection named, placed by name.
+    vector< bool > named( pVec.size(), false );
+    vector< ISectName > names( pVec.size() );
+    for ( i = 0 ; i < ( int )pVec.size() && !uwflag ; i++ )
+    {
+        named[i] = ISectEndNamed( m_ISectEdgeVec[ i / 2 ], i % 2 );
+        if ( named[i] && m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ].m_OwnLoc != ISECT_VERTEX )
+        {
+            ISectEndName( this, m_ISectEdgeVec[ i / 2 ], i % 2, names[i] );
+        }
+    }
+
+    //==== Add Edge Nodes Known By Name ====//
+    PlaceNamedEdgeEnds( this, pVec, uwVec, named, names, onEdgeTol, matchNodeIndex, alongISect );
+
     //==== Add Edge Nodes ====//
     for ( i = 0 ; i < ( int )pVec.size() ; i++ )
     {
+        if ( named[i] )
+        {
+            continue;
+        }
+
         vec3d p = pVec[i];
         if ( uwflag )
         {
@@ -1094,6 +1367,9 @@ bool TTri::SplitTri( bool dumpCase )
             alongISect.push_back( false );
         }
     }
+
+    //==== Add Nodes Inside Known By Name ====//
+    PlaceNamedInsideEnds( this, pVec, uwVec, named, names, onEdgeTol, matchNodeIndex );
 
     //==== Add Other Points ====//
     for ( i = 0 ; i < ( int )pVec.size() ; i++ )
