@@ -1,0 +1,28 @@
+CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
+
+INCLUDE_DIRECTORIES(
+    ${CPPTEST_INCLUDE_DIRS}
+    ${UTIL_INCLUDE_DIR}
+    ${UTIL_API_INCLUDE_DIR}
+    ${TRITRI_INCLUDE_DIR}
+    ${ROBUST_INCLUDE_DIR}
+    ${CodeEli_INCLUDE_DIRS}
+)
+
+ADD_EXECUTABLE( isect_snap_test
+    isect_snap_test.cpp
+)
+
+TARGET_LINK_LIBRARIES( isect_snap_test
+    util
+    util_api
+    tritri
+    robust
+    ${CPPTEST_LIBRARIES}
+    ${STEPCODE_LIBRARIES}
+    ${LIBIGES_LIBRARIES}
+    ${CMINPACK_LIBRARIES}
+    ${LIBXML2_LIBRARIES}
+)
+
+ADD_TEST( NAME ISectSnap COMMAND $<TARGET_FILE:isect_snap_test> )
