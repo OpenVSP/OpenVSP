@@ -39,10 +39,42 @@ int tri_tri_overlap_test_3d(double p1[3], double q1[3], double r1[3],
 // additionaly computes the segment of intersection of the two triangles if it exists. 
 // coplanar returns whether the triangles are coplanar, 
 // source and target are the endpoints of the line segment of intersection 
+// made, when given, holds for source then target the triangle (0 or 1) that made it and the edge
+// of that triangle, as its lone vertex and the other; it is set when the triangles cross and are
+// not coplanar.
 int tri_tri_intersection_test_3d(double p1[3], double q1[3], double r1[3], 
 								 double p2[3], double q2[3], double r2[3],
 								 int * coplanar, 
-								 double source[3],double target[3]);
+								 double source[3],double target[3],
+								 int made[6] = 0);
+
+// Where an end of the segment of intersection lies on each triangle (0 is p1 q1 r1, 1 is
+// p2 q2 r2): inside it, on its edge index (edge k runs from vertex k to k + 1, p q r numbered
+// 0 1 2), or at its vertex index.  Found with exact predicates from the edges of either triangle
+// that cross the other's plane within it, the same whatever the order of the vertices or of the
+// triangles; unknown when no edge does.  Both ends are the same place where the triangles touch
+// at a point.
+enum { TRI_TRI_UNKNOWN = 0, TRI_TRI_INTERIOR, TRI_TRI_EDGE, TRI_TRI_VERTEX };
+
+struct tri_tri_end
+{
+    int loc[2];
+    int index[2];
+};
+
+// Where source and target of the triangles' crossing lie, from the made of
+// tri_tri_intersection_test_3d.  Requires exactinit().
+void tri_tri_intersection_ends(double p1[3], double q1[3], double r1[3],
+                               double p2[3], double q2[3], double r2[3],
+                               const int made[6], tri_tri_end ends[2]);
+
+// As tri_tri_intersection_test_3d, and ends holds where source and target lie.  Requires
+// exactinit().
+int tri_tri_intersection_test_3d(double p1[3], double q1[3], double r1[3],
+                                 double p2[3], double q2[3], double r2[3],
+                                 int * coplanar,
+                                 double source[3], double target[3],
+                                 tri_tri_end ends[2]);
 
 
 int coplanar_tri_tri3d(double  p1[3], double  q1[3], double  r1[3],

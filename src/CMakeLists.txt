@@ -114,11 +114,11 @@ ENDIF()
 SET( VSP_COMMON_LIBRARIES
     cfd_mesh
     xmlvsp
-    robust
     sixseries
     util
     util_api
     tritri
+    robust
     wavedragEL
     stb_image
     ${LINUX_LIBS}
