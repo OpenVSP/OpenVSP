@@ -1468,7 +1468,14 @@ double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const ve
 double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1,
                                   double* Lt, vec3d* Ln, double* St, vec3d* Sn )
 {
-    double SMALL_NUM = 0.0000001;
+    return dist3D_Segment_to_Segment( S1P0, S1P1, S2P0, S2P1, Lt, Ln, St, Sn, 0.0000001 );
+}
+
+// As above, with the size (length to the fourth) below which the parallel test and the parameters'
+// numerators are taken as zero.
+double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1,
+                                  double* Lt, vec3d* Ln, double* St, vec3d* Sn, double SMALL_NUM )
+{
 
     vec3d   u = S1P1 - S1P0;
     vec3d   v = S2P1 - S2P0;
@@ -1846,8 +1853,15 @@ double poly_area( const vector< vec3d > & pnt_vec )
 
 bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p )
 {
+    return PtInTri( v0, v1, v2, p, 0.000001 );
+}
+
+// As above, with the size of the triangle's normal (twice its area) below which BarycentricWeights
+// takes it as degenerate.
+bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol )
+{
     double tol = 1e-6;
-    vec3d w = BarycentricWeights( v0, v1, v2, p );
+    vec3d w = BarycentricWeights( v0, v1, v2, p, degen_tol );
 
     double sum = 0;
     for ( int i = 0; i < 3; i++ )
@@ -1873,6 +1887,13 @@ bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d 
 
 vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p )
 {
+    return BarycentricWeights( v0, v1, v2, p, 0.000001 );
+}
+
+// As above, with the size of the triangle's normal (twice its area) below which it is degenerate and
+// the weights are zero.
+vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol )
+{
     // Compute the Barycentric Weights of a point, p, inside of the triangle with vertices v0,v1, and v3
     // Assumed counter-clockwise of v0, v1, v2 defines normal
 
@@ -1884,9 +1905,8 @@ vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, 
     vec3d nc = cross( v1 - v0, p - v0 );
     double n_mag = n.mag();
     double denom = n_mag * n_mag;
-    double tol = 0.000001;
 
-    if ( n_mag < tol )
+    if ( n_mag < degen_tol )
     {
         return weights;
     }

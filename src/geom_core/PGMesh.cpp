@@ -390,10 +390,8 @@ bool PGNode::BodyWakeNode( const PGMesh *m, int & part ) const
     return false;
 }
 
-bool PGNode::DoubleBackNode( int &i, int &j ) const
+bool PGNode::DoubleBackNode( int &i, int &j, double tol ) const
 {
-    double tol = 1e-10;
-
     for ( i = 0; i < m_EdgeVec.size() - 1; i++ )
     {
         PGEdge *ei = m_EdgeVec[i];
@@ -427,10 +425,10 @@ bool PGNode::DoubleBackNode( int &i, int &j ) const
     return false;
 }
 
-void PGNode::SealDoubleBackNode( PGMesh *pgm )
+void PGNode::SealDoubleBackNode( PGMesh *pgm, double tol )
 {
     int i, j;
-    while ( DoubleBackNode( i, j ) )
+    while ( DoubleBackNode( i, j, tol ) )
     {
         PGEdge *ei = m_EdgeVec[i];
         PGNode *ni = ei->OtherNode( this );
@@ -457,7 +455,7 @@ void PGNode::SealDoubleBackNode( PGMesh *pgm )
             PGNode *newnode = newedge->SharedNode( ei );
             pgm->MergeNodes( nj, newnode );
 
-            nj->SealDoubleBackNode( pgm );
+            nj->SealDoubleBackNode( pgm, tol );
         }
         else
         {
@@ -465,7 +463,7 @@ void PGNode::SealDoubleBackNode( PGMesh *pgm )
             PGNode *newnode = newedge->SharedNode( ej );
             pgm->MergeNodes( ni, newnode );
 
-            ni->SealDoubleBackNode( pgm );
+            ni->SealDoubleBackNode( pgm, tol );
         }
     }
 }
@@ -3184,7 +3182,7 @@ void PGMesh::ExtrudeEdgeLoopVec( const vector < vector < PGEdge* > > &loopvec, c
     }
 }
 
-void PGMesh::FindAllDoubleBackNodes()
+void PGMesh::FindAllDoubleBackNodes( double tol )
 {
     m_DoubleBackNode.clear();
 
@@ -3193,18 +3191,18 @@ void PGMesh::FindAllDoubleBackNodes()
     list< PGNode* >::iterator n;
     for ( n = m_NodeList.begin() ; n != m_NodeList.end(); ++n )
     {
-        if ( ( *n )->DoubleBackNode( i, j ) )
+        if ( ( *n )->DoubleBackNode( i, j, tol ) )
         {
             m_DoubleBackNode.push_back( *n );
         }
     }
 }
 
-void PGMesh::SealDoubleBackNodes()
+void PGMesh::SealDoubleBackNodes( double tol )
 {
     for ( int i = 0; i < m_DoubleBackNode.size(); i++ )
     {
-        m_DoubleBackNode[i]->SealDoubleBackNode( this );
+        m_DoubleBackNode[i]->SealDoubleBackNode( this, tol );
     }
     m_DoubleBackNode.clear();
 

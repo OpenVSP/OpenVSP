@@ -433,8 +433,8 @@ public:
 
     void SplitBox();
     void AddTri( TTri* t );
-    virtual void Intersect( TBndBox* iBox, bool UWFlag = false, bool checkSharedEdges = false );
-    virtual void RayCast( const vec3d & orig, const vec3d & dir, vector<double> & tParmVec, vector <TTri*> & triVec ) const;
+    virtual void Intersect( TBndBox* iBox, double tol, bool UWFlag = false, bool checkSharedEdges = false );
+    virtual void RayCast( const vec3d & orig, const vec3d & dir, double len, vector<double> & tParmVec, vector <TTri*> & triVec ) const;
     virtual void FindTrisNear( const vec3d & pnt, double tol, vector < TTri* > & triVec ) const;
 
     virtual bool CheckIntersect( TBndBox* iBox );
@@ -451,7 +451,8 @@ public:
     virtual double MaxMinDistancePt( TBndBox* other_tbox, double curr_maximin, vec3d &p0, vec3d &p1 );
 
     virtual double MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptaxis, const vec3d& axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
-    virtual double MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
+    // len: the model length the degenerate-triangle tolerance is relative to.
+    virtual double MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2, double len );
 
     BndBox m_Box;
     vector< TTri* > m_TriVec;
@@ -680,6 +681,10 @@ public:
     // happens while intersecting subsurface curves.
     vector< vector<vec3d> > m_UWPnts;
     vector< vector<vec3d> > m_XYZPnts;
+
+    // The length the intersection tolerances are relative to: the largest bounding box dimension of
+    // the meshes intersected together.  Tolerances in UW space do not use it.
+    double m_ModelLen;
 
 protected:
 

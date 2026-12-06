@@ -593,7 +593,8 @@ vec3d TTri::CompPnt( const vec3d & uw_pnt )
 
 vec3d TTri::CompUW( const vec3d & pnt )
 {
-    vec3d w = BarycentricWeights( m_N0->m_Pnt, m_N1->m_Pnt, m_N2->m_Pnt, pnt );
+    double len = m_TMesh->m_ModelLen;
+    vec3d w = BarycentricWeights( m_N0->m_Pnt, m_N1->m_Pnt, m_N2->m_Pnt, pnt, 1.0e-12 * ( len * len ) );
     vec3d uw = w.v[0] * m_N0->m_UWPnt + w.v[1] * m_N1->m_UWPnt + w.v[2] * m_N2->m_UWPnt;
 
     return uw;
@@ -601,7 +602,9 @@ vec3d TTri::CompUW( const vec3d & pnt )
 
 bool TTri::MergeSharedEdges( TTri* t )
 {
-    double tol = 1.0e-12;
+    // Squared distance.
+    double tol = 1.0e-9 * m_TMesh->m_ModelLen;
+    tol = tol * tol;
 
     if ( MatchMergeEdge( m_N0, m_N1, t->m_N0, t->m_N1, tol ) )
     {
@@ -667,7 +670,9 @@ bool TTri::MatchMergeEdge( TNode* n0, TNode* n1, TNode* nA, TNode* nB, double to
 
 bool TTri::ShareEdge( TTri* t )
 {
-    double tol = 1.0e-6;
+    // Squared distance.
+    double tol = 1.0e-6 * m_TMesh->m_ModelLen;
+    tol = tol * tol;
 
     int nmatch = 0;
 
@@ -801,15 +806,11 @@ void TTri::RemoveDuplicateEdges()
     m_EVec = keep;
 }
 
-// was 1e-5
-#define ON_EDGE_TOL 1e-5
-
 //==== Split A Triangle Along Edges in ISectEdges Vec =====//
 bool TTri::SplitTri( bool dumpCase )
 {
     bool erflag = true;
     int i, j;
-    double onEdgeTol = ON_EDGE_TOL; // was 1e-5
     double uvMinTol  = 1e-3; // was 1e-3
     double uvMaxTol  = 1.0 - uvMinTol;
 
@@ -818,6 +819,20 @@ bool TTri::SplitTri( bool dumpCase )
     if ( !m_N0->GetXYZFlag() )
     {
         uwflag = true;
+    }
+
+    // Distances: a point on an edge or a node, and edges that cross; and the size of segment-distance
+    // terms (length to the fourth) below which they are taken as zero.  Absolute in UW space,
+    // relative to the model length in XYZ.
+    double onEdgeTol = 1.0e-5;
+    double crossTol = onEdgeTol * onEdgeTol;
+    double segSmall = 1.0e-7;
+    if ( !uwflag )
+    {
+        double len = m_TMesh->m_ModelLen;
+        onEdgeTol = 1.0e-8 * len;
+        crossTol = 1.0e-13 * len;
+        segSmall = 1.0e-19 * ( len * len ) * ( len * len );
     }
 
     //==== No Need To Split ====//
@@ -1076,9 +1091,9 @@ bool TTri::SplitTri( bool dumpCase )
                 if ( en0 != en2 && en0 != en3 && en1 != en2 && en1 != en3 )
                 {
                     double d = dist3D_Segment_to_Segment( en0->m_Pnt, en1->m_Pnt, en2->m_Pnt, en3->m_Pnt,
-                                                          &u, &np0, &v, &np1 );
+                                                          &u, &np0, &v, &np1, segSmall );
 
-                    if ( d < onEdgeTol * onEdgeTol )
+                    if ( d < crossTol )
                     {
                         findCross = 1;
 
@@ -1484,7 +1499,12 @@ bool TTri::TriangulateSplit_TRI( int flattenAxis, const vector < vec3d > &ptvec,
 
     vec3d center = box.GetCenter();
 
+    // Absolute in UW space, relative to the model length in XYZ.
     double min_s = 0.0001;
+    if ( m_N0->GetXYZFlag() )
+    {
+        min_s = 1.0e-7 * m_TMesh->m_ModelLen;
+    }
     double sx = std::max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
     double sy = std::max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
     double sz = std::max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
@@ -1747,7 +1767,12 @@ bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec,
 
     vec3d center = box.GetCenter();
 
+    // Absolute in UW space, relative to the model length in XYZ.
     double min_s = 0.0001;
+    if ( m_N0->GetXYZFlag() )
+    {
+        min_s = 1.0e-7 * m_TMesh->m_ModelLen;
+    }
     double sx = std::max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
     double sy = std::max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
     double sz = std::max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
@@ -1881,7 +1906,8 @@ bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec,
 
 bool TTri::InTri( const vec3d & p )
 {
-    return PtInTri( m_N0->m_Pnt, m_N1->m_Pnt, m_N2->m_Pnt, p );
+    double len = m_TMesh->m_ModelLen;
+    return PtInTri( m_N0->m_Pnt, m_N1->m_Pnt, m_N2->m_Pnt, p, 1.0e-12 * ( len * len ) );
 }
 
 int TTri::OnEdge( const vec3d & p, TEdge* e, double onEdgeTol, double &t )
@@ -2832,7 +2858,7 @@ double TBndBox::MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptax
     return curr_min_angle;
 }
 
-double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 )
+double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2, double len )
 {
     if ( m_Box.IsEmpty() )
     {
@@ -2844,6 +2870,9 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
         return curr_min_angle;
     }
 
+    // The size of a triangle's normal (twice its area) below which it is degenerate.
+    double degen_tol = 1.0e-12 * ( len * len );
+
     const vec3d tri_verts[3] = { v0, v1, v2 };
 
     const int edge_a[3] = { 0, 1, 2 };
@@ -2854,7 +2883,7 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
     {
         for ( int i = 0 ; i < 8 ; i++ )
         {
-            curr_min_angle = m_SBoxVec[i]->MinAngleTri( norm, v0, v1, v2, ptaxis, axis, curr_min_angle, ccw, p1, p2 );
+            curr_min_angle = m_SBoxVec[i]->MinAngleTri( norm, v0, v1, v2, ptaxis, axis, curr_min_angle, ccw, p1, p2, len );
         }
     }
     //==== Check All Triangles at Leaf ====//
@@ -2893,14 +2922,14 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
             // Case (a): mesh vertex swept into T's plane -- check PtInTri on original T.
             for ( int j = 0; j < 3; j++ )
             {
-                if ( angle_less( theta_m[j], curr_min_angle ) && PtInTri( v0, v1, v2, m_back[j] ) )
+                if ( angle_less( theta_m[j], curr_min_angle ) && PtInTri( v0, v1, v2, m_back[j], degen_tol ) )
                 {
                     curr_min_angle = theta_m[j];
                     p1 = mesh_verts[j];
                     p2 = m_back[j];
                 }
 
-                if ( angle_less( theta_m_b[j], curr_min_angle ) && PtInTri( v0, v1, v2, m_back_b[j] ) )
+                if ( angle_less( theta_m_b[j], curr_min_angle ) && PtInTri( v0, v1, v2, m_back_b[j], degen_tol ) )
                 {
                     curr_min_angle = theta_m_b[j];
                     p1 = mesh_verts[j];
@@ -2915,14 +2944,14 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
                 double theta1, theta2;
                 angle_pnt_2_plane_or_nan( m0, m_norm, ptaxis, axis, tri_verts[j], ccw, prot1, prot2, theta1, theta2 );
 
-                if ( angle_less( theta1, curr_min_angle ) && PtInTri( m0, m1, m2, prot1 ) )
+                if ( angle_less( theta1, curr_min_angle ) && PtInTri( m0, m1, m2, prot1, degen_tol ) )
                 {
                     curr_min_angle = theta1;
                     p1 = tri_verts[j];
                     p2 = prot1;
                 }
 
-                if ( angle_less( theta2, curr_min_angle ) && PtInTri( m0, m1, m2, prot2 ) )
+                if ( angle_less( theta2, curr_min_angle ) && PtInTri( m0, m1, m2, prot2, degen_tol ) )
                 {
                     curr_min_angle = theta2;
                     p1 = tri_verts[j];
@@ -2980,7 +3009,7 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
                         double theta1, theta2;
                         angle_pnt_2_plane_or_nan( v0, norm, ptaxis, axis, pm, ccw, prot1, prot2, theta1, theta2 );
 
-                        if ( angle_less( theta1, curr_min_angle ) && PtInTri( v0, v1, v2, prot1 ) )
+                        if ( angle_less( theta1, curr_min_angle ) && PtInTri( v0, v1, v2, prot1, degen_tol ) )
                         {
                             curr_min_angle = theta1;
                             p1 = pm;
@@ -3023,7 +3052,7 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
                         double theta1, theta2;
                         angle_pnt_2_plane_or_nan( v0, norm, ptaxis, axis, pm, ccw, prot1, prot2, theta1, theta2 );
 
-                        if ( angle_less( theta2, curr_min_angle ) && PtInTri( v0, v1, v2, prot2 ) )
+                        if ( angle_less( theta2, curr_min_angle ) && PtInTri( v0, v1, v2, prot2, degen_tol ) )
                         {
                             curr_min_angle = theta2;
                             p1 = pm;
@@ -3045,7 +3074,7 @@ double TBndBox::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1
 // meshes.
 static void RecordTouch( TTri* t0, TTri* t1 );
 
-void TBndBox::Intersect( TBndBox* iBox, bool UWFlag, bool checkSharedEdges )
+void TBndBox::Intersect( TBndBox* iBox, double tol, bool UWFlag, bool checkSharedEdges )
 {
 #ifdef DEBUG_TMESH
     static int fig = 0;
@@ -3058,8 +3087,6 @@ void TBndBox::Intersect( TBndBox* iBox, bool UWFlag, bool checkSharedEdges )
 
     int i;
 
-    double tol = 1e-6; // was 1e-6
-
     if ( !Compare( m_Box, iBox->m_Box ) )
     {
         return;
@@ -3069,14 +3096,14 @@ void TBndBox::Intersect( TBndBox* iBox, bool UWFlag, bool checkSharedEdges )
     {
         for ( i = 0 ; i < 8 ; i++ )
         {
-            iBox->Intersect( m_SBoxVec[i], UWFlag, checkSharedEdges );
+            iBox->Intersect( m_SBoxVec[i], tol, UWFlag, checkSharedEdges );
         }
     }
     else if ( iBox->m_SBoxVec[0] )
     {
         for ( i = 0 ; i < 8 ; i++ )
         {
-            iBox->m_SBoxVec[i]->Intersect( this, UWFlag, checkSharedEdges );
+            iBox->m_SBoxVec[i]->Intersect( this, tol, UWFlag, checkSharedEdges );
         }
     }
     else
@@ -3356,7 +3383,7 @@ void TBndBox::FindTrisNear( const vec3d & pnt, double tol, vector < TTri* > & tr
     triVec.insert( triVec.end(), m_TriVec.begin(), m_TriVec.end() );
 }
 
-void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, vector<double> & tParmVec, vector <TTri*> & triVec ) const
+void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, double len, vector<double> & tParmVec, vector <TTri*> & triVec ) const
 {
     if ( m_Box.IsEmpty() )
     {
@@ -3376,7 +3403,7 @@ void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, vector<double> & 
     {
         for ( i = 0 ; i < 8 ; i++ )
         {
-            m_SBoxVec[i]->RayCast( orig, dir, tParmVec, triVec );
+            m_SBoxVec[i]->RayCast( orig, dir, len, tParmVec, triVec );
         }
         return;
     }
@@ -3384,11 +3411,16 @@ void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, vector<double> & 
     //==== Check All Tris In Box ====//
     double tparm, uparm, vparm;
 
+    // The ray's determinant with a tri (length squared) below which it lies in the tri's plane, and
+    // the distance within which two crossings are one.  Relative to the model length len.
+    double det_tol = 1.0e-12 * ( len * len );
+    double dup_tol = 1.0e-10 * len;
+
     for ( i = 0 ; i < ( int )m_TriVec.size() ; i++ )
     {
         TTri* tri = m_TriVec[i];
         int iFlag = intersect_triangle( orig.v, dir.v,
-                                        tri->m_N0->m_Pnt.v, tri->m_N1->m_Pnt.v, tri->m_N2->m_Pnt.v, &tparm, &uparm, &vparm );
+                                        tri->m_N0->m_Pnt.v, tri->m_N1->m_Pnt.v, tri->m_N2->m_Pnt.v, &tparm, &uparm, &vparm, det_tol );
 
         if ( iFlag && tparm > 0.0 )
         {
@@ -3396,7 +3428,7 @@ void  TBndBox::RayCast( const vec3d & orig, const vec3d & dir, vector<double> & 
             int dupFlag = 0;
             for ( int j = 0 ; j < ( int )tParmVec.size() ; j++ )
             {
-                if ( std::abs( tparm - tParmVec[j] ) < 0.0000001 )
+                if ( std::abs( tparm - tParmVec[j] ) < dup_tol )
                 {
                     dupFlag = 1;
                     break;
@@ -3453,6 +3485,7 @@ void TMesh::Init()
     m_Uscale = DBL_MIN;
     m_Wscale = DBL_MIN;
 
+    m_ModelLen = 1000.0;
 
     m_OriginGeomID = "";
     m_NameStr = "";
@@ -3826,6 +3859,8 @@ void TMesh::CopyAttributes( TMesh* m )
     m_UWPnts = m->m_UWPnts;
     m_XYZPnts = m->m_XYZPnts;
 
+    m_ModelLen = m->m_ModelLen;
+
     m_AreaCenter = m->m_AreaCenter;
 }
 
@@ -4169,21 +4204,23 @@ int TMesh::RemoveDegenerate()
 {
     vector< TTri* > degTVec;
 
+    double tol = 1.0e-9 * m_ModelLen;
+
     int num_deleted = 0;
     for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
     {
         TTri* tri = m_TVec[t];
         int addTriFlag = 1;
 
-        if ( dist( tri->m_N0->m_Pnt, tri->m_N1->m_Pnt ) < 0.000001 )
+        if ( dist( tri->m_N0->m_Pnt, tri->m_N1->m_Pnt ) < tol )
         {
             addTriFlag = 0;
         }
-        else if ( dist( tri->m_N0->m_Pnt, tri->m_N2->m_Pnt ) < 0.000001 )
+        else if ( dist( tri->m_N0->m_Pnt, tri->m_N2->m_Pnt ) < tol )
         {
             addTriFlag = 0;
         }
-        else if ( dist( tri->m_N1->m_Pnt, tri->m_N2->m_Pnt ) < 0.000001 )
+        else if ( dist( tri->m_N1->m_Pnt, tri->m_N2->m_Pnt ) < tol )
         {
             addTriFlag = 0;
         }
@@ -4333,7 +4370,13 @@ void TMesh::MergeTMeshes( const TMesh* tm )
 
 void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges )
 {
-    m_TBox.Intersect( &tm->m_TBox, UWFlag, checkSharedEdges );
+    // Absolute in UW space, relative to the model length in XYZ.
+    double tol = 1.0e-6;
+    if ( !UWFlag )
+    {
+        tol = 1.0e-9 * m_ModelLen;
+    }
+    m_TBox.Intersect( &tm->m_TBox, tol, UWFlag, checkSharedEdges );
 
     if ( !UWFlag && m_RecordTouches && tm->m_RecordTouches )
     {
@@ -4428,7 +4471,7 @@ double TMesh::MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptaxis
 
 double TMesh::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 )
 {
-    return m_TBox.MinAngleTri( norm, v0, v1, v2, ptaxis, axis, curr_min_angle, ccw, p1, p2 );
+    return m_TBox.MinAngleTri( norm, v0, v1, v2, ptaxis, axis, curr_min_angle, ccw, p1, p2, m_ModelLen );
 }
 
 void TMesh::Split()
@@ -5466,7 +5509,7 @@ void TMesh::BuildRegions( vector < TTri* > & leaves, vector < int > & leaf_paren
         }
         // Nodes closer than this were merged by the split; an edge this close to an intersection edge
         // lies along it.
-        double tol = ON_EDGE_TOL;
+        double tol = 1.0e-8 * m_ModelLen;
         for ( int c = 0 ; c < 3 ; c++ )
         {
             tol = std::max( tol, 1e-6 * dist( corner[c]->m_Pnt, corner[ ( c + 1 ) % 3 ]->m_Pnt ) );
@@ -6172,7 +6215,7 @@ void TMesh::UpdateBBox( BndBox &bbox, const Matrix4d &transMat )
 
 void TMesh::ForceSmallYZero()
 {
-    double tol = 1e-10;
+    double tol = 1.0e-13 * m_ModelLen;
     for ( int i = 0; i < m_NVec.size(); i++ )
     {
         if ( std::abs( m_NVec[i]->m_Pnt.y() ) < tol )
@@ -7119,7 +7162,9 @@ void TMesh::BuildNodeMaps()
 
     int n;
 
-    double tol = 1.0e-12;
+    // Squared distance.
+    double tol = 1.0e-9 * m_ModelLen;
+    tol = tol * tol;
 
     //==== Build Map ====//
     PntNodeCloud pnCloud;
@@ -7254,7 +7299,9 @@ void TMesh::MatchNodes()
     {
         pnCloud.AddPntNode( m_NVec[n]->m_Pnt );
     }
-    IndexPntNodes( pnCloud, 1.0e-12 );
+    // Squared distance.
+    double tol = 1.0e-9 * m_ModelLen;
+    IndexPntNodes( pnCloud, tol * tol );
 
     // Each node's master, found through its index, held in m_ID meanwhile.
     vector < int > saved_id( nnode );
@@ -7703,17 +7750,20 @@ void TMesh::StressTest()
 {
     srand ( 2 );
 
+    // Holds the model length the split tris' tolerances are relative to.
+    TMesh tm;
+
     for ( int i = 0 ; i < 10000000 ; i++ )
     {
         if ( i % 10000 == 0 )
         {
             printf( "Stress Test Iter = %d\n", i );
         }
-        TTri* t0 = new TTri( nullptr );
+        TTri* t0 = new TTri( &tm );
         t0->m_N0   = new TNode();
         t0->m_N1   = new TNode();
         t0->m_N2   = new TNode();
-        TTri* t1 = new TTri( nullptr );
+        TTri* t1 = new TTri( &tm );
         t1->m_N0   = new TNode();
         t1->m_N1   = new TNode();
         t1->m_N2   = new TNode();
@@ -7844,7 +7894,7 @@ void TMesh::SplitAliasEdges( TTri* orig_tri, TEdge* isect_edge )
 
     if ( orig_tri->m_PEArr[0] != nullptr )
     {
-        double edgeTol = ON_EDGE_TOL;
+        double edgeTol = 1.0e-5;
 
         vec3d * nn;
         TEdge * orig_e = nullptr;

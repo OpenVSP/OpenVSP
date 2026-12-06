@@ -1294,6 +1294,8 @@ public:
     friend double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1 );
     friend double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1,
             double* Lt, vec3d* Ln, double* St, vec3d* Sn );
+    friend double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1,
+            double* Lt, vec3d* Ln, double* St, vec3d* Sn, double SMALL_NUM );
     friend double nearSegSeg( const vec3d& L0, const vec3d& L1, const vec3d& S0, const vec3d& S1, double* Lt, vec3d* Ln, double* St,  vec3d* Sn );
     friend double pointLineDistSquared( const vec3d & p, const vec3d& lp0, const vec3d& lp1, double &t, vec3d &pon );
     friend double pointSegDistSquared( const vec3d& p, const vec3d& sp0, const vec3d& sp1, double &t, vec3d &pon );
@@ -1309,7 +1311,9 @@ public:
     friend vec3d RotateArbAxis( const vec3d & p, double theta, const vec3d & r );
 
     friend bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p );
+    friend bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol );
     friend vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p );
+    friend vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol );
     friend void BilinearWeights( const vec3d & p0, const vec3d & p1, const vec3d & p, std::vector< double > & weights );
     friend double tri_tri_min_dist( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & v3, const vec3d & v4, const vec3d & v5, vec3d &p1, vec3d &p2 );
     friend double pnt_tri_min_dist( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & pnt, vec3d &pnearest );
@@ -1711,6 +1715,100 @@ vec3d slerp( const vec3d& a, const vec3d& b, const double &t );
 */
 
 void FitPlane( const std::vector < vec3d > & pts, vec3d & cen, vec3d & norm );
+
+/*!
+    \ingroup vec3d
+*/
+/*!
+    Test whether a point lies in a triangle, by its barycentric weights.  The point is taken to be
+    in the plane of the triangle.  A triangle whose normal (twice its area) is smaller than degen_tol
+    is degenerate and every point is in it.  The overload without degen_tol uses 1e-6.
+    \beginPythonOnly
+    \code{.py}
+    v0 = vec3d( 0.0, 0.0, 0.0 )
+    v1 = vec3d( 1.0e-4, 0.0, 0.0 )
+    v2 = vec3d( 0.0, 1.0e-4, 0.0 )
+
+    inside = PtInTri( v0, v1, v2, vec3d( 0.25e-4, 0.25e-4, 0.0 ), 1.0e-14 )
+
+    outside = PtInTri( v0, v1, v2, vec3d( 1.0e-4, 1.0e-4, 0.0 ), 1.0e-14 )
+
+    assert inside, "PtInTri missed a point in a small triangle"
+
+    assert not outside, "PtInTri found a point outside a small triangle"
+    \endcode
+    \endPythonOnly
+    \sa BarycentricWeights
+    \param [in] v0 vec3d First corner of the triangle
+    \param [in] v1 vec3d Second corner of the triangle
+    \param [in] v2 vec3d Third corner of the triangle
+    \param [in] p vec3d Point to test
+    \param [in] degen_tol double Size of the triangle's normal below which the triangle is degenerate
+    \return bool True if the point is in the triangle
+*/
+
+bool PtInTri( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol );
+
+/*!
+    \ingroup vec3d
+*/
+/*!
+    Barycentric weights of a point with respect to a triangle; the weights of v0, v1 and v2 are the
+    x, y and z of the result.  A triangle whose normal (twice its area) is smaller than degen_tol is
+    degenerate and the weights are all zero.  The overload without degen_tol uses 1e-6.
+    \beginPythonOnly
+    \code{.py}
+    v0 = vec3d( 0.0, 0.0, 0.0 )
+    v1 = vec3d( 1.0e-4, 0.0, 0.0 )
+    v2 = vec3d( 0.0, 1.0e-4, 0.0 )
+    p = vec3d( 0.25e-4, 0.5e-4, 0.0 )
+
+    w = BarycentricWeights( v0, v1, v2, p, 1.0e-14 )
+
+    assert abs( w.x() - 0.25 ) < 1e-12, "BarycentricWeights is wrong for v0"
+
+    assert abs( w.y() - 0.25 ) < 1e-12, "BarycentricWeights is wrong for v1"
+
+    assert abs( w.z() - 0.5 ) < 1e-12, "BarycentricWeights is wrong for v2"
+
+    wdegen = BarycentricWeights( v0, v1, v2, p )
+
+    assert wdegen.mag() == 0.0, "BarycentricWeights did not take the small triangle as degenerate at 1e-6"
+    \endcode
+    \endPythonOnly
+    \sa PtInTri
+    \param [in] v0 vec3d First corner of the triangle
+    \param [in] v1 vec3d Second corner of the triangle
+    \param [in] v2 vec3d Third corner of the triangle
+    \param [in] p vec3d Point to weight
+    \param [in] degen_tol double Size of the triangle's normal below which the triangle is degenerate
+    \return vec3d Weights of v0, v1 and v2
+*/
+
+vec3d BarycentricWeights( const vec3d & v0, const vec3d & v1, const vec3d & v2, const vec3d & p, double degen_tol );
+
+/*!
+    \ingroup vec3d
+*/
+/*!
+    Shortest distance between two line segments, with the parameter and the point of each end of it
+    on its segment.  SMALL_NUM is the size (a length to the fourth power) below which the segments are
+    taken as parallel and a parameter's numerator as zero; the overload without it uses 1e-7.  Lt and
+    St are written through pointers, which Python cannot pass, so there is no Python example.
+    \param [in] S1P0 vec3d Start of the first segment
+    \param [in] S1P1 vec3d End of the first segment
+    \param [in] S2P0 vec3d Start of the second segment
+    \param [in] S2P1 vec3d End of the second segment
+    \param [out] Lt double Parameter of the nearest point on the first segment
+    \param [out] Ln vec3d Nearest point on the first segment
+    \param [out] St double Parameter of the nearest point on the second segment
+    \param [out] Sn vec3d Nearest point on the second segment
+    \param [in] SMALL_NUM double Size below which the parallel test and the numerators are zero
+    \return double Distance between the segments
+*/
+
+double dist3D_Segment_to_Segment( const vec3d& S1P0, const vec3d& S1P1, const vec3d& S2P0, const vec3d& S2P1,
+                                  double* Lt, vec3d* Ln, double* St, vec3d* Sn, double SMALL_NUM );
 
 // Vector version that does not branch on magnitude of values.
 /*!

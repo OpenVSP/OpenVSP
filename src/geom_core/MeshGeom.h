@@ -176,6 +176,10 @@ public:
 
     virtual void ApplyScale( double currentScale );
 
+    // The length every tolerance of this mesh's analyses is relative to, decided once: the largest
+    // dimension of its meshes' placed bounding box the first time an analysis asks.
+    double DecideModelLen();
+
 
     //==== Intersection, Splitting and Trimming ====//
     virtual void IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int intSubsFlag, bool halfFlag, const vector < string > & sub_vec = vector < string > () );
@@ -250,6 +254,8 @@ public:
     }
 
 protected:
+
+    double m_ModelLen; // Zero until decided.
 
     virtual void UpdateSurf()
     {

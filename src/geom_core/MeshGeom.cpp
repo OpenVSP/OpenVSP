@@ -67,6 +67,8 @@ MeshGeom::MeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
 
     m_BBox.Update( vec3d( 0, 0, 0 ) );
 
+    m_ModelLen = 0.0;
+
     //==== Test Big/Little Endian ====//
     m_BigEndianFlag = 0;
     int i = 0x1000000;
@@ -1736,8 +1738,9 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
         pgm->CleanColinearVerts();
         pgm->RemoveDegenEdges();
 
-        pgm->FindAllDoubleBackNodes();
-        pgm->SealDoubleBackNodes();
+        double dbtol = 1.0e-11 * DecideModelLen();
+        pgm->FindAllDoubleBackNodes( dbtol );
+        pgm->SealDoubleBackNodes( dbtol );
 
         pgm->SplitLEGeom();
 
@@ -1818,6 +1821,17 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 void MeshGeom::ApplyScale( double currentScale )
 {
     m_ScaleFromOrig *= currentScale;
+}
+
+double MeshGeom::DecideModelLen()
+{
+    if ( m_ModelLen <= 0.0 )
+    {
+        BndBox box;
+        ::UpdateBBox( box, m_TMeshVec, GetTotalTransMat() );
+        m_ModelLen = box.GetLargestDist();
+    }
+    return m_ModelLen;
 }
 
 void MeshGeom::ScaleTriangles()

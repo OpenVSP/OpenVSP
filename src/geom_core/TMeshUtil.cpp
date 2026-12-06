@@ -686,6 +686,10 @@ void DeleteTMeshVec(  vector<TMesh*> &tmv )
 TMesh* MergeTMeshVec( const vector<TMesh*> &tmv )
 {
     TMesh *tm = new TMesh();
+    if ( !tmv.empty() )
+    {
+        tm->m_ModelLen = tmv[0]->m_ModelLen;
+    }
 
     for ( int i = 0; i < tmv.size(); i++ )
     {
@@ -1145,7 +1149,7 @@ void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double 
 
             if ( fov )
             {
-                fov->m_TBox.RayCast( cen, dir, tParmVec, triVec );
+                fov->m_TBox.RayCast( cen, dir, fov->m_ModelLen, tParmVec, triVec );
 
                 if ( !tParmVec.empty() ) // Ray is within field of view.
                 {
@@ -1178,7 +1182,7 @@ void DiscreteVisibility( vector < TMesh* > & primary_tmv, const vector < double 
 
             for ( int j = 0; j < ( int )primary_tmv.size(); j++ )
             {
-                primary_tmv[j]->m_TBox.RayCast( cen, dir, tParmVec, triVec );
+                primary_tmv[j]->m_TBox.RayCast( cen, dir, primary_tmv[j]->m_ModelLen, tParmVec, triVec );
             }
 
             double dviz = 0;
@@ -2724,6 +2728,8 @@ static bool CoincidentInside( TTri* tri, const vec3d &cen, const vector< TMesh* 
     bool have_norm = false;
     TTri* face = nullptr;
     double best = tol;
+    double len = meshVec[m]->m_ModelLen;
+    double det_tol = 1.0e-12 * ( len * len );
     for ( int i = 0; i < ( int )triVec.size(); i++ )
     {
         TTri* t = triVec[i];
@@ -2752,7 +2758,7 @@ static bool CoincidentInside( TTri* tri, const vec3d &cen, const vector< TMesh* 
         }
 
         double tparm, uparm, vparm;
-        if ( intersect_triangle( orig.v, norm.v, p0.v, p1.v, p2.v, &tparm, &uparm, &vparm ) )
+        if ( intersect_triangle( orig.v, norm.v, p0.v, p1.v, p2.v, &tparm, &uparm, &vparm, det_tol ) )
         {
             double d = std::abs( tparm - tol );
             if ( d <= best )
@@ -2870,7 +2876,7 @@ void DeterIntExtTri( TTri* tri, const vector< TMesh* >& meshVec, const vec3d &di
             {
                 vector<double > tParmVec;
                 vector <TTri*> triVec;
-                meshVec[m]->m_TBox.RayCast( orig, dir, tParmVec, triVec );
+                meshVec[m]->m_TBox.RayCast( orig, dir, meshVec[m]->m_ModelLen, tParmVec, triVec );
                 inside = ( tParmVec.size() % 2 ) == 1;
             }
             if ( inside )
@@ -3313,6 +3319,7 @@ TMesh* MakeCutter( TMesh *tm, const vec3d &norm )
 
     // Construct new TMesh cutter volume from surfaces.
     TMesh *tm_cutter = new TMesh();
+    tm_cutter->m_ModelLen = tm->m_ModelLen;
 
     int numnode = pgm->m_NodeList.size();
     tm_cutter->m_NVec.resize( numnode * 2 );
@@ -3452,8 +3459,6 @@ void TrimTMeshSequence( vector < TMesh* > tmvec )
 
 void TrimCoplanarPatches( vector < TMesh* > &tmv )
 {
-    double tol = 1e-6;
-
     int nMesh = tmv.size();
     vector < int > root_coplanar( nMesh, -1 );
 
@@ -3477,7 +3482,7 @@ void TrimCoplanarPatches( vector < TMesh* > &tmv )
                         tmi->m_PlateNum == tmj->m_PlateNum )
                    )
                 {
-                    if ( CalcMeshDeviation( tmj, cen, norm ) < tol )
+                    if ( CalcMeshDeviation( tmj, cen, norm ) < 1.0e-9 * tmj->m_ModelLen )
                     {
                         root_coplanar[i] = i;
                         root_coplanar[j] = i;
@@ -3644,7 +3649,7 @@ void ForceSymmSmallYZero( vector < TMesh* > &tmv )
                     ylimj = bbj.GetMin( 1 );
                 }
 
-                if ( std::abs( ylimj - ylimi ) < 1e-6 )
+                if ( std::abs( ylimj - ylimi ) < 1.0e-9 * tmi->m_ModelLen )
                 {
                     tmi->ForceSmallYZero();
                     tmj->ForceSmallYZero();
@@ -3673,6 +3678,10 @@ TMesh* AddHalfBox( const vector < TMesh* > &tmv, const string &id )
     TMesh* tm = new TMesh();
     tm->m_SurfCfdType = vsp::CFD_NEGATIVE;
     tm->m_OriginGeomID = id;
+    if ( !tmv.empty() )
+    {
+        tm->m_ModelLen = tmv[0]->m_ModelLen;
+    }
 
     double xmin = box.GetMin( 0 );
     double xmax = box.GetMax( 0 );
@@ -3881,9 +3890,11 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
 
             pgm->CleanColinearVerts();
 
-            pgm->FindAllDoubleBackNodes();
+            double dbtol = 1.0e-13 * tm->m_ModelLen;
 
-            pgm->SealDoubleBackNodes();
+            pgm->FindAllDoubleBackNodes( dbtol );
+
+            pgm->SealDoubleBackNodes( dbtol );
 
             tmv[ i ] = tm;
             tmv[ i ]->MakeFromPGMesh( pgm );
@@ -3954,7 +3965,7 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
 
     if ( halfFlag )
     {
-        IgnoreYLessThan( tmv, 1e-5 );
+        IgnoreYLessThan( tmv, 1.0e-8 * tmv[0]->m_ModelLen );
         TMesh *tm = GetMeshByID( tmv, "NEGATIVE_HALF" );
         if ( tm )
         {
