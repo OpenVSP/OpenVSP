@@ -3484,7 +3484,7 @@ void TMesh::Init()
     m_Uscale = DBL_MIN;
     m_Wscale = DBL_MIN;
 
-    m_ModelLen = 1000.0;
+    m_ModelLen = 0.0; // Set by each path that intersects the mesh.
 
     m_OriginGeomID = "";
     m_NameStr = "";
