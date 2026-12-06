@@ -140,6 +140,11 @@ bool ISectNameLess( const ISectName & a, const ISectName & b )
     return SimplexLess( a.m_S[1], b.m_S[1] );
 }
 
+bool ISectSimplexLess( const ISectSimplex & a, const ISectSimplex & b )
+{
+    return SimplexLess( a, b );
+}
+
 bool ISectNameEqual( const ISectName & a, const ISectName & b )
 {
     return SimplexEqual( a.m_S[0], b.m_S[0] ) && SimplexEqual( a.m_S[1], b.m_S[1] );

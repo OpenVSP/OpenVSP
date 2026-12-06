@@ -53,6 +53,9 @@ bool ISectSimplexOf( const vec3d tri[3], int loc, int index, ISectSimplex & s );
 // unknown.
 bool MakeISectName( const vec3d tri0[3], int loc0, int index0, const vec3d tri1[3], int loc1, int index1, ISectName & name );
 
+// Whether simplex a precedes simplex b: fewer points first, then lexicographic.
+bool ISectSimplexLess( const ISectSimplex & a, const ISectSimplex & b );
+
 bool ISectNameLess( const ISectName & a, const ISectName & b );
 bool ISectNameEqual( const ISectName & a, const ISectName & b );
 

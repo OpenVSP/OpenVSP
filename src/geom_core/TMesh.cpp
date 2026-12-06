@@ -301,6 +301,7 @@ TISectEdge::TISectEdge()
         m_End[i].m_OwnIndex = -1;
         m_End[i].m_OtherLoc = ISECT_UNKNOWN;
         m_End[i].m_OtherIndex = -1;
+        m_End[i].m_OntoEdge = false;
     }
 }
 
@@ -3843,6 +3844,7 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, double snapTol, bool UWFlag,
                             int loc[2][2];
                             int index[2][2];
                             ISectEndPlaces( t0, t1, made, loc, index );
+                            int classified[2][2] = { { loc[0][0], loc[0][1] }, { loc[1][0], loc[1][1] } };
 
                             // Both ends at one point touch with no edge.
                             vec3d pnt[2][2];
@@ -3876,6 +3878,11 @@ void TBndBox::Intersect( TBndBox* iBox, double tol, double snapTol, bool UWFlag,
 
                             SetISectEnds( ie0, t1, loc, index, 0 );
                             SetISectEnds( ie1, t0, loc, index, 1 );
+                            for ( int e = 0 ; e < 2 ; e++ )
+                            {
+                                ie0->m_End[e].m_OntoEdge = classified[e][0] == ISECT_INTERIOR && loc[e][0] == ISECT_EDGE;
+                                ie1->m_End[e].m_OntoEdge = classified[e][1] == ISECT_INTERIOR && loc[e][1] == ISECT_EDGE;
+                            }
 
                             t0->m_ISectEdgeVec.push_back( ie0 );
                             t1->m_ISectEdgeVec.push_back( ie1 );
@@ -5335,8 +5342,116 @@ double TMesh::MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, 
     return m_TBox.MinAngleTri( norm, v0, v1, v2, ptaxis, axis, curr_min_angle, ccw, p1, p2, m_ModelLen );
 }
 
+// An end renamed onto an edge of its tri: end m_K of intersection edge m_Edge of m_Tri.
+struct TOntoEdgeEnd
+{
+    TTri* m_Tri;
+    TISectEdge* m_Edge;
+    int m_K;
+};
+
+// Whether the tri has an end of the given name on its edge e.
+static bool HasEdgeEnd( TTri* tri, int e, const ISectName & name )
+{
+    for ( int i = 0 ; i < ( int )tri->m_ISectEdgeVec.size() ; i++ )
+    {
+        TISectEdge* ie = tri->m_ISectEdgeVec[i];
+        for ( int k = 0 ; k < 2 ; k++ )
+        {
+            ISectName n;
+            if ( ie->m_End[k].m_OwnLoc == ISECT_EDGE && ie->m_End[k].m_OwnIndex == e &&
+                 ISectEndName( tri, ie, k, n ) && ISectNameEqual( n, name ) )
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void TMesh::ShareOntoEdgeEnds()
+{
+    // The renamed ends by the edge they were renamed onto, as its sorted points.
+    std::map< ISectSimplex, vector< TOntoEdgeEnd >, bool ( * )( const ISectSimplex &, const ISectSimplex & ) > onto( ISectSimplexLess );
+    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
+    {
+        TTri* tri = m_TVec[t];
+        vec3d c[3] = { tri->m_N0->m_Pnt, tri->m_N1->m_Pnt, tri->m_N2->m_Pnt };
+        for ( int i = 0 ; i < ( int )tri->m_ISectEdgeVec.size() ; i++ )
+        {
+            TISectEdge* ie = tri->m_ISectEdgeVec[i];
+            for ( int k = 0 ; k < 2 ; k++ )
+            {
+                ISectSimplex s;
+                if ( ie->m_End[k].m_OntoEdge && ie->m_OtherTri && ISectSimplexOf( c, ISECT_EDGE, ie->m_End[k].m_OwnIndex, s ) )
+                {
+                    TOntoEdgeEnd oe;
+                    oe.m_Tri = tri;
+                    oe.m_Edge = ie;
+                    oe.m_K = k;
+                    onto[s].push_back( oe );
+                }
+            }
+        }
+    }
+    if ( onto.empty() )
+    {
+        return;
+    }
+
+    for ( int t = 0 ; t < ( int )m_TVec.size() ; t++ )
+    {
+        TTri* tri = m_TVec[t];
+        vec3d c[3] = { tri->m_N0->m_Pnt, tri->m_N1->m_Pnt, tri->m_N2->m_Pnt };
+        for ( int e = 0 ; e < 3 ; e++ )
+        {
+            ISectSimplex s;
+            ISectSimplexOf( c, ISECT_EDGE, e, s );
+            std::map< ISectSimplex, vector< TOntoEdgeEnd >, bool ( * )( const ISectSimplex &, const ISectSimplex & ) >::const_iterator it = onto.find( s );
+            if ( it == onto.end() )
+            {
+                continue;
+            }
+            for ( int j = 0 ; j < ( int )it->second.size() ; j++ )
+            {
+                const TOntoEdgeEnd & oe = it->second[j];
+                ISectName name;
+                if ( oe.m_Tri == tri || !ISectEndName( oe.m_Tri, oe.m_Edge, oe.m_K, name ) || HasEdgeEnd( tri, e, name ) )
+                {
+                    continue;
+                }
+
+                TNode* src = oe.m_Edge->m_N0;
+                if ( oe.m_K == 1 )
+                {
+                    src = oe.m_Edge->m_N1;
+                }
+                const TISectEnd & send = oe.m_Edge->m_End[ oe.m_K ];
+                TISectEdge* ie = new TISectEdge();
+                ie->m_N0 = new TNode();
+                ie->m_N1 = new TNode();
+                TNode* n[2] = { ie->m_N0, ie->m_N1 };
+                for ( int k = 0 ; k < 2 ; k++ )
+                {
+                    n[k]->m_Pnt = src->m_Pnt;
+                    n[k]->m_UWPnt = tri->CompUW( src->m_Pnt );
+                    n[k]->SetCoordInfo( TNode::HAS_UW | TNode::HAS_XYZ );
+                    ie->m_End[k].m_OwnLoc = ISECT_EDGE;
+                    ie->m_End[k].m_OwnIndex = e;
+                    ie->m_End[k].m_OtherLoc = send.m_OtherLoc;
+                    ie->m_End[k].m_OtherIndex = send.m_OtherIndex;
+                }
+                ie->m_OtherTri = oe.m_Edge->m_OtherTri;
+                tri->m_ISectEdgeVec.push_back( ie );
+            }
+        }
+    }
+}
+
 void TMesh::Split()
 {
+    ShareOntoEdgeEnds();
+
     int t;
     for ( t = 0 ; t < ( int )m_TVec.size() ; t++ )
     {

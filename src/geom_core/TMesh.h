@@ -286,6 +286,7 @@ struct TISectEnd
     int m_OwnIndex;
     int m_OtherLoc;
     int m_OtherIndex;
+    bool m_OntoEdge; // Renamed from inside the own tri onto its edge m_OwnIndex.
 };
 
 // An edge where a tri meets a tri of another mesh, and where its ends lie on both.
@@ -547,6 +548,9 @@ public:
     double MinAngle( const vec3d &org, const vec3d &norm, const vec3d& ptaxis, const vec3d& axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
     double MinAngleTri( const vec3d &norm, const vec3d &v0, const vec3d &v1, const vec3d &v2, const vec3d &ptaxis, const vec3d &axis, double curr_min_angle, int ccw, vec3d &p1, vec3d &p2 );
     void Split();
+    // Gives each tri a point intersection edge at each end the intersection renamed from inside another
+    // tri onto the edge the two share, named the same, so both split the edge there.
+    void ShareOntoEdgeEnds();
 
     void MakeFromPGMesh( PGMesh *m );
     void SubMesh( int imesh, TMesh *tm );
