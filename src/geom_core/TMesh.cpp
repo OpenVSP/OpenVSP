@@ -813,6 +813,13 @@ bool TTri::SplitTri( bool dumpCase )
     double uvMinTol  = 1e-3; // was 1e-3
     double uvMaxTol  = 1.0 - uvMinTol;
 
+    // Detect if currently in uw space
+    bool uwflag = false;
+    if ( !m_N0->GetXYZFlag() )
+    {
+        uwflag = true;
+    }
+
     //==== No Need To Split ====//
     if ( m_ISectEdgeVec.size() == 0 )
     {
@@ -878,13 +885,6 @@ bool TTri::SplitTri( bool dumpCase )
     m_NVec.push_back( m_N0 );
     m_NVec.push_back( m_N1 );
     m_NVec.push_back( m_N2 );
-
-    // Detect if currently in uw space
-    bool uwflag = false;
-    if ( !m_N0->GetXYZFlag() )
-    {
-        uwflag = true;
-    }
 
     if ( CleanupEdgeVec() )
     {
