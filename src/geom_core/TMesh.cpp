@@ -6080,14 +6080,59 @@ static bool ISectEndMet( TTri* tri, int i, const vec3d c[3], double tol2 )
 }
 
 // Whether every intersection edge of the tri ends on its perimeter or at another intersection edge, so
-// the curves through it are unbroken.  An end anywhere else is a curve the intersection lost.
+// the curves through it are unbroken.  An end anywhere else is a curve the intersection lost.  An end
+// whose name puts it at a corner or on an edge is on the perimeter; one whose name puts it inside meets
+// the ends of the same name.  An end with no name, or inside with no other end of its name, is measured
+// against all.
 static bool ISectEdgesClosed( TTri* tri, double tol )
 {
     double tol2 = tol * tol;
     vec3d c[3] = { tri->m_N0->GetXYZPnt(), tri->m_N1->GetXYZPnt(), tri->m_N2->GetXYZPnt() };
     int n = ( int )tri->m_ISectEdgeVec.size();
+
+    // The named ends; those inside, in order of name, when two or more could share one.
+    vector < bool > named( 2 * n, false );
+    int ninside = 0;
     for ( int i = 0 ; i < 2 * n ; i++ )
     {
+        named[i] = ISectEndNamed( tri->m_ISectEdgeVec[ i / 2 ], i % 2 );
+        if ( named[i] && tri->m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ].m_OwnLoc == ISECT_INTERIOR )
+        {
+            ninside++;
+        }
+    }
+    vector < TEdgeEnd > inside;
+    for ( int i = 0 ; i < 2 * n && ninside > 1 ; i++ )
+    {
+        if ( named[i] && tri->m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ].m_OwnLoc == ISECT_INTERIOR )
+        {
+            TEdgeEnd ee;
+            ISectEndName( tri, tri->m_ISectEdgeVec[ i / 2 ], i % 2, ee.m_Name );
+            ee.m_T = 0.0;
+            ee.m_I = i;
+            inside.push_back( ee );
+        }
+    }
+    std::sort( inside.begin(), inside.end(), EdgeEndLess );
+
+    // Inside ends that share their name with another.
+    vector < bool > met( 2 * n, false );
+    for ( int e = 1 ; e < ( int )inside.size() ; e++ )
+    {
+        if ( ISectNameEqual( inside[e].m_Name, inside[ e - 1 ].m_Name ) )
+        {
+            met[ inside[e].m_I ] = true;
+            met[ inside[ e - 1 ].m_I ] = true;
+        }
+    }
+
+    for ( int i = 0 ; i < 2 * n ; i++ )
+    {
+        int loc = tri->m_ISectEdgeVec[ i / 2 ]->m_End[ i % 2 ].m_OwnLoc;
+        if ( met[i] || ( named[i] && ( loc == ISECT_EDGE || loc == ISECT_VERTEX ) ) )
+        {
+            continue;
+        }
         if ( !ISectEndMet( tri, i, c, tol2 ) )
         {
             return false;
