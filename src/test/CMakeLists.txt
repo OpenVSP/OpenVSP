@@ -5,6 +5,7 @@ ADD_SUBDIRECTORY( py )
 ADD_SUBDIRECTORY( dba_test )
 ADD_SUBDIRECTORY( coincident_pnts )
 ADD_SUBDIRECTORY( small_vec )
+ADD_SUBDIRECTORY( tri_tri_ends )
 
 # The C++ API test suites built into apitest.  They write their files without naming a
 # path, so they run from their own directory in the build tree.
