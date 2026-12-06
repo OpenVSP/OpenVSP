@@ -290,6 +290,7 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const vec3d & v, cons
     // Convert pgm to TMesh for intersection
     TMesh *tm_sv = new TMesh();
     tm_sv->MakeFromPGMesh( pgm );
+    tm_sv->m_ModelLen = tm->m_ModelLen;
 
     // Prepare mesh for intersection
     tm_sv->LoadBndBox();
@@ -412,6 +413,7 @@ TMesh * CreateTMeshPGMeshSweptVolumeTranslate( TMesh * tm, const std::vector < v
     // Convert pgm to TMesh for intersection
     TMesh *tm_sv = new TMesh();
     tm_sv->MakeFromPGMesh( pgm );
+    tm_sv->m_ModelLen = tm->m_ModelLen;
 
     // Prepare mesh for intersection
     tm_sv->LoadBndBox();

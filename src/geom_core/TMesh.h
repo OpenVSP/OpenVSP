@@ -731,6 +731,12 @@ void DeleteTMeshVec(  vector<TMesh*> &tmv );
 TMesh* MergeTMeshVec( const vector<TMesh*> &tmv );
 void LoadBndBox( vector< TMesh* > &tmv );
 void UpdateBBox( BndBox &bbox, vector<TMesh*> &tmv, const Matrix4d &transMat = Matrix4d() );
+// Set the model length the meshes' intersection tolerances are relative to.
+void SetModelLen( vector<TMesh*> &tmv, double len );
+// The same, to the largest bounding box dimension of the meshes, which is returned.
+double SetModelLenToBox( vector<TMesh*> &tmv );
+// The same over the meshes of both vectors.
+double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 );
 void ApplyScale( double scalefac, vector<TMesh*> &tmv );
 void MergeRemoveOpenMeshes( vector<TMesh*> &tmv, MeshInfo* info, bool deleteopen = true );
 void DeleteMarkedMeshes( vector<TMesh*> &tmv );
@@ -757,7 +763,7 @@ void ExteriorInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* >
 string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* > & secondary_tmv, vector< TMesh* > & result_tmv );
 string ExteriorSelfInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* > & result_tmv );
 bool DecideIgnoreTri( int aType, const vector < int > & bTypes, const vector < bool > & thicksurf, const vector < bool > & aInB );
-double IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec = vector < string > (), bool mergeopen = true );
+void IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec = vector < string > (), bool mergeopen = true );
 void IntersectSplitClassify( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec = vector < string > (), bool mergeopen = true );
 void NormalizeChain( vector < TEdge * > & chain );
 void BuildEdgeChains( vector< TEdge* > evec, vector < vector < TEdge* > > & echainvec );

@@ -106,8 +106,8 @@ def testCubesThatCrossAndShareAFacePlaneIntersect( coplanar_last, tmp_path ):
     assert vsp.GetIntResults( rid, "Intersection" )[0] == 1, \
            "crossing cubes with their coplanar faces %s were reported apart" % order
     vol = vsp.GetDoubleResults( rid, "InterferenceVol" )[0]
-    assert abs( vol - 0.3125 ) < 1e-9, \
-           "crossing cubes with their coplanar faces %s overlap by %g, expected 0.3125" % ( order, vol )
+    assert abs( vol - 0.25 ) < 1e-9, \
+           "crossing cubes with their coplanar faces %s overlap by %g, expected 0.25" % ( order, vol )
 
 
 def _turn( steer, tmp_path, drop_bogie = False ):

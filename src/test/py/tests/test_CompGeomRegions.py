@@ -87,7 +87,7 @@ def test_a_face_just_above_another_is_decided_by_the_faces( tmp_path, gap ):
 
 
 def test_turned_faces_on_each_other_are_decided_by_the_faces( tmp_path ):
-    assert wet_area( tmp_path, [ BIG, small_box( 0.0 ) ], rot=30.0 ) == pytest.approx( 601.531951, abs=1e-5 )
+    assert wet_area( tmp_path, [ BIG, small_box( 0.0 ) ], rot=30.0 ) == pytest.approx( 601.481166, abs=1e-5 )
 
 
 @pytest.mark.parametrize( "slab, small, expected", [

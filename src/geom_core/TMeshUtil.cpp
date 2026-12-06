@@ -723,6 +723,44 @@ void UpdateBBox( BndBox &bbox, vector<TMesh*> &tmv, const Matrix4d &transMat )
     }
 }
 
+void SetModelLen( vector<TMesh*> &tmv, double len )
+{
+    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
+    {
+        tmv[i]->m_ModelLen = len;
+    }
+}
+
+double SetModelLenToBox( vector<TMesh*> &tmv )
+{
+    BndBox bbox;
+    Matrix4d mat;
+    UpdateBBox( bbox, tmv, mat );
+
+    double len = bbox.GetLargestDist();
+    SetModelLen( tmv, len );
+    return len;
+}
+
+double SetModelLenToBox( vector<TMesh*> &tmv, vector<TMesh*> &tmv2 )
+{
+    BndBox bbox;
+    Matrix4d mat;
+    for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
+    {
+        tmv[i]->UpdateBBox( bbox, mat );
+    }
+    for ( int i = 0 ; i < ( int )tmv2.size() ; i++ )
+    {
+        tmv2[i]->UpdateBBox( bbox, mat );
+    }
+
+    double len = bbox.GetLargestDist();
+    SetModelLen( tmv, len );
+    SetModelLen( tmv2, len );
+    return len;
+}
+
 // Scale every node of the meshes and their split tris once, though tris share them.
 static void ScaleNodeOnce( TNode* n, double scalefac )
 {
@@ -1492,6 +1530,7 @@ void PlaneInterferenceCheck( TMesh *primary_tm, const vec3d & org, const vec3d &
         double len = bb.DiagDist() * 2.1;
 
         TMesh * slice = MakeSlice( org, norm, len );
+        slice->m_ModelLen = primary_tm->m_ModelLen;
 
         result_tmv.push_back( slice );
         result_tmv.push_back( primary_tm );
@@ -2203,16 +2242,8 @@ bool DecideIgnoreTri( int aType, const vector < int > & bTypes, const vector < b
     return ignoretri;
 }
 
-double IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
+void IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
-    //==== Scale To 1000 Units ====//
-    BndBox bbox;
-    Matrix4d mat;
-    UpdateBBox( bbox, tmv, mat );
-
-    double scalefac = 1000.0 / bbox.GetLargestDist();
-    ApplyScale( scalefac, tmv );
-
     //==== Intersect Subsurfaces to make clean lines ====//
     if ( intSubsFlag )
     {
@@ -2323,22 +2354,17 @@ double IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSub
     {
         tmv[i]->Split();
     }
-
-    return scalefac;
 }
 
 void IntersectSplitClassify( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
-    double scalefac = IntersectSplit( tmv, table, intSubsFlag, sub_vec, mergeopen );
+    IntersectSplit( tmv, table, intSubsFlag, sub_vec, mergeopen );
 
     //==== Determine Which Triangle Are Interior/Exterior ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
     {
         tmv[i]->DeterIntExt( tmv );
     }
-
-    //===== Reset Scale =====//
-    ApplyScale( 1.0 / scalefac, tmv );
 }
 
 // Ensure that the first edge of the chain is oriented in increasing w order.
@@ -2528,7 +2554,7 @@ void MeshUnion( vector < TMesh * > &tmv )
 void MeshCCEIntersect( vector < TMesh * > &tmv )
 {
     MeshTagTable table;
-    double scalefac = IntersectSplit( tmv, table, false, vector < string > (), /* mergeopen */ false );
+    IntersectSplit( tmv, table, false, vector < string > (), /* mergeopen */ false );
 
     vec3d upish( 0.000001, 0.000001, 1.0 );
 
@@ -2537,9 +2563,6 @@ void MeshCCEIntersect( vector < TMesh * > &tmv )
     {
         tmv[i]->DeterIntExt( tmv, upish );
     }
-
-    //===== Reset Scale =====//
-    ApplyScale( 1.0 / scalefac, tmv );
 
     //==== Mark which triangles to ignore ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )

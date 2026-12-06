@@ -1856,11 +1856,9 @@ void MeshGeom::IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int in
 {
     bool deleteopen = false;
 
-    //==== Scale To 10 Units ====//
+    //==== Tolerances Relative To The Mesh's Size ====//
     UpdateBBox();
-    m_LastScale = 1.0;
-    m_Scale = 1000.0 / m_BBox.GetLargestDist();
-    ScaleTriangles();
+    SetModelLen( m_TMeshVec, DecideModelLen() );
 
     MeshInfo info;
     Results *res = nullptr;
@@ -1874,12 +1872,8 @@ void MeshGeom::IntersectTrim( vector< DegenGeom > &degenGeom, bool degen, int in
     ::IntersectTrim( m_TMeshVec, m_SubSurfVec, m_BBox, degen, intSubsFlag, halfFlag,
                      deleteopen, sub_vec, m_TagTable, res, info );
 
-    //===== Reset Scale =====//
-    m_Scale = 1;
-    ScaleTriangles();
     UpdateBBox();
 
-    // PostIntersectTrim needs to be after re-scaling.  Otherwise, areas off by m_Scale.
     PostIntersectTrim( m_TMeshVec, degenGeom, degen, intSubsFlag, m_TagTable, info, res );
 
     if ( !degen )

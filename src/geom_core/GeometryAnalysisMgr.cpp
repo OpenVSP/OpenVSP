@@ -1300,6 +1300,7 @@ string GeometryAnalysisCase::Evaluate()
             {
                 primary_tmv = GetPrimaryTMeshVec();
                 secondary_tmv = GetSecondaryTMeshVec();
+                SetModelLenToBox( primary_tmv, secondary_tmv );
                 if ( !primary_tmv.empty() && !secondary_tmv.empty() )
                 {
                     Results *res = ResultsMgr.CreateResults( "External_Interference", "External interference check." );
@@ -1327,6 +1328,7 @@ string GeometryAnalysisCase::Evaluate()
             {
                 primary_tmv = GetPrimaryTMeshVec();
                 secondary_tmv = GetSecondaryTMeshVec();
+                SetModelLenToBox( primary_tmv, secondary_tmv );
                 if ( !primary_tmv.empty() && !secondary_tmv.empty() )
                 {
                     m_LastResult = PackagingInterferenceCheck( primary_tmv, secondary_tmv, m_TMeshVec );
@@ -1348,6 +1350,7 @@ string GeometryAnalysisCase::Evaluate()
             case vsp::EXTERNAL_SELF_INTERFERENCE:
             {
                 primary_tmv = GetPrimaryTMeshVec();
+                SetModelLenToBox( primary_tmv );
                 if ( !primary_tmv.empty() )
                 {
                     m_LastResult = ExteriorSelfInterferenceCheck( primary_tmv, m_TMeshVec );
@@ -1373,6 +1376,7 @@ string GeometryAnalysisCase::Evaluate()
                 {
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
+                    SetModelLenToBox( primary_tmv );
 
                     if ( !primary_tmv.empty() )
                     {
@@ -1456,6 +1460,7 @@ string GeometryAnalysisCase::Evaluate()
                 {
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
+                    SetModelLenToBox( primary_tmv );
 
                     if ( !primary_tmv.empty() )
                     {
@@ -1616,6 +1621,7 @@ string GeometryAnalysisCase::Evaluate()
                 {
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
+                    SetModelLenToBox( primary_tmv );
 
                     if ( !primary_tmv.empty() )
                     {
@@ -1709,6 +1715,7 @@ string GeometryAnalysisCase::Evaluate()
                 {
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
+                    SetModelLenToBox( primary_tmv );
 
                     if ( !primary_tmv.empty() )
                     {
@@ -2052,6 +2059,7 @@ string GeometryAnalysisCase::Evaluate()
                 {
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
+                    SetModelLenToBox( primary_tmv );
 
                     if ( !primary_tmv.empty() )
                     {
@@ -2152,6 +2160,7 @@ string GeometryAnalysisCase::Evaluate()
             case vsp::VISIBLE_FROM_POINT_ANALYSIS:
             {
                 primary_tmv = GetPrimaryTMeshVec();
+                SetModelLenToBox( primary_tmv );
 
                 if ( !primary_tmv.empty() )
                 {
@@ -2233,6 +2242,7 @@ string GeometryAnalysisCase::Evaluate()
                     m_LastResult = res->GetID();
                     primary_tmv = GetPrimaryTMeshVec();
                     secondary_tmv = GetSecondaryTMeshVec();
+                    SetModelLenToBox( primary_tmv, secondary_tmv );
 
                     if ( !primary_tmv.empty() && !secondary_tmv.empty() )
                     {
@@ -2266,6 +2276,7 @@ string GeometryAnalysisCase::Evaluate()
             {
                 primary_tmv = GetPrimaryTMeshVec();
                 secondary_tmv = GetHingeSecondaryTMeshVec();
+                SetModelLenToBox( primary_tmv, secondary_tmv );
 
                 if ( !primary_tmv.empty() && !secondary_tmv.empty() )
                 {
@@ -2322,6 +2333,7 @@ string GeometryAnalysisCase::Evaluate()
             case vsp::VISIBLE_AT_SURF_ANALYSIS:
             {
                 primary_tmv = GetPrimaryTMeshVec();
+                SetModelLenToBox( primary_tmv );
 
                 if ( !primary_tmv.empty() )
                 {
