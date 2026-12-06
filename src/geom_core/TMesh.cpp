@@ -5059,6 +5059,167 @@ void TMesh::MergeTMeshes( const TMesh* tm, bool sharenodes )
     m_InGroup.erase( std::unique( m_InGroup.begin(), m_InGroup.end() ), m_InGroup.end() );
 }
 
+// Moves the vertices of different meshes that lie within the wide snap tolerance of one another (2e-7
+// of the model length) to one point, the first of them in lexicographic order, so the intersection sees
+// them as one vertex.  Only lone vertices are welded: a group that holds two vertices
+// of one mesh at different points would collapse that mesh's tris, and a group joined by a tri edge to
+// another such group is part of an edge or face the meshes share within tolerance, which welding would
+// make exactly coplanar.  A tri has at most one corner in a lone group; a group whose move would turn
+// one of its tris over, or leave it no area, is left alone.  The meshes are the analysis's own; the
+// moves are not undone.  Returns the number of groups welded.
+int WeldMeshVertices( const vector< TMesh* > & tmv )
+{
+    // One mesh has no other to weld to.
+    if ( tmv.size() < 2 )
+    {
+        return 0;
+    }
+
+    // Each mesh's vertices once, in the order its tris reach them.  corner[ 3 * t + k ] is the vertex at
+    // corner k of tri t, the tris of all meshes in order.
+    vector< vec3d > pnts;
+    vector< TNode* > nodes;
+    vector< int > owner;
+    vector< int > corner;
+    for ( int m = 0 ; m < ( int )tmv.size() ; m++ )
+    {
+        std::unordered_map< TNode*, int > index;
+        index.reserve( tmv[m]->m_TVec.size() );
+        for ( int t = 0 ; t < ( int )tmv[m]->m_TVec.size() ; t++ )
+        {
+            TTri* tri = tmv[m]->m_TVec[t];
+            for ( int k = 0 ; k < 3 ; k++ )
+            {
+                TNode* n = tri->GetTriNode( k );
+                std::pair< std::unordered_map< TNode*, int >::iterator, bool > ins = index.insert( std::make_pair( n, ( int )nodes.size() ) );
+                if ( ins.second )
+                {
+                    nodes.push_back( n );
+                    pnts.push_back( n->m_Pnt );
+                    owner.push_back( m );
+                }
+                corner.push_back( ins.first->second );
+            }
+        }
+    }
+
+    // Cells sixteen tolerances wide: the vertices lie much farther apart, so few searches cross a wall.
+    CoincidentPntGroups groups;
+    double tol = 2.0e-7 * GetModelLen( tmv );
+    GroupCoincidentPnts( pnts, tol, 16.0 * tol, groups );
+
+    // The groups that hold vertices of more than one mesh, and their members.
+    vector< int > firstOwner( groups.m_NumGroups, -1 );
+    vector< bool > several( groups.m_NumGroups, false );
+    for ( int i = 0 ; i < ( int )pnts.size() ; i++ )
+    {
+        int g = groups.m_Group[i];
+        if ( firstOwner[g] < 0 )
+        {
+            firstOwner[g] = owner[i];
+        }
+        else if ( owner[i] != firstOwner[g] )
+        {
+            several[g] = true;
+        }
+    }
+    vector< int > slot( groups.m_NumGroups, -1 );
+    vector< vector< int > > members;
+    for ( int i = 0 ; i < ( int )pnts.size() ; i++ )
+    {
+        int g = groups.m_Group[i];
+        if ( several[g] )
+        {
+            if ( slot[g] < 0 )
+            {
+                slot[g] = ( int )members.size();
+                members.push_back( vector< int >() );
+            }
+            members[ slot[g] ].push_back( i );
+        }
+    }
+
+    // Of those, the groups with one point of each mesh.
+    vector< bool > weld( groups.m_NumGroups, false );
+    vector< vec3d > first( members.size() );
+    for ( int m = 0 ; m < ( int )members.size() ; m++ )
+    {
+        const vector< int > & mem = members[m];
+        bool collapse = false;
+        first[m] = pnts[ mem[0] ];
+        for ( int a = 1 ; a < ( int )mem.size() ; a++ )
+        {
+            if ( ISectPntLess( pnts[ mem[a] ], first[m] ) )
+            {
+                first[m] = pnts[ mem[a] ];
+            }
+            for ( int b = 0 ; b < a ; b++ )
+            {
+                const vec3d & pa = pnts[ mem[a] ];
+                const vec3d & pb = pnts[ mem[b] ];
+                if ( owner[ mem[a] ] == owner[ mem[b] ] && ( pa.x() != pb.x() || pa.y() != pb.y() || pa.z() != pb.z() ) )
+                {
+                    collapse = true;
+                }
+            }
+        }
+        weld[ groups.m_Group[ mem[0] ] ] = !collapse;
+    }
+
+    // Groups joined by a tri edge are not lone.
+    vector< bool > joined( groups.m_NumGroups, false );
+    for ( int i = 0 ; i < ( int )corner.size() ; i += 3 )
+    {
+        for ( int k = 0 ; k < 3 ; k++ )
+        {
+            int ga = groups.m_Group[ corner[ i + k ] ];
+            int gb = groups.m_Group[ corner[ i + ( k + 1 ) % 3 ] ];
+            if ( ga != gb && weld[ ga ] && weld[ gb ] )
+            {
+                joined[ ga ] = true;
+                joined[ gb ] = true;
+            }
+        }
+    }
+
+    // Lone groups whose move would turn a tri over.
+    vector< bool > turns( groups.m_NumGroups, false );
+    for ( int i = 0 ; i < ( int )corner.size() ; i += 3 )
+    {
+        for ( int k = 0 ; k < 3 ; k++ )
+        {
+            int g = groups.m_Group[ corner[ i + k ] ];
+            if ( weld[g] && !joined[g] )
+            {
+                vec3d p[3] = { pnts[ corner[i] ], pnts[ corner[ i + 1 ] ], pnts[ corner[ i + 2 ] ] };
+                vec3d before = cross( p[1] - p[0], p[2] - p[0] );
+                p[k] = first[ slot[g] ];
+                vec3d after = cross( p[1] - p[0], p[2] - p[0] );
+                if ( dot( before, after ) <= 0.0 )
+                {
+                    turns[g] = true;
+                }
+            }
+        }
+    }
+
+    int nweld = 0;
+    for ( int m = 0 ; m < ( int )members.size() ; m++ )
+    {
+        int g = groups.m_Group[ members[m][0] ];
+        if ( !weld[g] || joined[g] || turns[g] )
+        {
+            continue;
+        }
+        for ( int a = 0 ; a < ( int )members[m].size() ; a++ )
+        {
+            nodes[ members[m][a] ]->m_Pnt = first[m];
+        }
+        nweld++;
+    }
+    return nweld;
+}
+
 void TMesh::Intersect( TMesh* tm, bool UWFlag, bool checkSharedEdges, bool wideSnap )
 {
     // Absolute in UW space, relative to the model length in XYZ.

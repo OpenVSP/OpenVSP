@@ -779,6 +779,7 @@ bool BuildTMeshTris( TMesh *tmesh, bool f_norm, double wmax, int platenum, int n
 
 vector<TMesh*> CopyTMeshVec( const vector<TMesh*> &tmv );
 void DeleteTMeshVec(  vector<TMesh*> &tmv );
+int WeldMeshVertices( const vector< TMesh* > & tmv );
 TMesh* MergeTMeshVec( const vector<TMesh*> &tmv );
 void LoadBndBox( vector< TMesh* > &tmv );
 void UpdateBBox( BndBox &bbox, vector<TMesh*> &tmv, const Matrix4d &transMat = Matrix4d() );

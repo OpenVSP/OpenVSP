@@ -2292,6 +2292,9 @@ void IntersectSplit( vector < TMesh * > &tmv, MeshTagTable &table, bool intSubsF
         }
     }
 
+    // Vertices of different meshes close enough to be one become one before they are intersected.
+    WeldMeshVertices( tmv );
+
     //==== Create Bnd Box for  Mesh Geoms ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
     {
@@ -4040,6 +4043,9 @@ void IntersectTrim( vector<TMesh*> &tmv, vector<TMesh*> &subSurfVec, BndBox &bbo
     {
         tmv.push_back( AddHalfBox( tmv, "NEGATIVE_HALF" ) );
     }
+
+    // Vertices of different meshes close enough to be one become one before they are intersected.
+    WeldMeshVertices( tmv );
 
     //==== Create Bnd Box for  Mesh Geoms ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
