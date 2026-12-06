@@ -2847,10 +2847,10 @@ void BuildFaceZones( const vector< TMesh* >& meshVec, vector< TMeshFaceZone > & 
             continue;
         }
 
-        // Faces closer than m_Tol, against the size of the mesh, are the same face.  The zone is the
+        // Faces closer than m_Tol, against the model length, are the same face.  The zone is the
         // box grown by more than that.
-        zones[m].m_Tol = 1e-10 * box.DiagDist();
-        double margin = 2e-10 * box.GetLargestDist();
+        zones[m].m_Tol = 1e-10 * meshVec[m]->m_ModelLen;
+        double margin = 2e-10 * meshVec[m]->m_ModelLen;
         zones[m].m_Lo = box.GetMin() - vec3d( margin, margin, margin );
         zones[m].m_Hi = box.GetMax() + vec3d( margin, margin, margin );
     }
