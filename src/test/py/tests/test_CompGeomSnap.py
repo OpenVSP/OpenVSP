@@ -98,3 +98,13 @@ def test_a_corner_beside_a_vertex_meets_it( tmp_path, gap ):
     wet, nopen, smallest = compgeom( tmp_path, [ box_tris( *BIG ), cube ] )
     assert nopen == 0
     assert wet == pytest.approx( 606.0, abs=1e-5 )
+
+
+@pytest.mark.parametrize( "gap", [ 0.0, 5e-8, 5e-7, 3e-6 ] )
+def test_a_face_beside_an_edge_splits_the_tris_on_both_sides( tmp_path, gap ):
+    # The small box's face y = 5 - gap runs gap from the top face's edge y = 5, on one tri's side of it.
+    # Within the snap tolerance its curve moves onto the edge, which the tri across must split too
+    small = box_tris( ( 2.0, 4.4 - gap, -0.3 ), ( 2.6, 5.0 - gap, 0.3 ), ( 1, 1, 1 ) )
+    wet, nopen, smallest = compgeom( tmp_path, [ box_tris( *BIG ), small ] )
+    assert nopen == 0
+    assert wet == pytest.approx( 600.72, abs=1e-5 )
