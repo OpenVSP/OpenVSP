@@ -26,7 +26,6 @@
 
 #include "GuiDevice.h"
 #include "GroupLayout.h"
-#include "SubGLWindow.h"
 #include "VSPWindow.h"
 #include "AttributeEditor.h"
 #include "AttributeManager.h"
@@ -41,6 +40,12 @@ class Geom;
 class VspCaptiveLayer;
 class VspCaptiveFrame;
 class VspSidePanel;
+
+namespace VSPGUI
+{
+class VspSubGlWindow;
+class BG3DSubGlWindow;
+}
 
 // The Fl_Color matching one of DrawObj's, so a divider can key the controls beneath it to
 // the vectors drawn in the 3D view.

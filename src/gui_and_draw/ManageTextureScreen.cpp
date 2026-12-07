@@ -21,6 +21,7 @@
 #include "Texture.h"
 #include "TextureMgr.h"
 #include "TextureRepo.h"
+#include "SubGLWindow.h"
 #include <cassert>
 #include <cstdio>
 #include <unordered_map>

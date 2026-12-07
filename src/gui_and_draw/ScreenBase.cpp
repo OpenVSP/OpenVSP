@@ -54,6 +54,7 @@
 #include "Vec3d.h"
 #include "VspCurve.h"
 #include "XSecSurf.h"
+#include "SubGLWindow.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
