@@ -28,6 +28,7 @@ def projectedArea( gid, direction ):
 
 
 def addEllipsoid( a, b, c, tess ):
+    """An ellipsoid's origin is the end of its A axis, so its center is a along +X."""
     gid = vsp.AddGeom( "ELLIPSOID" )
     vsp.SetParmVal( gid, "A_Radius", "Design", a )
     vsp.SetParmVal( gid, "B_Radius", "Design", b )
@@ -56,7 +57,7 @@ def sphereSeenFrom( distance, poly_visible ):
     """Fractions seen from the origin of a unit sphere centered distance along +X."""
     newModel()
     gid = addEllipsoid( 1.0, 1.0, 1.0, 49 )
-    vsp.SetParmVal( gid, "X_Rel_Location", "XForm", distance )
+    vsp.SetParmVal( gid, "X_Rel_Location", "XForm", distance - 1.0 )
     vsp.Update()
     return octantFractions( 0.0, 0.0, 0.0, poly_visible )
 
@@ -104,7 +105,6 @@ def testANearerSphereHidesMore():
     assert sphereSeenFrom( 2.0, 0 )[0] > sphereSeenFrom( 4.0, 0 )[0]
 
 
-@pytest.mark.xfail( strict = True, reason = "the octant fraction is not the fraction of the octant's solid angle" )
 def testTheFractionIsTheSolidAngleFraction():
     # The sphere hides a cone of half angle asin( 1 / d ), split evenly over the four aft octants,
     # each of solid angle pi / 2.
@@ -113,10 +113,17 @@ def testTheFractionIsTheSolidAngleFraction():
     assert sphereSeenFrom( d, 0 )[0] == pytest.approx( expected, rel = 0.02 )
 
 
-@pytest.mark.xfail( strict = True, reason = "a sphere straight below is seen only in the aft lower octants" )
 def testASphereBelowIsSeenInTheFourLowerOctantsAlike():
     newModel()
-    addEllipsoid( 1.0, 1.0, 1.0, 49 )
+    gid = addEllipsoid( 1.0, 1.0, 1.0, 49 )
+    vsp.SetParmVal( gid, "X_Rel_Location", "XForm", -1.0 )
+    vsp.Update()
     frac = octantFractions( 0.0, 0.0, 2.0, 0 )
+    # The triangles around the pole hide their full solid angle, a cone of half angle 30 deg.
+    d = 2.0
+    expected = 1.0 - math.sqrt( 1.0 - 1.0 / ( d * d ) )
+    for i in ( 0, 1, 2, 3 ):
+        assert frac[i] == 0.0
     for i in ( 4, 5, 6, 7 ):
         assert frac[i] == pytest.approx( frac[4], rel = 1e-6 )
+    assert frac[4] == pytest.approx( expected, rel = 0.02 )
