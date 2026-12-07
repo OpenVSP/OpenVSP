@@ -87,6 +87,10 @@
 #include "Geom.h"
 #include "MaterialMgr.h"
 #include "ScreenMgr.h"
+#include "APIDefines.h"
+#include "Common.h"
+#include "Parm.h"
+#include "ScreenBase.h"
 
 #ifdef VSP_OPENAXIS
 #include "NavView.h"

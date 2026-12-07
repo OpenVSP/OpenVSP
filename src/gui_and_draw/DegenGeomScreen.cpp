@@ -12,6 +12,9 @@
 #include "ModeMgr.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "TMesh.h"
 #include <cassert>
 
 DegenGeomScreen::DegenGeomScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 375, 405 + 60, "Degen Geom - Compute Models, File IO" )

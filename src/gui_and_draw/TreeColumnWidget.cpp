@@ -10,6 +10,7 @@
 
 #include "ScreenBase.h"
 #include "TreeColumnWidget.h"
+#include "GuiDevice.h"
 #include <cstring>
 
 TreeRowItem::TreeRowItem( Fl_Tree *tree, const char *text ) : Fl_Tree_Item( tree )

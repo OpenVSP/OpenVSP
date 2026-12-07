@@ -12,6 +12,14 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "FitModelMgr.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "StringUtil.h"
+#include "Vec2d.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

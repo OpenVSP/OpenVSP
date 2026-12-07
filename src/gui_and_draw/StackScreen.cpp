@@ -9,6 +9,11 @@
 #include "ScreenMgr.h"
 #include "StackGeom.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "XSec.h"
+#include "XSecCurve.h"
+#include "XSecSurf.h"
 #include <cassert>
 #include <string>
 

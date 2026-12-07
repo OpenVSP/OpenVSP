@@ -6,6 +6,7 @@
 // PlotNav.cpp: what the mouse does in a 2D plot or the Edit Curve view, from the 3D view's settings.
 
 #include "PlotNav.h"
+#include "NavProfile.h"
 
 #include <FL/Fl.H>
 

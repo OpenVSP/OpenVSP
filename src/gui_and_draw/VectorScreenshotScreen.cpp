@@ -11,6 +11,8 @@
 #include "MainGLWindow.h"
 #include "UnitConversion.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

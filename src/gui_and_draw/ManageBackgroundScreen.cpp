@@ -21,6 +21,12 @@
 #include "Background.h"
 #include "GraphicSingletons.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Common.h"
+#include "MainVSPScreen.h"
+#include "Parm.h"
+#include "StringUtil.h"
+#include "TextureRepo.h"
 #include <cassert>
 
 ManageBackgroundScreen::ManageBackgroundScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 210, 347, "Background" )

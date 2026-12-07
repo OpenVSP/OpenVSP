@@ -9,6 +9,8 @@
 #include "ScreenMgr.h"
 #include "HumanGeom.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <cassert>
 
 

@@ -10,6 +10,10 @@
 #include "DesignVarScreen.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "DesignVarMgr.h"
+#include "Parm.h"
+#include "ParmContainer.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

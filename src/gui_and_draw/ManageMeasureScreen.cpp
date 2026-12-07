@@ -6,6 +6,10 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Measure.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "VspSurf.h"
 #include <algorithm>
 #include <cstdio>
 

@@ -15,6 +15,7 @@
 #include <iostream>
 #include <cstring>
 #include <iterator>
+#include "APIDefines.h"
 
 // Fl_Tree clickable custom item icons with right justification
 // erco 11/28/21

@@ -10,6 +10,8 @@
 #include "IGESOptionsScreen.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

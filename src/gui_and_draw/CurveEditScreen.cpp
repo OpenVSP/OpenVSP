@@ -29,6 +29,16 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Common.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "StringUtil.h"
+#include "TextureRepo.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "XSec.h"
+#include "XSecSurf.h"
 #include <cassert>
 #include <cstring>
 

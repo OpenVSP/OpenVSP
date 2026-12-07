@@ -19,6 +19,14 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "MainVSPScreen.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "Vec3d.h"
+#include "BndBox.h"
+#include "DrawObj.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

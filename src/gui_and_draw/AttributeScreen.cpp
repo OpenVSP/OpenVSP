@@ -21,6 +21,12 @@
 #include "ParmScreen.h"
 #include "ScreenBase.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "TreeColumnWidget.h"
+#include "Vec3d.h"
+#include "Parm.h"
 #include <cstdio>
 #include <cstdlib>
 

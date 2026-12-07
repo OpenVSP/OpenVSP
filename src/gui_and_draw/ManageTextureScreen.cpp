@@ -16,6 +16,11 @@
 #include "GraphicSingletons.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "DrawObj.h"
+#include "Parm.h"
+#include "Texture.h"
+#include "TextureMgr.h"
+#include "TextureRepo.h"
 #include <cassert>
 #include <cstdio>
 #include <unordered_map>

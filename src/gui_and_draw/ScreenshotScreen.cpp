@@ -18,6 +18,10 @@
 #include "GraphicEngine.h"
 #include "Viewport.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "MainVSPScreen.h"
+#include "OpenGLHeaders.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

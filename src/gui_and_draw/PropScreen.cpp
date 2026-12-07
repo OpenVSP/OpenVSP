@@ -10,6 +10,11 @@
 #include "PropGeom.h"
 #include "ParmMgr.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "SubSurface.h"
+#include "XSec.h"
+#include "XSecCurve.h"
+#include "XSecSurf.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

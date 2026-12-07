@@ -10,6 +10,9 @@
 #include "ModeMgr.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
 #include <cassert>
 #include <cstdio>
 

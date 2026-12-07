@@ -9,6 +9,8 @@
 
 #include "ModeMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <cassert>
 
 CompGeomScreen::CompGeomScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 375, 470, "Comp Geom - Mesh, Intersect, Trim" )

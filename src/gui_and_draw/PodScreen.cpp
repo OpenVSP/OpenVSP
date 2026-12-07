@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "PodGeom.h"
 #include "Geom.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

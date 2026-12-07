@@ -23,6 +23,11 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "WaveDragMgr.h"
 
 /////////////////// Construction/Destruction /////////////////////////
 

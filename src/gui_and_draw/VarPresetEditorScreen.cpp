@@ -12,6 +12,9 @@
 #include "StlHelper.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

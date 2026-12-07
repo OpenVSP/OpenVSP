@@ -10,6 +10,9 @@
 #include "ParmLinkScreen.h"
 #include "ParmMgr.h"
 #include "LinkMgr.h"
+#include "Link.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
 #include <cassert>
 #include <cstdio>
 

@@ -13,6 +13,8 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Parm.h"
+#include "VspSurf.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

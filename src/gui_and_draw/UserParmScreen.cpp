@@ -10,6 +10,10 @@
 #include "LinkMgr.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "UserParmContainer.h"
+#include "VSPWindow.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

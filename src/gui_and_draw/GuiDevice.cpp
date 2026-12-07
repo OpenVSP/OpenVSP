@@ -23,6 +23,13 @@
 #include "Geom.h"
 #include "VehicleMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "GroupLayout.h"
+#include "Link.h"
+#include "MessageMgr.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "Vsp1DCurve.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>
 #include <cassert>

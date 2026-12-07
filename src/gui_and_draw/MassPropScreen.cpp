@@ -7,6 +7,9 @@
 #include "MassPropScreen.h"
 #include "ModeMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <cassert>
 #include <cstdio>
 

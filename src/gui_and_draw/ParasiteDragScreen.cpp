@@ -21,6 +21,9 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "SubSurface.h"
 
 #include <numeric>
 #include <algorithm>

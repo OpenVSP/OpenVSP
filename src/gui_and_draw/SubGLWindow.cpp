@@ -23,6 +23,13 @@
 #include "ManageLightingScreen.h"
 #include "Lighting.h"
 #include "ScreenMgr.h"
+#include "APIDefines.h"
+#include "Common.h"
+#include "SceneObject.h"
+#include "ScreenBase.h"
+#include "TextureMgr.h"
+#include "TextureRepo.h"
+#include "Vec3d.h"
 #include <cassert>
 
 using namespace VSPGraphic;

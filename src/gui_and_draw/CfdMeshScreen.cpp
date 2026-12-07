@@ -18,6 +18,13 @@
 #include "StlHelper.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "MeshCommonSettings.h"
+#include "Parm.h"
+#include "StringUtil.h"
+#include "Vec3d.h"
+#include "DrawObj.h"
+#include "GridDensity.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

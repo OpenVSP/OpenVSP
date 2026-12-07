@@ -11,6 +11,7 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Parm.h"
 #include <cassert>
 #include <cstdio>
 #include <map>

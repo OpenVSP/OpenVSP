@@ -18,6 +18,7 @@
 #include "StructAssemblyScreen.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
 
 ManageCORScreen::ManageCORScreen( ScreenMgr * mgr ) : VspScreen( mgr )
 {

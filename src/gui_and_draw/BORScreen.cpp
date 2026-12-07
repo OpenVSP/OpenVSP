@@ -10,6 +10,11 @@
 #include "BORGeom.h"
 #include "CurveEditScreen.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "VspCurve.h"
+#include "XSecCurve.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

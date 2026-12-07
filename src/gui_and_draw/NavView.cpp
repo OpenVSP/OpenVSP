@@ -14,6 +14,8 @@
 
 #include "NavView.h"
 #include "Geom.h"
+#include "BndBox.h"
+#include "NavController.h"
 #include <map>
 #include <memory>
 #include <vector>

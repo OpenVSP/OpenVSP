@@ -11,6 +11,7 @@
 #include "AdvLinkMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "AdvLink.h"
 #include <cassert>
 
 //////////////////////////////////////////////////////////////////////

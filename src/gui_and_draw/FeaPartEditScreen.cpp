@@ -15,6 +15,14 @@
 #include "CurveEditScreen.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "VspCurve.h"
+#include "XSecCurve.h"
+#include "Airfoil.h"
+#include "FeaStructure.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

@@ -12,6 +12,11 @@
 #include "AttributeScreen.h"
 #include "ParmMgr.h"
 #include "ScreenMgr.h"
+#include "APIDefines.h"
+#include "AttributeManager.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "ScreenBase.h"
 #include <algorithm>
 #include <cstdio>
 

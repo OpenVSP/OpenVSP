@@ -16,6 +16,10 @@
 #include "SurfaceIntersectionMgr.h"
 #include "ModeMgr.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "MeshCommonSettings.h"
+#include "Parm.h"
+#include "StringUtil.h"
 #include <cassert>
 #include <cstdio>
 #include <unordered_map>

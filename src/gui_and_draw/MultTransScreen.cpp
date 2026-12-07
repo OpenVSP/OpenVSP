@@ -1,6 +1,10 @@
 #include "MultTransScreen.h"
 #include "ScreenMgr.h"
 #include "Vehicle.h"
+#include "GroupTransformations.h"
+#include "MaterialMgr.h"
+#include "Parm.h"
+#include "VSPWindow.h"
 #include <cassert>
 #include <string>
 #include <vector>

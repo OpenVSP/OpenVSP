@@ -12,6 +12,9 @@
 #include "HingeGeom.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

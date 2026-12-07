@@ -26,6 +26,11 @@
 #include <utility>
 
 #include "VspUtil.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "StringUtil.h"
+#include "VSPAEROMgr.h"
+#include "ResultsMgr.h"
 
 
 //////////////////////////////////////////////////////////////////////

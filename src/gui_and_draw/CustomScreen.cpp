@@ -9,6 +9,8 @@
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "CustomGeom.h"
 
 #include <algorithm>
 #include <cstdlib>

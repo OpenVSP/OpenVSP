@@ -8,6 +8,9 @@
 #include "MdcInletScreen.h"
 #include "ScreenMgr.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "XSecSurfGeom.h"
 #include <cassert>
 #include <string>
 

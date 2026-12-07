@@ -12,6 +12,9 @@
 #include "ResultsMgr.h"
 #include "ResultsPlotMgr.h"
 #include "StlHelper.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "Vec3d.h"
 
 #include <FL/fl_draw.H>
 #include <FL/Fl_Image_Surface.H>

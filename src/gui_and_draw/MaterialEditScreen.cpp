@@ -10,6 +10,9 @@
 
 #include "MaterialEditScreen.h"
 #include "Geom.h"
+#include "MaterialMgr.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <cassert>
 #include <vector>
 

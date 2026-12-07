@@ -9,6 +9,12 @@
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "XSec.h"
+#include "XSecCurve.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>

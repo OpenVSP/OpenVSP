@@ -10,6 +10,7 @@
 #include "ConformalGeom.h"
 #include "APIDefines.h"
 #include "Geom.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 #include <vector>

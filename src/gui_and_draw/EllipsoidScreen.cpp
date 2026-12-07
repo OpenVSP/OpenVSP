@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "EllipsoidGeom.h"
 #include "Geom.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

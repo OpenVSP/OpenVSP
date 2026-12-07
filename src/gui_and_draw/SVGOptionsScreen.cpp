@@ -13,6 +13,9 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "Parm.h"
 #include <cassert>
 #include <cmath>
 #include <string>

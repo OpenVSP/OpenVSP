@@ -11,6 +11,12 @@
 #include "ParmMgr.h"
 #include "LinkMgr.h"
 #include "AdvLinkMgr.h"
+#include "AdvLink.h"
+#include "Link.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "StringUtil.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>

@@ -1,5 +1,8 @@
 #include "ManageLightingScreen.h"
 #include "ScreenMgr.h"
+#include "Light.h"
+#include "LightMgr.h"
+#include "Parm.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

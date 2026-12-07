@@ -11,6 +11,9 @@
 #include "FileUtil.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "ScreenMgr.h"
+#include "StringUtil.h"
+#include "VspUtil.h"
 #include <algorithm>
 #include <cstdio>
 

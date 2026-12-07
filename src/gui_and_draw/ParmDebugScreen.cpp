@@ -9,6 +9,7 @@
 
 #include "ParmDebugScreen.h"
 #include "ParmMgr.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

@@ -8,6 +8,7 @@
 #include "ScreenMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
 
 using namespace vsp;
 

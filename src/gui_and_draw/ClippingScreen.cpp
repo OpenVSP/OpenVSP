@@ -10,6 +10,8 @@
 #include "ClippingScreen.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "ClippingMgr.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

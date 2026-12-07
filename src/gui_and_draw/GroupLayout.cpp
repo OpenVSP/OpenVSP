@@ -10,6 +10,8 @@
 #include "MathLabel.h"
 #include "ScreenBase.h"
 #include "ResultsPlotCanvas.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <FL/Fl_Value_Slider.H>
 #include <typeinfo>
 #include <cmath>

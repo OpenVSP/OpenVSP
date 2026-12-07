@@ -12,6 +12,10 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "AdvLink.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

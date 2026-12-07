@@ -12,6 +12,8 @@
 #include "ResultsPlotMgr.h"
 #include "ResultsViewer.h"
 #include "ScreenMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
 
 #include <algorithm>
 

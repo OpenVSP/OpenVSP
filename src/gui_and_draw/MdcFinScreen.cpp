@@ -11,6 +11,10 @@
 #include "ManageGeomScreen.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "Parm.h"
+#include "XSecSurfGeom.h"
 #include <cassert>
 #include <string>
 #include <vector>

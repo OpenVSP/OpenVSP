@@ -56,6 +56,17 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "Common.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "NavController.h"
+#include "OpenGLHeaders.h"
+#include "Parm.h"
+#include "PickSetScreen.h"
+#include "VSPWindow.h"
+#include "VspUtil.h"
 
 using namespace vsp;
 

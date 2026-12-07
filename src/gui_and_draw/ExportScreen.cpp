@@ -21,6 +21,8 @@
 #include "AirfoilExportScreen.h"
 #include "ModeMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
 
 using namespace vsp;
 

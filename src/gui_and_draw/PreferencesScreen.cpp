@@ -29,6 +29,8 @@
 #include "ScreenMgr.h"
 #include "NavController.h"
 #include "NavDevice.h"
+#include "APIDefines.h"
+#include "NavProfile.h"
 
 // Values offered for the numeric 3D interaction preferences.
 static const double BALL_SIZES[] = { 0.6, 0.75, 0.9, 1.0 };

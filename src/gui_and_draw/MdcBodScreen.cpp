@@ -11,6 +11,8 @@
 #include "ManageGeomScreen.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

@@ -22,6 +22,10 @@
 #include "VehicleMgr.h"
 #include "Geom.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "XSec.h"
+#include "XSecCurve.h"
 
 using namespace vsp;
 

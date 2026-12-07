@@ -11,6 +11,10 @@
 #include "ModeMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "SnapTo.h"
+#include "StringUtil.h"
 #include <cassert>
 
 //////////////////////////////////////////////////////////////////////

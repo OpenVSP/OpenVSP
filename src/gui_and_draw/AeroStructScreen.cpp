@@ -25,6 +25,10 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "FeaMesh.h"
+#include "Parm.h"
+#include "VSPAEROMgr.h"
 #include <atomic>
 #include <cassert>
 #include <cstdio>

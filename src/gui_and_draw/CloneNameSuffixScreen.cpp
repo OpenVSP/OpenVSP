@@ -10,6 +10,8 @@
 #include "CloneNameSuffixScreen.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "MessageMgr.h"
 #include <cassert>
 #include <cstdio>
 

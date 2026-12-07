@@ -9,6 +9,7 @@
 #include "WireGeom.h"
 #include "ScreenMgr.h"
 #include "Geom.h"
+#include "Parm.h"
 #include <cassert>
 #include <string>
 

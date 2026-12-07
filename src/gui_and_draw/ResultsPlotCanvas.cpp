@@ -12,6 +12,9 @@
 
 #include "ResultsMgr.h"
 #include "ScreenMgr.h"
+#include "APIDefines.h"
+#include "NavController.h"
+#include "Parm.h"
 
 #include <FL/fl_draw.H>
 

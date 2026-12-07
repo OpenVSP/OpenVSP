@@ -16,6 +16,10 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "VspCurve.h"
+#include "XSecCurve.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

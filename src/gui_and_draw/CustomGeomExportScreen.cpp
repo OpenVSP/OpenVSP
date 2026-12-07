@@ -7,6 +7,8 @@
 
 #include "CustomGeomExportScreen.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "CustomGeom.h"
 #include <cassert>
 
 //==== Constructor ====//

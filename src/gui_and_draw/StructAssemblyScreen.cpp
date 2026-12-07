@@ -22,6 +22,16 @@
 #include "ParmMgr.h"
 #include "StlHelper.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "FeaMesh.h"
+#include "FeaStructure.h"
+#include "MeshCommonSettings.h"
+#include "Parm.h"
+#include "SimpleMeshSettings.h"
+#include "StringUtil.h"
+#include "SubSurface.h"
+#include "BndBox.h"
+#include "DrawObj.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
