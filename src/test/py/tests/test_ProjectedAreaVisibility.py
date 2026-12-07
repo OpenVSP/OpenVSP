@@ -181,3 +181,13 @@ def testContinuousAndDiscreteVisibilityAgreeOnAzimuth():
     vsp.ExecAnalysis( "GeometryAnalysis" )
     rid = vsp.FindLatestResultsID( "Point_Visibility" )
     assert list( vsp.GetIntResults( rid, "Visible" ) ) == [ 0, 1 ]
+
+
+@pytest.mark.parametrize( "x, y, z", [ ( 4.1, 0.1, -0.3 ), ( 2.4, 1.1, 0.2 ), ( 3.7, -0.2, 0.0 ),
+                                       ( 2.8, 0.1, 0.2 ), ( 4.1, -0.6, -0.3 ), ( 3.3, 0.7, 0.0 ) ] )
+def testAnEyeInsideAClosedBodySeesNothing( x, y, z ):
+    # Any direction seen from inside the ellipsoid, which runs from x = 0 to 6, is a hole in the hiding.
+    newModel()
+    addEllipsoid( 3.0, 2.0, 1.5, 16 )
+    frac = octantFractions( x, y, z, 1 )
+    assert list( frac ) == [ 0.0 ] * 8

@@ -1416,11 +1416,39 @@ void ProjectionMgrSingleton::MeshToPathsVec( const vector < TMesh* > & tmv, vect
     }
 }
 
+// Append the points, a and b not included, that bring the chords of an edge's image in az, el within devtol
+// radians of the image itself.  Near a pole az, el is stretched, so an edge that spans a degree of arc can sweep
+// many degrees of azimuth and bow far from its chord.
+static void RefineEdgeImage( const vec3d & a, const vec3d & sa, const vec3d & b, const vec3d & sb, const vec3d & pcen,
+                             int depth, vector < vec3d > & sphlist, vector < bool > & atpole )
+{
+    constexpr double devtol = 1.0e-4;
+
+    if ( depth <= 0 )
+    {
+        return;
+    }
+
+    const vec3d m = 0.5 * ( a + b );
+    const vec3d sm = ToSpherical2( m, pcen );
+    const double dev = std::max( std::abs( sm.y() - 0.5 * ( sa.y() + sb.y() ) ),
+                                 std::abs( sm.z() - 0.5 * ( sa.z() + sb.z() ) ) );
+
+    if ( dev > devtol )
+    {
+        RefineEdgeImage( a, sa, m, sm, pcen, depth - 1, sphlist, atpole );
+        sphlist.push_back( sm );
+        atpole.push_back( false );
+        RefineEdgeImage( m, sm, b, sb, pcen, depth - 1, sphlist, atpole );
+    }
+}
+
 void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Paths64 & pth )
 {
     pth.resize( tm->m_TVec.size() );
 
     constexpr double thtol = 1.0 * M_PI / 180.0; // degrees of arc per edge.
+    constexpr int maxdepth = 12;
 
     double tol = 1e-6;
 
@@ -1428,7 +1456,10 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
     {
         TTri *t = tm->m_TVec[j];
 
-        vector < vec3d > ptlist;
+        // Get triangle center to determine octant for transformation.
+        vec3d pcen = t->ComputeCenter();
+
+        vector < vec3d > sphlist; // Points along the edges, in r, az, el.
         vector < bool > atpole; // Point is a vertex on the Z axis, where azimuth has no value.
 
         int npole = 0;
@@ -1440,6 +1471,7 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
             int nref = ceil( th / thtol );
 
             const bool spole = std::abs( s.x() ) < tol && std::abs( s.y() ) < tol;
+            const bool epole = std::abs( e.x() ) < tol && std::abs( e.y() ) < tol;
             if ( spole )
             {
                 npole++;
@@ -1447,24 +1479,35 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
 
             for ( int i = 0; i < nref; i++ )
             {
-                double frac = ( double )i / ( double )nref;
-                vec3d p = s + frac * ( e - s );
-                ptlist.push_back( p );
-                atpole.push_back( spole && i == 0 );
+                vec3d p = s + ( ( double )i / ( double )nref ) * ( e - s );
+                vec3d q = s + ( ( double )( i + 1 ) / ( double )nref ) * ( e - s );
+                vec3d sp = ToSpherical2( p, pcen );
+                vec3d sq = ToSpherical2( q, pcen );
+
+                const bool ppole = spole && i == 0;
+                if ( ppole )
+                {
+                    sp.set_z( s.z() > 0 ? 0.5 * M_PI : -0.5 * M_PI );
+                }
+                sphlist.push_back( sp );
+                atpole.push_back( ppole );
+
+                // An edge from a pole is a meridian, straight in az, el.
+                if ( !ppole && !( epole && i + 1 == nref ) )
+                {
+                    RefineEdgeImage( p, sp, q, sq, pcen, maxdepth, sphlist, atpole );
+                }
             }
         }
 
         pth[j].clear();
 
         // A triangle with an edge on the Z axis lies in a plane through the eye, so it hides nothing.
-        const int n = ptlist.size();
+        const int n = sphlist.size();
         if ( npole > 1 || n < 3 )
         {
             continue;
         }
-
-        // Get triangle center to determine octant for transformation.
-        vec3d pcen = t->ComputeCenter();
 
         pth[j].reserve( n + 1 );
         for ( int k = 0; k < n; k++ )
@@ -1473,18 +1516,16 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
             {
                 // In az, el a vertex on the Z axis is the line along el = +-90 deg between the azimuths of the
                 // points either side of it.
-                const double el = ptlist[k].z() > 0 ? 0.5 * M_PI : -0.5 * M_PI;
-                vec3d sprev = ToSpherical2( ptlist[ ( k + n - 1 ) % n ], pcen );
-                vec3d snext = ToSpherical2( ptlist[ ( k + 1 ) % n ], pcen );
+                const double el = sphlist[k].z();
+                const double azprev = sphlist[ ( k + n - 1 ) % n ].y();
+                const double aznext = sphlist[ ( k + 1 ) % n ].y();
 
-                pth[j].emplace_back( ( int64_t ) ( SCALERAD * sprev.y() ), ( int64_t ) ( SCALERAD * el ) );
-                pth[j].emplace_back( ( int64_t ) ( SCALERAD * snext.y() ), ( int64_t ) ( SCALERAD * el ) );
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * azprev ), ( int64_t ) ( SCALERAD * el ) );
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * aznext ), ( int64_t ) ( SCALERAD * el ) );
             }
             else
             {
-                vec3d s = ToSpherical2( ptlist[k], pcen );
-
-                pth[j].emplace_back( ( int64_t ) ( SCALERAD * s.y() ), ( int64_t ) ( SCALERAD * s.z() ) );
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * sphlist[k].y() ), ( int64_t ) ( SCALERAD * sphlist[k].z() ) );
             }
         }
 
