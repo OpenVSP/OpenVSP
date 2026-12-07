@@ -23,6 +23,7 @@
 #include <set>
 #include <map>
 #include <algorithm>
+#include <cstdio>
 using namespace std;
 
 class Face;

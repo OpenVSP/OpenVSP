@@ -11,6 +11,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <cassert>
+#include <cstddef>
+#include <limits>
 
 #include "SimpleMeshSettings.h"
 

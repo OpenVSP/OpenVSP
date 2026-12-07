@@ -8,6 +8,7 @@
 #include "StlHelper.h"
 #include "FeaElement.h"
 #include "APIDefines.h"
+#include <string>
 
 SimpleBC::SimpleBC()
 {

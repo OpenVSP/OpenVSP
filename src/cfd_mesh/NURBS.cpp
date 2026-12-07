@@ -9,6 +9,13 @@
 
 #include "NURBS.h"
 #include "IsectAdapt.h"
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <sstream>
 
 
 //////////////////////////////////////////////////////

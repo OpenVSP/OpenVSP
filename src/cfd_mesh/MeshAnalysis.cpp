@@ -13,6 +13,8 @@
 #include "MeshAnalysis.h"
 #include "StructureMgr.h"
 #include "FeaMeshMgr.h"
+#include <cstdio>
+#include <vector>
 
 
 //======================================================================================//

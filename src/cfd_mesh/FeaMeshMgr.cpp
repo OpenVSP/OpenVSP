@@ -19,6 +19,14 @@
 #include "ResultsMgr.h"
 
 #include <map>
+#include <algorithm>
+#include <cassert>
+#include <cfloat>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <list>
+#include <utility>
 
 //=============================================================//
 //=============================================================//

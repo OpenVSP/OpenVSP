@@ -8,6 +8,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
 
 
 #include "Face.h"

@@ -29,6 +29,7 @@
 
 #include <map>
 #include <vector>
+#include <cstddef>
 using namespace std;
 
 using namespace nanoflann;

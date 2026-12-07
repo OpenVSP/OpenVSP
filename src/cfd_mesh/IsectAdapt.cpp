@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <map>
 
 // Below this sine of the angle between the two surfaces, they are too near parallel for the
 // cross product of their normals to give the curve's direction.

@@ -11,6 +11,10 @@
 
 #include <algorithm>
 #include <limits>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <utility>
 
 ParmLine ParmLine::Between( double ua, double wa, double ub, double wb )
 {

@@ -16,6 +16,8 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <cassert>
+#include <cstdlib>
 
 //////////////////////////////////////////////////////////////////////
 //==== UW Point on Surface ====//

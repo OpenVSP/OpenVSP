@@ -15,6 +15,12 @@
 
 #include "BezierCurve.h"
 #include "VspUtil.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <iostream>
+#include <map>
 
 #include "eli/geom/curve/length.hpp"
 

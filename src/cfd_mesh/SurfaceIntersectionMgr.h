@@ -91,6 +91,8 @@
 #include <vector>
 #include <list>
 #include <string>
+#include <cstdio>
+#include <utility>
 using namespace std;
 
 class WakeMgrSingleton;

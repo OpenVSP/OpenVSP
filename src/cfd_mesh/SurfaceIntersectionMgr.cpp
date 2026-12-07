@@ -28,6 +28,11 @@
 #include "FileUtil.h"
 #include "LocaleUtil.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
 #include "ModeMgr.h"
 
 #include "eli/geom/intersect/intersect_surface.hpp"

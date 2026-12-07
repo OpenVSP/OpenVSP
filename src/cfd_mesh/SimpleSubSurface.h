@@ -11,6 +11,8 @@
 #define SIMPLESUBSURFACE_SIMPLESUBSURFACE__INCLUDED_
 
 #include "SubSurface.h"
+#include <string>
+#include <vector>
 
 using namespace std;
 

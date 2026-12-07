@@ -18,6 +18,16 @@
 #include "VspUtil.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <set>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <unordered_map>
 #include "Vec3d.h"
 
 #ifdef DEBUG_CFD_MESH

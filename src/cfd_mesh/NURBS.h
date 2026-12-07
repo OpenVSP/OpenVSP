@@ -18,6 +18,12 @@
 
 #include "SCurve.h"
 #include "CADutil.h"
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 class STEP_Topology;
 

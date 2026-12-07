@@ -9,6 +9,8 @@
 #include <cmath>
 #include <limits>
 #include <thread>
+#include <functional>
+#include <utility>
 
 // Code-Eli's headers turn floating point contraction off for the rest of each file that includes
 // them, Surf.cpp among them.  Distances and limits here are rounded the same way, term by term.

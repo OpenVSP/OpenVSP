@@ -24,6 +24,7 @@
 
 #include <vector>
 #include <list>
+#include <cstddef>
 using namespace std;
 
 class ICurve;

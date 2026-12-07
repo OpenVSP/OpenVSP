@@ -15,6 +15,8 @@
 #include "Vehicle.h"
 #include "MeshCommonSettings.h"
 #include "GridDensity.h"
+#include <string>
+#include <vector>
 
 using namespace std;
 

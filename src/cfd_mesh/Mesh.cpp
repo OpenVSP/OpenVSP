@@ -24,6 +24,11 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
+#include <cassert>
+#include <cfloat>
+#include <cstdlib>
+#include <cstring>
+#include <new>
 
 bool LongEdgePairLengthCompare( const pair< Edge*, double >& a, const pair< Edge*, double >& b )
 {

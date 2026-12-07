@@ -20,6 +20,9 @@
 #include "StructureMgr.h"
 
 #include <unordered_map>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 using namespace std;
 

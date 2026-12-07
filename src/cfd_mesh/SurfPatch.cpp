@@ -11,6 +11,9 @@
 #include "SurfPatchPool.h"
 #include "Surf.h"
 #include "VspUtil.h"
+#include <algorithm>
+#include <cfloat>
+#include <cstdlib>
 
 typedef piecewise_surface_type::bounding_box_type surface_bounding_box_type;
 

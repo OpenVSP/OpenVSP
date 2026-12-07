@@ -14,6 +14,9 @@
 #include "Vec2d.h"
 #include "Vec3d.h"
 #include "Face.h"
+#include <cstdio>
+#include <string>
+#include <utility>
 
 class Surf;
 class SimpleGridDensity;

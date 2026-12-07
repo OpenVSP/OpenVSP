@@ -29,6 +29,14 @@
 #include <condition_variable>
 #include <deque>
 #include <unordered_set>
+#include <atomic>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <iterator>
+#include <list>
+#include <map>
+#include <unordered_map>
 
 #include "StringUtil.h"
 

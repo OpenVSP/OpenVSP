@@ -23,6 +23,7 @@
 
 #include <vector>
 #include <list>
+#include <iosfwd>
 using namespace std;
 
 class SurfaceIntersectionSingleton;

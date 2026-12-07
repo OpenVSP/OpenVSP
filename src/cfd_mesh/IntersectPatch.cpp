@@ -11,6 +11,8 @@
 #include "Surf.h"
 #include "CfdMeshMgr.h"
 #include "SurfPatchPool.h"
+#include <cstdlib>
+#include <map>
 #include "tri_tri_intersect.h"
 
 #include "eli/geom/intersect/intersect_surface.hpp"

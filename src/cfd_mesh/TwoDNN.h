@@ -11,6 +11,7 @@
 #define TWODNN_H
 
 #include <vector>
+#include <cstddef>
 
 #include "Vec2d.h"
 

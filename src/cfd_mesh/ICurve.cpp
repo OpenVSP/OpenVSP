@@ -10,6 +10,10 @@
 #include "ICurve.h"
 #include "SCurve.h"
 #include "Surf.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <vector>
 
 //////////////////////////////////////////////////////////////////////
 ICurve::ICurve()

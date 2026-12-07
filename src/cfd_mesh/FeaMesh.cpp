@@ -10,6 +10,8 @@
 #include "StringUtil.h"
 #include "StlHelper.h"
 #include "FastFormat.h"
+#include <algorithm>
+#include <cassert>
 
 // Although this appears to be an angle comparison (via the dot product), it is actually the signed distance
 // between the point and the plane.  Hence, a comparison to the mesh minimum length as a tolerance is appropriate.

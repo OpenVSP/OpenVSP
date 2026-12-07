@@ -9,6 +9,9 @@
 #include "SimpleMeshSettings.h"
 #include "SimpleSubSurface.h"
 #include "SimpleBC.h"
+#include <cstdio>
+#include <string>
+#include <vector>
 
 void CloseNASTRAN( FILE *dat_fp, FILE *bdf_header_fp, FILE *bdf_fp, FILE *nkey_fp );
 

@@ -8,6 +8,10 @@
 #include "eli/geom/intersect/distance_angle_surface.hpp"
 #include "eli/geom/intersect/equidistant_surface.hpp"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
 
 typedef piecewise_surface_type::bounding_box_type surface_bounding_box_type;
 

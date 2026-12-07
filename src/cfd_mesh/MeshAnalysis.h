@@ -12,6 +12,7 @@
 #define MESHANALYSIS__INCLUDED_
 
 #include "AnalysisMgr.h"
+#include <string>
 
 using std::string;
 

@@ -23,6 +23,7 @@
 
 #include <vector>
 #include <list>
+#include <cstdio>
 using namespace std;
 
 class ISegChain;

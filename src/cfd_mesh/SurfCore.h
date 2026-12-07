@@ -7,6 +7,8 @@
 #define SURF_CORE__INCLUDED_
 
 #include "Vec3d.h"
+#include <cstdio>
+#include <map>
 
 #include "eli/code_eli.hpp"
 

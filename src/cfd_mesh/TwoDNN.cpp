@@ -8,6 +8,7 @@
 //
 
 #include "TwoDNN.h"
+#include <cstdio>
 
 TwoDNodeCloud::TwoDNodeCloud()
 {
