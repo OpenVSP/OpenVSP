@@ -8,6 +8,7 @@
 #define VSPCOMMON__INCLUDED_
 
 #include "Vehicle.h"
+#include <string>
 
 int vsp_add_and_get_estatus( unsigned int ecode );
 void vsp_exit( int ret );

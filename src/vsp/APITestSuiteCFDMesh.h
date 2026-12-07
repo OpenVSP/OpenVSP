@@ -12,6 +12,8 @@
 #define VSPAPITESTSUITECFDMESH__INCLUDED_
 
 #include "cpptest.h"
+#include <string>
+#include <vector>
 
 class APITestSuiteCFDMesh : public Test::Suite
 {

@@ -12,6 +12,7 @@
 #define VSPAPITESTSUITEVSPAERO__INCLUDED_
 
 #include "cpptest.h"
+#include <string>
 
 class APITestSuiteVSPAERO : public Test::Suite
 {

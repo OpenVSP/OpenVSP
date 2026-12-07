@@ -12,6 +12,7 @@
 #define VSPPARMINDEXTESTSUITE__INCLUDED_
 
 #include "cpptest.h"
+#include <string>
 
 class ParmIndexTestSuite : public Test::Suite
 {

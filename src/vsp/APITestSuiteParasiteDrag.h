@@ -12,6 +12,7 @@
 #define VSPAPITESTSUITEPARASITEDRAG__INCLUDED_
 
 #include "cpptest.h"
+#include <string>
 
 class APITestSuiteParasiteDrag : public Test::Suite
 {

@@ -17,6 +17,7 @@
 #include <string>
 #include <stack>
 #include <vector>
+#include <cstdio>
 
 using std::string;
 using std::stack;

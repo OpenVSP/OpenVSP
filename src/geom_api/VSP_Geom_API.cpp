@@ -68,6 +68,15 @@
 #include "ResultsPlotMgr.h"
 
 #include <cstdlib>
+#include <algorithm>
+#include <cassert>
+#include <cfloat>
+#include <complex>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <set>
+#include <utility>
 #include <csignal>
 
 #include "APIUpdateCountMgr.h"

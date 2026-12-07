@@ -16,6 +16,8 @@
 #include<fstream>
 
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 using namespace std::chrono;
 //=============================================================================//
 //========================== APITestSuiteCFDMesh ==============================//

@@ -23,6 +23,12 @@
 #include "APITestSuiteCFDMesh.h"
 #include "ParmIndexTestSuite.h"
 #include "UtilTestSuite.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
 
 
 void vsp_exit()

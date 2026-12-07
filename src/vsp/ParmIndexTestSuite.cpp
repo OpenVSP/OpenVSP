@@ -53,6 +53,9 @@
 
 #include <string>
 #include <vector>
+#include <cstdio>
+#include <unordered_map>
+#include <utility>
 
 using std::string;
 using std::vector;

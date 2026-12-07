@@ -12,6 +12,7 @@
 #define VSPAPITESTSUITEMASSPROP__INCLUDED_
 
 #include "cpptest.h"
+#include <string>
 
 class APITestSuiteMassProp : public Test::Suite
 {

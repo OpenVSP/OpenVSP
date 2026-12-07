@@ -18,6 +18,7 @@
 // #include <libxml/nanohttp.h> // Removed in libxml2 2.14, see CheckVersionNumber
 
 #include <functional>
+#include <string>
 
 #ifdef WIN32
 #include <direct.h>

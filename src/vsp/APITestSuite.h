@@ -13,6 +13,7 @@
 
 
 #include "cpptest.h"
+#include <string>
 
 class APITestSuite : public Test::Suite
 {

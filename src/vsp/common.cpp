@@ -5,6 +5,10 @@
 
 #include <cctype>
 #include <filesystem>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <system_error>
 
 #include "common.h"
 #include "main.h"

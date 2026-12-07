@@ -8,6 +8,10 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <cfloat>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 #include "VSP_Geom_API.h"
 #include "APIErrorMgr.h"

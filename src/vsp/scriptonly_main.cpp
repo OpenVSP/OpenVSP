@@ -5,6 +5,7 @@
 
 #include "VehicleMgr.h"
 #include "common.h"
+#include <cstdio>
 #include "main.h"
 
 //========================================================//

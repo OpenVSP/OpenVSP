@@ -8,6 +8,11 @@
 #include "VSP_Geom_API.h"
 #include "APIErrorMgr.h"
 #include "APITestSuiteParasiteDrag.h"
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 #include <float.h>
 
 //Default tolerance to use for tests.  Most calculations are done as doubles and choosing single precision FLT_MIN gives some allowance for precision stackup in calculations
