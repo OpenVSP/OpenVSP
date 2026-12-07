@@ -12,7 +12,6 @@
 #define PARMUNDO__INCLUDED_
 
 #include "Parm.h"
-#include "Geom.h"
 
 #include <string>
 
