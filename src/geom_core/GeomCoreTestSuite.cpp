@@ -7,6 +7,7 @@
 
 #include "GeomCoreTestSuite.h"
 #include "MeshGeom.h"
+#include "Geom.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <cmath>
 #include <cstdio>

@@ -20,6 +20,8 @@
 #include "IDMgr.h"
 #include "ParmMgr.h"
 #include "AttributeManager.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>

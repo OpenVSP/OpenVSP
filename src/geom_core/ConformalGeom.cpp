@@ -15,6 +15,7 @@
 #include "HingeGeom.h"
 #include "ParmMgr.h"
 #include "IDMgr.h"
+#include "VehicleMgr.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>
 #include <cmath>

@@ -15,6 +15,8 @@
 #include "ModeMgr.h"
 
 #include "MeshGeom.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 SnapTo::SnapTo() : ParmContainer()
 {

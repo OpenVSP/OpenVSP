@@ -8,6 +8,7 @@
 #include "MdcInletGeom.h"
 #include "MdcBodGeom.h"
 #include "APIDefines.h"
+#include "Geom.h"
 
 #include <algorithm>
 #include <cmath>

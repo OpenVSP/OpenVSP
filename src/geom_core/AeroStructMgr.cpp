@@ -22,6 +22,7 @@
 #include "FileUtil.h"
 #include "VSPAEROMgr.h"
 #include "StructureMgr.h"
+#include "VehicleMgr.h"
 
 AeroStructSingleton::AeroStructSingleton() : ParmContainer()
 {

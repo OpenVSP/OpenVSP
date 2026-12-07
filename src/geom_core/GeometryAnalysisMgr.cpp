@@ -44,6 +44,8 @@
 
 #include "AnalysisMgr.h"
 #include "VSPAEROMgr.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 GeometryAnalysisCase::GeometryAnalysisCase()
 {

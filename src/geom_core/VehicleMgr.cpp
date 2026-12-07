@@ -15,6 +15,7 @@
 
 #include "Vehicle.h"
 #include "MainThreadIDMgr.h"
+#include "VehicleMgr.h"
 #include "predicates.h"
 
 bool VehicleMgrSingleton::m_firsttime = true;

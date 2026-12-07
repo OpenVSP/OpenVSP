@@ -24,6 +24,8 @@
 #include "ModeMgr.h"
 #include "StlHelper.h"
 #include "SubSurfaceMgr.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 WaveDragSingleton::WaveDragSingleton() : ParmContainer()
 {

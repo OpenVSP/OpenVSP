@@ -6,6 +6,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "Vehicle.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

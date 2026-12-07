@@ -13,6 +13,7 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "VarPresetMgr.h"
+#include "VehicleMgr.h"
 
 //=========================================================================//
 //==========================        Mode       ============================//

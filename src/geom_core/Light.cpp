@@ -1,5 +1,6 @@
 #include "Light.h"
 #include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <string>
 
 Light::Light() : ParmContainer()

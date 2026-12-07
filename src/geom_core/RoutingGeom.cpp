@@ -17,6 +17,7 @@
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "StlHelper.h"
+#include "VehicleMgr.h"
 
 using namespace vsp;
 

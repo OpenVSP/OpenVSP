@@ -12,6 +12,7 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "FileUtil.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cstdio>
 #include <exception>

@@ -33,6 +33,8 @@
 #include "delabella.h"
 
 #include "StlHelper.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 //==== Constructor ====//
 ProjectionMgrSingleton::ProjectionMgrSingleton()

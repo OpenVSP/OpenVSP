@@ -7,6 +7,7 @@
 
 #include "StackGeom.h"
 #include "Vehicle.h"
+#include "Geom.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

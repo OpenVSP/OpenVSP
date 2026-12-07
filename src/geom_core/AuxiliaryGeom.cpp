@@ -23,6 +23,7 @@
 #include <cstdlib>
 
 #include "UnitConversion.h"
+#include "VehicleMgr.h"
 
 using namespace vsp;
 

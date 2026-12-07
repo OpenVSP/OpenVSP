@@ -21,6 +21,7 @@
 #include "HingeGeom.h"
 #include "HumanGeom.h"
 #include "VspUtil.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <cfloat>
 #include <cmath>

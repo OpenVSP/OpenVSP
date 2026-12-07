@@ -10,6 +10,7 @@
 #include "APIDefines.h"
 #include "SubSurface.h"
 #include "IDMgr.h"
+#include "Geom.h"
 
 #include <algorithm>
 #include <cmath>

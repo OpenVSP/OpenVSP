@@ -36,6 +36,8 @@
 #include "SubSurfaceMgr.h"
 #include "ModeMgr.h"
 #include "NGonMeshGeom.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 //==== Constructor ====//
 VspAeroControlSurf::VspAeroControlSurf()

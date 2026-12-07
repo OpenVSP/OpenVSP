@@ -20,6 +20,8 @@
 #include "ConformalGeom.h"
 #include "UnitConversion.h"
 #include "StlHelper.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 #include "tri_tri_intersect.h"
 

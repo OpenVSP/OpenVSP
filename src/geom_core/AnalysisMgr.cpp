@@ -28,6 +28,8 @@
 
 #include "APIDefines.h"
 #include "MessageMgr.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 // RWCollection has wrapper for NVC Add to gatekeep against unsupported datatypes
 void RWCollection::Add( NameValData* d )

@@ -7,6 +7,7 @@
 
 #include "FuselageGeom.h"
 #include "Vehicle.h"
+#include "Geom.h"
 
 using namespace vsp;
 

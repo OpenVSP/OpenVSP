@@ -11,6 +11,8 @@
 #include "StructureMgr.h"
 #include "Vehicle.h"
 #include "UnitConversion.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 #include <cstdio>
 #include <cstring>
 

@@ -15,6 +15,7 @@
 #include "StlHelper.h"
 #include "Vehicle.h"
 #include "VspUtil.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <map>
 #include <string>

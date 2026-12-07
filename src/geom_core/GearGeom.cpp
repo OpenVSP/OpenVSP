@@ -23,6 +23,7 @@
 #include "StlHelper.h"
 #include "HingeGeom.h"
 #include "WingGeom.h"
+#include "VehicleMgr.h"
 
 Bogie::Bogie()
 {

@@ -11,6 +11,7 @@
 #include "Vehicle.h"
 #include "ParmMgr.h"
 #include "IDMgr.h"
+#include "VehicleMgr.h"
 #include <cassert>
 
 /////////////////////////////////////////////////////////////////////////////////

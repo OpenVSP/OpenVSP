@@ -81,6 +81,7 @@
 #include "VSPAEROMgr.h"
 #include "WingGeom.h"
 #include "WireGeom.h"
+#include "VehicleMgr.h"
 
 using namespace vsp;
 

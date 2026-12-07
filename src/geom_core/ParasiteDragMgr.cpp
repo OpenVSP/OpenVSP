@@ -17,6 +17,7 @@
 #include "ParasiteDragMgr.h"
 #include "ModeMgr.h"
 #include "StringUtil.h"
+#include "VehicleMgr.h"
 
 #include <numeric>
 #include <algorithm>

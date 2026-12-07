@@ -8,6 +8,7 @@
 #include "MdcBodGeom.h"
 #include "APIDefines.h"
 #include "Vehicle.h"
+#include "VehicleMgr.h"
 
 #include <algorithm>
 #include <cmath>

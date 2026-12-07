@@ -12,6 +12,7 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "StlHelper.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cstdio>
 #include <unordered_map>

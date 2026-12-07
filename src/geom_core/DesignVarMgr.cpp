@@ -15,6 +15,7 @@
 #include "DesignVarMgr.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
+#include "VehicleMgr.h"
 
 //==== Constructor ====//
 DesignVar:: DesignVar()

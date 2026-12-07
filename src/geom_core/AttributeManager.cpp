@@ -28,6 +28,7 @@
 #include "VarPresetMgr.h"
 
 #include "IDMgr.h"
+#include "Geom.h"
 
 #include <algorithm>
 #include <iomanip>

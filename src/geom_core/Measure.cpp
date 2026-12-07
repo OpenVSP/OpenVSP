@@ -19,6 +19,8 @@
 #include "VSP_Geom_API.h"
 #include "UnitConversion.h"
 #include "VspUtil.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 Probe::Probe() : ParmContainer()
 {

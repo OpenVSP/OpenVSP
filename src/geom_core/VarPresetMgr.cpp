@@ -12,6 +12,7 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "IDMgr.h"
+#include "VehicleMgr.h"
 #include <cstdio>
 
 //=========================================================================//

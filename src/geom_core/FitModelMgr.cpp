@@ -11,6 +11,8 @@
 #include "ParmMgr.h"
 #include "PtCloudGeom.h"
 #include "StlHelper.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

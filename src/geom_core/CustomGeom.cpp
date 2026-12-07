@@ -12,6 +12,7 @@
 #include "Vehicle.h"
 #include "VSP_Geom_API.h"
 #include "APIErrorMgr.h"
+#include "VehicleMgr.h"
 
 #include <cstdlib>
 

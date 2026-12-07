@@ -29,6 +29,7 @@
 #include "StringUtil.h"
 
 #include "VSP_Geom_API.h"
+#include "VehicleMgr.h"
 
 #include "eli/geom/intersect/specified_distance_curve.hpp"
 

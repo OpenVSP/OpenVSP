@@ -1,6 +1,7 @@
 #include "Texture.h"
 #include "StringUtil.h"
 #include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cstddef>
 
 Texture::Texture( std::string fileName )
