@@ -12,20 +12,15 @@
 #endif
 
 #include "CurveEditScreen.h"
-#include "BORGeom.h"
-#include "WingGeom.h"
 #include "ManageGeomScreen.h"
 
 #include "GraphicEngine.h"
 #include "Display.h"
 #include "Viewport.h"
-#include "Camera.h"
 #include "Background.h"
 #include "GraphicSingletons.h"
-#include "SubSurfaceMgr.h"
 #include "ParmMgr.h"
 
-#include "VspUtil.h"
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"

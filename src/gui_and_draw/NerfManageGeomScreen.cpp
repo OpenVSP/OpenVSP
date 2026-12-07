@@ -8,7 +8,6 @@
 #include "NerfManageGeomScreen.h"
 #include "ManageGeomScreen.h"
 #include "ScreenMgr.h"
-#include "StlHelper.h"
 #include "HingeGeom.h"
 #include "Geom.h"
 #include "Vehicle.h"

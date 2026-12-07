@@ -13,11 +13,9 @@
 #include "AeroStructScreen.h"
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "ParmMgr.h"
 
 #include "AeroStructMgr.h"
 #include "VSPAEROScreen.h"
-#include "StructScreen.h"
 #include "StructureMgr.h"
 #include "FeaStructure.h"
 #include "FeaMeshMgr.h"

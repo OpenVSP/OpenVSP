@@ -24,7 +24,6 @@
 #include "GraphicSingletons.h"
 #include "StructureMgr.h"
 #include "WingGeom.h"
-#include "BORGeom.h"
 #include "ParmMgr.h"
 #include "Background3DMgr.h"
 #include "RoutingGeom.h"

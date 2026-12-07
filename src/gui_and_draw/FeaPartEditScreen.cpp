@@ -10,7 +10,6 @@
 
 #include "FeaPartEditScreen.h"
 #include "StructureMgr.h"
-#include "FeaMeshMgr.h"
 #include "StlHelper.h"
 #include "CurveEditScreen.h"
 #include "Geom.h"

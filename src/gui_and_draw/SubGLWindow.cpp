@@ -9,18 +9,14 @@
 #endif
 
 #include "SubGLWindow.h"
-#include "VehicleMgr.h"
-#include "Vehicle.h"
 #include "GraphicEngine.h"
 #include "GraphicSingletons.h"
 #include "Display.h"
 #include "Scene.h"
 #include "Viewport.h"
-#include "Camera.h"
 #include "Renderable.h"
 #include "Entity.h"
 #include "Background3DMgr.h"
-#include "ManageLightingScreen.h"
 #include "Lighting.h"
 #include "ScreenMgr.h"
 #include "APIDefines.h"

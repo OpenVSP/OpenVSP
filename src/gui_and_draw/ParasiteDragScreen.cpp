@@ -16,7 +16,6 @@
 #include "ParasiteDragScreen.h"
 #include "MathLabel.h"
 #include "ParasiteDragMgr.h"
-#include "StlHelper.h"
 #include "ModeMgr.h"
 #include "Geom.h"
 #include "Vehicle.h"

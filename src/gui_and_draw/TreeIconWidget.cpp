@@ -11,7 +11,6 @@
 #include <ScreenBase.h>
 #include <TreeIconWidget.h>
 #include <TreeColumnWidget.h>
-#include <VSPWindow.h>
 #include <iostream>
 #include <cstring>
 #include <iterator>

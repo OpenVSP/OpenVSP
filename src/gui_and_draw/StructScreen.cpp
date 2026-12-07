@@ -15,7 +15,6 @@
 #include "StructScreen.h"
 #include "FeaMeshMgr.h"
 #include "StructureMgr.h"
-#include "ManageViewScreen.h"
 #include "GraphicEngine.h"
 #include "Display.h"
 #include "Camera.h"

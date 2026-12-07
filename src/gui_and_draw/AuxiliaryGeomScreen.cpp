@@ -10,7 +10,6 @@
 #include "AuxiliaryGeom.h"
 #include "APIDefines.h"
 #include "CurveEditScreen.h"
-#include "Display.h"
 #include "GearGeom.h"
 #include "StlHelper.h"
 #include "Geom.h"

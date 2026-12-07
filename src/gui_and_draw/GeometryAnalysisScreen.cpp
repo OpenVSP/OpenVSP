@@ -9,7 +9,6 @@
 #include "GeometryAnalysisMgr.h"
 #include "ScreenMgr.h"
 #include "ResultsViewer.h"
-#include "ParmMgr.h"
 #include <FL/fl_ask.H>
 #include "AuxiliaryGeom.h"
 

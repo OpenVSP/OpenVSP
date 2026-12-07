@@ -6,7 +6,6 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "DegenGeomScreen.h"
-#include "CfdMeshMgr.h"
 #include "StringUtil.h"
 #include "MeshGeom.h"
 #include "ModeMgr.h"
