@@ -2,6 +2,7 @@
 #define _VSP_VERTEX_BUFFER_H
 
 #include "VBO.h"
+#include "OpenGLHeaders.h"
 
 namespace VSPGraphic
 {

@@ -21,6 +21,7 @@
 #include "SurfCore.h"
 #include "TwoDNN.h"
 #include "XferSurf.h"
+#include "BndBox.h"
 
 #include <cassert>
 

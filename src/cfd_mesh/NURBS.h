@@ -18,6 +18,9 @@
 
 #include "SCurve.h"
 #include "CADutil.h"
+#include "BndBox.h"
+#include "SurfCore.h"
+#include "Vec3d.h"
 #include <cstddef>
 #include <memory>
 #include <string>

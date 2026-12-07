@@ -73,6 +73,8 @@
 #include "Vec3d.h"
 #include "DrawObj.h"
 #include "XferSurf.h"
+#include "BndBox.h"
+#include "Face.h"
 
 #include <cassert>
 

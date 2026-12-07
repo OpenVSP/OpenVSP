@@ -16,6 +16,7 @@
 
 #include "Vec3d.h"
 #include "GridDensity.h"
+#include "APIDefines.h"
 
 #ifdef max
 #undef max

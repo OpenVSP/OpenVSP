@@ -83,6 +83,7 @@
 #include "DrawObj.h"
 #include "XferSurf.h"
 #include "BndBox.h"
+#include "ParmContainer.h"
 
 #include <cassert>
 

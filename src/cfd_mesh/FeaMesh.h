@@ -9,6 +9,10 @@
 #include "SimpleMeshSettings.h"
 #include "SimpleSubSurface.h"
 #include "SimpleBC.h"
+#include "DrawObj.h"
+#include "Vec2d.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
 #include <cstdio>
 #include <string>
 #include <vector>

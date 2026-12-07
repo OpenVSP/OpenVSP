@@ -11,6 +11,7 @@
 #define SIMPLESUBSURFACE_SIMPLESUBSURFACE__INCLUDED_
 
 #include "SubSurface.h"
+#include "Vec3d.h"
 #include <string>
 #include <vector>
 

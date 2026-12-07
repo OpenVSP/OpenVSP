@@ -18,6 +18,9 @@
 #include "FeaMesh.h"
 
 #include "StructureMgr.h"
+#include "DrawObj.h"
+#include "SimpleMeshSettings.h"
+#include "Vec2d.h"
 
 #include <unordered_map>
 #include <cstdio>

@@ -19,6 +19,7 @@
 #include "XferSurf.h"
 
 #include "CADutil.h"
+#include "APIDefines.h"
 #include <algorithm>
 #include <map>
 

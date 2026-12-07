@@ -18,6 +18,7 @@
 #include "Vec3d.h"
 #include "FeaStructure.h"
 #include "BitMask.h"
+#include "APIDefines.h"
 #include <cstdio>
 #include <string>
 #include <vector>

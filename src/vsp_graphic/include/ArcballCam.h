@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Camera.h"
+#include "Common.h"
 #include "glm/glm.hpp"
 #include "glm/ext.hpp"
 
