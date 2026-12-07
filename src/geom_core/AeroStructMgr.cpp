@@ -17,8 +17,6 @@
 
 #include "AeroStructMgr.h"
 #include "Vehicle.h"
-#include "MeshGeom.h"
-#include "WingGeom.h"
 #include "FileUtil.h"
 #include "VSPAEROMgr.h"
 #include "StructureMgr.h"

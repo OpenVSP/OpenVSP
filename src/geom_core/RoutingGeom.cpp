@@ -6,7 +6,6 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "APIDefines.h"
-#include "VspUtil.h"
 #include "RoutingGeom.h"
 #include "Vehicle.h"
 #include "VSP_Geom_API.h"
@@ -14,7 +13,6 @@
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>
 #include <cstdio>
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include "VehicleMgr.h"

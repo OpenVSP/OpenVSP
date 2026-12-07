@@ -8,8 +8,6 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "ParmMgr.h"
-#include "VspUtil.h"
-#include "IDMgr.h"
 #include "ResultsMgr.h"
 #include "ParmContainer.h"
 #include "StringUtil.h"

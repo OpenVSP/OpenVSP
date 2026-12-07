@@ -34,13 +34,10 @@
 
 #include "Geom.h"
 #include "SubSurfaceMgr.h"
-#include "PntNodeMerge.h"
-#include "VspCurve.h" // for #define TMAGIC
 
 #include "triangle.h"
 #include "triangle_api.h"
 
-#include "VspUtil.h"
 
 #include "delabella.h"
 #include "StlHelper.h"

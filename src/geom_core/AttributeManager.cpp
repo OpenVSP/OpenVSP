@@ -20,11 +20,9 @@
 #include "AuxiliaryGeom.h"
 
 #include "VehicleMgr.h"
-#include "LinkMgr.h"
 #include "AdvLinkMgr.h"
 #include "SubSurfaceMgr.h"
 #include "FeaStructure.h"
-#include "MeasureMgr.h"
 #include "VarPresetMgr.h"
 
 #include "IDMgr.h"

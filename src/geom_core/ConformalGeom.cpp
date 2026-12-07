@@ -13,7 +13,6 @@
 #include "VSP_Geom_API.h"
 #include "WingGeom.h"
 #include "HingeGeom.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "VehicleMgr.h"
 #include "Matrix4d.h"

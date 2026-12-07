@@ -6,7 +6,6 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "Geom.h"
-#include "GeomInterface.h"
 
 #include "AuxiliaryGeom.h"
 #include "Vehicle.h"

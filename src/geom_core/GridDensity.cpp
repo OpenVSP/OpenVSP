@@ -16,7 +16,6 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
-#include "ParmMgr.h"
 #include "VspUtil.h"
 #include "ModeMgr.h"
 #include "APIDefines.h"

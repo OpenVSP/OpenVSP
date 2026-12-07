@@ -13,7 +13,6 @@
 
 #include "Measure.h"
 #include "Vehicle.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "LinkMgr.h"
 #include "VSP_Geom_API.h"

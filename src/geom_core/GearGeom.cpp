@@ -13,9 +13,7 @@
 #include <unordered_map>
 
 #include "GearGeom.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
-#include "LinkMgr.h"
 #include "VspCurve.h"
 #include "VspSurf.h"
 #include "Vehicle.h"

@@ -7,8 +7,6 @@
 
 #include "NGonMeshGeom.h"
 #include "Vehicle.h"
-#include "SubSurfaceMgr.h"
-#include "MeshGeom.h"
 #include "FileUtil.h"
 #include "APIDefines.h"
 #include "Vec3d.h"

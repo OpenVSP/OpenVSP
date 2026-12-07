@@ -21,16 +21,13 @@
 #include <utility>
 #include "PtCloudGeom.h"
 #include "NGonMeshGeom.h"
-#include "LinkMgr.h"
 #include "MessageMgr.h"
 #include "Vehicle.h"
-#include "PntNodeMerge.h"
 
 #include "StringUtil.h"
 #include "StlHelper.h"
 
 #include "SubSurfaceMgr.h"
-#include "VspUtil.h"
 #include "APIDefines.h"
 #include "PGMesh.h"
 #include "ResultsMgr.h"

@@ -14,12 +14,9 @@
 #include <string>
 #include <vector>
 
-#include "Vehicle.h"
-#include "VehicleMgr.h"
 
 #include "TMesh.h"
 #include "PGMesh.h"
-#include "TMeshSweptVolume.h"
 
 #include "tri_tri_intersect.h"
 #include "predicates.h"
@@ -28,18 +25,14 @@
 #include "Mathematics/Ray.h"
 #include "Mathematics/Triangle.h"
 
-#include "Geom.h"
 #include "SubSurfaceMgr.h"
 #include "PntNodeMerge.h"
-#include "VspCurve.h" // for #define TMAGIC
 
 #include "triangle.h"
 #include "triangle_api.h"
 
-#include "VspUtil.h"
 
 #include "delabella.h"
-#include "StlHelper.h"
 #include "BndBox.h"
 #include "Matrix4d.h"
 #include "Vec3d.h"

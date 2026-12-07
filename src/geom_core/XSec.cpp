@@ -16,7 +16,6 @@
 #include <unordered_map>
 
 #include "XSec.h"
-#include "Geom.h"
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "StlHelper.h"

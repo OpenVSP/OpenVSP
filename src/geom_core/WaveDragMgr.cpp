@@ -18,7 +18,6 @@
 #include "Vehicle.h"
 #include "MeshGeom.h"
 #include "WingGeom.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "wavedragEL.h"
 #include "ModeMgr.h"

@@ -16,10 +16,8 @@
 #include "HumanGeom.h"
 #include "HumanBezier.h"
 #include "MeshGeom.h"
-#include "ParmMgr.h"
 #include "Vehicle.h"
 
-#include "PntNodeMerge.h"
 
 #include "UnitConversion.h"
 

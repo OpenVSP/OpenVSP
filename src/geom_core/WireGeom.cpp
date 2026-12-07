@@ -9,7 +9,6 @@
 #include "Vehicle.h"
 #include "StringUtil.h"
 #include "UnformattedFile.h"
-#include "VspUtil.h"
 #include "APIDefines.h"
 #include "VspSurf.h"
 #include "XmlUtil.h"

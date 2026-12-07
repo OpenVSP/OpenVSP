@@ -1,5 +1,4 @@
 #include "Background3DMgr.h"
-#include "APIDefines.h"
 #include "Parm.h"
 #include "XmlUtil.h"
 #include <cstdio>

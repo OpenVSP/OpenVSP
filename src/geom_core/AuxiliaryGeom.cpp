@@ -15,7 +15,6 @@
 #include "PropGeom.h"
 #include "GearGeom.h"
 #include "Geom.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include <cfloat>  //For DBL_EPSILON

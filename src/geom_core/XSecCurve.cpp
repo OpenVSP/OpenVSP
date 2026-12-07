@@ -17,14 +17,12 @@
 #include <utility>
 
 #include "XSecCurve.h"
-#include "Geom.h"
 //#include "SuperEllipse.h"
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "FuselageGeom.h"
 #include "BORGeom.h"
 #include "VspUtil.h"
-#include "StlHelper.h"
 #include "APIDefines.h"
 #include "Matrix4d.h"
 #include "VspSurf.h"

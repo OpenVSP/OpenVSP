@@ -22,14 +22,12 @@
 #include <Eigen/SVD>
 
 #include "GeometryAnalysisMgr.h"
-#include "GeomInterface.h"
 
 #include "ModeMgr.h"
 #include "StlHelper.h"
 #include "Vehicle.h"
 #include "ParmMgr.h"
 #include "IDMgr.h"
-#include "SnapTo.h"
 #include "ProjectionMgr.h"
 
 #include "AuxiliaryGeom.h"

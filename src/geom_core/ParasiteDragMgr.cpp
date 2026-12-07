@@ -10,7 +10,6 @@
 #include <cmath>
 
 #include "Vehicle.h"
-#include "ParmMgr.h"
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include "WingGeom.h"

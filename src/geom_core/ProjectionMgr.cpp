@@ -19,7 +19,6 @@
 #include <list>
 
 #include "ProjectionMgr.h"
-#include "ParmMgr.h"
 #include "Vehicle.h"
 #include "MeshGeom.h"
 #include "ModeMgr.h"
