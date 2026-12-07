@@ -8,6 +8,7 @@
 #include "HumanGeomScreen.h"
 #include "ScreenMgr.h"
 #include "HumanGeom.h"
+#include <cassert>
 
 
 //==== Constructor ====//

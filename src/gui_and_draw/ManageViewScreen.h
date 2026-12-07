@@ -8,6 +8,7 @@
 #define _VSP_GUI_VIEW_MANAGER_SCREEN_H
 
 #include <cmath>
+#include <iosfwd>
 
 #include "ScreenBase.h"
 #include "Parm.h"

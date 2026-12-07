@@ -14,6 +14,7 @@
 #include "GuiDevice.h"
 
 #include "ScreenMgr.h"
+#include <string>
 
 using std::string;
 

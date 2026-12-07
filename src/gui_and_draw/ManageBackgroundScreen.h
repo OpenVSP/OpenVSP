@@ -10,6 +10,7 @@
 
 #include "ScreenBase.h"
 #include "Parm.h"
+#include <string>
 
 using namespace std;
 

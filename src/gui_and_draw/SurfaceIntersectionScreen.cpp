@@ -15,6 +15,9 @@
 #include "SurfaceIntersectionScreen.h"
 #include "SurfaceIntersectionMgr.h"
 #include "ModeMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

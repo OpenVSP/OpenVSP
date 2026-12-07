@@ -15,6 +15,10 @@
 #endif
 
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdlib>
+#include <functional>
 
 #include "main.h"
 #include "MainVSPScreen.h"

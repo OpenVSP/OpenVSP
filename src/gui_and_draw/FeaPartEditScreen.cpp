@@ -13,6 +13,9 @@
 #include "FeaMeshMgr.h"
 #include "StlHelper.h"
 #include "CurveEditScreen.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 475 + 80 + 60 + 25, "FEA Part Edit" )
 {

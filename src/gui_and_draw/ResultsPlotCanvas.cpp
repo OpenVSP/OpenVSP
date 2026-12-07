@@ -20,6 +20,8 @@
 #include <ctime>
 #include <limits>
 #include <set>
+#include <cstdio>
+#include <cstdlib>
 
 ResultsSeries::ResultsSeries()
 {

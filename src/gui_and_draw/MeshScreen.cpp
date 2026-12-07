@@ -8,6 +8,8 @@
 #include "MeshScreen.h"
 #include "ScreenMgr.h"
 #include "MeshGeom.h"
+#include <cassert>
+#include <string>
 
 
 //==== Constructor ====//

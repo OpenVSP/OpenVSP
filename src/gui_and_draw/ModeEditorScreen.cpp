@@ -10,6 +10,10 @@
 #include "ModeMgr.h"
 #include "StlHelper.h"
 #include "VarPresetMgr.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <utility>
 
 using namespace vsp;
 

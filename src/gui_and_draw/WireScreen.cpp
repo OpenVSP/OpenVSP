@@ -8,6 +8,8 @@
 #include "WireScreen.h"
 #include "WireGeom.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <string>
 
 
 //==== Constructor ====//

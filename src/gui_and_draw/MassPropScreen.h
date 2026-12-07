@@ -9,6 +9,8 @@
 
 #include "ScreenBase.h"
 #include "ScreenMgr.h"
+#include <string>
+#include <vector>
 
 class MassPropScreen : public BasicScreen
 {

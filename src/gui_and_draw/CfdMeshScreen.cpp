@@ -16,6 +16,10 @@
 #include "CfdMeshMgr.h"
 #include "ModeMgr.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

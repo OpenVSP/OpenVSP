@@ -9,6 +9,9 @@
 #include "ScreenMgr.h"
 #include "ConformalGeom.h"
 #include "APIDefines.h"
+#include <cassert>
+#include <string>
+#include <vector>
 
 //==== Constructor ====//
 ConformalScreen::ConformalScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Conformal", "Conformal.html" )

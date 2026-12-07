@@ -14,6 +14,9 @@
 #include "Viewport.h"
 #include "Background.h"
 #include "GraphicSingletons.h"
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
 
 ManageTextureScreen::ManageTextureScreen( ScreenMgr * mgr ) : BasicScreen( mgr, 290, 630, "Texture Mgr")
 {

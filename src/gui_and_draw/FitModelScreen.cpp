@@ -9,6 +9,9 @@
 
 #include "FitModelScreen.h"
 #include "ParmMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <string>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

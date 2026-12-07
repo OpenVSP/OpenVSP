@@ -8,6 +8,11 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 #include "WaveDragScreen.h"
 #include "ResultsViewer.h"

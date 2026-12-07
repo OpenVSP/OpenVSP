@@ -8,6 +8,7 @@
 #include "CompGeomScreen.h"
 
 #include "ModeMgr.h"
+#include <cassert>
 
 CompGeomScreen::CompGeomScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 375, 470, "Comp Geom - Mesh, Intersect, Trim" )
 {

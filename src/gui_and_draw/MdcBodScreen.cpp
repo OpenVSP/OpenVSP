@@ -9,6 +9,8 @@
 #include "ScreenMgr.h"
 #include "MdcBodGeom.h"
 #include "ManageGeomScreen.h"
+#include <cassert>
+#include <string>
 
 //==== Constructor ====//
 MdcBodScreen::MdcBodScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_BOD", "MdcBod.html" )

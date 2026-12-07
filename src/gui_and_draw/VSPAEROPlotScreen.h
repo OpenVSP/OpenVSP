@@ -20,6 +20,9 @@
 #include "ResultsPlotCanvas.h"
 
 #include <map>
+#include <cstddef>
+#include <string>
+#include <vector>
 
 using namespace std;
 

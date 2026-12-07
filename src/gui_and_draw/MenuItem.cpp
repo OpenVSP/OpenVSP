@@ -1,6 +1,7 @@
 
 #include <MenuItem.h>
 #include "ScreenMgr.h"
+#include <cassert>
 
 BaseMenuItem::BaseMenuItem()
 {

@@ -10,6 +10,8 @@
 #define VSP_TOP_RESULTSCHOOSERSCREEN_H
 
 #include "ScreenBase.h"
+#include <string>
+#include <vector>
 
 class ResultsCurve;
 

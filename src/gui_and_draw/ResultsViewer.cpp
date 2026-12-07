@@ -22,6 +22,10 @@
 #include <algorithm>
 #include <ctime>
 #include <limits>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 // Time a Result was made, as Results lists show it.
 string GetResultsTimeText( Results* res )

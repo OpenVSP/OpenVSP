@@ -5,6 +5,8 @@
 #include "DrawObj.h"
 #include "GuiDevice.h"
 #include "AttributeEditor.h"
+#include <string>
+#include <vector>
 
 class ScreenMgr;
 

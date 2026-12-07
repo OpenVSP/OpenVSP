@@ -6,6 +6,8 @@
 
 #include "MassPropScreen.h"
 #include "ModeMgr.h"
+#include <cassert>
+#include <cstdio>
 
 MassPropScreen::MassPropScreen( ScreenMgr *mgr ) : BasicScreen( mgr, 300, 440+40, "Mass Properties" )
 {

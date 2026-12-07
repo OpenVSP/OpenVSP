@@ -9,6 +9,8 @@
 
 #include "ParmDebugScreen.h"
 #include "ParmMgr.h"
+#include <cassert>
+#include <string>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

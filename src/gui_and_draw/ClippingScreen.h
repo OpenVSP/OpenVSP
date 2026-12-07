@@ -14,6 +14,7 @@
 #include "ScreenBase.h"
 #include "Vehicle.h"
 #include "GuiDevice.h"
+#include <vector>
 
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Display.H>

@@ -9,6 +9,9 @@
 #include "ScreenMgr.h"
 #include "MdcFinGeom.h"
 #include "ManageGeomScreen.h"
+#include <cassert>
+#include <string>
+#include <vector>
 
 //==== Constructor ====//
 MdcFinScreen::MdcFinScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_FIN", "MdcFin.html" )

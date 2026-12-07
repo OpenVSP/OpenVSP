@@ -6,6 +6,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "CustomGeomExportScreen.h"
+#include <cassert>
 
 //==== Constructor ====//
 CustomGeomExportScreen::CustomGeomExportScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 210, 245, "Export Custom Script" )

@@ -13,6 +13,8 @@
 
 #include "GraphicEngine.h"
 #include "Display.h"
+#include <cassert>
+#include <string>
 
 ManageViewScreen::ManageViewScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 250, 445 + 45 + 45 + 28, "Adjust View", "MouseKeyboard.html" )
 {

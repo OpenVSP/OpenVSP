@@ -8,6 +8,8 @@
 #include "CobraScreen.h"
 #include "ScreenMgr.h"
 #include "CobraGeom.h"
+#include <cassert>
+#include <string>
 
 //==== Constructor ====//
 CobraScreen::CobraScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Cobra", "Cobra.html" )

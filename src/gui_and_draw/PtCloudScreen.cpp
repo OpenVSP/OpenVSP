@@ -8,6 +8,9 @@
 #include "PtCloudScreen.h"
 #include "PtCloudGeom.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <string>
 
 
 //==== Constructor ====//

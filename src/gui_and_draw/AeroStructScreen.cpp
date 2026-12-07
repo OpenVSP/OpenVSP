@@ -22,6 +22,10 @@
 #include "FeaStructure.h"
 #include "FeaMeshMgr.h"
 #include "FileUtil.h"
+#include <atomic>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
 
 #include <FL/fl_ask.H>
 

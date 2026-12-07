@@ -9,6 +9,8 @@
 
 #include "SelectFileScreen.h"
 #include "FileUtil.h"
+#include <algorithm>
+#include <cstdio>
 
 #ifdef WIN32
 #include <direct.h>

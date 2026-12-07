@@ -17,6 +17,12 @@
 #include "FileUtil.h"
 #include <FL/fl_ask.H>
 #include "ModeMgr.h"
+#include <algorithm>
+#include <atomic>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

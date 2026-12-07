@@ -15,6 +15,15 @@
 #include "VSPAEROPlotScreen.h"
 #include "ResultsViewer.h"
 #include <cfloat>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <iterator>
+#include <utility>
 
 #include "VspUtil.h"
 

@@ -8,6 +8,9 @@
 #include "WingScreen.h"
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <vector>
 
 using namespace vsp;
 

@@ -10,6 +10,9 @@
 #include "VarPresetEditorScreen.h"
 #include "ParmMgr.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

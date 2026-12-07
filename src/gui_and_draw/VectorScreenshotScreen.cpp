@@ -10,6 +10,9 @@
 #include "MainVSPScreen.h"
 #include "MainGLWindow.h"
 #include "UnitConversion.h"
+#include <cassert>
+#include <cstdio>
+#include <string>
 
 VectorScreenshotScreen::VectorScreenshotScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 320, "Vector Screenshot" )
 {

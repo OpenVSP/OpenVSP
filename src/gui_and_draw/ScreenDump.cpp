@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cmath>
+#include <cstdlib>
 
 #include "FL/Fl_Image_Surface.H"
 

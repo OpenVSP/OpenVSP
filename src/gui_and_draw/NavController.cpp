@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include <FL/Fl.H>
 #include <FL/Fl_Preferences.H>

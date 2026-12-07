@@ -8,6 +8,8 @@
 #include "StackScreen.h"
 #include "ScreenMgr.h"
 #include "StackGeom.h"
+#include <cassert>
+#include <string>
 
 using namespace vsp;
 

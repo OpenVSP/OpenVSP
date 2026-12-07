@@ -20,6 +20,7 @@
 #include "Viewport.h"
 #include "Background.h"
 #include "GraphicSingletons.h"
+#include <cassert>
 
 ManageBackgroundScreen::ManageBackgroundScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 210, 347, "Background" )
 {

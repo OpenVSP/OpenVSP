@@ -20,6 +20,14 @@
 #include "ModeMgr.h"
 
 #include <numeric>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <exception>
+#include <iomanip>
+#include <sstream>
+#include <unordered_map>
 using namespace std;
 
 //////////////////////////////////////////////////////////////////////

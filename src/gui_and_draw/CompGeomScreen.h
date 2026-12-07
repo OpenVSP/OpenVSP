@@ -11,6 +11,8 @@
 #include "ScreenBase.h"
 #include "ScreenMgr.h"
 #include "GuiDevice.h"
+#include <string>
+#include <vector>
 
 using namespace std;
 

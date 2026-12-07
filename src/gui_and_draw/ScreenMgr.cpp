@@ -82,6 +82,15 @@
 #include "WaveDragScreen.h"
 
 #include "MainThreadIDMgr.h"
+#include <algorithm>
+#include <cassert>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
 
 #include <FL/platform.H>
 #include <FL/Fl_Input_.H>

@@ -3,6 +3,8 @@
 #include "MeasureMgr.h"
 #include "VSP_Geom_API.h"
 #include "UnitConversion.h"
+#include <algorithm>
+#include <cstdio>
 
 ManageMeasureScreen::ManageMeasureScreen( ScreenMgr * mgr ) : TabScreen( mgr, 900, 680, "Measure" )
 {

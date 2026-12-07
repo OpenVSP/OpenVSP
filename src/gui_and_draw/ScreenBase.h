@@ -22,6 +22,7 @@
 #include <FL/Fl_Scroll.H>
 
 #include <vector>
+#include <string>
 
 #include "GuiDevice.h"
 #include "GroupLayout.h"

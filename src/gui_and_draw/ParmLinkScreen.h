@@ -7,6 +7,8 @@
 #include "Vehicle.h"
 #include "DesignVarMgr.h"
 #include <vector>
+#include <set>
+#include <string>
 
 #include <FL/Fl.H>
 #include <FL/Fl_File_Chooser.H>

@@ -14,6 +14,8 @@
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
 #include "MainGLWindow.h"
+#include <string>
+#include <vector>
 
 class CurveEditScreen : public TabScreen
 {

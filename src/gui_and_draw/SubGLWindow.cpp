@@ -23,6 +23,7 @@
 #include "ManageLightingScreen.h"
 #include "Lighting.h"
 #include "ScreenMgr.h"
+#include <cassert>
 
 using namespace VSPGraphic;
 

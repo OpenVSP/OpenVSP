@@ -10,6 +10,8 @@
 #include "ParmLinkScreen.h"
 #include "ParmMgr.h"
 #include "LinkMgr.h"
+#include <cassert>
+#include <cstdio>
 
 ParmLinkScreen::ParmLinkScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 600, 615 + 100, "Parm Link: ( A * Scale + Offset = B )" )
 {

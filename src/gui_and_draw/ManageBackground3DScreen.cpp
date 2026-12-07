@@ -3,6 +3,9 @@
 #include "Background3DMgr.h"
 #include "VSP_Geom_API.h"
 #include "UnitConversion.h"
+#include <algorithm>
+#include <cstdio>
+#include <string>
 
 ManageBackground3DScreen::ManageBackground3DScreen( ScreenMgr * mgr ) : BasicScreen( mgr, 400, 800, "Background3D" )
 {

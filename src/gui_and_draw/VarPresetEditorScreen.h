@@ -15,6 +15,9 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "VarPresetMgr.h"
+#include <cstddef>
+#include <string>
+#include <vector>
 
 #include <FL/Fl.H>
 #include <FL/Fl_File_Chooser.H>

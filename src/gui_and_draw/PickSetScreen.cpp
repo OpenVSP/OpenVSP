@@ -8,6 +8,8 @@
 
 #include "PickSetScreen.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <vector>
 
 //==== Constructor ====//
 PickSetScreen::PickSetScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 150, 120, "Pick Set" )

@@ -9,6 +9,9 @@
 #include "ScreenMgr.h"
 #include "LinkMgr.h"
 #include "ParmMgr.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 //==== Constructor ====//
 UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "User Parms" )

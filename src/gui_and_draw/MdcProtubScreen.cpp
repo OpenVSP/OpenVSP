@@ -7,6 +7,8 @@
 
 #include "MdcProtubScreen.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <string>
 
 //==== Constructor ====//
 MdcProtubScreen::MdcProtubScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_PROTUB", "MdcProtub.html" )

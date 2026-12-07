@@ -8,6 +8,8 @@
 #include "EllipsoidScreen.h"
 #include "ScreenMgr.h"
 #include "EllipsoidGeom.h"
+#include <cassert>
+#include <string>
 
 
 //==== Constructor ====//

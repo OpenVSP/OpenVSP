@@ -12,6 +12,9 @@
 #include "ParmMgr.h"
 #include "WingGeom.h"
 #include "RoutingGeom.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 #include <assert.h>
 

@@ -13,6 +13,8 @@
 #include "StlHelper.h"
 
 #include "Vec3d.h"
+#include <string>
+#include <vector>
 
 using std::string;
 using std::vector;

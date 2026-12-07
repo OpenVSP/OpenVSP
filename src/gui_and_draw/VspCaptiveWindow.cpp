@@ -14,6 +14,7 @@
 #include <FL/Fl.H>
 
 #include <algorithm>
+#include <cstddef>
 
 static Fl_Event_Dispatch s_PrevDispatch = nullptr;
 

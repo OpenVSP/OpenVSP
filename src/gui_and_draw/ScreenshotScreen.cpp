@@ -17,6 +17,8 @@
 
 #include "GraphicEngine.h"
 #include "Viewport.h"
+#include <cassert>
+#include <string>
 
 #include "FL/Fl_File_Chooser.H"
 

@@ -41,6 +41,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <cstddef>
 
 using std::string;
 using std::vector;

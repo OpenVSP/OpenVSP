@@ -13,6 +13,7 @@
 
 #include "ScreenBase.h"
 #include "ScreenMgr.h"
+#include <string>
 
 using namespace std;
 

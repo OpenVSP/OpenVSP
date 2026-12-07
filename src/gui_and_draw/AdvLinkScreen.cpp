@@ -10,6 +10,10 @@
 #include "AdvLinkMgr.h"
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
 #include <FL/fl_ask.H>
 
 

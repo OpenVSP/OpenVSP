@@ -12,6 +12,7 @@
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <FL/Fl.H>
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Table.H>

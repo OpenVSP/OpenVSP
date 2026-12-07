@@ -65,6 +65,9 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <functional>
+#include <map>
+#include <memory>
 
 #include <FL/Fl.H>
 #include <FL/Fl_PNG_Image.H>

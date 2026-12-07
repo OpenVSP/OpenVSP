@@ -1,5 +1,8 @@
 #include "ManageLightingScreen.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <string>
 
 ManageLightingScreen::ManageLightingScreen( ScreenMgr * mgr ) : BasicScreen( mgr, 250, 325, "Manage Lighting" )
 {

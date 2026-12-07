@@ -15,6 +15,7 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "FitModelMgr.h"
+#include <vector>
 
 using namespace std;
 

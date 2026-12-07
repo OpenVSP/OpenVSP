@@ -21,6 +21,13 @@
 #include "VspUtil.h"
 #include "StringUtil.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <utility>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Rect.H>
 

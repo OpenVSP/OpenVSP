@@ -7,6 +7,7 @@
 #include "PSliceScreen.h"
 #include "ScreenMgr.h"
 #include "ModeMgr.h"
+#include <cassert>
 
 PSliceScreen::PSliceScreen( ScreenMgr *mgr ) : BasicScreen( mgr, 300, 510, "Planar Slicing" )
 {

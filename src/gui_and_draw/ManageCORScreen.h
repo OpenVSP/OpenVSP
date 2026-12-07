@@ -3,6 +3,8 @@
 
 #include "ScreenBase.h"
 #include "DrawObj.h"
+#include <string>
+#include <vector>
 
 /*!
 * Center of Rotation Screen.  This is a hidden screen, in another 

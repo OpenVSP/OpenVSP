@@ -11,6 +11,14 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <set>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 #include <FL/Fl_Box.H>
 #include <FL/fl_ask.H>

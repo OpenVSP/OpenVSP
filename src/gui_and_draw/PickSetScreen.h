@@ -12,6 +12,7 @@
 #define VSPPICKSETSCREEN__INCLUDED_
 
 #include "ScreenBase.h"
+#include <string>
 
 class PickSetScreen : public BasicScreen
 {

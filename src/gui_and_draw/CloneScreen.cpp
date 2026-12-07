@@ -8,6 +8,10 @@
 #include "CloneScreen.h"
 #include "ScreenMgr.h"
 #include "CloneGeom.h"
+#include <cassert>
+#include <cstdio>
+#include <map>
+#include <set>
 
 
 //==== Constructor ====//

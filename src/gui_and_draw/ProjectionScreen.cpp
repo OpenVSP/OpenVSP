@@ -8,6 +8,8 @@
 #include "ProjectionMgr.h"
 #include "ProjectionScreen.h"
 #include "ModeMgr.h"
+#include <cassert>
+#include <cstdio>
 
 ProjectionScreen::ProjectionScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 397+20+40+20, "Projected Area Analysis" )
 {

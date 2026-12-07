@@ -10,6 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cassert>
+#include <cstdlib>
+#include <set>
 
 #include "MainGLWindow.h"
 #include "PlotNav.h"

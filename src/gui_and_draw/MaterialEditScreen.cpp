@@ -9,6 +9,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "MaterialEditScreen.h"
+#include <cassert>
+#include <vector>
 
 MaterialEditScreen::MaterialEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 365, "Material Edit" )
 {

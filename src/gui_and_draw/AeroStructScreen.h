@@ -14,6 +14,8 @@
 #include "ScreenBase.h"
 #include "GuiDevice.h"
 #include "ProcessUtil.h"
+#include <string>
+#include <vector>
 
 #include <FL/Fl.H>
 #include <FL/Fl_Text_Buffer.H>

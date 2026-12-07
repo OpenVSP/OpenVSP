@@ -8,6 +8,8 @@
 #include "HingeScreen.h"
 #include "HingeGeom.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <string>
 
 
 //==== Constructor ====//

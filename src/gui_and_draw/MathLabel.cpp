@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <vector>
+#include <cstdio>
 
 #include <FL/Fl.H>
 #include <FL/fl_draw.H>

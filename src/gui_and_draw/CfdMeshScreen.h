@@ -15,6 +15,8 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "ProcessUtil.h"
+#include <string>
+#include <vector>
 
 using namespace std;
 

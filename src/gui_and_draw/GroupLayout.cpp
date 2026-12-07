@@ -12,6 +12,9 @@
 #include "ResultsPlotCanvas.h"
 #include <FL/Fl_Value_Slider.H>
 #include <typeinfo>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <FL/Fl_Tabs.H>
 #include <FL/Fl_Browser_.H>
 #include <FL/Fl_Tree.H>

@@ -13,6 +13,9 @@
 #endif
 
 #include "NavView.h"
+#include <map>
+#include <memory>
+#include <vector>
 
 #ifdef VSP_OPENAXIS
 

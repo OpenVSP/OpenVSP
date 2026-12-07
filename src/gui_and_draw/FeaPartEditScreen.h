@@ -13,6 +13,8 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
+#include <string>
+#include <vector>
 
 class FeaPartEditScreen : public BasicScreen
 {

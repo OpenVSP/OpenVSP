@@ -9,6 +9,9 @@
 #include "ScreenMgr.h"
 #include "BORGeom.h"
 #include "CurveEditScreen.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 
 //==== Constructor ====//

@@ -28,6 +28,8 @@
 
 #include <vector>
 #include <string>
+#include <cassert>
+#include <cstddef>
 
 using std::string;
 

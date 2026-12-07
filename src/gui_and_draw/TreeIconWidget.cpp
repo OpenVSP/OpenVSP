@@ -13,6 +13,8 @@
 #include <TreeColumnWidget.h>
 #include <VSPWindow.h>
 #include <iostream>
+#include <cstring>
+#include <iterator>
 
 // Fl_Tree clickable custom item icons with right justification
 // erco 11/28/21

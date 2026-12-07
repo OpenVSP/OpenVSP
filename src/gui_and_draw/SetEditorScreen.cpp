@@ -6,6 +6,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "SetEditorScreen.h"
+#include <cassert>
+#include <vector>
 
 using namespace vsp;
 

@@ -2,6 +2,8 @@
 #define _VSP_GUI_TEXTURE_MANAGER_SCREEN_H
 
 #include "ScreenMgr.h"
+#include <string>
+#include <vector>
 
 class ManageTextureScreen : public BasicScreen
 {

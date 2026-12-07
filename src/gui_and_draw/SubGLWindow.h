@@ -5,6 +5,8 @@
 #include <FL/Fl_Gl_Window.H>
 
 #include "DrawObj.h"
+#include <string>
+#include <vector>
 
 namespace VSPGraphic
 {

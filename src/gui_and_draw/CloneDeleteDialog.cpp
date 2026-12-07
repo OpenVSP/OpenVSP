@@ -11,6 +11,7 @@
 
 #include "APIDefines.h"
 #include "Vehicle.h"
+#include <cstddef>
 
 #include <FL/Fl.H>
 #include <FL/Fl_Double_Window.H>

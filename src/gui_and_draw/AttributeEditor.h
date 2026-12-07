@@ -14,6 +14,8 @@
 #include "GroupLayout.h"
 #include "AttributeManager.h"
 #include "TreeColumnWidget.h"
+#include <string>
+#include <vector>
 
 class ScreenMgr;
 

@@ -18,6 +18,9 @@
 #include "VSPAEROMgr.h"
 
 #include "SelectFileScreen.h"
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Display.H>

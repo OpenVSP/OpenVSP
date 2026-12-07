@@ -11,6 +11,8 @@
 #define WAVEDRAGSCREEN_H
 
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"

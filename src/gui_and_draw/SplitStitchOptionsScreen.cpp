@@ -8,6 +8,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "SplitStitchOptionsScreen.h"
+#include <cassert>
+#include <string>
 
 SplitStitchOptionsScreen::SplitStitchOptionsScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 300, 400, "Split and Stitch Options" )
 {

@@ -13,6 +13,7 @@
 
 #include "ScreenBase.h"
 #include "GuiDevice.h"
+#include <string>
 
 #include <FL/Fl.H>
 

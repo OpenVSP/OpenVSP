@@ -16,6 +16,8 @@
 #include "AttributeEditor.h"
 #include "ScreenMgr.h"
 #include "ResultsMgr.h"
+#include <string>
+#include <vector>
 
 #include <FL/Fl.H>
 

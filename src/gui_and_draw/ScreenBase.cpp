@@ -36,6 +36,11 @@
 #include "FL/Fl_PostScript.H"
 #include "VspCaptiveWindow.h"
 #include "VspSidePanel.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <map>
 
 using namespace vsp;
 

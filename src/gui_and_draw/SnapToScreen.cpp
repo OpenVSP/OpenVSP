@@ -9,6 +9,7 @@
 
 #include "SnapToScreen.h"
 #include "ModeMgr.h"
+#include <cassert>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

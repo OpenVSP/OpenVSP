@@ -22,6 +22,10 @@
 #include "ParmMgr.h"
 #include "StlHelper.h"
 #include "UnitConversion.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <unordered_map>
 
 using namespace vsp;
 

@@ -13,6 +13,9 @@
 #include "Display.h"
 #include "GearGeom.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 //==== Constructor ====//
 AuxiliaryGeomScreen::AuxiliaryGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Auxiliary", "Auxiliary.html" )

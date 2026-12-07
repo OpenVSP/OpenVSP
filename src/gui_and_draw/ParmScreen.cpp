@@ -11,6 +11,9 @@
 #include "ParmMgr.h"
 #include "LinkMgr.h"
 #include "AdvLinkMgr.h"
+#include <cassert>
+#include <cstdio>
+#include <vector>
 
 #include <FL/Fl_File_Chooser.H>
 

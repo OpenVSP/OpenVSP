@@ -9,6 +9,7 @@
 
 #include "AdvLinkVarRenameScreen.h"
 #include "AdvLinkMgr.h"
+#include <cassert>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

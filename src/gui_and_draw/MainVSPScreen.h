@@ -21,6 +21,7 @@
 #include "FL/Fl_SVG_Image.H"
 
 #include <vector>
+#include <string>
 
 namespace VSPGUI
 {

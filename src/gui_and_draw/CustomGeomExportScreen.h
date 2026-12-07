@@ -14,6 +14,8 @@
 #include "ScreenMgr.h"
 #include "CustomGeom.h"
 #include "ScreenBase.h"
+#include <string>
+#include <vector>
 
 using std::string;
 using std::vector;

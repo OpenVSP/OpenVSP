@@ -14,6 +14,8 @@
 #include "ScreenBase.h"
 #include "Vehicle.h"
 #include "ParasiteDragMgr.h"
+#include <string>
+#include <vector>
 
 class ParasiteDragScreen;
 

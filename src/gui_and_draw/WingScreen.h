@@ -15,6 +15,7 @@
 #include "GuiDevice.h"
 #include "GroupLayout.h"
 #include "WingGeom.h"
+#include <string>
 
 #include <FL/Fl.H>
 

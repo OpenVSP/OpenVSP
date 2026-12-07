@@ -8,6 +8,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "NavDevice.h"
+#include <functional>
+#include <map>
+#include <optional>
 
 #ifdef VSP_OPENAXIS
 

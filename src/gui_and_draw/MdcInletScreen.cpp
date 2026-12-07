@@ -7,6 +7,8 @@
 
 #include "MdcInletScreen.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <string>
 
 //==== Constructor ====//
 MdcInletScreen::MdcInletScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_INLET", "MdcInlet.html" )

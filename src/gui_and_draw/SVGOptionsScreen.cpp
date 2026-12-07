@@ -10,6 +10,10 @@
 
 #include "SVGOptionsScreen.h"
 #include "VspUtil.h"
+#include <cassert>
+#include <cmath>
+#include <string>
+#include <vector>
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

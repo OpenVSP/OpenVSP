@@ -26,6 +26,8 @@
 #include "ParmMgr.h"
 
 #include "VspUtil.h"
+#include <cassert>
+#include <cstring>
 
 //==== Constructor ====//
 CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17, "Edit Curve", "XSecCurves.html", 180, 425 )

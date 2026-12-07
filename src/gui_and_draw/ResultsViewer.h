@@ -13,6 +13,9 @@
 
 #include "SpreadSheetWidget.h"
 #include "ResultsPlotCanvas.h"
+#include <string>
+#include <utility>
+#include <vector>
 
 class Results;
 

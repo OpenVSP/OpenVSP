@@ -8,6 +8,8 @@
 #include "BlankScreen.h"
 #include "BlankGeom.h"
 #include "ScreenMgr.h"
+#include <cassert>
+#include <string>
 
 
 //==== Constructor ====//

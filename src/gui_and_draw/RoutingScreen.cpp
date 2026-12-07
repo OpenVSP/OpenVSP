@@ -10,6 +10,9 @@
 #include "RoutingGeom.h"
 #include "WingGeom.h"
 #include "APIDefines.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
 
 //==== Constructor ====//
 RoutingScreen::RoutingScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Routing", "Routing.html", false )

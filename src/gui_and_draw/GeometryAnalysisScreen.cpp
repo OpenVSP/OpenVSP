@@ -16,6 +16,11 @@
 #include "ModeMgr.h"
 #include "StlHelper.h"
 #include "SubSurfaceMgr.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 
 // Swept volume extent names for the Extent choice.
 static string ExtentName( int extent_type )

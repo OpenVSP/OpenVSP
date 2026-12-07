@@ -12,6 +12,8 @@
 #include "AttributeScreen.h"
 #include "ParmMgr.h"
 #include "ScreenMgr.h"
+#include <algorithm>
+#include <cstdio>
 
 #define MIN_ATTR_EDITOR_PX_HEIGHT 60
 
