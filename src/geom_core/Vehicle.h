@@ -48,6 +48,8 @@
 #include <vector>
 #include <stack>
 #include <memory>
+#include <cstdio>
+#include <unordered_map>
 
 // File versions must be integers.
 #define MIN_FILE_VER 4 // Lowest file version number for 3.X vsp file

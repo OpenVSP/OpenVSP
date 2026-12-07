@@ -27,6 +27,10 @@
 #include "MdcBodGeom.h"
 
 #include <set>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <vector>
 
 
 //==== Clone Geom ====//

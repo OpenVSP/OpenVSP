@@ -9,6 +9,7 @@
 #include "AttributeManager.h"
 
 #include <string>
+#include <vector>
 
 enum MEASURE_STAGE { STAGE_ZERO,
                      STAGE_ONE,

@@ -12,6 +12,7 @@
 #define VSP_MDC_PROTUB_GEOM__INCLUDED_
 
 #include "XSecSurfGeom.h"
+#include <vector>
 
 //==== MDC_PROTUB Geom ====//
 // A protuberance laid out as DATCOM lays one out, from NAMELIST PROTUB's inputs for one protuberance

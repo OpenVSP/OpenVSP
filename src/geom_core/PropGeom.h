@@ -18,6 +18,9 @@
 #include "XSecCurve.h"
 #include "XSecSurf.h"
 #include "PCurve.h"
+#include <cstdio>
+#include <string>
+#include <vector>
 
 
 class PropPositioner

@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <cstdio>
 
 using std::string;
 

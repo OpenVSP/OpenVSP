@@ -6,6 +6,11 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
 
 #include "WingGeom.h"
 #include "ParmMgr.h"

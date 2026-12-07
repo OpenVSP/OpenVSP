@@ -7,6 +7,9 @@
 
 #include "EllipsoidGeom.h"
 #include "Vehicle.h"
+#include <algorithm>
+#include <string>
+#include <vector>
 
 typedef eli::geom::curve::piecewise_ellipse_creator<double, 3, curve_tolerance_type> piecewise_ellipse_creator;
 

@@ -10,6 +10,11 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cassert>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <utility>
 
 #include "XSecCurve.h"
 #include "Geom.h"

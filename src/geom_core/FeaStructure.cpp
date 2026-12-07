@@ -24,6 +24,11 @@
 #include "tri_tri_intersect.h"
 
 #include <cfloat>
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 //////////////////////////////////////////////////////
 //================== FeaStructure ==================//

@@ -12,6 +12,7 @@
 #include "StringUtil.h"
 #include "StlHelper.h"
 #include "AttributeManager.h"
+#include <algorithm>
 
 
 //==== Constructor ====//

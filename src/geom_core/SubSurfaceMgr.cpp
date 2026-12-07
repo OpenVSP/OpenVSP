@@ -12,6 +12,10 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "FileUtil.h"
+#include <algorithm>
+#include <cstdio>
+#include <exception>
+#include <iterator>
 
 using std::vector;
 using std::string;

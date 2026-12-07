@@ -3,6 +3,7 @@
 
 #include "ParmContainer.h"
 #include "Parm.h"
+#include <string>
 
 /*!
 * Information needed to build a single texture.

@@ -11,6 +11,8 @@
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "LinkMgr.h"
+#include <cmath>
+#include <cstdlib>
 
 //==== Constructor ====//
 Link::Link()

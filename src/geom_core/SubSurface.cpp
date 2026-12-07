@@ -9,6 +9,10 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+#include <utility>
 
 #include "SubSurface.h"
 #include "Geom.h"

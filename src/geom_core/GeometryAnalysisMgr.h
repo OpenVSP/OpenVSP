@@ -18,6 +18,9 @@
 #include "MaterialMgr.h"
 #include "GeomInterface.h"
 #include "AuxiliaryGeom.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 class AuxiliaryGeom;
 class JointRole;

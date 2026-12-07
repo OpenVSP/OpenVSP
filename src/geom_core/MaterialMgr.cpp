@@ -2,6 +2,7 @@
 #include "VehicleMgr.h"
 #include "Vehicle.h"
 #include "ParmMgr.h"
+#include <algorithm>
 
 
 Material::Material()

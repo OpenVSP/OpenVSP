@@ -15,6 +15,7 @@
 #include <unordered_map>
 
 #include <climits>
+#include <vector>
 
 #include "XmlUtil.h"
 #include "ParmContainer.h"

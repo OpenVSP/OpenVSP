@@ -8,6 +8,11 @@
 #include "HingeGeom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 
 //==== Constructor ====//

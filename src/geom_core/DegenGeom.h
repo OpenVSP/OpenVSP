@@ -10,6 +10,8 @@
 
 
 #include <vector>
+#include <cstdio>
+#include <string>
 #include "Vec3d.h"
 #include "Vec2d.h"
 #include "Matrix4d.h"

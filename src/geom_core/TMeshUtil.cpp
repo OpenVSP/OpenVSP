@@ -9,6 +9,14 @@
 #endif
 
 #include <cmath>
+#include <vector>
+#include <algorithm>
+#include <cfloat>
+#include <cstdlib>
+#include <list>
+#include <set>
+#include <string>
+#include <unordered_set>
 
 #include "Vehicle.h"
 #include "VehicleMgr.h"

@@ -7,6 +7,8 @@
 
 #include "PodGeom.h"
 #include "Vehicle.h"
+#include <string>
+#include <vector>
 
 //==== Constructor ====//
 PodGeom::PodGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

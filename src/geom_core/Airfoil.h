@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include <cstdio>
 
 #include "eli/geom/curve/piecewise.hpp"
 #include "eli/geom/curve/piecewise_creator.hpp"

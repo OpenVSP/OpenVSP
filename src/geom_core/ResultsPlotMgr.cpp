@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <utility>
 
 //==== Variables ====//
 ResultsPlotVar::ResultsPlotVar()

@@ -8,6 +8,9 @@
 #include "GeomCoreTestSuite.h"
 #include "MeshGeom.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 //==== Test GeomXForm ====//
 void GeomCoreTestSuite::GeomXFormTest()

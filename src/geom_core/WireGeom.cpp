@@ -10,6 +10,9 @@
 #include "StringUtil.h"
 #include "UnformattedFile.h"
 #include "VspUtil.h"
+#include <algorithm>
+#include <cmath>
+#include <string>
 
 //==== Constructor ====//
 WireGeom::WireGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

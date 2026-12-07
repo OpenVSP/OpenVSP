@@ -21,6 +21,14 @@
 #include "HingeGeom.h"
 #include "HumanGeom.h"
 #include "VspUtil.h"
+#include <cassert>
+#include <cfloat>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <set>
+#include <utility>
 using namespace vsp;
 
 #include <atomic>

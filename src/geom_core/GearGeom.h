@@ -14,6 +14,9 @@
 #include "Geom.h"
 #include "XSec.h"
 #include "GeomInterface.h"
+#include <cstddef>
+#include <string>
+#include <vector>
 
 class Bogie : public ParmContainer
 {

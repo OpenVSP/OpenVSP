@@ -8,6 +8,12 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 #include "Vehicle.h"
 #include "MeshGeom.h"

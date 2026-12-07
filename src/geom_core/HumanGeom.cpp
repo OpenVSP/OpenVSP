@@ -6,6 +6,12 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <unordered_set>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <utility>
 
 #include "HumanGeom.h"
 #include "HumanBezier.h"

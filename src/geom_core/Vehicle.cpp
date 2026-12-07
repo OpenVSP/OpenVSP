@@ -19,6 +19,12 @@
 #include <thread>
 
 #include <filesystem>
+#include <algorithm>
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <utility>
 
 #include "Vehicle.h"
 

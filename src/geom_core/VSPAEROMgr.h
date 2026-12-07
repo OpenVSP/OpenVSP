@@ -20,6 +20,9 @@
 #include <atomic>
 #include <vector>
 #include <string>
+#include <cstdio>
+#include <map>
+#include <utility>
 using std::string;
 using std::vector;
 

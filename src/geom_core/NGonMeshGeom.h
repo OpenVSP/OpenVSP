@@ -14,6 +14,8 @@
 
 #include "TMesh.h"
 #include "PGMesh.h"
+#include <string>
+#include <vector>
 
 //==== Point Cloud Geom ====//
 //==== A Geom whose shape is a polygon mesh ====//

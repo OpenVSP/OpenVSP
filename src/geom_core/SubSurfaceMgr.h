@@ -25,6 +25,8 @@
 #include <map>
 #include <unordered_map>
 #include <set>
+#include <functional>
+#include <utility>
 
 struct PairGreaterLess
 {

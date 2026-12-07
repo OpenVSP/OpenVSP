@@ -17,6 +17,8 @@
 #include "StackGeom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include <string>
+#include <vector>
 
 typedef eli::geom::curve::piecewise_general_creator< double, 3, surface_tolerance_type > piecewise_general_curve_creator_type;
 typedef piecewise_general_curve_creator_type::joint_data joint_data_type;

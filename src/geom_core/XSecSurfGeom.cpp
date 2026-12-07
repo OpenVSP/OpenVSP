@@ -12,6 +12,8 @@
 #include "VSP_Geom_API.h"
 
 #include <algorithm>
+#include <cassert>
+#include <cmath>
 
 using namespace vsp;
 

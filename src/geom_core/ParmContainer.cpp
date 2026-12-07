@@ -15,6 +15,12 @@
 #include "StlHelper.h"
 #include "Vehicle.h"
 #include "VspUtil.h"
+#include <algorithm>
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 using std::string;
 

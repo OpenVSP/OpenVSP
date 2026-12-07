@@ -14,6 +14,7 @@
 #include "UnitConversion.h"
 #include "VspUtil.h"
 #include "StlHelper.h"
+#include <cmath>
 #include "stb_image.h"
 
 Background3D::Background3D() : ParmContainer()

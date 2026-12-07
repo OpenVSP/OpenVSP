@@ -1,5 +1,7 @@
 #include "Background3DMgr.h"
 #include "APIDefines.h"
+#include <cstdio>
+#include <unordered_map>
 
 Background3DMgrSingleton::Background3DMgrSingleton()
 {

@@ -42,6 +42,8 @@ CustomGeomMgr - store parsed scripts
 #include "XSecSurfGeom.h"
 
 #include <unordered_map>
+#include <string>
+#include <vector>
 using std::unordered_map;
 
 

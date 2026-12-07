@@ -9,6 +9,8 @@
 
 #include <cmath>
 #include <mutex>
+#include <algorithm>
+#include <limits>
 
 #include "GridDensity.h"
 #include "Geom.h"

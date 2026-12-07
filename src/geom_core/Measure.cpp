@@ -9,6 +9,7 @@
 #endif
 
 #include <cmath>
+#include <cstdio>
 
 #include "Measure.h"
 #include "Vehicle.h"

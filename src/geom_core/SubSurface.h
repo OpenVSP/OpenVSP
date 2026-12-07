@@ -21,6 +21,9 @@
 #include "ResultsMgr.h"
 #include "APIDefines.h"
 #include "XSecCurve.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 // SubSurface Line Segment
 class SSLineSeg

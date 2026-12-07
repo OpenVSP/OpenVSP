@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
+#include <cstdio>
 
 using std::unordered_map;
 using std::vector;

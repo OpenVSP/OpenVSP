@@ -10,6 +10,8 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
+#include <cstdio>
+#include <vector>
 
 class UnformattedIn;
 

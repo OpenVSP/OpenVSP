@@ -12,6 +12,8 @@
 #define VSP_MDC_FIN_GEOM__INCLUDED_
 
 #include "XSecSurfGeom.h"
+#include <string>
+#include <vector>
 
 class Wedge;
 

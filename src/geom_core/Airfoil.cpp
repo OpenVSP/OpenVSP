@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cfloat>
+#include <cstdlib>
 
 #include "Airfoil.h"
 #include "ParmMgr.h"

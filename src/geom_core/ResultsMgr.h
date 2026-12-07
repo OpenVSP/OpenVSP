@@ -20,6 +20,8 @@
 #include <list>
 #include <vector>
 #include <string>
+#include <cstdio>
+#include <ctime>
 
 using std::unordered_map;
 using std::map;

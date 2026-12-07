@@ -14,6 +14,9 @@
 #define VSPAUXILIARYGEOM__INCLUDED_
 
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 #include "Geom.h"
 #include "GeomInterface.h"

@@ -10,6 +10,8 @@
 #include "APIDefines.h"
 
 #include <algorithm>
+#include <cmath>
+#include <string>
 
 using namespace vsp;
 

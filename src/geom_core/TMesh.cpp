@@ -19,6 +19,18 @@
 #endif
 
 #include <cmath>
+#include <vector>
+#include <algorithm>
+#include <array>
+#include <cfloat>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <utility>
 
 #include "Vehicle.h"
 #include "VehicleMgr.h"

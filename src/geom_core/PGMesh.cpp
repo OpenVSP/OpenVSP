@@ -31,6 +31,13 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <functional>
+#include <iterator>
+#include <utility>
 
 #include "StringUtil.h"
 #include "HingeGeom.h"

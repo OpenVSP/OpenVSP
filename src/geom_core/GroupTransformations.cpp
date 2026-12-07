@@ -6,6 +6,12 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "Vehicle.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 // ==== Constructor ==== //
 GroupTransformations::GroupTransformations()

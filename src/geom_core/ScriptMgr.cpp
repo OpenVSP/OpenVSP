@@ -23,6 +23,10 @@
 #include "AttributeManager.h"
 #include "StringUtil.h"
 #include "FileUtil.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <new>
 
 // Make sure int32_t is defined.
 #ifdef _MSC_VER

@@ -12,6 +12,7 @@
 #define VSP_MDC_INLET_GEOM__INCLUDED_
 
 #include "XSecSurfGeom.h"
+#include <vector>
 
 //==== MDC_INLET Geom ====//
 // An inlet laid out as DATCOM lays one out, from NAMELIST INLET's inputs for one set of inlets: NIN

@@ -9,6 +9,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cassert>
+#include <cfloat>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 #include "XSec.h"
 #include "Geom.h"

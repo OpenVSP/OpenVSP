@@ -2,6 +2,7 @@
 #define VSP_COLOR_MANAGER__INCLUDE_
 
 #include "Color.h"
+#include <string>
 
 /*!
 * Keeps track color information of a geometry.

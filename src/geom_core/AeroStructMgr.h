@@ -17,6 +17,7 @@
 
 #include <vector>
 #include <string>
+#include <cstdio>
 using std::string;
 using std::vector;
 

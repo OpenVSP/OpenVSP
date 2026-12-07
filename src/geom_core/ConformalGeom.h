@@ -17,6 +17,8 @@
 #include "Geom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include <string>
+#include <vector>
 
 class ConformalSpine;
 

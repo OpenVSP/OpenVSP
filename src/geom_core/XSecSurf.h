@@ -17,6 +17,8 @@
 
 #include <string>
 #include <vector>
+#include <cassert>
+#include <cstdio>
 
 using std::string;
 using std::vector;

@@ -10,6 +10,8 @@
 #include "Vehicle.h"
 #include "FitModelMgr.h"
 #include "MeshGeom.h"
+#include <cfloat>
+#include <cstdio>
 
 #include "Mathematics/ConvexHull3.h"
 

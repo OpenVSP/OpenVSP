@@ -14,6 +14,8 @@
 #include "Parm.h"
 #include "ParmContainer.h"
 #include "TMesh.h"
+#include <string>
+#include <vector>
 
 //==== SnapTo ====//
 class SnapTo : public ParmContainer

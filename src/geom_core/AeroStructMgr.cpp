@@ -12,6 +12,8 @@
 #endif
 
 #include <filesystem>
+#include <cassert>
+#include <cstdlib>
 
 #include "AeroStructMgr.h"
 #include "Vehicle.h"

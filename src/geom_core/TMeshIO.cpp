@@ -9,6 +9,10 @@
 #endif
 
 #include <cmath>
+#include <cfloat>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 #include "Vehicle.h"
 #include "VehicleMgr.h"

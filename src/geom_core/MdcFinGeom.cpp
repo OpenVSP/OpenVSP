@@ -12,6 +12,7 @@
 #include "IDMgr.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace vsp;
 

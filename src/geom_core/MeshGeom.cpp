@@ -33,6 +33,12 @@
 #include "VspUtil.h"
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <cfloat>
+#include <cstring>
+#include <list>
+#include <set>
+#include <unordered_map>
 
 //==== Constructor =====//
 MeshGeom::MeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

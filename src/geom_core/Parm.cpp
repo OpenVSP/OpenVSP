@@ -12,6 +12,11 @@
 #include "IDMgr.h"
 #include "LinkMgr.h"
 #include <cfloat>
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #include "Combination.h"
 #include "StlHelper.h"

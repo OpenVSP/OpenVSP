@@ -26,6 +26,10 @@
 #include "ResultsMgr.h"
 #include <set>
 #include <unordered_map>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <vector>
 
 //==== A Geom whose shape is a mesh of triangles ====//
 // Implemented by MeshGeom.  Triangles are kept in the Geom's own frame and placed on output,

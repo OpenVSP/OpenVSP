@@ -12,6 +12,9 @@
 #define _ATTRMGRH_
 
 #include "ResultsMgr.h"
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 using std::string;
 

@@ -18,6 +18,9 @@
 #include "GeomInterface.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include <cstddef>
+#include <string>
+#include <vector>
 
 class RoutingPoint : public ParmContainer
 {

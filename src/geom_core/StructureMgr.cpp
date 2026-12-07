@@ -11,6 +11,8 @@
 #include "StructureMgr.h"
 #include "Vehicle.h"
 #include "UnitConversion.h"
+#include <cstdio>
+#include <cstring>
 
 StructureMgrSingleton::StructureMgrSingleton()
 {

@@ -8,6 +8,11 @@
 #include <cmath>
 #include <vector>
 #include <algorithm>
+#include <cfloat>
+#include <cstdlib>
+#include <iterator>
+#include <limits>
+#include <utility>
 
 #include "PropGeom.h"
 #include "ParmMgr.h"

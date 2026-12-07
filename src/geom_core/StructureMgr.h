@@ -12,6 +12,8 @@
 #define STRUCTUREMGR__INCLUDED_
 
 #include "FeaStructure.h"
+#include <string>
+#include <vector>
 
 class StructureMgrSingleton : public ParmContainer
 {

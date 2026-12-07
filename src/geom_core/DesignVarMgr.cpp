@@ -8,6 +8,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <unordered_map>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 
 #include "DesignVarMgr.h"
 #include "ParmMgr.h"

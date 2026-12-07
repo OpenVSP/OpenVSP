@@ -11,6 +11,8 @@
 #include "TMesh.h"
 #include "MeshGeom.h"
 #include "PGMesh.h"
+#include <cmath>
+#include <list>
 
 #include <igl/winding_number.h>
 #include <igl/fast_winding_number.h>

@@ -12,6 +12,10 @@
 #include "ParmMgr.h"
 #include <algorithm>
 #include <cfloat>
+#include <vector>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 PCurve::PCurve() : ParmContainer()
 {

@@ -6,6 +6,10 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
 #include "CobraGeom.h"
 #include "ParmMgr.h"
 #include "LinkMgr.h"

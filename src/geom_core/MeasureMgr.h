@@ -5,6 +5,7 @@
 #include "DrawObj.h"
 
 #include <vector>
+#include <string>
 
 class MeasureMgrSingleton
 {

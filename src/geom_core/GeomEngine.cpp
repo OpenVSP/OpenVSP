@@ -8,6 +8,9 @@
 #include "GeomEngine.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include <cstdio>
+#include <string>
+#include <vector>
 using namespace vsp;
 
 //===============================================================================//

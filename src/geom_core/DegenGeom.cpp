@@ -1,5 +1,8 @@
 
 #include <cmath>
+#include <cfloat>
+#include <cstdlib>
+#include <cstring>
 
 #include "DegenGeom.h"
 #include "Geom.h"

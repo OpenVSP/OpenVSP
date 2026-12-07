@@ -1,5 +1,7 @@
 #include "MeasureMgr.h"
 #include "APIDefines.h"
+#include <cstdio>
+#include <unordered_map>
 
 MeasureMgrSingleton::MeasureMgrSingleton()
 {

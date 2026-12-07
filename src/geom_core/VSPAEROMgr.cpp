@@ -14,6 +14,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <iterator>
+#include <set>
 
 #include "APIDefines.h"
 #include "LinkMgr.h"

@@ -31,6 +31,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <list>
+#include <cstdio>
 
 using std::vector;
 using std::string;

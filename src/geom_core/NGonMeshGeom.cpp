@@ -10,6 +10,12 @@
 #include "SubSurfaceMgr.h"
 #include "MeshGeom.h"
 #include "FileUtil.h"
+#include <cstdio>
+#include <filesystem>
+#include <list>
+#include <map>
+#include <unordered_map>
+#include <utility>
 
 //==== Constructor ====//
 NGonMeshGeom::NGonMeshGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

@@ -25,6 +25,8 @@
 #include "MeshCommonSettings.h"
 #include "GridDensity.h"
 #include "BitMask.h"
+#include <string>
+#include <vector>
 
 #define FEA_PART_EXPANSION_FACTOR 1e-4
 

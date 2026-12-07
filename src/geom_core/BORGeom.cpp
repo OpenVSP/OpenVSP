@@ -6,6 +6,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <cstdlib>
+#include <vector>
 
 #include "BORGeom.h"
 #include "Vehicle.h"

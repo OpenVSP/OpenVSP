@@ -14,6 +14,7 @@
 #include "StringUtil.h"
 #include "SubSurfaceMgr.h"
 #include "XSec.h"
+#include <utility>
 
 //==== Constructor ====//
 CloneGeom::CloneGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

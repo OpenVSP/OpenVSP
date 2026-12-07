@@ -12,6 +12,8 @@
 #define ADVLINKMGR__INCLUDED_
 
 #include "AdvLink.h"
+#include <string>
+#include <vector>
 using std::string;
 using std::vector;
 

@@ -19,6 +19,8 @@
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <algorithm>
+#include <cstdlib>
 
 #include "UnitConversion.h"
 

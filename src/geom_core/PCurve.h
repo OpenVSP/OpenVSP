@@ -14,6 +14,8 @@
 #include "ParmContainer.h"
 #include "Parm.h"
 #include "Vsp1DCurve.h"
+#include <string>
+#include <vector>
 
 class PCurve : public ParmContainer
 {

@@ -7,6 +7,10 @@
 
 #include <cfloat>
 #include <cmath>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 #include "GearGeom.h"
 #include "ParmMgr.h"

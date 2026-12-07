@@ -18,6 +18,8 @@
 #include <map>
 #include <unordered_map>
 #include <stack>
+#include <string>
+#include <vector>
 
 using std::string;
 using std::unordered_map;

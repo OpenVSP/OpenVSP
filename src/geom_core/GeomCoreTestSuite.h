@@ -15,6 +15,8 @@
 #include "Vehicle.h"
 #include "Vec3d.h"
 #include "XSec.h"
+#include <string>
+#include <vector>
 
 class GeomCoreTestSuite : public Test::Suite
 {

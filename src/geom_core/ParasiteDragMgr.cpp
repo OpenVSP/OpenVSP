@@ -19,6 +19,10 @@
 #include "StringUtil.h"
 
 #include <numeric>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <unordered_map>
 
 //==== Constructor ====//
 ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()

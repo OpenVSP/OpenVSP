@@ -13,6 +13,7 @@
 
 #include "XSecSurfGeom.h"
 #include "GeomInterface.h"
+#include <vector>
 
 //==== Standing in for an MDC_BOD ====//
 // A body the MDC components stand on.  A Clone of an MDC_BOD offers it too.

@@ -11,6 +11,14 @@
 #include "ParmMgr.h"
 #include "PtCloudGeom.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <set>
+#include <utility>
 
 #define CMINPACK_NO_DLL
 #include <cminpack.h>

@@ -14,6 +14,7 @@
 
 #include "StringUtil.h"
 #include "StlHelper.h"
+#include <algorithm>
 
 using std::string;
 

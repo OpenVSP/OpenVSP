@@ -20,6 +20,16 @@
 #include "IDMgr.h"
 #include "ParmMgr.h"
 #include "AttributeManager.h"
+#include <algorithm>
+#include <cfloat>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <iostream>
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 //==== Default Results Data ====//
 NameValData::NameValData()

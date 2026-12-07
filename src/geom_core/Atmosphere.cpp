@@ -1,4 +1,7 @@
 #include "Atmosphere.h"
+#include <cmath>
+#include <cstddef>
+#include <vector>
 
 Atmosphere::Atmosphere()
 {

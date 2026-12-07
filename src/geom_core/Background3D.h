@@ -8,6 +8,7 @@
 #include "DrawObj.h"
 
 #include <string>
+#include <vector>
 
 class Background3D : public ParmContainer
 {

@@ -16,6 +16,11 @@
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
 
 using namespace vsp;
 

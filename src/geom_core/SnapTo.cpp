@@ -9,6 +9,9 @@
 #include "Vehicle.h"
 #include "ParmMgr.h"
 #include <cfloat>  //For DBL_EPSILON
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include "ModeMgr.h"
 
 #include "MeshGeom.h"

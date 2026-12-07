@@ -13,6 +13,8 @@
 #include "ParmContainer.h"
 #include "Parm.h"
 #include "APIDefines.h"
+#include <string>
+#include <vector>
 
 //////////////////////////////////////////////////////////////////////
 class MeshCommonSettings : public ParmContainer

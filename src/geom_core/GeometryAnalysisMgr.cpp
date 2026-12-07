@@ -13,6 +13,12 @@
 #endif
 
 #include <cmath>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <memory>
+#include <utility>
 #include <Eigen/SVD>
 
 #include "GeometryAnalysisMgr.h"

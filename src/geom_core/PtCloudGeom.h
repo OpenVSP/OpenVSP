@@ -10,6 +10,8 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
+#include <string>
+#include <vector>
 
 
 //==== Point Cloud Geom ====//

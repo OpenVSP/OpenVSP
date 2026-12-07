@@ -12,6 +12,8 @@
 #include "ParmMgr.h"
 #include "VspUtil.h"
 #include "VarPresetMgr.h"
+#include <map>
+#include <vector>
 
 using std::map;
 using std::string;

@@ -1,4 +1,6 @@
 #include "TextureMgr.h"
+#include <cstdio>
+#include <unordered_map>
 
 
 TextureMgr::TextureMgr()

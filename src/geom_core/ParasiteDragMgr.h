@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <cstddef>
 
 // Structure containing all main table data
 struct ParasiteDragTableRow

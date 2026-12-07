@@ -16,6 +16,8 @@
 #include "XSec.h"
 #include "XSecCurve.h"
 #include "XSecSurf.h"
+#include <string>
+#include <vector>
 
 //==== Fuselage Geom ====//
 class FuselageGeom : public GeomEngine

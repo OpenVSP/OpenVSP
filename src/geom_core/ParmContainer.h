@@ -15,6 +15,8 @@
 #include <unordered_map>
 
 #include <climits>
+#include <utility>
+#include <vector>
 
 #include "XmlUtil.h"
 #include "ResultsMgr.h"

@@ -15,6 +15,8 @@
 #include "XSec.h"
 #include "XSecCurve.h"
 #include "XSecSurf.h"
+#include <string>
+#include <vector>
 
 //==== Stack Geom ====//
 class StackGeom : public GeomEngine

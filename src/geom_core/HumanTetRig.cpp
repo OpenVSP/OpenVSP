@@ -14,6 +14,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cassert>
+#include <iterator>
+#include <numeric>
+#include <utility>
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>

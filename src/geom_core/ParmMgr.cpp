@@ -15,6 +15,9 @@
 #include "StringUtil.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <map>
+#include <utility>
 
 using std::map;
 using std::string;

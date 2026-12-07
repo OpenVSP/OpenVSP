@@ -30,6 +30,8 @@
 #include <map>
 #include <unordered_map>
 #include <algorithm>
+#include <cstdio>
+#include <string>
 
 using std::list;
 using std::vector;

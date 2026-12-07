@@ -1,4 +1,5 @@
 #include "MainThreadIDMgr.h"
+#include <thread>
 
 
 MainThreadIDMgrSingleton::MainThreadIDMgrSingleton()

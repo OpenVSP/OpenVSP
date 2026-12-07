@@ -9,6 +9,14 @@
 
 #include <cfloat>
 #include <cmath>
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iterator>
+#include <list>
 
 #include "ProjectionMgr.h"
 #include "ParmMgr.h"

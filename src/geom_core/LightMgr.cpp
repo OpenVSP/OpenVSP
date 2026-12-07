@@ -1,4 +1,7 @@
 #include "LightMgr.h"
+#include <cstdio>
+#include <string>
+#include <unordered_map>
 
 
 LightMgrSingleton::LightMgrSingleton()

@@ -20,6 +20,9 @@
 #include "VSPAEROMgr.h"
 #include "ParasiteDragMgr.h"
 #include <cstdio>
+#include <ctime>
+#include <iostream>
+#include <map>
 #include "ModeMgr.h"
 #include "GeometryAnalysisMgr.h"
 

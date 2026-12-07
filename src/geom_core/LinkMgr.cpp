@@ -12,6 +12,9 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cstdio>
+#include <unordered_map>
 
 bool LinkMgrSingleton::m_firsttime = true;
 

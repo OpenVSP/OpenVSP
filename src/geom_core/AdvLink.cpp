@@ -14,6 +14,10 @@
 #include "APIErrorMgr.h"
 #include "StringUtil.h"
 #include "StlHelper.h"
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 
 #ifndef NOREGEXP
 #include <regex>
