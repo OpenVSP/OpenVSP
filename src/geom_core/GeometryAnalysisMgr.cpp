@@ -2197,6 +2197,8 @@ string GeometryAnalysisCase::Evaluate()
                                 char buf[255];
                                 snprintf( buf, sizeof( buf ), "Error:  No discrete azimuth/elevations in %s.", m_Name.c_str() );
                                 errMsgData.m_StringVec.emplace_back( string( buf ) );
+
+                                MessageMgr::getInstance().SendAll( errMsgData );
                             }
 
                             DeleteTMeshVec( fov_vec );
