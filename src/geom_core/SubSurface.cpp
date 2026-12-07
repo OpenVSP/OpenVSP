@@ -35,6 +35,7 @@
 #include "VspCurve.h"
 #include "XSecSurf.h"
 #include "XmlUtil.h"
+#include "TMesh.h"
 
 #include "eli/geom/intersect/specified_distance_curve.hpp"
 

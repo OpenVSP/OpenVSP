@@ -12,7 +12,6 @@
 #define SUBSURFACE_INCLUDED_
 
 #include "VspSurf.h"
-#include "TMesh.h"
 #include "Vec2d.h"
 #include "Vec3d.h"
 #include "Parm.h"
@@ -21,6 +20,9 @@
 #include "ResultsMgr.h"
 #include "APIDefines.h"
 #include "XSecCurve.h"
+
+class TMesh;
+class TTri;
 #include <string>
 #include <unordered_map>
 #include <vector>

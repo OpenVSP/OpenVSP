@@ -29,6 +29,7 @@
 #include "Vec2d.h"
 #include "XSecCurve.h"
 #include "XmlUtil.h"
+#include "TMesh.h"
 #include <cassert>
 #include <cfloat>
 #include <cmath>

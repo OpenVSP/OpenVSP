@@ -18,7 +18,6 @@
 #include "BndBox.h"
 #include "DrawObj.h"
 #include "VspSurf.h"
-#include "TMesh.h"
 #include "SubSurface.h"
 #include "GridDensity.h"
 #include "ResultsMgr.h"
@@ -42,6 +41,7 @@
 #include <cstdio>
 
 class XSecSurf;
+class TMesh;
 
 // Type matching predominately performed by name matching -- use unique type names when
 // adding new Geom types.  However, custom geoms each get a new type name and must be
