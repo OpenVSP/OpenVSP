@@ -1467,37 +1467,72 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
         {
             vec3d s = t->GetTriNode( k )->m_Pnt;
             vec3d e = t->GetTriNode( k + 1 )->m_Pnt;
-            double th = angle( s, e );
-            int nref = ceil( th / thtol );
 
-            const bool spole = std::abs( s.x() ) < tol && std::abs( s.y() ) < tol;
-            const bool epole = std::abs( e.x() ) < tol && std::abs( e.y() ) < tol;
-            if ( spole )
+            // Walk each edge from the same end, whichever triangle it is in, so the two triangles that share it
+            // compute the same points and make the same choices to refine.  Walked the other way, the points
+            // differ by ulps, and near devtol one triangle can refine where the other does not, leaving a gap.
+            const bool fwd = s.x() != e.x() ? s.x() < e.x() : ( s.y() != e.y() ? s.y() < e.y() : s.z() < e.z() );
+            const vec3d & a = fwd ? s : e;
+            const vec3d & b = fwd ? e : s;
+
+            const bool apole = std::abs( a.x() ) < tol && std::abs( a.y() ) < tol;
+            const bool bpole = std::abs( b.x() ) < tol && std::abs( b.y() ) < tol;
+            if ( fwd ? apole : bpole )
             {
                 npole++;
             }
 
+            double th = angle( a, b );
+            int nref = ceil( th / thtol );
+            if ( nref < 1 )
+            {
+                continue; // A point edge, or one from the eye, adds nothing.
+            }
+
+            // Points from a to b, both included.
+            vector < vec3d > esph;
+            vector < bool > epole;
+
+            vec3d sp = ToSpherical2( a, pcen );
+            if ( apole )
+            {
+                sp.set_z( a.z() > 0 ? 0.5 * M_PI : -0.5 * M_PI );
+            }
+            esph.push_back( sp );
+            epole.push_back( apole );
+
+            vec3d p = a;
             for ( int i = 0; i < nref; i++ )
             {
-                vec3d p = s + ( ( double )i / ( double )nref ) * ( e - s );
-                vec3d q = s + ( ( double )( i + 1 ) / ( double )nref ) * ( e - s );
-                vec3d sp = ToSpherical2( p, pcen );
+                vec3d q = ( i + 1 == nref ) ? b : a + ( ( double )( i + 1 ) / ( double )nref ) * ( b - a );
                 vec3d sq = ToSpherical2( q, pcen );
 
-                const bool ppole = spole && i == 0;
-                if ( ppole )
+                const bool qpole = bpole && i + 1 == nref;
+                if ( qpole )
                 {
-                    sp.set_z( s.z() > 0 ? 0.5 * M_PI : -0.5 * M_PI );
+                    sq.set_z( b.z() > 0 ? 0.5 * M_PI : -0.5 * M_PI );
                 }
-                sphlist.push_back( sp );
-                atpole.push_back( ppole );
 
                 // An edge from a pole is a meridian, straight in az, el.
-                if ( !ppole && !( epole && i + 1 == nref ) )
+                if ( !( apole && i == 0 ) && !qpole )
                 {
-                    RefineEdgeImage( p, sp, q, sq, pcen, maxdepth, sphlist, atpole );
+                    RefineEdgeImage( p, sp, q, sq, pcen, maxdepth, esph, epole );
                 }
+
+                esph.push_back( sq );
+                epole.push_back( qpole );
+                p = q;
+                sp = sq;
             }
+
+            // Append the edge from s, without e, which starts the next edge.
+            if ( !fwd )
+            {
+                std::reverse( esph.begin(), esph.end() );
+                std::reverse( epole.begin(), epole.end() );
+            }
+            sphlist.insert( sphlist.end(), esph.begin(), esph.end() - 1 );
+            atpole.insert( atpole.end(), epole.begin(), epole.end() - 1 );
         }
 
         pth[j].clear();
