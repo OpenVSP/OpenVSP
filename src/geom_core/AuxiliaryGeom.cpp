@@ -11,7 +11,6 @@
 #include "VspUtil.h"
 #include "AuxiliaryGeom.h"
 #include "Vehicle.h"
-#include "VSP_Geom_API.h"
 #include "PropGeom.h"
 #include "GearGeom.h"
 #include "Geom.h"

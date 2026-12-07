@@ -8,7 +8,6 @@
 #include "APIDefines.h"
 #include "RoutingGeom.h"
 #include "Vehicle.h"
-#include "VSP_Geom_API.h"
 #include "WingGeom.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>

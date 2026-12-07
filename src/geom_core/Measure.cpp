@@ -15,7 +15,7 @@
 #include "Vehicle.h"
 #include "IDMgr.h"
 #include "LinkMgr.h"
-#include "VSP_Geom_API.h"
+#include "APIDefines.h"
 #include "UnitConversion.h"
 #include "VspUtil.h"
 #include "Geom.h"

@@ -28,7 +28,6 @@
 #include "StlHelper.h"
 #include "StringUtil.h"
 
-#include "VSP_Geom_API.h"
 #include "VehicleMgr.h"
 #include "Airfoil.h"
 #include "FeaStructure.h"

@@ -1,7 +1,7 @@
 #include "ManageMeasureScreen.h"
 #include "ScreenMgr.h"
 #include "MeasureMgr.h"
-#include "VSP_Geom_API.h"
+#include "APIDefines.h"
 #include "UnitConversion.h"
 #include "Geom.h"
 #include "Vehicle.h"

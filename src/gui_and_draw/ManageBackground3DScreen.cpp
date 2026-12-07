@@ -1,7 +1,7 @@
 #include "ManageBackground3DScreen.h"
 #include "ScreenMgr.h"
 #include "Background3DMgr.h"
-#include "VSP_Geom_API.h"
+#include "APIDefines.h"
 #include "Background3D.h"
 #include "Parm.h"
 #include "StringUtil.h"

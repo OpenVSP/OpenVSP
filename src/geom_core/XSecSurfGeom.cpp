@@ -9,7 +9,6 @@
 #include "APIDefines.h"
 #include "ParmMgr.h"
 #include "Vehicle.h"
-#include "VSP_Geom_API.h"
 #include "VspCurve.h"
 #include "XSecCurve.h"
 #include "XmlUtil.h"

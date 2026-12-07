@@ -9,7 +9,7 @@
 #include "Background3DMgr.h"
 #include "Vehicle.h"
 #include "LinkMgr.h"
-#include "VSP_Geom_API.h"
+#include "APIDefines.h"
 #include "VehicleMgr.h"
 #include "BndBox.h"
 #include "Matrix4d.h"

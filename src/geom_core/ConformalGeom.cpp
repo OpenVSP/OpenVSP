@@ -10,7 +10,6 @@
 #include "ConformalGeom.h"
 #include "CloneGeom.h"
 #include "Vehicle.h"
-#include "VSP_Geom_API.h"
 #include "WingGeom.h"
 #include "HingeGeom.h"
 #include "IDMgr.h"
