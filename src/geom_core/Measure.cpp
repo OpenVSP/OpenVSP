@@ -161,10 +161,10 @@ void Probe::Update()
         m_NY = norm.y();
         m_NZ = norm.z();
 
-        m_K1 = isfinite( k1 ) ? k1 : 0.0;
-        m_K2 = isfinite( k2 ) ? k2 : 0.0;
-        m_Ka = isfinite( ka ) ? ka : 0.0;
-        m_Kg = isfinite( kg ) ? kg : 0.0;
+        m_K1 = std::isfinite( k1 ) ? k1 : 0.0;
+        m_K2 = std::isfinite( k2 ) ? k2 : 0.0;
+        m_Ka = std::isfinite( ka ) ? ka : 0.0;
+        m_Kg = std::isfinite( kg ) ? kg : 0.0;
 
         m_LabelDO.m_Probe.Pt = pt;
         m_LabelDO.m_Probe.Norm = norm;

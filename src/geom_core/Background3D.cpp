@@ -145,7 +145,7 @@ void Background3D::Update()
         m_BackgroundAR = 1;
         m_Resolution = ( 1.0 * m_ImageW() ) / m_BackgroundWidth();
         double h = ( 1.0 * m_ImageH() ) / m_Resolution();
-        if ( isfinite( h ) )
+        if ( std::isfinite( h ) )
         {
             m_BackgroundHeight = h;
         }
@@ -155,7 +155,7 @@ void Background3D::Update()
         m_BackgroundAR = 1;
         m_Resolution = ( 1.0 * m_ImageH() ) / m_BackgroundHeight();
         double w = ( 1.0 * m_ImageW() ) / m_Resolution();
-        if ( isfinite( w ) )
+        if ( std::isfinite( w ) )
         {
             m_BackgroundWidth = w;
         }
@@ -171,12 +171,12 @@ void Background3D::Update()
     {
         m_BackgroundAR = 1;
         double h = ( 1.0 * m_ImageH() ) / m_Resolution();
-        if ( isfinite( h ) )
+        if ( std::isfinite( h ) )
         {
             m_BackgroundHeight = h;
         }
         double w = ( 1.0 * m_ImageW() ) / m_Resolution();
-        if ( isfinite( w ) )
+        if ( std::isfinite( w ) )
         {
             m_BackgroundWidth = w;
         }
@@ -315,7 +315,7 @@ void Background3D::Update()
     else if ( m_HAlign() == vsp::ALIGN_PIXEL )
     {
         double x = 0.5 * m_BackgroundWidth() - m_ImageX() / m_Resolution();
-        if ( !isfinite( x ) )
+        if ( !std::isfinite( x ) )
         {
             x = 0;
         }
@@ -339,7 +339,7 @@ void Background3D::Update()
     else if ( m_VAlign() == vsp::ALIGN_PIXEL )
     {
         double y = -0.5 * m_BackgroundHeight() + m_ImageY() / m_Resolution();
-        if ( !isfinite( y ) )
+        if ( !std::isfinite( y ) )
         {
             y = 0;
         }
