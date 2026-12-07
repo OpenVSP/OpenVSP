@@ -64,6 +64,7 @@
 #include "Watermark.h"
 #include "VSPAEROScreen.h"
 #include "WaveDragScreen.h"
+#include "Geom.h"
 
 #pragma warning(disable:4244)
 

@@ -12,6 +12,8 @@
 #include "ParmMgr.h"
 #include "WingGeom.h"
 #include "RoutingGeom.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

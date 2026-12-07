@@ -10,6 +10,9 @@
 #include "RoutingGeom.h"
 #include "WingGeom.h"
 #include "APIDefines.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

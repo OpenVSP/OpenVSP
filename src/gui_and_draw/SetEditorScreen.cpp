@@ -6,6 +6,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "SetEditorScreen.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <vector>
 

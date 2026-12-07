@@ -15,6 +15,7 @@
 #include "SurfaceIntersectionScreen.h"
 #include "SurfaceIntersectionMgr.h"
 #include "ModeMgr.h"
+#include "Geom.h"
 #include <cassert>
 #include <cstdio>
 #include <unordered_map>

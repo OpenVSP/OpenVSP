@@ -20,6 +20,7 @@
 #include "SVGOptionsScreen.h"
 #include "AirfoilExportScreen.h"
 #include "ModeMgr.h"
+#include "Vehicle.h"
 
 using namespace vsp;
 

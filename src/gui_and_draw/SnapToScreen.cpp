@@ -9,6 +9,8 @@
 
 #include "SnapToScreen.h"
 #include "ModeMgr.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 
 //////////////////////////////////////////////////////////////////////

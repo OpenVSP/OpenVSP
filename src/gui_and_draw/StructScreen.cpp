@@ -22,6 +22,8 @@
 #include "ParmMgr.h"
 #include "StlHelper.h"
 #include "UnitConversion.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

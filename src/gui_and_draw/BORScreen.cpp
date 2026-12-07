@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "BORGeom.h"
 #include "CurveEditScreen.h"
+#include "Geom.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

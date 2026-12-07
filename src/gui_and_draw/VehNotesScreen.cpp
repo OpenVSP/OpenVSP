@@ -11,6 +11,8 @@
 #include "VehNotesScreen.h"
 #include "AttributeManager.h"
 #include "ScreenBase.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 //===============================================================================//
 //===============================================================================//

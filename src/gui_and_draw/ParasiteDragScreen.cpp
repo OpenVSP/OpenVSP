@@ -18,6 +18,9 @@
 #include "ParasiteDragMgr.h"
 #include "StlHelper.h"
 #include "ModeMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 #include <numeric>
 #include <algorithm>

@@ -9,6 +9,7 @@
 
 #include "DesignVarScreen.h"
 #include "ParmMgr.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

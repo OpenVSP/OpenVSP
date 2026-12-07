@@ -20,6 +20,9 @@
 #include "StlHelper.h"
 #include "VspUtil.h"
 #include "ModeMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 /////////////////// Construction/Destruction /////////////////////////
 

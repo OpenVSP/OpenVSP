@@ -6,6 +6,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "CustomGeomExportScreen.h"
+#include "Vehicle.h"
 #include <cassert>
 
 //==== Constructor ====//

@@ -8,6 +8,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "BEMOptionsScreen.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <string>
 

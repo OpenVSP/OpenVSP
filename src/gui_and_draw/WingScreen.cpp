@@ -8,6 +8,7 @@
 #include "WingScreen.h"
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
+#include "Geom.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>

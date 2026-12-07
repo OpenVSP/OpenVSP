@@ -9,6 +9,8 @@
 
 #include "SelectFileScreen.h"
 #include "FileUtil.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cstdio>
 

@@ -10,6 +10,7 @@
 #include "MainVSPScreen.h"
 #include "MainGLWindow.h"
 #include "UnitConversion.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

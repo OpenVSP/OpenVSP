@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "PropGeom.h"
 #include "ParmMgr.h"
+#include "Geom.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

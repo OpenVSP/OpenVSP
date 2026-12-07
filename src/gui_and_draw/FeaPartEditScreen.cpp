@@ -13,6 +13,8 @@
 #include "FeaMeshMgr.h"
 #include "StlHelper.h"
 #include "CurveEditScreen.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

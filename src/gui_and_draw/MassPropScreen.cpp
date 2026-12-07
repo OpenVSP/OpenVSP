@@ -6,6 +6,7 @@
 
 #include "MassPropScreen.h"
 #include "ModeMgr.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 

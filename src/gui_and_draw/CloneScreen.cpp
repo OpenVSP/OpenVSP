@@ -8,6 +8,9 @@
 #include "CloneScreen.h"
 #include "ScreenMgr.h"
 #include "CloneGeom.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <cstdio>
 #include <map>

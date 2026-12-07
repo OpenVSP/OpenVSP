@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "LinkMgr.h"
 #include "ParmMgr.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>

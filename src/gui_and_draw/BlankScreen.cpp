@@ -8,6 +8,7 @@
 #include "BlankScreen.h"
 #include "BlankGeom.h"
 #include "ScreenMgr.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

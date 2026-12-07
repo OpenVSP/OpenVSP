@@ -8,6 +8,9 @@
 #include "NGonMeshScreen.h"
 #include "NGonMeshGeom.h"
 #include "ScreenMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <string>
 #include <vector>

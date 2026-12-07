@@ -20,6 +20,9 @@
 #include "StlHelper.h"
 #include "VspUtil.h"
 #include "StringUtil.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
+#include "Vehicle.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>
 #include <cassert>

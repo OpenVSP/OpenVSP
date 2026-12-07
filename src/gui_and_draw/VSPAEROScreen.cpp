@@ -17,6 +17,9 @@
 #include "FileUtil.h"
 #include <FL/fl_ask.H>
 #include "ModeMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <atomic>
 #include <cassert>

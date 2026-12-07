@@ -11,6 +11,7 @@
 
 #include "APIDefines.h"
 #include "Vehicle.h"
+#include "Geom.h"
 #include <cstddef>
 
 #include <FL/Fl.H>

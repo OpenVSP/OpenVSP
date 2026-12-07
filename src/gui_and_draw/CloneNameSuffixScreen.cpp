@@ -8,6 +8,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "CloneNameSuffixScreen.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <cstdio>
 

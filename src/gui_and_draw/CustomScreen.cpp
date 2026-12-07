@@ -8,6 +8,7 @@
 #include "CustomScreen.h"
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
+#include "Geom.h"
 
 #include <algorithm>
 #include <cstdlib>

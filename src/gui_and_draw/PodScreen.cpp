@@ -8,6 +8,7 @@
 #include "PodScreen.h"
 #include "ScreenMgr.h"
 #include "PodGeom.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

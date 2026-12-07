@@ -8,6 +8,8 @@
 #include "ProjectionMgr.h"
 #include "ProjectionScreen.h"
 #include "ModeMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 

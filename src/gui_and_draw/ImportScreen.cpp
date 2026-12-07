@@ -6,6 +6,8 @@
 
 #include "ImportScreen.h"
 #include "ScreenMgr.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 using namespace vsp;
 

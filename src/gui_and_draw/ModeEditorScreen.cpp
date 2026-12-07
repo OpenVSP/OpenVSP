@@ -10,6 +10,7 @@
 #include "ModeMgr.h"
 #include "StlHelper.h"
 #include "VarPresetMgr.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

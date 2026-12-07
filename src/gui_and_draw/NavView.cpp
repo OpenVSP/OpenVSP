@@ -13,6 +13,7 @@
 #endif
 
 #include "NavView.h"
+#include "Geom.h"
 #include <map>
 #include <memory>
 #include <vector>

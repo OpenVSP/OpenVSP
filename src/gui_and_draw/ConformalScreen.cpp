@@ -9,6 +9,7 @@
 #include "ScreenMgr.h"
 #include "ConformalGeom.h"
 #include "APIDefines.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 #include <vector>

@@ -14,6 +14,8 @@
 #include "Viewport.h"
 #include "Background.h"
 #include "GraphicSingletons.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 #include <unordered_map>

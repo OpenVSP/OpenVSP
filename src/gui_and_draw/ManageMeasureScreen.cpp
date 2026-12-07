@@ -3,6 +3,9 @@
 #include "MeasureMgr.h"
 #include "VSP_Geom_API.h"
 #include "UnitConversion.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cstdio>
 

@@ -9,6 +9,8 @@
 #include "ScreenMgr.h"
 #include "FuselageGeom.h"
 #include "ManageGeomScreen.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <string>
 

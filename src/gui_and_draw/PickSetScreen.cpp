@@ -8,6 +8,7 @@
 
 #include "PickSetScreen.h"
 #include "ScreenMgr.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <vector>
 

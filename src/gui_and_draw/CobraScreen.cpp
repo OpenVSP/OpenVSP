@@ -8,6 +8,7 @@
 #include "CobraScreen.h"
 #include "ScreenMgr.h"
 #include "CobraGeom.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

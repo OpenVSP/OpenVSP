@@ -21,6 +21,7 @@
 #include "Camera.h"
 #include "ParmMgr.h"
 #include "StlHelper.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

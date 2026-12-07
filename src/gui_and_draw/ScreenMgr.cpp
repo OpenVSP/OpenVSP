@@ -82,6 +82,9 @@
 #include "WaveDragScreen.h"
 
 #include "MainThreadIDMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <condition_variable>

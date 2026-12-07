@@ -10,6 +10,9 @@
 
 #include "SVGOptionsScreen.h"
 #include "VspUtil.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <cmath>
 #include <string>

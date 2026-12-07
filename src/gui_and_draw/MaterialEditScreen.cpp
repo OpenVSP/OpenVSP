@@ -9,6 +9,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "MaterialEditScreen.h"
+#include "Geom.h"
 #include <cassert>
 #include <vector>
 

@@ -7,6 +7,7 @@
 
 #include "MdcInletScreen.h"
 #include "ScreenMgr.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

@@ -20,6 +20,8 @@
 #include "MeshGeom.h"
 #include "ScreenMgr.h"
 #include "VehicleMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
 
 using namespace vsp;
 

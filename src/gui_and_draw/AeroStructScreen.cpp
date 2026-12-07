@@ -22,6 +22,9 @@
 #include "FeaStructure.h"
 #include "FeaMeshMgr.h"
 #include "FileUtil.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <atomic>
 #include <cassert>
 #include <cstdio>

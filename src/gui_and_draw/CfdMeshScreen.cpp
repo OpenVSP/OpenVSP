@@ -16,6 +16,8 @@
 #include "CfdMeshMgr.h"
 #include "ModeMgr.h"
 #include "StlHelper.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

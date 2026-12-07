@@ -10,6 +10,8 @@
 #include "AdvLinkMgr.h"
 #include "ScreenMgr.h"
 #include "ParmMgr.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

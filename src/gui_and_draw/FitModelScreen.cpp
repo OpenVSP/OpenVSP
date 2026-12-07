@@ -9,6 +9,9 @@
 
 #include "FitModelScreen.h"
 #include "ParmMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <cstdio>
 #include <string>

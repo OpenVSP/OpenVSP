@@ -9,6 +9,8 @@
 
 #include "IGESStructureOptionsScreen.h"
 #include "StructureMgr.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <string>
 #include <vector>

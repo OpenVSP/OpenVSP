@@ -10,6 +10,8 @@
 #include "ScreenMgr.h"
 #include "StlHelper.h"
 #include "HingeGeom.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

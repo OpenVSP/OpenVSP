@@ -8,6 +8,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "ClippingScreen.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 #include <string>
 

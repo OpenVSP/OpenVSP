@@ -13,6 +13,9 @@
 #include "Display.h"
 #include "GearGeom.h"
 #include "StlHelper.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdio>

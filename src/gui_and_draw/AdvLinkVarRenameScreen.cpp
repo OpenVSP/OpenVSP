@@ -9,6 +9,8 @@
 
 #include "AdvLinkVarRenameScreen.h"
 #include "AdvLinkMgr.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 #include <cassert>
 
 //////////////////////////////////////////////////////////////////////

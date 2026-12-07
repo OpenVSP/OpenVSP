@@ -36,6 +36,9 @@
 #include "FL/Fl_PostScript.H"
 #include "VspCaptiveWindow.h"
 #include "VspSidePanel.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
+#include "Geom.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

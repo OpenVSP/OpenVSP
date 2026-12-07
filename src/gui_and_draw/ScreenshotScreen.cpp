@@ -17,6 +17,7 @@
 
 #include "GraphicEngine.h"
 #include "Viewport.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <string>
 

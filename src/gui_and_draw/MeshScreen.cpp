@@ -8,6 +8,7 @@
 #include "MeshScreen.h"
 #include "ScreenMgr.h"
 #include "MeshGeom.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

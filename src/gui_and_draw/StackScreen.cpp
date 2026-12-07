@@ -8,6 +8,7 @@
 #include "StackScreen.h"
 #include "ScreenMgr.h"
 #include "StackGeom.h"
+#include "Geom.h"
 #include <cassert>
 #include <string>
 

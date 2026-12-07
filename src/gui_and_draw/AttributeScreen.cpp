@@ -20,6 +20,7 @@
 #include "ParmLinkScreen.h"
 #include "ParmScreen.h"
 #include "ScreenBase.h"
+#include "Vehicle.h"
 #include <cstdio>
 #include <cstdlib>
 

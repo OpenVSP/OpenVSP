@@ -1,5 +1,6 @@
 #include "MultTransScreen.h"
 #include "ScreenMgr.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <string>
 #include <vector>

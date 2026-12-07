@@ -10,6 +10,8 @@
 #include "StringUtil.h"
 #include "MeshGeom.h"
 #include "ModeMgr.h"
+#include "Geom.h"
+#include "Vehicle.h"
 #include <cassert>
 
 DegenGeomScreen::DegenGeomScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 375, 405 + 60, "Degen Geom - Compute Models, File IO" )
