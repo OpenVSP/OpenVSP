@@ -6,6 +6,10 @@
 //////////////////////////////////////////////////////////////////////
 
 #include <cmath>
+#include <cfloat>
+#include <cstdio>
+#include <cstring>
+#include <utility>
 
 #include "UtilTestSuite.h"
 #include "UnformattedFile.h"

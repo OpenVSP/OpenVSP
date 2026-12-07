@@ -8,6 +8,7 @@
 
 
 #include <string>
+#include <vector>
 #include "Vec3d.h"
 using std::string;
 

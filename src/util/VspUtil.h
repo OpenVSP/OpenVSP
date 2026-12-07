@@ -10,6 +10,7 @@
 
 #include <vector>
 #include <string>
+#include <cstdlib>
 using std::vector;
 using std::string;
 

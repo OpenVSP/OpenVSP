@@ -31,6 +31,10 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <system_error>
 
 vector< string > ScanFolder( const char* dir_path )
 {

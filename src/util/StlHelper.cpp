@@ -4,6 +4,7 @@
 //
 
 #include <cmath>
+#include <iterator>
 
 #include "StlHelper.h"
 using std::map;

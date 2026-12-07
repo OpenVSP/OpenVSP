@@ -17,6 +17,9 @@
 #include "VspCurve.h"
 #include "VspSurf.h"
 #include <memory>
+#include <cstddef>
+#include <string>
+#include <vector>
 
 
 using std::shared_ptr;

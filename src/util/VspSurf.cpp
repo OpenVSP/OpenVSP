@@ -14,6 +14,12 @@
 #include <algorithm>
 #include <set>
 #include <cfloat>
+#include <cassert>
+#include <cstdlib>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <utility>
 
 #include "VspSurf.h"
 #include "StlHelper.h"

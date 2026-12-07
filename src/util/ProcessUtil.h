@@ -24,6 +24,7 @@
 
 #include <string>
 #include <vector>
+#include <cstdio>
 using std::string;
 using std::vector;
 

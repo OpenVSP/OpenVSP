@@ -29,6 +29,8 @@
 #include "SdaiCONFIG_CONTROL_DESIGN.h"
 #include <memory>
 #include <string>
+#include <map>
+#include <vector>
 
 #include <api/dll_iges.h>
 #include <api/dll_entity110.h>

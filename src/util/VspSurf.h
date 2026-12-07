@@ -19,6 +19,8 @@
 #include "XferSurf.h"
 
 #include "CADutil.h"
+#include <algorithm>
+#include <map>
 
 #include <api/dll_iges.h>
 #include <api/dll_entity128.h>

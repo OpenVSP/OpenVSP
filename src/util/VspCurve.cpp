@@ -13,6 +13,11 @@
 #include <cstdio>
 #include <cfloat>
 #include <limits>
+#include <cassert>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <numeric>
 
 #include "VspUtil.h"
 

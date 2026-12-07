@@ -14,6 +14,12 @@
 #include "main.h"
 #include <float.h>
 #include <ctime>
+#include <cfloat>
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <iterator>
+#include <sstream>
 
 //===================================================================//
 //=================        STEP Functions         ===================//

@@ -16,6 +16,7 @@
 
 #include <cfloat>  //For DBL_EPSILON
 #include <type_traits>
+#include <cstdlib>
 #include "Vec2d.h"
 
 static_assert( std::is_trivially_copyable< vec2d >::value, "vec2d must remain trivially copyable" );

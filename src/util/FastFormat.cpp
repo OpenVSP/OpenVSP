@@ -8,6 +8,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <system_error>
 
 // std::to_chars for floating point is missing from older standard libraries, and Apple's
 // library offers it only from macOS 13.3.  Without it every number goes through snprintf.

@@ -10,6 +10,9 @@
 
 #include "BndBox.h"
 #include "VspUtil.h"
+#include <cassert>
+#include <cmath>
+#include <limits>
 #include "Mathematics/DistRay3AlignedBox3.h"
 #include "Mathematics/Ray.h"
 #include "Mathematics/DistLine3AlignedBox3.h"

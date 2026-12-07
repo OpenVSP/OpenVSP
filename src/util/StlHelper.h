@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <limits>
 #include <unordered_set>
+#include <cstdlib>
+#include <utility>
 using std::vector;
 #include <APIDefines.h>
 

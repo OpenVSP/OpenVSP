@@ -8,6 +8,7 @@
 
 #include <vector>
 #include <string>
+#include <cstdio>
 using std::vector;
 using std::string;
 #include <filesystem>

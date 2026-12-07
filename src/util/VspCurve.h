@@ -16,6 +16,7 @@
 #include "BndBox.h"
 
 #include <vector>
+#include <algorithm>
 using std::vector;
 
 #include "eli/code_eli.hpp"

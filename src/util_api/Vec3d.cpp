@@ -13,6 +13,11 @@
 #include <cmath>
 
 #include <cfloat> //For DBL_EPSILON
+#include <algorithm>
+#include <complex>
+#include <cstdio>
+#include <iostream>
+#include <utility>
 #include "Vec3d.h"
 #include "Vec2d.h"
 

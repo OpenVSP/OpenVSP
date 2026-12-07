@@ -10,6 +10,7 @@
 #include <cstring>
 #include <sstream>
 #include <string>
+#include <cstdint>
 using std::string;
 using std::ostringstream;
 

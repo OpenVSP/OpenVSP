@@ -9,6 +9,13 @@
 
 
 #include <cstdio>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <numeric>
 
 #include "Vsp1DCurve.h"
 #include "StlHelper.h"

@@ -9,6 +9,9 @@
 #include <cctype>
 #include <algorithm>
 #include <cstring>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 void StringUtil::change_from_to( char *str, const char &from, const char &to )
 {

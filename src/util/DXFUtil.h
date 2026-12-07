@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cstdio>
 
 using std::vector;
 using std::string;

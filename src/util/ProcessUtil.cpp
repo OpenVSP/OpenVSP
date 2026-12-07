@@ -8,6 +8,7 @@
 #include "StringUtil.h"
 
 #include <ctime>
+#include <cstdlib>
 
 #ifdef __APPLE__
 

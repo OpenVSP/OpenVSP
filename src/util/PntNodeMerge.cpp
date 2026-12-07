@@ -13,6 +13,8 @@
 
 #include "PntNodeMerge.h"
 #include "VspSurf.h"
+#include <cassert>
+#include <cstdio>
 
 PntNodeCloud::PntNodeCloud()
 {

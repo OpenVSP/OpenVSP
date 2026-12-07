@@ -10,6 +10,8 @@
 #include <cmath>
 
 #include <cstring>
+#include <string>
+#include <vector>
 #include "Vec3d.h"
 
 

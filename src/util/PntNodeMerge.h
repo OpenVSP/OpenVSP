@@ -28,6 +28,8 @@
 #include "nanoflann.hpp"
 
 #include <vector>
+#include <cstddef>
+#include <utility>
 using std::vector;
 using std::pair;
 using namespace nanoflann;
