@@ -43,6 +43,8 @@
 #include "LinkMgr.h"
 #include "Link.h"
 #include "ModeMgr.h"
+#include "ColorMgr.h"
+#include "TextureMgr.h"
 
 #include <typeinfo>
 #include <set>

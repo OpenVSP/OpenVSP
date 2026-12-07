@@ -12,6 +12,9 @@
 #include "APITestSuiteCFDMesh.h"
 #include "APIDefines.h"
 #include "CfdMeshMgr.h"
+#include "DrawObj.h"
+#include "SimpleMeshSettings.h"
+#include "Vec3d.h"
 
 #include<fstream>
 

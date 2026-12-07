@@ -12,6 +12,7 @@
 #include "Vec3d.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
 #include <fstream>
 #include <sstream>
 #include <cfloat>

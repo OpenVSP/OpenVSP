@@ -21,6 +21,7 @@
 #include "VspUtil.h"
 #include "UnitConversion.h"
 #include "APIDefines.h"
+#include "Vec2d.h"
 
 //==== Test vec2d ====//
 void UtilTestSuite::Vec2dUtilTest()

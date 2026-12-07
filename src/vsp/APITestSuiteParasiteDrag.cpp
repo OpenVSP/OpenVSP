@@ -8,6 +8,7 @@
 #include "VSP_Geom_API.h"
 #include "APIErrorMgr.h"
 #include "APITestSuiteParasiteDrag.h"
+#include "APIDefines.h"
 #include <cfloat>
 #include <cmath>
 #include <cstdio>

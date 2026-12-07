@@ -12,6 +12,7 @@
 #include <cstdlib>
 
 #include "DXFUtil.h"
+#include "APIDefines.h"
 #include "main.h"
 
 void WriteDXFHeader( FILE* dxf_file, int LenUnitChoice )

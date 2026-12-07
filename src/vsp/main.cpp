@@ -35,6 +35,7 @@
 #include "common.h"
 #include "MainThreadIDMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
 
 using namespace vsp;
 using namespace std;
