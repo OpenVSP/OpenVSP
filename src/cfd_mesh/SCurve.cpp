@@ -8,6 +8,9 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "SCurve.h"
+#include "APIDefines.h"
+#include "SurfCore.h"
+#include "Vec2d.h"
 
 #include <algorithm>
 #include <limits>

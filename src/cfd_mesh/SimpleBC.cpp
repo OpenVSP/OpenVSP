@@ -8,6 +8,9 @@
 #include "StlHelper.h"
 #include "FeaElement.h"
 #include "APIDefines.h"
+#include "FeaMesh.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <string>
 
 SimpleBC::SimpleBC()

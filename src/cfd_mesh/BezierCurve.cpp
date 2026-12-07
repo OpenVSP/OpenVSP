@@ -15,6 +15,9 @@
 
 #include "BezierCurve.h"
 #include "VspUtil.h"
+#include "SurfCore.h"
+#include "Vec2d.h"
+#include "BndBox.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

@@ -42,6 +42,19 @@
 #include "Geom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "ICurve.h"
+#include "MapSource.h"
+#include "Mesh.h"
+#include "MeshCommonSettings.h"
+#include "MessageMgr.h"
+#include "NURBS.h"
+#include "Parm.h"
+#include "PntNodeMerge.h"
+#include "SimpleSubSurface.h"
+#include "SurfCore.h"
+#include "VspCurve.h"
+#include "XferSurf.h"
 
 
 

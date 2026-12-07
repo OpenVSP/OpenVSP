@@ -16,6 +16,8 @@
 #include <limits>
 
 #include "SimpleMeshSettings.h"
+#include "APIDefines.h"
+#include "Parm.h"
 
 //////////////////////////////////////////////////////
 //=========== SimpleMeshCommonSettings =============//

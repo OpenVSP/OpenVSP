@@ -10,6 +10,9 @@
 #include "ICurve.h"
 #include "SCurve.h"
 #include "Surf.h"
+#include "SurfCore.h"
+#include "Vec2d.h"
+#include "Vec3d.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

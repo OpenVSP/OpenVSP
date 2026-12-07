@@ -9,6 +9,10 @@
 
 #include "NURBS.h"
 #include "IsectAdapt.h"
+#include "APIDefines.h"
+#include "BezierCurve.h"
+#include "Vec2d.h"
+#include "Surf.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>

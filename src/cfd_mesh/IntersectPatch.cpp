@@ -11,6 +11,9 @@
 #include "Surf.h"
 #include "CfdMeshMgr.h"
 #include "SurfPatchPool.h"
+#include "BndBox.h"
+#include "SurfCore.h"
+#include "SurfaceIntersectionMgr.h"
 #include <cstdlib>
 #include <map>
 #include "tri_tri_intersect.h"

@@ -9,6 +9,8 @@
 
 #include "ISegChain.h"
 #include "CfdMeshMgr.h"
+#include "SurfCore.h"
+#include "SurfaceIntersectionMgr.h"
 
 #include <Eigen/Dense>
 

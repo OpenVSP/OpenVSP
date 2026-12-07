@@ -10,6 +10,11 @@
 #include "StringUtil.h"
 #include "StlHelper.h"
 #include "FastFormat.h"
+#include "APIDefines.h"
+#include "BitMask.h"
+#include "FeaStructure.h"
+#include "MeshCommonSettings.h"
+#include "Parm.h"
 #include <algorithm>
 #include <cassert>
 

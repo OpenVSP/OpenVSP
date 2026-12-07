@@ -11,6 +11,10 @@
 #include "IntersectPatch.h"
 #include "Surf.h"
 #include "SCurve.h"
+#include "BezierCurve.h"
+#include "BndBox.h"
+#include "SurfCore.h"
+#include "Vec2d.h"
 
 #include <algorithm>
 #include <cmath>

@@ -12,6 +12,9 @@
 
 #include "SimpleSubSurface.h"
 #include "StlHelper.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "Vec2d.h"
 
 //////////////////////////////////////////////////////
 //=============== SimpleSubSurface =================//

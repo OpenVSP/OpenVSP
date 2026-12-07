@@ -29,6 +29,12 @@
 #include <memory>
 #include <unordered_map>
 #include "Vec3d.h"
+#include "APIDefines.h"
+#include "BezierCurve.h"
+#include "Face.h"
+#include "PntNodeMerge.h"
+#include "SubSurface.h"
+#include "SurfaceIntersectionMgr.h"
 
 #ifdef DEBUG_CFD_MESH
 #include "WriteMatlab.h"

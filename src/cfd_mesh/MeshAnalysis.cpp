@@ -15,6 +15,16 @@
 #include "FeaMeshMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "CfdMeshMgr.h"
+#include "FeaMesh.h"
+#include "FeaStructure.h"
+#include "GridDensity.h"
+#include "MeshCommonSettings.h"
+#include "MessageMgr.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "SurfaceIntersectionMgr.h"
 #include <cstdio>
 #include <vector>
 

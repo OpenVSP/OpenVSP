@@ -21,6 +21,9 @@
 #include <triangle_api.h>
 #include "delabella.h"
 #include "SurfaceIntersectionMgr.h"
+#include "BndBox.h"
+#include "SimpleMeshSettings.h"
+#include "TMesh.h"
 #include <algorithm>
 #include <numeric>
 #include <random>

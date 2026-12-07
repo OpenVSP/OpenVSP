@@ -8,6 +8,8 @@
 #include "eli/geom/intersect/distance_angle_surface.hpp"
 #include "eli/geom/intersect/equidistant_surface.hpp"
 #include "StlHelper.h"
+#include "Surf.h"
+#include "SurfPatch.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

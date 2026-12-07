@@ -41,6 +41,14 @@
 #include "MeshAnalysis.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "CADutil.h"
+#include "Mesh.h"
+#include "MeshCommonSettings.h"
+#include "Parm.h"
+#include "SubSurface.h"
+#include "SurfCore.h"
+#include "SurfPatch.h"
 
 
 #ifdef DEBUG_CFD_MESH

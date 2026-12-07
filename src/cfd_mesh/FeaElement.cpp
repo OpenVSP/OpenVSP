@@ -17,6 +17,7 @@
 #include "StlHelper.h"
 #include "Mesh.h"
 #include "FastFormat.h"
+#include "Parm.h"
 
 // Append the indices of nodes, each offset by noffset and preceded by sep.
 static void AppendNodeIndices( string &out, const vector < FeaNode* > &nodes, long long int noffset, char sep )

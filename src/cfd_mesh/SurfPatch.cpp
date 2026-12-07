@@ -11,6 +11,8 @@
 #include "SurfPatchPool.h"
 #include "Surf.h"
 #include "VspUtil.h"
+#include "SurfCore.h"
+#include "Vec2d.h"
 #include <algorithm>
 #include <cfloat>
 #include <cstdlib>
