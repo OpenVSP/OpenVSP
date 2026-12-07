@@ -2,6 +2,7 @@
 
 #include "TextMgr.h"
 #include "MathText.h"
+#include "VspFont.h"
 #include "gl2ps.h"
 #include "glm/ext.hpp"
 

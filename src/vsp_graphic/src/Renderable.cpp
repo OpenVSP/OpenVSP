@@ -3,6 +3,7 @@
 #include "VertexBuffer.h"
 #include "ColorBuffer.h"
 #include "ElementBuffer.h"
+#include "OpenGLHeaders.h"
 
 #include <limits>
 

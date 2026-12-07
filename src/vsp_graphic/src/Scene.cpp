@@ -16,6 +16,9 @@
 #include "Lighting.h"
 #include "Clipping.h"
 #include "ByteOperationUtil.h"
+#include "SceneObject.h"
+#include "Selectable.h"
+#include "SelectedGeom.h"
 #include "gl2ps.h"
 
 #include <algorithm>

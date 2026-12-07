@@ -4,6 +4,7 @@
 #include "gl2ps.h"
 #include "glm/ext.hpp"
 #include "Display.h"
+#include "Common.h"
 #include <cmath>
 
 namespace VSPGraphic

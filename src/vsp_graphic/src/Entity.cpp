@@ -11,6 +11,7 @@
 #include "gl2ps.h"
 
 #include "Display.h"
+#include "Common.h"
 #include <cassert>
 
 namespace VSPGraphic

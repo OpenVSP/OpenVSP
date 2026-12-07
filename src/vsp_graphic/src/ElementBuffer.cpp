@@ -1,4 +1,5 @@
 #include "ElementBuffer.h"
+#include "OpenGLHeaders.h"
 
 namespace VSPGraphic
 {

@@ -1,4 +1,5 @@
 #include "ColorBuffer.h"
+#include "OpenGLHeaders.h"
 
 #define COLOR_SIZE      4       // r, g, b, a
 

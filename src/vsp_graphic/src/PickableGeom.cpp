@@ -4,6 +4,8 @@
 #include "ElementBuffer.h"
 #include "ColorBuffer.h"
 #include "Entity.h"
+#include "Common.h"
+#include "OpenGLHeaders.h"
 
 namespace VSPGraphic
 {
