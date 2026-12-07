@@ -1414,15 +1414,15 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
     constexpr double thtol = 1.0 * M_PI / 180.0; // degrees of arc per edge.
 
     double tol = 1e-6;
-    Clipper2Lib::Paths64 polepths;
 
     for ( int j = 0 ; j < ( int )tm->m_TVec.size() ; j++ )
     {
         TTri *t = tm->m_TVec[j];
 
         vector < vec3d > ptlist;
+        vector < bool > atpole; // Point is a vertex on the Z axis, where azimuth has no value.
 
-        int polepoint = -1;
+        int npole = 0;
         for ( int k = 0; k < 3; k++ )
         {
             vec3d s = t->GetTriNode( k )->m_Pnt;
@@ -1430,65 +1430,60 @@ void ProjectionMgrSingleton::MeshToSphericalPathsVec( TMesh* tm, Clipper2Lib::Pa
             double th = angle( s, e );
             int nref = ceil( th / thtol );
 
+            const bool spole = std::abs( s.x() ) < tol && std::abs( s.y() ) < tol;
+            if ( spole )
+            {
+                npole++;
+            }
+
             for ( int i = 0; i < nref; i++ )
             {
                 double frac = ( double )i / ( double )nref;
                 vec3d p = s + frac * ( e - s );
                 ptlist.push_back( p );
-            }
-
-            if ( std::abs( s.x() ) < tol && std::abs( s.y() ) < tol )
-            {
-                polepoint = k;
+                atpole.push_back( spole && i == 0 );
             }
         }
 
-        pth[j].resize( ptlist.size() );
+        pth[j].clear();
+
+        // A triangle with an edge on the Z axis lies in a plane through the eye, so it hides nothing.
+        const int n = ptlist.size();
+        if ( npole > 1 || n < 3 )
+        {
+            continue;
+        }
 
         // Get triangle center to determine octant for transformation.
         vec3d pcen = t->ComputeCenter();
 
-        for ( int k = 0; k < ptlist.size(); k++ )
+        pth[j].reserve( n + 1 );
+        for ( int k = 0; k < n; k++ )
         {
-            vec3d s = ToSpherical2( ptlist[k], pcen );
+            if ( atpole[k] )
+            {
+                // In az, el a vertex on the Z axis is the line along el = +-90 deg between the azimuths of the
+                // points either side of it.
+                const double el = ptlist[k].z() > 0 ? 0.5 * M_PI : -0.5 * M_PI;
+                vec3d sprev = ToSpherical2( ptlist[ ( k + n - 1 ) % n ], pcen );
+                vec3d snext = ToSpherical2( ptlist[ ( k + 1 ) % n ], pcen );
 
-            pth[j][k] = Clipper2Lib::Point64( ( int64_t ) ( SCALERAD * s.y() ), ( int64_t ) ( SCALERAD * s.z() ) );
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * sprev.y() ), ( int64_t ) ( SCALERAD * el ) );
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * snext.y() ), ( int64_t ) ( SCALERAD * el ) );
+            }
+            else
+            {
+                vec3d s = ToSpherical2( ptlist[k], pcen );
+
+                pth[j].emplace_back( ( int64_t ) ( SCALERAD * s.y() ), ( int64_t ) ( SCALERAD * s.z() ) );
+            }
         }
 
         if ( !Clipper2Lib::IsPositive( pth[j] ) )
         {
             std::reverse( pth[j].begin(), pth[j].end() );
         }
-
-        if ( polepoint >= 0 ) // Add triangles to fill out az,el domain around pole.
-        {
-            for ( int i = 0; i < 2; i++ )
-            {
-                constexpr int incr[] = {-1, 1};
-
-                int o = polepoint + incr[i];
-
-                vec3d pole = ToSpherical2( t->GetTriNode( polepoint )->m_Pnt, pcen );
-                vec3d other = ToSpherical2( t->GetTriNode( o )->m_Pnt, pcen );
-
-                vec3d o2 = other;
-                o2.set_z( pole.z() );
-
-                Clipper2Lib::Path64 p;
-                p.resize( 3 );
-                p[0] = Clipper2Lib::Point64( ( int64_t ) ( SCALERAD * pole.y() ), ( int64_t ) ( SCALERAD * pole.z() ) );
-                p[1] = Clipper2Lib::Point64( ( int64_t ) ( SCALERAD * o2.y() ), ( int64_t ) ( SCALERAD * o2.z() ) );
-                p[2] = Clipper2Lib::Point64( ( int64_t ) ( SCALERAD * other.y() ), ( int64_t ) ( SCALERAD * other.z() ) );
-
-                if ( !Clipper2Lib::IsPositive( p ) )
-                {
-                    std::reverse( p.begin(), p.end() );
-                }
-                polepths.push_back( p );
-            }
-        }
     }
-    pth.insert( pth.end(), polepths.begin(), polepths.end() );
 }
 
 void ProjectionMgrSingleton::SphericalDomainPath( Clipper2Lib::Paths64 & pth )

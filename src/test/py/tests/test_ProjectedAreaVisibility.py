@@ -127,3 +127,22 @@ def testASphereBelowIsSeenInTheFourLowerOctantsAlike():
     for i in ( 4, 5, 6, 7 ):
         assert frac[i] == pytest.approx( frac[4], rel = 1e-6 )
     assert frac[4] == pytest.approx( expected, rel = 0.02 )
+
+
+def testAWingCornerUnderTheEyeIsSeenOnlyOnItsOwnSide():
+    # The wing runs aft and to +Y from its root leading edge, straight below the eye, so it fills
+    # part of the lower aft right octant and nothing else.  A vertex on the eye's vertical axis
+    # once took azimuth 0, which stretched the triangles around it into the left octants.
+    newModel()
+    wid = vsp.AddGeom( "WING" )
+    vsp.SetParmVal( wid, "Sym_Planar_Flag", "Sym", 0 )
+    vsp.SetParmVal( wid, "Z_Rel_Location", "XForm", -1.0 )
+    vsp.SetParmVal( wid, "Span", "XSec_1", 2.0 )
+    vsp.SetParmVal( wid, "Root_Chord", "XSec_1", 2.0 )
+    vsp.SetParmVal( wid, "Tip_Chord", "XSec_1", 2.0 )
+    vsp.SetParmVal( wid, "Sweep", "XSec_1", 0.0 )
+    vsp.Update()
+    frac = octantFractions( 0.0, 0.0, 0.0, 0 )
+    assert frac[4] > 0.5
+    for i in ( 0, 1, 2, 3, 5, 6, 7 ):
+        assert frac[i] == 0.0
