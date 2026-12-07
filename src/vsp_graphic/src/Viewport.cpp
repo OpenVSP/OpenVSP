@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 #define GLM_FORCE_RADIANS
 #include "glm/ext.hpp"

@@ -7,6 +7,7 @@
 #include "Texture2D.h"
 #include "TextureMgr.h"
 #include "VertexBuffer.h"
+#include <cassert>
 
 #define TOPL	 0
 #define TOPR	 1

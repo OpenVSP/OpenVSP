@@ -19,6 +19,9 @@
 #include "gl2ps.h"
 
 #include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdlib>
 
 namespace VSPGraphic
 {

@@ -5,6 +5,7 @@
 #include "Image.h"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace VSPGraphic
 {

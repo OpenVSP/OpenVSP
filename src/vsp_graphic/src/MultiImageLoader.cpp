@@ -1,5 +1,6 @@
 #include <MultiImageLoader.h>
 #include "OpenGLHeaders.h"
+#include <cstring>
 
 #include "stb_image.h"
 #include <string.h>

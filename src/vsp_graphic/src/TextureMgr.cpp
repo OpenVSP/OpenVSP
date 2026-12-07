@@ -6,6 +6,7 @@
 
 #include "Shader.h"
 #include "Lighting.h"
+#include <cassert>
 
 namespace VSPGraphic
 {

@@ -11,6 +11,7 @@
 #include <assert.h>
 
 #include "Routing.h"
+#include <cassert>
 
 namespace VSPGraphic
 {

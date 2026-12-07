@@ -1,6 +1,8 @@
 #include "ArcballCam.h"
 
 #include <algorithm>
+#include <cassert>
+#include <cmath>
 
 #define GLM_FORCE_RADIANS
 

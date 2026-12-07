@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <string>
+#include <cstdio>
 
 #include "Shader.h"
 

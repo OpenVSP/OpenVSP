@@ -3,6 +3,7 @@
 
 #include "Common.h"
 #include "SceneObject.h"
+#include <cstddef>
 #include "glm/glm.hpp"
 
 namespace VSPGraphic

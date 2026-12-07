@@ -1,4 +1,6 @@
 #include "Camera.h"
+#include <cassert>
+#include <cmath>
 
 #include "glm/ext.hpp"
 

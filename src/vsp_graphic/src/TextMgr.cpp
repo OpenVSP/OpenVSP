@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 // A line of text at scale one, as a fraction of the viewport's larger side.
 #define LINE_FRACTION ( 1.0 / 126.0 )

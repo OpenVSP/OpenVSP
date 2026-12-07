@@ -2,6 +2,7 @@
 #include "Renderable.h"
 #include "ColorBuffer.h"
 #include "VertexBuffer.h"
+#include <cmath>
 #include "gl2ps.h"
 
 namespace VSPGraphic

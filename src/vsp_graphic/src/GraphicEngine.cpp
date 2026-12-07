@@ -12,6 +12,9 @@
 #include "gl2ps.h"
 #include <string.h>
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 
 #include <assert.h>
 

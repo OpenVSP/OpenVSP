@@ -4,6 +4,7 @@
 #include "ColorCoder.h"
 #include "VertexBuffer.h"
 #include "ColorBuffer.h"
+#include <vector>
 
 namespace VSPGraphic
 {
