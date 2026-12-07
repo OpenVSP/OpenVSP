@@ -18,6 +18,8 @@
 #include "ProcessUtil.h"
 #include "MainVSPScreen.h"
 #include "MainGLWindow.h"
+#include "Common.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

@@ -33,6 +33,7 @@
 #include "TreeIconWidget.h"
 #include "WingScreen.h"
 #include "WireScreen.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

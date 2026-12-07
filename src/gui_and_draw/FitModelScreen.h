@@ -15,6 +15,8 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "FitModelMgr.h"
+#include "DrawObj.h"
+#include "GroupLayout.h"
 #include <vector>
 
 using namespace std;

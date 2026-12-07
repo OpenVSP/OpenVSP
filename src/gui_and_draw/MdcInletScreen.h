@@ -16,6 +16,7 @@
 #include <FL/Fl.H>
 
 #include "MdcInletGeom.h"
+#include "GroupLayout.h"
 
 class MdcInletScreen : public GeomScreen
 {

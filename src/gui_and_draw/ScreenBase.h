@@ -30,6 +30,8 @@
 #include "VSPWindow.h"
 #include "AttributeEditor.h"
 #include "AttributeManager.h"
+#include "DrawObj.h"
+#include "XSecCurve.h"
 
 class ScreenMgr;
 class Vehicle;

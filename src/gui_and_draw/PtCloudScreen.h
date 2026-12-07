@@ -3,6 +3,7 @@
 
 #include "ScreenBase.h"
 #include "GuiDevice.h"
+#include "GroupLayout.h"
 
 #include <FL/Fl.H>
 

@@ -18,6 +18,7 @@
 #include "ProcessUtil.h"
 #include "VSPAEROMgr.h"
 #include "ResultsPlotCanvas.h"
+#include "GroupLayout.h"
 
 #include <map>
 #include <cstddef>

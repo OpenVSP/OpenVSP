@@ -16,6 +16,7 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "SVGUtil.h"
+#include "GroupLayout.h"
 
 class SVGOptionsScreen : public BasicScreen
 {

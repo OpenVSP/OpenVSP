@@ -19,6 +19,8 @@
 #include "SelectFileScreen.h"
 #include "PickSetScreen.h"
 #include "MainVSPScreen.h"
+#include "APIDefines.h"
+#include "GuiDevice.h"
 
 #include <vector>
 #include <string>

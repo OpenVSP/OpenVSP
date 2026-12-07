@@ -15,6 +15,7 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "NavController.h"
+#include "GroupLayout.h"
 #include <string>
 
 #include <FL/Fl_Multiline_Output.H>

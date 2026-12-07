@@ -16,6 +16,8 @@
 #include "AttributeEditor.h"
 #include "ScreenMgr.h"
 #include "ResultsMgr.h"
+#include "GroupLayout.h"
+#include "SpreadSheetWidget.h"
 #include <string>
 #include <utility>
 #include <vector>

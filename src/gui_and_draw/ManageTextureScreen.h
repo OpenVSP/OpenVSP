@@ -2,6 +2,9 @@
 #define _VSP_GUI_TEXTURE_MANAGER_SCREEN_H
 
 #include "ScreenMgr.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
+#include "ScreenBase.h"
 #include <string>
 #include <vector>
 

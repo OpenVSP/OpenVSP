@@ -6,6 +6,8 @@
 #include "ScreenMgr.h"
 #include "Vehicle.h"
 #include "DesignVarMgr.h"
+#include "AttributeEditor.h"
+#include "GroupLayout.h"
 #include <vector>
 #include <set>
 #include <string>

@@ -23,6 +23,7 @@
 
 #include "VspUtil.h"
 #include "StringUtil.h"
+#include "Vec3d.h"
 
 using std::vector;
 using std::string;

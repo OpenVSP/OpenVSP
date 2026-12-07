@@ -14,6 +14,7 @@
 #include "GroupLayout.h"
 #include "AttributeManager.h"
 #include "TreeColumnWidget.h"
+#include "GuiDevice.h"
 #include <string>
 #include <vector>
 

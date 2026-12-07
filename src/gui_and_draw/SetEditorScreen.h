@@ -13,6 +13,9 @@
 
 #include "ScreenBase.h"
 #include "ScreenMgr.h"
+#include "AttributeEditor.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <string>
 
 using namespace std;

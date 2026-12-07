@@ -15,6 +15,7 @@
 #include "GuiDevice.h"
 #include "GuiDeviceEnums.h"
 #include "CustomGeom.h"
+#include "GroupLayout.h"
 #include <string>
 #include <unordered_map>
 #include <vector>

@@ -13,6 +13,7 @@
 #include "ScreenBase.h"
 #include "GuiDevice.h"
 #include "RelAbsSlider.h"
+#include "GroupLayout.h"
 
 #include <FL/Fl.H>
 

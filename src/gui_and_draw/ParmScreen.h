@@ -14,6 +14,8 @@
 #include "GuiDevice.h"
 
 #include "ScreenMgr.h"
+#include "AttributeEditor.h"
+#include "GroupLayout.h"
 #include <string>
 
 using std::string;

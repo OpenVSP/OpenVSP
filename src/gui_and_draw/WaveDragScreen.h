@@ -20,6 +20,7 @@
 #include "GuiDevice.h"
 #include "Cartesian.H"
 #include "WaveDragMgr.h"
+#include "GroupLayout.h"
 
 using namespace std;
 

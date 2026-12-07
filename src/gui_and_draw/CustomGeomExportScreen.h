@@ -14,6 +14,8 @@
 #include "ScreenMgr.h"
 #include "CustomGeom.h"
 #include "ScreenBase.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <string>
 #include <vector>
 

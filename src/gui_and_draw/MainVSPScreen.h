@@ -16,6 +16,8 @@
 #include "ScreenBase.h"
 #include "GuiDevice.h"
 #include "NavDevice.h"
+#include "GroupLayout.h"
+#include "Vec3d.h"
 #include "FL/Fl_Box.H"
 #include "FL/Fl_Button.H"
 #include "FL/Fl_SVG_Image.H"

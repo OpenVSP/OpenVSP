@@ -14,6 +14,7 @@
 #include "ScreenBase.h"
 #include "Vehicle.h"
 #include "GuiDevice.h"
+#include "GroupLayout.h"
 #include <iosfwd>
 
 #include <FL/Fl_Text_Buffer.H>

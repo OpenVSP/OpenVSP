@@ -20,6 +20,9 @@
 #include "ScreenMgr.h"
 #include "StringUtil.h"
 #include "ScreenBase.h"
+#include "APIDefines.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 
 #include <vector>
 #include <string>

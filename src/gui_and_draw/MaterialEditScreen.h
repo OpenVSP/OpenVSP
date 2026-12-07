@@ -13,6 +13,8 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <string>
 
 class MaterialEditScreen : public BasicScreen

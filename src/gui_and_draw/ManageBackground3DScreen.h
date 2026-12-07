@@ -4,6 +4,7 @@
 #include "ScreenBase.h"
 #include "DrawObj.h"
 #include "GuiDevice.h"
+#include "GroupLayout.h"
 #include <vector>
 
 class ScreenMgr;

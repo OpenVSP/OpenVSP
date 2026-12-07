@@ -13,6 +13,8 @@
 
 #include "SpreadSheetWidget.h"
 #include "ResultsPlotCanvas.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <string>
 #include <utility>
 #include <vector>

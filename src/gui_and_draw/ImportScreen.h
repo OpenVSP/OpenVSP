@@ -9,6 +9,7 @@
 
 #include "ScreenBase.h"
 #include "GuiDevice.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

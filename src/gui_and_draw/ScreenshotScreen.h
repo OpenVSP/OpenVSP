@@ -10,6 +10,8 @@
 
 #include "ScreenBase.h"
 #include "Parm.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <iosfwd>
 
 using namespace std;

@@ -18,6 +18,7 @@
 #include "VSPAEROMgr.h"
 
 #include "SelectFileScreen.h"
+#include "GroupLayout.h"
 #include <string>
 #include <utility>
 #include <vector>

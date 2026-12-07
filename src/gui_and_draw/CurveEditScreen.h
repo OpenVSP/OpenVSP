@@ -14,6 +14,10 @@
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
 #include "MainGLWindow.h"
+#include "DrawObj.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
+#include "XSecCurve.h"
 #include <string>
 #include <vector>
 

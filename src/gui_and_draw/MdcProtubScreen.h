@@ -16,6 +16,7 @@
 #include <FL/Fl.H>
 
 #include "MdcProtubGeom.h"
+#include "GroupLayout.h"
 
 class MdcProtubScreen : public GeomScreen
 {

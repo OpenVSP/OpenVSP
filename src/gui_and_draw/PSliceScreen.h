@@ -13,6 +13,7 @@
 #include "StlHelper.h"
 
 #include "Vec3d.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

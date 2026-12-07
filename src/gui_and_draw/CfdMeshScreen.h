@@ -15,6 +15,7 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "ProcessUtil.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

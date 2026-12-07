@@ -12,6 +12,8 @@
 #define VSPPICKSETSCREEN__INCLUDED_
 
 #include "ScreenBase.h"
+#include "GroupLayout.h"
+#include "GuiDevice.h"
 #include <string>
 
 class PickSetScreen : public BasicScreen

@@ -15,6 +15,8 @@
 #include "Vehicle.h"
 #include "GuiDevice.h"
 #include "VarPresetMgr.h"
+#include "AttributeEditor.h"
+#include "GroupLayout.h"
 #include <cstddef>
 #include <string>
 #include <vector>

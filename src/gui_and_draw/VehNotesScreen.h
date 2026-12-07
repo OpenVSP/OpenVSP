@@ -16,6 +16,7 @@
 #include "AttributeEditor.h"
 #include "ScreenMgr.h"
 #include "ResultsMgr.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 

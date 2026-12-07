@@ -13,6 +13,8 @@
 
 #include "ScreenBase.h"
 #include "GuiDevice.h"
+#include "AttributeEditor.h"
+#include "GroupLayout.h"
 #include <string>
 #include <vector>
 
