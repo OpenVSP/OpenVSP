@@ -18,14 +18,9 @@
 #include "BndBox.h"
 #include "XferSurf.h"
 
-#include "CADutil.h"
 #include "APIDefines.h"
 #include <algorithm>
 #include <map>
-
-#include <api/dll_iges.h>
-#include <api/dll_entity128.h>
-#include <api/dll_entity406.h>
 
 #include "eli/code_eli.hpp"
 
@@ -46,6 +41,10 @@ typedef eli::geom::surface::connection_data<double, 3, surface_tolerance_type> r
 #include <vector>
 #include <string>
 using std::vector;
+
+class STEPutil;
+class IGESutil;
+class SdaiB_spline_surface_with_knots;
 
 void SplitSurfsU( vector< piecewise_surface_type > &surfvec, const vector < double > &USplit );
 void SplitSurfsW( vector< piecewise_surface_type > &surfvec, const vector < double > &WSplit );

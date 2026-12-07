@@ -17,10 +17,10 @@
 #include "PntNodeMerge.h"
 #include "FastFormat.h"
 #include "VspUtil.h"
+#include "SurfaceIntersectionMgr.h"
 #include <triangle.h>
 #include <triangle_api.h>
 #include "delabella.h"
-#include "SurfaceIntersectionMgr.h"
 #include "BndBox.h"
 #include "SimpleMeshSettings.h"
 #include "TMesh.h"

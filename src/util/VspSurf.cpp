@@ -25,6 +25,11 @@
 #include "StlHelper.h"
 #include "Cluster.h"
 #include "VspUtil.h"
+#include "CADutil.h"
+
+#include <api/dll_iges.h>
+#include <api/dll_entity128.h>
+#include <api/dll_entity406.h>
 
 #include "eli/geom/surface/piecewise_body_of_revolution_creator.hpp"
 #include "eli/geom/surface/piecewise_multicap_surface_creator.hpp"
