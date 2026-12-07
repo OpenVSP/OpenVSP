@@ -9,7 +9,6 @@
 
 #include "IntersectPatch.h"
 #include "Surf.h"
-#include "CfdMeshMgr.h"
 #include "SurfPatchPool.h"
 #include "BndBox.h"
 #include "SurfCore.h"

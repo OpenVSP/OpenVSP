@@ -23,7 +23,6 @@
 
 #include "VspSurf.h"
 #include "StlHelper.h"
-#include "PntNodeMerge.h"
 #include "Cluster.h"
 #include "VspUtil.h"
 

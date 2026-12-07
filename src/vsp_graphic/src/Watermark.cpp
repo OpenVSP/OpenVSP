@@ -5,9 +5,6 @@
 
 #include "Watermark.h"
 
-#include "Texture2D.h"
-#include "TextureMgr.h"
-#include "VertexBuffer.h"
 
 #include "TextMgr.h"
 

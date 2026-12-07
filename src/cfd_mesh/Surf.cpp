@@ -12,10 +12,8 @@
 #include "ICurve.h"
 #include "ISegChain.h"
 #include "tri_tri_intersect.h"
-#include "CfdMeshMgr.h"
 #include "SubSurfaceMgr.h"
 #include "IntersectPatch.h"
-#include "VspUtil.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <set>
 #include <algorithm>
