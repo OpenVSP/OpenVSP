@@ -34,8 +34,6 @@
 
 #include "Vec3d.h"
 #include "Parm.h"
-#include "Vehicle.h"
-#include "VehicleMgr.h"
 #include "PCurve.h"
 
 #include <vector>
@@ -49,6 +47,7 @@ using std::map;
 
 class Parm;
 class VspScreen;
+class Vehicle;
 class GroupLayout;
 class GuiDevice;
 class Slider;

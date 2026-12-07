@@ -32,6 +32,8 @@
 #include "AttributeManager.h"
 #include "DrawObj.h"
 #include "XSecCurve.h"
+#include "XSec.h"
+#include "Airfoil.h"
 
 class ScreenMgr;
 class Vehicle;
