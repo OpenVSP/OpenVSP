@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "XmlUtil.h"
-#include "GuiDeviceEnums.h"
 #include "VspUtil.h"
 #include "AttributeManager.h"
 #include "ResultsMgr.h"
