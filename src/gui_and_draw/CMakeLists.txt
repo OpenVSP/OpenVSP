@@ -71,7 +71,6 @@ IGESOptionsScreen.cpp
 IGESStructureOptionsScreen.cpp
 ImportScreen.cpp
 MainGLWindow.cpp
-MainGLWindow.cpp
 MainVSPScreen.cpp
 MathLabel.cpp
 ManageBackgroundScreen.cpp
@@ -188,7 +187,6 @@ HumanGeomScreen.h
 IGESOptionsScreen.h
 IGESStructureOptionsScreen.h
 ImportScreen.h
-MainGLWindow.h
 MainGLWindow.h
 MainVSPScreen.h
 MathLabel.h
