@@ -965,7 +965,7 @@ void STEPutil::WriteFile( const string &fname )
     sfile->WriteExchangeFile( fname.c_str() );
     if( sfile->Error().severity() < SEVERITY_USERMSG )
     {
-        sfile->Error().PrintContents( cout );
+        sfile->Error().PrintContents( std::cout );
     }
 }
 

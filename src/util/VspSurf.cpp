@@ -523,8 +523,8 @@ double VspSurf::FindNearest( double &u, double &w, const vec3d &pt, const double
     double u0in = u0;
     double w0in = w0;
 
-    u0in = clamp( u0in, 0.0, GetUMax() );
-    w0in = clamp( w0in, 0.0, GetWMax() );
+    u0in = std::clamp( u0in, 0.0, GetUMax() );
+    w0in = std::clamp( w0in, 0.0, GetWMax() );
 
     dist = eli::geom::intersect::minimum_distance( u, w, m_Surface, p, u0in, w0in );
 
@@ -836,7 +836,7 @@ void VspSurf::GetUConstCurve( VspCurve &c, const double &u ) const
     piecewise_curve_type pwc;
 
     double uin = u;
-    uin = clamp( uin, 0.0, GetUMax() );
+    uin = std::clamp( uin, 0.0, GetUMax() );
 
     m_Surface.get_uconst_curve(pwc, uin);
     c.SetCurve(pwc);
@@ -847,7 +847,7 @@ void VspSurf::GetWConstCurve( VspCurve &c, const double &w ) const
     piecewise_curve_type pwc;
 
     double win = w;
-    win = clamp( win, 0.0, GetWMax() );
+    win = std::clamp( win, 0.0, GetWMax() );
 
     m_Surface.get_vconst_curve(pwc, win);
     c.SetCurve(pwc);
@@ -873,8 +873,8 @@ Matrix4d VspSurf::CompRotCoordSys( double u, double w ) const
 
     double uprm = m_UMapping.Invert( u * m_UMapMax ) / GetUMax();
 
-    uprm = clamp( uprm, 0.0 + tol, 1.0 - tol );
-    w = clamp( w, 0.0 + tol, 1.0 - tol );
+    uprm = std::clamp( uprm, 0.0 + tol, 1.0 - tol );
+    w = std::clamp( w, 0.0 + tol, 1.0 - tol );
 
     // Get du and norm, cross them to get the last orthonormal vector
     vec3d du = CompTanU01( uprm, w );
@@ -946,7 +946,7 @@ Matrix4d VspSurf::CompTransCoordSys( const double &u, const double &w ) const
     double uprm = m_UMapping.Invert( u * m_UMapMax ) / GetUMax();
 
     // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
-    uprm = clamp( uprm, 0.0, 1.0 );
+    uprm = std::clamp( uprm, 0.0, 1.0 );
 
     // Get x,y,z location of u,w coordinate and place in translation matrix
     vec3d cartCoords = CompPnt01( uprm, w );
@@ -962,9 +962,9 @@ Matrix4d VspSurf::CompRotCoordSysRST( double r, double s, double t ) const
 
     double rprm = m_UMapping.Invert( r * m_UMapMax ) / GetUMax();
 
-    rprm = clamp( rprm, 0.0 + tol, 1.0 - tol );
-    s = clamp( s, 0.0 + tol, 1.0 - tol );
-    t = clamp( t, 0.0 + tol, 1.0 - tol );
+    rprm = std::clamp( rprm, 0.0 + tol, 1.0 - tol );
+    s = std::clamp( s, 0.0 + tol, 1.0 - tol );
+    t = std::clamp( t, 0.0 + tol, 1.0 - tol );
 
     vec3d dr = CompTanR( rprm, s, t );
     vec3d ds = CompTanS( rprm, s, t );
@@ -1000,7 +1000,7 @@ Matrix4d VspSurf::CompTransCoordSysRST( const double &r, const double &s, const 
     double rprm = m_UMapping.Invert( r * m_UMapMax ) / GetUMax();
 
     // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
-    rprm = clamp( rprm, 0.0, 1.0 );
+    rprm = std::clamp( rprm, 0.0, 1.0 );
 
     // Get x,y,z location of r, s, t coordinate and place in translation matrix
     vec3d cartCoords = CompPntRST( rprm, s, t );
@@ -3905,7 +3905,7 @@ void VspSurf::JoinU( const VspSurf & sa, const VspSurf & sb )
 
     m_UMapping.Join( sa.m_UMapping, sb.m_UMapping );
 
-    m_UMapMax = max( sa.m_UMapMax, sb.m_UMapMax );
+    m_UMapMax = std::max( sa.m_UMapMax, sb.m_UMapMax );
 }
 
 void VspSurf::JoinW( const VspSurf & sa, const VspSurf & sb )
@@ -5209,7 +5209,7 @@ void VspSurf::ToSTEP_BSpline_Quilt( STEPutil *step, vector < SdaiB_spline_surfac
             {
                 label.append( delim );
             }
-            label.append( to_string( isurf ) );
+            label.append( std::to_string( isurf ) );
         }
 
         if ( splitsurf && GetSurfType() == vsp::WING_SURF && labelAirfoilPart )
@@ -5313,7 +5313,7 @@ void VspSurf::ToIGES( IGESutil *iges, bool splitsurf, bool tocubic, double tol, 
             {
                 label.append( delim );
             }
-            label.append( to_string( is ) );
+            label.append( std::to_string( is ) );
         }
 
         if ( splitsurf && GetSurfType() == vsp::WING_SURF && labelAirfoilPart )
@@ -5551,7 +5551,7 @@ void VspSurf::MakePolyPlaneSurf( const vector < vec3d > &up_pts, const vector < 
     assert( npts == low_pts.size() );
 
     // ensure at least one patch to ensure safe uv getter access
-    int npatch = max( npts - 1, 1 );
+    int npatch = std::max( npts - 1, 1 );
     m_Surface.init_uv( npatch , 1 );
 
     for ( int i = 0; i < npatch; i++ )
@@ -5687,7 +5687,7 @@ double VspSurf::InvertUMapping( double u ) const
     if ( m_UMapMax >= 0 )
     {
         // A surface trimmed by an engine model can be shorter than its mapping; stay on the surface.
-        return clamp( m_UMapping.Invert( u ), 0.0, GetUMax() );
+        return std::clamp( m_UMapping.Invert( u ), 0.0, GetUMax() );
     }
     return u;
 }
