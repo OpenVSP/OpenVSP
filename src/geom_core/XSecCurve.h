@@ -16,6 +16,7 @@
 #include "ParmContainer.h"
 #include "Vec3d.h"
 #include "VspSurf.h"
+#include "VspCurve.h"
 
 #include <string>
 #include <vector>

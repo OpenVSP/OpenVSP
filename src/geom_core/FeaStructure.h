@@ -25,6 +25,8 @@
 #include "MeshCommonSettings.h"
 #include "GridDensity.h"
 #include "BitMask.h"
+#include "BndBox.h"
+#include "Vec2d.h"
 #include <string>
 #include <vector>
 

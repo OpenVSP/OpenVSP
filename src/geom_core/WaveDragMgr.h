@@ -14,6 +14,8 @@
 #include "Vehicle.h"
 #include "Geom.h"
 #include "Parm.h"
+#include "DrawObj.h"
+#include "ParmContainer.h"
 
 #include <vector>
 #include <string>

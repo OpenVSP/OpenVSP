@@ -25,6 +25,9 @@
 #include "RoutingGeom.h"
 #include "WingGeom.h"
 #include "MdcBodGeom.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Parm.h"
 
 #include <set>
 #include <cstdio>

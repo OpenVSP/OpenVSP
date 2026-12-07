@@ -12,6 +12,7 @@
 #define ANALYSISMGR__INCLUDED_
 
 #include "ResultsMgr.h"
+#include "Vec3d.h"
 
 #include <unordered_map>
 #include <vector>

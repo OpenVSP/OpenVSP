@@ -12,6 +12,7 @@
 #define VSP_COBRA_GEOM__INCLUDED_
 
 #include "Geom.h"
+#include "Parm.h"
 
 
 void FindIntersectionPoint (

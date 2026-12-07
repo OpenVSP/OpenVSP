@@ -19,6 +19,7 @@
 #include "DrawObj.h"
 #include "Parm.h"
 #include "ResultsMgr.h"
+#include "BndBox.h"
 
 #include <vector>
 #include <string>

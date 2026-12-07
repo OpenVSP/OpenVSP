@@ -12,6 +12,8 @@
 #define STRUCTUREMGR__INCLUDED_
 
 #include "FeaStructure.h"
+#include "Parm.h"
+#include "ParmContainer.h"
 #include <string>
 #include <vector>
 

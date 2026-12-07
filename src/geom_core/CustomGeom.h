@@ -40,6 +40,10 @@ CustomGeomMgr - store parsed scripts
 #include "XSec.h"
 #include "XSecSurf.h"
 #include "XSecSurfGeom.h"
+#include "GridDensity.h"
+#include "GuiDeviceEnums.h"
+#include "Parm.h"
+#include "Vec3d.h"
 
 #include <unordered_map>
 #include <string>

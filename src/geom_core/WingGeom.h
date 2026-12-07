@@ -17,6 +17,12 @@
 #include "StackGeom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include "Airfoil.h"
+#include "DrawObj.h"
+#include "Parm.h"
+#include "Vsp1DCurve.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
 #include <string>
 #include <vector>
 

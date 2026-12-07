@@ -14,6 +14,15 @@
 #include "Geom.h"
 #include "XSec.h"
 #include "GeomInterface.h"
+#include "APIDefines.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "SimpleFeatureTess.h"
+#include "SimpleTess.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
 #include <cstddef>
 #include <string>
 #include <vector>

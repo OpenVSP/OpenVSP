@@ -12,6 +12,8 @@
 #define _ATTRMGRH_
 
 #include "ResultsMgr.h"
+#include "APIDefines.h"
+#include "Vec3d.h"
 #include <string>
 #include <unordered_map>
 #include <vector>

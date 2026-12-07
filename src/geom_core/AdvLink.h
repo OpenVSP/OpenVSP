@@ -19,6 +19,8 @@
 
 #include "Parm.h"
 #include "ParmContainer.h"
+#include "APIDefines.h"
+#include "ResultsMgr.h"
 
 using std::string;
 

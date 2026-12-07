@@ -15,6 +15,9 @@
 #include "ParmMgr.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <algorithm>
 #include <map>
 #include <string>

@@ -3,6 +3,7 @@
 
 #include "ParmContainer.h"
 #include "Parm.h"
+#include "Vec3d.h"
 
 #include <string>
 #include <vector>

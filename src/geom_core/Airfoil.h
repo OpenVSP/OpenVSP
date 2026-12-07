@@ -15,6 +15,7 @@
 #include "XSecCurve.h"
 #include "Vec3d.h"
 #include "VspCurve.h"
+#include "Parm.h"
 
 #include <string>
 #include <vector>

@@ -10,6 +10,12 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
+#include "DegenGeom.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "TMesh.h"
+#include "Vec3d.h"
 #include <cstdio>
 #include <vector>
 

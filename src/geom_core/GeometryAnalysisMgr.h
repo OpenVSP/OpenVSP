@@ -18,6 +18,8 @@
 #include "MaterialMgr.h"
 #include "GeomInterface.h"
 #include "AuxiliaryGeom.h"
+#include "BndBox.h"
+#include "Vec3d.h"
 #include <string>
 #include <unordered_map>
 #include <vector>

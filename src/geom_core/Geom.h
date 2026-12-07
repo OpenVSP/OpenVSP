@@ -33,6 +33,8 @@
 #include "SimpleTess.h"
 #include "SimpleFeatureTess.h"
 #include "AttributeManager.h"
+#include "Color.h"
+#include "VspCurve.h"
 
 #include <string>
 #include <vector>

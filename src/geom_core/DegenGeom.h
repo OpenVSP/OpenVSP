@@ -17,6 +17,7 @@
 #include "Matrix4d.h"
 #include "SubSurface.h"
 #include "ResultsMgr.h"
+#include "APIDefines.h"
 
 using std::vector;
 

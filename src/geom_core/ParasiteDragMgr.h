@@ -15,6 +15,9 @@
 #include "Atmosphere.h"
 #include "UnitConversion.h"
 #include "VspUtil.h"
+#include "APIDefines.h"
+#include "DegenGeom.h"
+#include "ParmContainer.h"
 
 #include <string>
 #include <vector>

@@ -17,6 +17,10 @@
 #include "Geom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include "Parm.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
 #include <string>
 #include <vector>
 

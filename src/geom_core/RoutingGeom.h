@@ -18,6 +18,12 @@
 #include "GeomInterface.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include "DrawObj.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "SimpleFeatureTess.h"
+#include "TMesh.h"
+#include "Vec3d.h"
 #include <cstddef>
 #include <string>
 #include <vector>

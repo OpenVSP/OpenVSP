@@ -9,6 +9,7 @@
 #define VSPBLANKGEOM__INCLUDED_
 
 #include "Geom.h"
+#include "Parm.h"
 
 
 //==== Blank Geom ====//

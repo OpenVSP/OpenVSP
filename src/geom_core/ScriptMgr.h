@@ -26,6 +26,7 @@
 
 #include "Vec3d.h"
 #include "XmlUtil.h"
+#include "Vec2d.h"
 #include "main.h"
 
 #include <cassert>

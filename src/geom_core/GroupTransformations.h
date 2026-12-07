@@ -13,6 +13,7 @@
 #include "Parm.h"
 #include "ParmContainer.h"
 #include "MaterialMgr.h"
+#include "Vec3d.h"
 #include <vector>
 
 class Vehicle;

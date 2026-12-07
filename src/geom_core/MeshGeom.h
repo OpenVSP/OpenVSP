@@ -24,6 +24,10 @@
 #include "GeomInterface.h"
 #include "VspUtil.h"
 #include "ResultsMgr.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "TMesh.h"
+#include "Vec3d.h"
 #include <set>
 #include <unordered_map>
 #include <cstdio>

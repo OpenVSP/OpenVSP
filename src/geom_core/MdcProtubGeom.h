@@ -12,6 +12,8 @@
 #define VSP_MDC_PROTUB_GEOM__INCLUDED_
 
 #include "XSecSurfGeom.h"
+#include "Matrix4d.h"
+#include "Parm.h"
 #include <vector>
 
 //==== MDC_PROTUB Geom ====//

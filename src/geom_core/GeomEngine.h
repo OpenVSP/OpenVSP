@@ -12,6 +12,10 @@
 #define VSPGEOMENGINE__INCLUDED_
 
 #include "Geom.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "Parm.h"
+#include "VspSurf.h"
 
 //==== GeomEngine  ====//
 class GeomEngine : public GeomXSec

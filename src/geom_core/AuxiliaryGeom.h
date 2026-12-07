@@ -22,6 +22,11 @@
 #include "GeomInterface.h"
 #include "XSec.h"
 #include "XSecSurf.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
 
 class GearGeom;
 class GearContactRole;

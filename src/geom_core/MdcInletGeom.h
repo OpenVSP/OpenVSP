@@ -12,6 +12,7 @@
 #define VSP_MDC_INLET_GEOM__INCLUDED_
 
 #include "XSecSurfGeom.h"
+#include "Parm.h"
 #include <vector>
 
 //==== MDC_INLET Geom ====//

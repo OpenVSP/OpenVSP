@@ -13,6 +13,7 @@
 #include "Parm.h"
 #include "APIDefines.h"
 #include "ParmContainer.h"
+#include "ResultsMgr.h"
 
 #include <vector>
 #include <string>

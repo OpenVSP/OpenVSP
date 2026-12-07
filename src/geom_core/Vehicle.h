@@ -41,6 +41,11 @@
 #include "WaveDragMgr.h"
 #include "GroupTransformations.h"
 #include "ResultsMgr.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "GridDensity.h"
+#include "TMesh.h"
+#include "Vec3d.h"
 
 #include <cassert>
 

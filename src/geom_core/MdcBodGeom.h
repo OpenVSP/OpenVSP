@@ -13,6 +13,8 @@
 
 #include "XSecSurfGeom.h"
 #include "GeomInterface.h"
+#include "Geom.h"
+#include "Parm.h"
 #include <vector>
 
 //==== Standing in for an MDC_BOD ====//

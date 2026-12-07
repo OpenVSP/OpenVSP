@@ -16,6 +16,12 @@
 #include "Parm.h"
 #include "ProcessUtil.h"
 #include "StringUtil.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "DrawObj.h"
+#include "ParmContainer.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
 
 #include <atomic>
 #include <vector>

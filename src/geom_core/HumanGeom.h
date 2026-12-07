@@ -25,6 +25,9 @@
 #include "Vsp1DCurve.h"
 #include "ResultsMgr.h"
 #include "HumanTetRig.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "TMesh.h"
 
 #define REAL_T float
 

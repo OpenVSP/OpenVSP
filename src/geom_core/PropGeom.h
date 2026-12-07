@@ -18,6 +18,17 @@
 #include "XSecCurve.h"
 #include "XSecSurf.h"
 #include "PCurve.h"
+#include "BndBox.h"
+#include "DegenGeom.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "SimpleFeatureTess.h"
+#include "SimpleTess.h"
+#include "Vec3d.h"
+#include "Vsp1DCurve.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
 #include <cstdio>
 #include <string>
 #include <vector>

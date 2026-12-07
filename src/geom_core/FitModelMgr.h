@@ -15,6 +15,9 @@
 #include "Vehicle.h"
 #include "Geom.h"
 #include "Parm.h"
+#include "DrawObj.h"
+#include "Vec2d.h"
+#include "Vec3d.h"
 
 #include <vector>
 #include <string>

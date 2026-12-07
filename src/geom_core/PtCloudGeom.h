@@ -10,6 +10,9 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Parm.h"
 #include <string>
 #include <vector>
 

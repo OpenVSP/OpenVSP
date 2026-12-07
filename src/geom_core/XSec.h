@@ -17,6 +17,8 @@
 #include "Vec3d.h"
 #include "VspSurf.h"
 #include "XSecCurve.h"
+#include "Matrix4d.h"
+#include "VspCurve.h"
 
 #include <string>
 #include <vector>

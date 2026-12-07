@@ -14,6 +14,8 @@
 
 #include "TMesh.h"
 #include "PGMesh.h"
+#include "Matrix4d.h"
+#include "Parm.h"
 #include <string>
 #include <vector>
 

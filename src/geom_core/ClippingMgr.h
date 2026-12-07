@@ -12,6 +12,9 @@
 #define CLIPPINGMGR__INCLUDED_
 
 #include "Vehicle.h"
+#include "DrawObj.h"
+#include "Parm.h"
+#include "ParmContainer.h"
 
 #include <assert.h>
 

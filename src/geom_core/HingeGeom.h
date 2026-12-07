@@ -10,6 +10,9 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
+#include "Matrix4d.h"
+#include "Parm.h"
+#include "Vec3d.h"
 
 
 //==== A Geom that articulates its children ====//
