@@ -1386,7 +1386,7 @@ void PGFace::Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nv
         static int idump = 0;
         FILE *fpdump = nullptr;
 
-        string fname = string( "dlbtest_" ) + to_string( idump ) + string( ".txt" );
+        string fname = string( "dlbtest_" ) + std::to_string( idump ) + string( ".txt" );
         fpdump = fopen( fname.c_str(), "w" );
         idump++;
 
@@ -1966,7 +1966,7 @@ double PGFace::ComputeTriQual( const PGNode* n0, const PGNode* n1, const PGNode*
 
     PGFace::ComputeCosAngles( n0, n1, n2, &ang0, &ang1, &ang2 );
 
-    double minang = max( ang0, max( ang1, ang2 ) );
+    double minang = std::max( ang0, std::max( ang1, ang2 ) );
 
     if ( minang > 1.0 )
     {
@@ -2570,7 +2570,7 @@ void PGMesh::CheckQualitySwapEdges()
 
                 // Require 5 degree improvement in minimum angle to bother flipping.  This reduces frivilous flips
                 // and maintains mostly the original diagonal orientation.
-                if ( min( qc, qd ) <= ( min( qa, qb ) + PI / 36.0 ) )
+                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + PI / 36.0 ) )
                 {
                     continue;
                 }
@@ -3772,11 +3772,11 @@ bool ShortIntersectionEdge( double lprev, double l, double lnext, double lenrati
     double lref = DBL_MAX;
     if ( lprev >= 0 )
     {
-        lref = min( lref, lprev );
+        lref = std::min( lref, lprev );
     }
     if ( lnext >= 0 )
     {
-        lref = min( lref, lnext );
+        lref = std::min( lref, lnext );
     }
 
     if ( lref == DBL_MAX ) // Isolated edge, no neighbors to compare against.
@@ -3917,12 +3917,12 @@ int PGMesh::CleanIntersectionChain( const vector < PGEdge * > &chain, double len
             if ( iprev >= 0 )
             {
                 lprev = len[iprev];
-                lref = min( lref, lprev );
+                lref = std::min( lref, lprev );
             }
             if ( inxt >= 0 )
             {
                 lnxt = len[inxt];
-                lref = min( lref, lnxt );
+                lref = std::min( lref, lnxt );
             }
 
             if ( ShortIntersectionEdge( lprev, len[ie], lnxt, lenratio ) )
@@ -6150,7 +6150,7 @@ void PGMulti::WriteVSPGEOMKeyFile( const string & file_name, vector < string > &
     fprintf( fid, "%s\n", file_name.c_str() ); // Write out the file that this key information is for
 
     // Build GeomID set to have unique integer index instead of GeomID.
-    std::set< string, greater< string > > gids;
+    std::set< string, std::greater< string > > gids;
 
     auto pairgreaterless = []( const std::pair< string, int > &a, const std::pair< string, int > &b )
     {

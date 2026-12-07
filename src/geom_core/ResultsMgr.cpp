@@ -650,7 +650,7 @@ string NameValData::GetAsString( bool inline_data_flag )
                 Parm* p = ParmMgr.FindParm( m_ParmIDData[i] );
                 if ( p )
                 {
-                    outstring.append( to_string( p->Get() ) );
+                    outstring.append( std::to_string( p->Get() ) );
                 }
                 else if ( !m_ParmIDData[i].empty() )
                 {
@@ -1439,7 +1439,7 @@ void Results::Add( NameValData* d )
     if ( d->GetType() == vsp::ATTR_COLLECTION_DATA ||
          d->GetType() == vsp::PARM_REFERENCE_DATA )
     {
-        cout << "NameValData type " << d->GetTypeName() << " reserved for Attributes functionality\n";
+        std::cout << "NameValData type " << d->GetTypeName() << " reserved for Attributes functionality\n";
         return;
     }
     NameValCollection::Add( d );

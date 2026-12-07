@@ -154,7 +154,7 @@ void SnapTo::AdjParmToMinDist( const string & parm_id, bool inc_flag )
     vector< TMesh* > tmesh_adj  = geom_ptr->CreateTMeshVec( false );       // Must Delete
 
     double max_min = FindMaxMinDistance( tmesh_orig, tmesh_adj );   // Find Max Dist Change Of Mesh 
-    max_min = max( max_min, 1.0e-06 );
+    max_min = std::max( max_min, 1.0e-06 );
 
     //==== Deleting TMeshes ====//
     for ( int i = 0 ; i < (int)tmesh_orig.size() ; i++ )
@@ -200,7 +200,7 @@ void SnapTo::AdjParmToMinDist( const string & parm_id, bool inc_flag )
     if ( std::abs(limit) < 0.0001 ) limit = 0.0001;
 
     //==== Limit Range =====//
-    val_range = min( std::abs(limit - orig_val), val_range );
+    val_range = std::min( std::abs(limit - orig_val), val_range );
 
     //==== Move Geom Close To Other Body In Correct Direction ====//
     int cnt = 0;

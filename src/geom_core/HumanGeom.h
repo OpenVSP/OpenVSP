@@ -295,7 +295,7 @@ private:
     static Vsp1DCurve m_MaleBMIECDF;
     static Vsp1DCurve m_FemaleBMIECDF;
 
-    static unordered_set < int > m_VertCopySet;
+    static std::unordered_set < int > m_VertCopySet;
     // m_VertCopySet contains the lower indices [0:NUM_MESH_VERT-1] that were double-referenced instead of reflected to
     // form the upper indices [NUM_MESH_VERT:2*NUM_MESH_VERT-1].
     //

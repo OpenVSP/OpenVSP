@@ -194,7 +194,7 @@ void SubSurface::LoadPartialColoredDrawObjs( const string & ss_id, int surf_num,
     }
 
     m_SubSurfHighlightDO[surf_num].m_LineColor = color;
-    m_SubSurfHighlightDO[surf_num].m_GeomID = (m_ID + to_string((long long)surf_num));
+    m_SubSurfHighlightDO[surf_num].m_GeomID = (m_ID + std::to_string((long long)surf_num));
     draw_obj_vec.push_back(&m_SubSurfHighlightDO[surf_num]);
 }
 
@@ -970,8 +970,8 @@ vec3d SSLineSeg::CompPnt( const VspSurf* surf, vec3d uw_pnt ) const
     double maxu = surf->GetUMax();
     double maxw = surf->GetWMax();
 
-    uw_pnt.v[0] = clamp( uw_pnt.v[0], 0.0, maxu );
-    uw_pnt.v[1] = clamp( uw_pnt.v[1], 0.0, maxw );
+    uw_pnt.v[0] = std::clamp( uw_pnt.v[0], 0.0, maxu );
+    uw_pnt.v[1] = std::clamp( uw_pnt.v[1], 0.0, maxw );
 
     return surf->CompPnt( uw_pnt.x(), uw_pnt.y() );
 }
@@ -1105,7 +1105,7 @@ void SSLine::Update()
         }
         else
         {
-            double val = clamp( m_ConstVal0N(), 0.0, umax );
+            double val = std::clamp( m_ConstVal0N(), 0.0, umax );
             m_ConstVal0N.Set( val );
             m_ConstVal.Set( val / umax );
         }
@@ -1123,7 +1123,7 @@ void SSLine::Update()
         }
         else
         {
-            double val = clamp( m_ConstVal0N(), 0.0, wmax );
+            double val = std::clamp( m_ConstVal0N(), 0.0, wmax );
             m_ConstVal.Set( val / wmax );
         }
 

@@ -2275,7 +2275,7 @@ void WingGeom::CalculateMeshMetrics()
         for ( double u = umin; u <= umax; u++ )
         {
             double d = dist( m_MainSurfVec[0].CompPnt( u, v1 ), m_MainSurfVec[0].CompPnt( u, v2 ) );
-            mind = min( mind, d );
+            mind = std::min( mind, d );
         }
     }
     m_SmallPanelW = mind;
@@ -2299,8 +2299,8 @@ void WingGeom::CalculateMeshMetrics()
 
         double dt2 = t2 - t1;
 
-        maxrat = max( maxrat, dt1 / dt2 );
-        maxrat = max( maxrat, dt2 / dt1 );
+        maxrat = std::max( maxrat, dt1 / dt2 );
+        maxrat = std::max( maxrat, dt2 / dt1 );
 
         t0 = t1;
         t1 = t2;

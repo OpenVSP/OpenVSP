@@ -866,7 +866,7 @@ void GeomXForm::UpdateAttachParms()
         }
         else
         {
-            double val = clamp( m_U0NLoc(), 0.0, umax );
+            double val = std::clamp( m_U0NLoc(), 0.0, umax );
             m_U0NLoc.Set( val );
             m_ULoc.Set( val / umax );
         }
@@ -877,7 +877,7 @@ void GeomXForm::UpdateAttachParms()
         }
         else
         {
-            double val = clamp( m_R0NLoc(), 0.0, umax );
+            double val = std::clamp( m_R0NLoc(), 0.0, umax );
             m_R0NLoc.Set( val );
             m_RLoc.Set( val / umax );
         }
@@ -888,7 +888,7 @@ void GeomXForm::UpdateAttachParms()
         }
         else
         {
-            double val = clamp( m_L0LenLoc(), 0.0, lmax );
+            double val = std::clamp( m_L0LenLoc(), 0.0, lmax );
             m_L0LenLoc.Set( val );
             m_LLoc.Set( val / lmax );
         }
@@ -3109,7 +3109,7 @@ void Geom::WriteFeatureLinesDXF( FILE * file_name, const BndBox &dxfbox )
 
 
         // Add layers:
-        string layer = m_Name + string( "_Surf[" ) + to_string( i ) + string( "]" );
+        string layer = m_Name + string( "_Surf[" ) + std::to_string( i ) + string( "]" );
 
         if ( m_Vehicle->m_DXF2D3DFlag() == vsp::DIMENSION_SET::SET_3D )
         {
@@ -5665,8 +5665,8 @@ vec3d Geom::CompTanU( const int &indx, const double &u, const double &w )
     {
         return vec3d();
     }
-    double uu = clamp( u, 0.0, GetSurfPtr( indx )->GetUMax() );
-    double ww = clamp( w, 0.0, GetSurfPtr( indx )->GetWMax() );
+    double uu = std::clamp( u, 0.0, GetSurfPtr( indx )->GetUMax() );
+    double ww = std::clamp( w, 0.0, GetSurfPtr( indx )->GetWMax() );
     return GetSurfPtr( indx )->CompTanU( uu, ww );
 }
 
@@ -5676,8 +5676,8 @@ vec3d Geom::CompTanW( const int &indx, const double &u, const double &w )
     {
         return vec3d();
     }
-    double uu = clamp( u, 0.0, GetSurfPtr( indx )->GetUMax() );
-    double ww = clamp( w, 0.0, GetSurfPtr( indx )->GetWMax() );
+    double uu = std::clamp( u, 0.0, GetSurfPtr( indx )->GetUMax() );
+    double ww = std::clamp( w, 0.0, GetSurfPtr( indx )->GetWMax() );
     return GetSurfPtr( indx )->CompTanW( uu, ww );
 }
 
@@ -6157,7 +6157,7 @@ void Geom::WriteAirfoilFiles( FILE* meta_fid, const string &name, const string &
                 af_file_name += ( geom_id + "_" );
             }
 
-            af_file_name += to_string( foil_cnt );
+            af_file_name += std::to_string( foil_cnt );
 
             if ( veh->m_AFExportType() == vsp::SELIG_AF_EXPORT )
             {
@@ -6895,37 +6895,37 @@ SubSurface* Geom::AddSubSurf( int type, int surfindex )
     if ( type == vsp::SS_LINE )
     {
         ssurf = new SSLine( m_ID );
-        ssurf->SetName( string( "SS_LINE_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_LINE_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
     else if ( type == vsp::SS_RECTANGLE )
     {
         ssurf = new SSRectangle( m_ID );
-        ssurf->SetName( string( "SS_RECT_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_RECT_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
     else if ( type == vsp::SS_ELLIPSE )
     {
         ssurf = new SSEllipse( m_ID );
-        ssurf->SetName( string( "SS_ELLIP_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_ELLIP_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
     else if (type == vsp::SS_CONTROL)
     {
         ssurf = new SSControlSurf(m_ID);
-        ssurf->SetName(string("SS_CONT_" + to_string((long long)m_SubSurfVec.size())));
+        ssurf->SetName(string("SS_CONT_" + std::to_string((long long)m_SubSurfVec.size())));
     }
     else if ( type == vsp::SS_FINITE_LINE )
     {
         ssurf = new SSFiniteLine( m_ID );
-        ssurf->SetName( string( "SS_FLINE_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_FLINE_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
     else if ( type == vsp::SS_XSEC_CURVE )
     {
         ssurf = new SSXSecCurve( m_ID );
-        ssurf->SetName( string( "SS_XSC_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_XSC_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
     else if ( type == vsp::SS_INTERSECT )
     {
         ssurf = new SSIntersect( m_ID );
-        ssurf->SetName( string( "SS_INT_" + to_string( ( long long )m_SubSurfVec.size() ) ) );
+        ssurf->SetName( string( "SS_INT_" + std::to_string( ( long long )m_SubSurfVec.size() ) ) );
     }
 
     if ( ssurf )
@@ -7045,7 +7045,7 @@ FeaStructure* Geom::AddFeaStruct( bool initskin, int surf_index )
 
         if ( feastruct )
         {
-            string defaultname = m_Name + "_Struct" + to_string( m_FeaStructCount );
+            string defaultname = m_Name + "_Struct" + std::to_string( m_FeaStructCount );
             feastruct->SetName( defaultname );
 
             if ( feastruct->GetStructSettingsPtr() )
@@ -7191,7 +7191,7 @@ void Geom::UpdateSources()
             m_SimpSourceVec.push_back( CreateSimpleSource( m_MainSourceVec[i]->GetType() ) );
             int k = m_SimpSourceVec.size() - 1;
             m_SimpSourceVec[k]->CopyFrom( m_MainSourceVec[i] );
-            m_SimpSourceVec[k]->SetDrawObjID( m_MainSourceVec[i]->GetID() + "_" + to_string( j ) );
+            m_SimpSourceVec[k]->SetDrawObjID( m_MainSourceVec[i]->GetID() + "_" + std::to_string( j ) );
             m_SimpSourceVec[k]->m_SurfIndx = m_SurfSymmMap[ m_MainSourceVec[i]->m_MainSurfIndx.Get() ][j];
             m_SimpSourceVec[k]->Update( this );
         }

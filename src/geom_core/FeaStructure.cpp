@@ -383,42 +383,42 @@ SubSurface* FeaStructure::AddFeaSubSurf( int type )
     if ( type == vsp::SS_LINE )
     {
         ssurf = new SSLine( m_ParentGeomID );
-        ssurf->SetName( string( "SSLine" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSLine" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_RECTANGLE )
     {
         ssurf = new SSRectangle( m_ParentGeomID );
-        ssurf->SetName( string( "SSRect" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSRect" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_ELLIPSE )
     {
         ssurf = new SSEllipse( m_ParentGeomID );
-        ssurf->SetName( string( "SSEllipse" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSEllipse" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_CONTROL )
     {
         ssurf = new SSControlSurf( m_ParentGeomID );
-        ssurf->SetName( string( "SSConSurf" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSConSurf" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_LINE_ARRAY )
     {
         ssurf = new SSLineArray( m_ParentGeomID );
-        ssurf->SetName( string( "SSLineArray" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSLineArray" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_FINITE_LINE )
     {
         ssurf = new SSFiniteLine( m_ParentGeomID );
-        ssurf->SetName( string( "SSFiniteLine" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSFiniteLine" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_XSEC_CURVE )
     {
         ssurf = new SSXSecCurve( m_ParentGeomID );
-        ssurf->SetName( string( "SSXSecCurve" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSXSecCurve" + std::to_string( m_FeaSubSurfCount ) ) );
     }
     else if ( type == vsp::SS_INTERSECT )
     {
         ssurf = new SSIntersect( m_ParentGeomID );
-        ssurf->SetName( string( "SSIntersect" + to_string( m_FeaSubSurfCount ) ) );
+        ssurf->SetName( string( "SSIntersect" + std::to_string( m_FeaSubSurfCount ) ) );
     }
 
     if ( ssurf )

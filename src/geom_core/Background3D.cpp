@@ -434,7 +434,7 @@ void Background3D::Update()
             ( m_ImageFlipUD() << 3 ) +
             ( m_ImageAutoTransparent() << 4 );
 
-    m_BackgroundDO.m_TextureInfos[0].ID = "TEX_" + to_string( m_ImageRev ) + "_" + GetID();
+    m_BackgroundDO.m_TextureInfos[0].ID = "TEX_" + std::to_string( m_ImageRev ) + "_" + GetID();
 
 
 
@@ -461,7 +461,7 @@ void Background3D::Update()
             ( m_ImageFlipUD() << 3 ) +
             ( m_ImageAutoTransparent() << 4 );
 
-    m_BackgroundPreviewDO.m_TextureInfos[0].ID = "BG_PREVIEW_" + to_string( m_ImageRev ) + "_" + GetID();
+    m_BackgroundPreviewDO.m_TextureInfos[0].ID = "BG_PREVIEW_" + std::to_string( m_ImageRev ) + "_" + GetID();
 
 
 

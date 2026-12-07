@@ -165,7 +165,7 @@ string AdvLink::MakeVarNameUnique( const string & name )
     int i = 1;
     while ( DuplicateVarName( candidate ) )
     {
-        candidate = base_name + "_" + to_string( i );
+        candidate = base_name + "_" + std::to_string( i );
         i++;
     }
     return candidate;
@@ -558,7 +558,7 @@ bool AdvLink::BuildScript()
 
     m_CompleteScript = script;
 
-    string module_name = "AdvLink_" + to_string( offset ) + "_" + m_Name;
+    string module_name = "AdvLink_" + std::to_string( offset ) + "_" + m_Name;
 
     ScriptMgr.RemoveScript( m_OldModuleName );
     m_OldModuleName = module_name;
@@ -856,6 +856,6 @@ void AdvLink::SearchReplaceCode( const string & from, const string & to )
     // the leading character of the replacement along with the captured
     // delimiter.  The delimiter after the name is looked ahead at, not taken,
     // so it can also start the next match, as in "a*a".
-    m_ScriptCode = regex_replace( m_ScriptCode, regex( "([^\\w]|^)" + from_escaped + "(?=[^\\w]|$)" ), "$01" + to );
+    m_ScriptCode = regex_replace( m_ScriptCode, std::regex( "([^\\w]|^)" + from_escaped + "(?=[^\\w]|$)" ), "$01" + to );
 #endif
 }

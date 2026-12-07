@@ -1249,7 +1249,7 @@ bool TTri::SplitTri( bool dumpCase )
 
 void TTri::FlipTri()
 {
-    swap( m_N0, m_N1 );
+    std::swap( m_N0, m_N1 );
 
     m_Norm = -m_Norm;
 }
@@ -1473,9 +1473,9 @@ bool TTri::TriangulateSplit_TRI( int flattenAxis, const vector < vec3d > &ptvec,
     vec3d center = box.GetCenter();
 
     double min_s = 0.0001;
-    double sx = max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
-    double sy = max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
-    double sz = max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
+    double sx = std::max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
+    double sy = std::max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
+    double sz = std::max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
 
     int cnt = 0;
     for ( j = 0 ; j < npt ; j++ )
@@ -1736,9 +1736,9 @@ bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec,
     vec3d center = box.GetCenter();
 
     double min_s = 0.0001;
-    double sx = max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
-    double sy = max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
-    double sz = max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
+    double sx = std::max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
+    double sy = std::max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
+    double sz = std::max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
 
     for ( int i = 0 ; i < npt ; i++ )
     {
@@ -1924,7 +1924,7 @@ double TTri::ComputeTriQual( TNode* n0, TNode* n1, TNode* n2 )
 
     ComputeCosAngles( n0, n1, n2, &ang0, &ang1, &ang2 );
 
-    double minang = max( ang0, max( ang1, ang2 ) );
+    double minang = std::max( ang0, std::max( ang1, ang2 ) );
 
     if ( minang > 1.0 )
     {
@@ -7411,7 +7411,7 @@ void TMesh::CheckQualitySwapEdges()
 
                 // Require 5 degree improvement in minimum angle to bother flipping.  This reduces frivilous flips
                 // and maintains mostly the original diagonal orientation.
-                if ( min( qc, qd ) <= ( min( qa, qb ) + PI / 36.0 ) )
+                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + PI / 36.0 ) )
                 {
                     continue;
                 }

@@ -167,7 +167,7 @@ protected:
             T* p = dynamic_cast< T* >( ParmMgr.CreateParm( parm_type ) );
             if ( p )
             {
-                p->Init( name + "_" + to_string( i + first ), group, this, val, lower, upper );
+                p->Init( name + "_" + std::to_string( i + first ), group, this, val, lower, upper );
                 p->SetDescript( descript );
             }
             parms.push_back( p );

@@ -65,12 +65,12 @@ MdcInletGeom::MdcInletGeom( Vehicle* vehicle_ptr ) : XSecSurfGeom( vehicle_ptr )
         string at = string( " at the " ) + where[i - 1];
         if ( i > 1 )
         {
-            m_X[i - 2].Init( "X" + to_string( i ), "Design", this, xs[i - 1], 0.0, 1.0e12 );
+            m_X[i - 2].Init( "X" + std::to_string( i ), "Design", this, xs[i - 1], 0.0, 1.0e12 );
             m_X[i - 2].SetDescript( "Inlet longitudinal position relative to inlet leading edge" + at );
-            m_H[i - 2].Init( "H" + to_string( i ), "Design", this, hs[i - 1], 1.0e-6, 1.0e12 );
+            m_H[i - 2].Init( "H" + std::to_string( i ), "Design", this, hs[i - 1], 1.0e-6, 1.0e12 );
             m_H[i - 2].SetDescript( "Inlet height" + at + ".  Not required if INTYPE=AXI" );
         }
-        m_W[i - 1].Init( "W" + to_string( i ), "Design", this, ws[i - 1], 0.0, 1.0e12 );
+        m_W[i - 1].Init( "W" + std::to_string( i ), "Design", this, ws[i - 1], 0.0, 1.0e12 );
         m_W[i - 1].SetDescript( "Inlet width if INTYPE=2DTOP or 2DSIDE, diameter if INTYPE=AXI" + at );
     }
 

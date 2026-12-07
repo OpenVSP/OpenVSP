@@ -1104,7 +1104,7 @@ void MdcFinGeom::UpdateFlaps( int nspan, const vector< double > & chord )
             ss = AddSubSurf( SS_CONTROL, 0 );
             if ( ss )
             {
-                ss->SetName( "FLAP_" + to_string( k ) );
+                ss->SetName( "FLAP_" + std::to_string( k ) );
                 m_FlapIDVec[k - 1] = ss->GetID();
             }
         }

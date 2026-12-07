@@ -535,7 +535,7 @@ void LineSimpleSource::SetEndPnts( const vec3d & pnt1, const vec3d & pnt2 )
     m_Pnt1 = pnt1;
     m_Pnt2 = pnt2;
     m_Line = pnt2 - pnt1;
-    m_DotLine = max( 0.0000001, dot( m_Line, m_Line ) );
+    m_DotLine = std::max( 0.0000001, dot( m_Line, m_Line ) );
     UpdateBBox();
 }
 
@@ -790,7 +790,7 @@ double BoxSimpleSource::GetTargetLen( double base_len, vec3d & pos, const string
         }
     }
 
-    double max_fract = max( max( fract[0], fract[1] ), fract[2] );
+    double max_fract = std::max( std::max( fract[0], fract[1] ), fract[2] );
     return ( m_Len + max_fract * ( base_len - m_Len  ) );
 }
 

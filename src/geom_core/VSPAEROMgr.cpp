@@ -797,12 +797,12 @@ void VSPAEROMgrSingleton::UpdateFilenames()    //A.K.A. SetupDegenFile()
 
         for ( size_t i = 0; i < m_GroupResFiles.size(); i++ )
         {
-            m_GroupResFiles[i] = m_ModelNameBase + string( ".group." ) + to_string( i + 1 );
+            m_GroupResFiles[i] = m_ModelNameBase + string( ".group." ) + std::to_string( i + 1 );
         }
 
         for ( size_t i = 0; i < m_RotorResFiles.size(); i++ )
         {
-            m_RotorResFiles[i] = m_ModelNameBase + string( ".rotor." ) + to_string( i + 1 );
+            m_RotorResFiles[i] = m_ModelNameBase + string( ".rotor." ) + std::to_string( i + 1 );
         }
 
         for ( size_t i = 0; i < m_UnsteadyGroupResNames.size(); i++ )
@@ -813,7 +813,7 @@ void VSPAEROMgrSingleton::UpdateFilenames()    //A.K.A. SetupDegenFile()
             }
             else
             {
-                m_UnsteadyGroupResNames[i] = m_UnsteadyGroupVec[i]->GetName() + "_Surf_" + to_string( m_UnsteadyGroupVec[i]->GetCompSurfPairVec()[0].second );
+                m_UnsteadyGroupResNames[i] = m_UnsteadyGroupVec[i]->GetName() + "_Surf_" + std::to_string( m_UnsteadyGroupVec[i]->GetCompSurfPairVec()[0].second );
             }
         }
     }
@@ -1909,7 +1909,7 @@ string VSPAEROMgrSingleton::LoadExistingVSPAEROResults()
         {
             if ( FileExist( m_GroupResFiles[i] ) )
             {
-                ReadGroupResFile( m_GroupResFiles[i], res_id_vec, ( "Group_" + to_string(i) ) );
+                ReadGroupResFile( m_GroupResFiles[i], res_id_vec, ( "Group_" + std::to_string(i) ) );
             }
             else
             {
@@ -1926,7 +1926,7 @@ string VSPAEROMgrSingleton::LoadExistingVSPAEROResults()
         {
             if ( FileExist( m_RotorResFiles[i] ) )
             {
-                ReadRotorResFile( m_RotorResFiles[i], res_id_vec, ( "Rotor_" + to_string( i ) ) );
+                ReadRotorResFile( m_RotorResFiles[i], res_id_vec, ( "Rotor_" + std::to_string( i ) ) );
             }
             else
             {
@@ -4452,7 +4452,7 @@ CpSlice* VSPAEROMgrSingleton::AddCpSlice( )
 
     if ( slice )
     {
-        slice->SetName( string( "CpSlice_" + to_string( (long long)m_CpSliceVec.size() ) ) );
+        slice->SetName( string( "CpSlice_" + std::to_string( (long long)m_CpSliceVec.size() ) ) );
         slice->SetParentContainer( GetID() );
         AddCpSlice( slice );
     }
@@ -4620,7 +4620,7 @@ UnsteadyGroup* VSPAEROMgrSingleton::AddUnsteadyGroup()
 
     if ( group )
     {
-        group->SetName( string( "UnsteadyGroup_" + to_string( (long long)m_UnsteadyGroupVec.size() ) ) );
+        group->SetName( string( "UnsteadyGroup_" + std::to_string( (long long)m_UnsteadyGroupVec.size() ) ) );
         group->SetParentContainer( GetID() );
         AddUnsteadyGroup( group );
         m_CurrentUnsteadyGroupIndex = m_UnsteadyGroupVec.size() - 1;

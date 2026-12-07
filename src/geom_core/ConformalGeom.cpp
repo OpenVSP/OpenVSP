@@ -1499,7 +1499,7 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         }
         else
         {
-            double val = clamp( m_L0LenTrimMin(), 0.0, lmax );
+            double val = std::clamp( m_L0LenTrimMin(), 0.0, lmax );
             m_L0LenTrimMin.Set( val );
             m_LTrimMin.Set( val / lmax );
         }
@@ -1549,7 +1549,7 @@ void ConformalGeom::UpdateParms( VspSurf & surf )
         }
         else
         {
-            double val = clamp( m_L0LenTrimMax(), 0.0, lmax );
+            double val = std::clamp( m_L0LenTrimMax(), 0.0, lmax );
             m_L0LenTrimMax.Set( val );
             m_LTrimMax.Set( val / lmax );
         }

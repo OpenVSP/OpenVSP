@@ -509,7 +509,7 @@ void NGonMeshGeom::BuildMarkerDrawObjs( Geom* placer, vector< DrawObj > &marker_
         DrawObj &label = marker_vec[ ilabel ];
         vec3d norm = trans.xformnorm( ( *f )->m_Nvec );
 
-        label.m_GeomID = placer->GetID() + "_Probe_" + to_string( ilabel );
+        label.m_GeomID = placer->GetID() + "_Probe_" + std::to_string( ilabel );
         label.m_Type = DrawObj::VSP_PROBE;
         label.m_Screen = DrawObj::VSP_MAIN_SCREEN;
         label.m_TextColor = vec3d( 0, 0, 0 );

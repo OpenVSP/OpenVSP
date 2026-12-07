@@ -277,7 +277,7 @@ void RoutingPoint::UpdateParms()
             }
             else
             {
-                double val = clamp( m_U0N(), 0.0, umax );
+                double val = std::clamp( m_U0N(), 0.0, umax );
                 m_U0N.Set( val );
                 m_U.Set( val / umax );
             }
@@ -288,7 +288,7 @@ void RoutingPoint::UpdateParms()
             }
             else
             {
-                double val = clamp( m_R0N(), 0.0, umax );
+                double val = std::clamp( m_R0N(), 0.0, umax );
                 m_R0N.Set( val );
                 m_R.Set( val / umax );
             }
@@ -299,7 +299,7 @@ void RoutingPoint::UpdateParms()
             }
             else
             {
-                double val = clamp( m_L0Len(), 0.0, lmax );
+                double val = std::clamp( m_L0Len(), 0.0, lmax );
                 m_L0Len.Set( val );
                 m_L.Set( val / lmax );
             }

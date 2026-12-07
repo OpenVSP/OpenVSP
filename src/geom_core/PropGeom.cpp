@@ -2525,7 +2525,7 @@ void PropGeom::CalculateMeshMetrics()
             double u = m_UPseudo[ j ];
 
             double d = dist( surf->CompPnt( u, v1 ), surf->CompPnt( u, v2 ) );
-            mind = min( mind, d );
+            mind = std::min( mind, d );
         }
     }
     m_SmallPanelW = mind;
@@ -2549,8 +2549,8 @@ void PropGeom::CalculateMeshMetrics()
 
         double dt2 = t2 - t1;
 
-        maxrat = max( maxrat, dt1 / dt2 );
-        maxrat = max( maxrat, dt2 / dt1 );
+        maxrat = std::max( maxrat, dt1 / dt2 );
+        maxrat = std::max( maxrat, dt2 / dt1 );
 
         t0 = t1;
         t1 = t2;
@@ -3359,7 +3359,7 @@ void PropGeom::WriteAirfoilFiles( FILE* meta_fid, const string &name, const stri
             af_file_name += ( geom_id + "_" );
         }
 
-        af_file_name += to_string( foil_cnt );
+        af_file_name += std::to_string( foil_cnt );
 
         if ( veh->m_AFExportType() == vsp::SELIG_AF_EXPORT )
         {
@@ -3436,7 +3436,7 @@ void PropGeom::WriteAirfoilFiles( FILE* meta_fid, const string &name, const stri
                     af_file_name += ( m_ID + "_" );
                 }
 
-                af_file_name += to_string( foil_cnt );
+                af_file_name += std::to_string( foil_cnt );
 
                 if ( veh->m_AFExportType() == vsp::SELIG_AF_EXPORT )
                 {

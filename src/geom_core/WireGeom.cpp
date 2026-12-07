@@ -568,10 +568,10 @@ void WirePtRole::BuildWireXFormPts( const vector < vector < vec3d > > &main_pts,
         xform_norm[i].resize( num_j );
         for ( unsigned int j = 0 ; j < num_j ; j++ )
         {
-            int inext = clamp( (int)i + 1, 0, (int)num_i - 1 );
-            int iprev = clamp( (int)i - 1, 0, (int)num_i - 1 );
-            int jnext = clamp( (int)j + 1, 0, (int)num_j - 1 );
-            int jprev = clamp( (int)j - 1, 0, (int)num_j - 1 );
+            int inext = std::clamp( (int)i + 1, 0, (int)num_i - 1 );
+            int iprev = std::clamp( (int)i - 1, 0, (int)num_i - 1 );
+            int jnext = std::clamp( (int)j + 1, 0, (int)num_j - 1 );
+            int jprev = std::clamp( (int)j - 1, 0, (int)num_j - 1 );
 
             vec3d di = xform_pts[inext][j] - xform_pts[iprev][j];
             vec3d dj = xform_pts[i][jnext] - xform_pts[i][jprev];

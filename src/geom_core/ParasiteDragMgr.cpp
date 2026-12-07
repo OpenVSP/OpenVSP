@@ -951,7 +951,7 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
         double LamPerc = ( perclam / 100 );
 
         // At low Re the turbulent fits fall below the laminar Cf, where they no longer hold
-        double CffullTurb = max( CalcTurbCf( re, lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
+        double CffullTurb = std::max( CalcTurbCf( re, lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
                                  CalcLamCf( re, m_LamCfEqnType() ) );
 
         double LamPercRefLen = LamPerc * lref;
@@ -971,7 +971,7 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
             // Below this the turbulent fits fail; the laminar Cf is above them there, so the
             // laminar run's correction is zero either side
             double CfpartLam = CalcLamCf( ReLam, m_LamCfEqnType() );
-            double CfpartTurb = max( CalcTurbCf( ReLam, LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
+            double CfpartTurb = std::max( CalcTurbCf( ReLam, LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
                                      CfpartLam );
 
             cf = CffullTurb - ( CfpartTurb * LamPerc ) + ( CfpartLam * LamPerc );
@@ -1702,7 +1702,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         }
 
         // Fully rough friction; a smoother plate has at least the smooth turbulent friction
-        CfOut = max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
+        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
         break;
 
     case vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION:
@@ -1711,7 +1711,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
             heightRatio = ref_leng / roughness_h;
             CfOut = pow( ( 1.89 + ( 1.62 * log10( heightRatio ) ) ), -2.5 );
         }
-        CfOut = max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
+        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
 
         // The compressibility correction applies to the smooth floor as well
         CfOut /= pow( ( 1.0 + ( ( gamma - 1.0 ) / 2.0 ) * m_Mach() * m_Mach() ), 0.467 );

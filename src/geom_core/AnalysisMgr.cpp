@@ -37,7 +37,7 @@ void RWCollection::Add( NameValData* d )
     if ( d->GetType() == vsp::ATTR_COLLECTION_DATA ||
          d->GetType() == vsp::PARM_REFERENCE_DATA )
     {
-        cout << "NameValData type " << d->GetTypeName() << " reserved for Attributes functionality\n";
+        std::cout << "NameValData type " << d->GetTypeName() << " reserved for Attributes functionality\n";
         return;
     }
     NameValCollection::Add( d );

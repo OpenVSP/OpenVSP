@@ -45,7 +45,7 @@ static Matrix4d RotPart( const Matrix4d &T )
     return R;
 }
 
-unordered_set < int > HumanGeom::m_VertCopySet;
+std::unordered_set < int > HumanGeom::m_VertCopySet;
 vector < int > HumanGeom::m_FullSrc;
 Vsp1DCurve HumanGeom::m_MaleStatureECDF;
 Vsp1DCurve HumanGeom::m_FemaleStatureECDF;
@@ -1750,8 +1750,8 @@ void HumanGeom::ComputeShoulderGirdleTrans( const int &ishoulder, const int &iel
     u0.normalize();
     vec3d u1 = Tbicep.xformnorm( u0 );
 
-    double e0 = acos( clamp( -u0.z(), -1.0, 1.0 ) );
-    double e1 = acos( clamp( -u1.z(), -1.0, 1.0 ) );
+    double e0 = acos( std::clamp( -u0.z(), -1.0, 1.0 ) );
+    double e1 = acos( std::clamp( -u1.z(), -1.0, 1.0 ) );
 
     vec3d g0 = ShoulderGirdle( e0 );
     vec3d g1 = ShoulderGirdle( e1 );

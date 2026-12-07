@@ -860,7 +860,7 @@ void FlattenTMeshVec( vector<TMesh*> &tmv )
 void TransformMeshVec( vector<TMesh*> & meshVec, const Matrix4d & TransMat )
 {
     // Build Map of nodes
-    unordered_set < TNode* > nodeSet;
+    std::unordered_set < TNode* > nodeSet;
     for ( int i = 0 ; i < ( int )meshVec.size() ; i++ )
     {
         for ( int j = 0 ; j < ( int )meshVec[i]->m_NVec.size() ; j++ )
@@ -944,7 +944,7 @@ vector< string > GetTMeshNames( vector<TMesh*> &tmv )
 
         }
 
-        names.push_back( tmv[i]->m_NameStr + plate + "_Surf" + to_string( ( long long )tmv[i]->m_SurfNum ) );
+        names.push_back( tmv[i]->m_NameStr + plate + "_Surf" + std::to_string( ( long long )tmv[i]->m_SurfNum ) );
     }
 
     return names;
@@ -980,7 +980,7 @@ vector< string > GetTMeshIDs( vector<TMesh*> &tmv )
 
         }
 
-        ids.push_back( tmv[i]->m_OriginGeomID + plate + "_Surf" + to_string((long long)tmv[i]->m_SurfNum ) );
+        ids.push_back( tmv[i]->m_OriginGeomID + plate + "_Surf" + std::to_string((long long)tmv[i]->m_SurfNum ) );
     }
 
     return ids;
@@ -1249,7 +1249,7 @@ double FindMaxMinDistance( const vector< TMesh* > & mesh_vec_1, const vector< TM
             for ( int m = 0 ; m < tm1->m_NVec.size() ; m++ )
             {
                 double d2 = dist_squared( tm1->m_NVec[m]->m_Pnt, tm2->m_NVec[m]->m_Pnt );
-                max_dist = max( max_dist, d2 );
+                max_dist = std::max( max_dist, d2 );
             }
         }
     }
@@ -1908,7 +1908,7 @@ void ExteriorInterferenceCheck( TMesh *primary_tm, TMesh *secondary_tm, const st
     bool secondary_in_primary = true;
     vector < vec3d > pts( 2 );
 
-    double vref = min( vol_primary, vol_secondary );
+    double vref = std::min( vol_primary, vol_secondary );
 
     bool real_intersection = false;
 
@@ -2222,7 +2222,7 @@ string ExteriorSelfInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TM
     double vref = 1.0e12;
     for ( int i = 0 ; i < ( int )primary_tmv.size() ; i++ )
     {
-        vref = min( vref, primary_tmv[i]->ComputeTheoVol() );
+        vref = std::min( vref, primary_tmv[i]->ComputeTheoVol() );
     }
 
     if ( CheckSelfIntersect( primary_tmv ) )

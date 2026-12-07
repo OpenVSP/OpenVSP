@@ -697,7 +697,7 @@ void Bogie::UpdateStowAttachParms()
         }
         else
         {
-            double val = clamp( m_StowU0NLoc(), 0.0, umax );
+            double val = std::clamp( m_StowU0NLoc(), 0.0, umax );
             m_StowU0NLoc.Set( val );
             m_StowULoc.Set( val / umax );
         }
@@ -708,7 +708,7 @@ void Bogie::UpdateStowAttachParms()
         }
         else
         {
-            double val = clamp( m_StowR0NLoc(), 0.0, umax );
+            double val = std::clamp( m_StowR0NLoc(), 0.0, umax );
             m_StowR0NLoc.Set( val );
             m_StowRLoc.Set( val / umax );
         }
@@ -719,7 +719,7 @@ void Bogie::UpdateStowAttachParms()
         }
         else
         {
-            double val = clamp( m_StowL0LenLoc(), 0.0, lmax );
+            double val = std::clamp( m_StowL0LenLoc(), 0.0, lmax );
             m_StowL0LenLoc.Set( val );
             m_StowLLoc.Set( val / lmax );
         }
@@ -980,7 +980,7 @@ void Bogie::UpdateMechAttachParms()
         }
         else
         {
-            double val = clamp( m_MechU0NLoc(), 0.0, umax );
+            double val = std::clamp( m_MechU0NLoc(), 0.0, umax );
             m_MechU0NLoc.Set( val );
             m_MechULoc.Set( val / umax );
         }
@@ -991,7 +991,7 @@ void Bogie::UpdateMechAttachParms()
         }
         else
         {
-            double val = clamp( m_MechR0NLoc(), 0.0, umax );
+            double val = std::clamp( m_MechR0NLoc(), 0.0, umax );
             m_MechR0NLoc.Set( val );
             m_MechRLoc.Set( val / umax );
         }
@@ -1002,7 +1002,7 @@ void Bogie::UpdateMechAttachParms()
         }
         else
         {
-            double val = clamp( m_MechL0LenLoc(), 0.0, lmax );
+            double val = std::clamp( m_MechL0LenLoc(), 0.0, lmax );
             m_MechL0LenLoc.Set( val );
             m_MechLLoc.Set( val / lmax );
         }
@@ -2589,13 +2589,13 @@ string Bogie::GetAcrossDesignation()
             return string( "Q" );
         break;
         default:
-            return "," + to_string( m_NAcross() );
+            return "," + std::to_string( m_NAcross() );
     }
 }
 
 string Bogie::GetConfigDesignation()
 {
-    return to_string( m_NTandem() ) + GetAcrossDesignation();
+    return std::to_string( m_NTandem() ) + GetAcrossDesignation();
 }
 
 string Bogie::GetTireDesignation()
@@ -3785,7 +3785,7 @@ void GearGeom::BuildThreePtOffAxisBasis( const string &cp1, int isymm1, int susp
 
         // Turn the track about the nose gear's contact point so that the main gear's center lies mainoffset from
         // it, measured square to the track.
-        double s = clamp( mainoffset / wb, -1.0, 1.0 );
+        double s = std::clamp( mainoffset / wb, -1.0, 1.0 );
         vec3d x = xnom * std::sqrt( 1.0 - s * s ) + ynom * s;
 
         // Find rotated y direction.
@@ -3917,8 +3917,8 @@ bool GearGeom::GetTwoPtMeanContactPtNormal( const string &cp1, int isymm1, int s
         }
         normal = mat.xformnorm( normal );
 
-        mintheta = min( b1->m_BogieThetaMin(), b2->m_BogieThetaMin() ) * M_PI / 180;
-        maxtheta = max( b1->m_BogieThetaMax(), b2->m_BogieThetaMax() ) * M_PI / 180;
+        mintheta = std::min( b1->m_BogieThetaMin(), b2->m_BogieThetaMin() ) * M_PI / 180;
+        maxtheta = std::max( b1->m_BogieThetaMax(), b2->m_BogieThetaMax() ) * M_PI / 180;
 
         return true;
     }

@@ -242,8 +242,8 @@ EditCurveXSec* XSecCurve::ConvertToEdit()
     {
         param_vec[i] = param_vec[i] / 4.0; // Store point parameter (0-1) internally
         // Shift by 1/2 width and nondimensionalize
-        point_vec[i].set_x( ( point_vec[i].x() - offset ) / max( GetWidth(), 1E-9 ) );
-        point_vec[i].set_y( point_vec[i].y() / max( GetHeight(), 1E-9 ) );
+        point_vec[i].set_x( ( point_vec[i].x() - offset ) / std::max( GetWidth(), 1E-9 ) );
+        point_vec[i].set_y( point_vec[i].y() / std::max( GetHeight(), 1E-9 ) );
         r_vec[i] = 0.0;
     }
 
@@ -779,11 +779,11 @@ static bool PlainFlapPoints( const piecewise_curve_type &clow, const piecewise_c
     threed_point_type ptelow, pteup;
     telow.get_pnt( ptelow );
     eli::geom::intersect::specified_distance( tslow, clow, ptelow, xflap, tslow0 );
-    tslow = clamp( tslow, umin, umid );
+    tslow = std::clamp( tslow, umin, umid );
 
     teup.get_pnt( pteup );
     eli::geom::intersect::specified_distance( tsup, cup, pteup, xflap, tsup0 );
-    tsup = clamp( tsup, umid, umax );
+    tsup = std::clamp( tsup, umid, umax );
 
 
     plow = clow.f( tslow );
@@ -797,7 +797,7 @@ static bool PlainFlapPoints( const piecewise_curve_type &clow, const piecewise_c
     const double ttol = 1e-6;
 
     eli::geom::intersect::minimum_distance( tslow, clow, phinge, tslow );
-    tslow = clamp( tslow, umin, umid );
+    tslow = std::clamp( tslow, umin, umid );
     if ( tslow < umin + ttol || tslow > umid - ttol )
     {
         tslow = tslowd;
@@ -805,7 +805,7 @@ static bool PlainFlapPoints( const piecewise_curve_type &clow, const piecewise_c
     plow = clow.f( tslow );
 
     eli::geom::intersect::minimum_distance( tsup, cup, phinge, tsup );
-    tsup = clamp( tsup, umid, umax );
+    tsup = std::clamp( tsup, umid, umax );
     if ( tsup > umax - ttol || tsup < umid + ttol )
     {
         tsup = tsupd;
@@ -1669,12 +1669,12 @@ void XSecCurve::TrimTE( bool wingtype )
         }
 
         // Limit trimming to make sure something happens.
-        ts1 = max( ts1, umin );
-        ts2 = min( ts2, umax );
+        ts1 = std::max( ts1, umin );
+        ts2 = std::min( ts2, umax );
 
         // Limit parameters to upper/lower surfaces.
-        ts1 = min( umid, ts1 );
-        ts2 = max( umid, ts2 );
+        ts1 = std::min( umid, ts1 );
+        ts2 = std::max( umid, ts2 );
 
         // Actually trim the airfoil curve.
         piecewise_curve_type c1, c2, c3, c4;
@@ -1943,12 +1943,12 @@ void XSecCurve::TrimLE( bool wingtype )
         }
 
         // Limit trimming to make sure something happens.
-        ts1 = max( ts1, umin );
-        ts2 = min( ts2, umax );
+        ts1 = std::max( ts1, umin );
+        ts2 = std::min( ts2, umax );
 
         // Limit parameters to upper/lower surfaces.
-        ts1 = min( umidlow, ts1 );
-        ts2 = max( umidup, ts2 );
+        ts1 = std::min( umidlow, ts1 );
+        ts2 = std::max( umidup, ts2 );
 
         threed_point_type p1 = crv.f( ts1 );
         threed_point_type p2 = crv.f( ts2 );
@@ -3106,8 +3106,8 @@ EditCurveXSec* RoundedRectXSec::ConvertToEdit()
     {
         param_vec[i] = param_vec[i] / 4.0; // Store point parameter (0-1) internally
         // Shift by 1/2 width and nondimensionalize
-        point_vec[i].set_x( ( point_vec[i].x() - offset ) / max( GetWidth(), 1E-9 ) );
-        point_vec[i].set_y( point_vec[i].y() / max( GetHeight(), 1E-9 ) );
+        point_vec[i].set_x( ( point_vec[i].x() - offset ) / std::max( GetWidth(), 1E-9 ) );
+        point_vec[i].set_y( point_vec[i].y() / std::max( GetHeight(), 1E-9 ) );
     }
 
     r_vec[1] = m_RadiusBR();

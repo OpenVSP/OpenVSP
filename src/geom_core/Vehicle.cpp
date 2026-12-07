@@ -3561,7 +3561,7 @@ vector< string > Vehicle::ConvertMdcFinToWing( const string & finset_id, bool re
         string suffix;
         if ( geoms.size() > 1 )
         {
-            suffix = "_" + to_string( i + 1 );
+            suffix = "_" + std::to_string( i + 1 );
         }
 
         if ( replace_flag )
@@ -6546,7 +6546,7 @@ void Vehicle::WriteSTEPFile( const string & file_name, int write_set, bool label
                     {
                         prefix.append( delim );
                     }
-                    prefix.append( to_string( j ) );
+                    prefix.append( std::to_string( j ) );
                 }
 
                 vector < SdaiB_spline_surface_with_knots* > surfs;
@@ -6613,7 +6613,7 @@ void Vehicle::WriteStructureSTEPFile( const string & file_name )
                 {
                     prefix.append( delim );
                 }
-                prefix.append( to_string( j ) );
+                prefix.append( std::to_string( j ) );
             }
 
             vector < SdaiB_spline_surface_with_knots* > surfs;
@@ -6722,7 +6722,7 @@ void Vehicle::WriteIGESFile( const string &file_name, int write_set, int lenUnit
                     {
                         prefix.append( delim );
                     }
-                    prefix.append( to_string( j ) );
+                    prefix.append( std::to_string( j ) );
                 }
 
                 surf->ToIGES( &iges, splitSurfs, toCubic, toCubicTol, trimTE, mergeLETE, usplit, wsplit, prefix,
@@ -6794,7 +6794,7 @@ void Vehicle::WriteStructureIGESFile( const string & file_name, int feaMeshStruc
                 {
                     prefix.append( delim );
                 }
-                prefix.append( to_string( j ) );
+                prefix.append( std::to_string( j ) );
             }
 
             surf_vec[ j ].ToIGES( &iges, splitSurfs, toCubic, toCubicTol, false, false, usplit, wsplit, prefix,
@@ -7686,8 +7686,8 @@ vector < vec3d > Vehicle::ControlSurfaceHingeLine( const string & id, int isurf 
 
             for ( int ihinge = 0; ihinge < nhinge; ihinge++ )
             {
-                vec3d xStart = g->CompPnt01( isurf, clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
-                vec3d xEnd = g->CompPnt01( isurf, clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
+                vec3d xStart = g->CompPnt01( isurf, std::clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
+                vec3d xEnd = g->CompPnt01( isurf, std::clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
 
                 retvec.push_back( xStart );
                 retvec.push_back( xEnd );
@@ -7850,22 +7850,22 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                         for ( int ihinge = 0; ihinge < nhingeline; ihinge++ )
                         {
                             fprintf( csf_file, "2 Hinge UV\n" );
-                            fprintf( csf_file, "%16.10g %16.10g\n", clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
-                            fprintf( csf_file, "%16.10g %16.10g\n", clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
+                            fprintf( csf_file, "%16.10g %16.10g\n", std::clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
+                            fprintf( csf_file, "%16.10g %16.10g\n", std::clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
 
                             int nbndpt = ppvec[ihinge].size();
 
                             fprintf( csf_file, "%d Boundary UV\n", nbndpt );
                             for ( int j = 0; j < nbndpt; j++ )
                             {
-                                fprintf( csf_file, "%16.10g %16.10g\n", clamp( ppvec[ ihinge ][ j ].x(), 0.0, uscale ) / uscale, clamp( ppvec[ ihinge ][ j ].y(), 0.0, wscale ) / wscale );
+                                fprintf( csf_file, "%16.10g %16.10g\n", std::clamp( ppvec[ ihinge ][ j ].x(), 0.0, uscale ) / uscale, std::clamp( ppvec[ ihinge ][ j ].y(), 0.0, wscale ) / wscale );
                             }
                         }
 
                         for ( int ihinge = 0; ihinge < nhingeline; ihinge++ )
                         {
-                            vec3d xStart = g->CompPnt01( isurf, clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
-                            vec3d xEnd = g->CompPnt01( isurf, clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
+                            vec3d xStart = g->CompPnt01( isurf, std::clamp( cs->m_UWStart[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWStart[ihinge].y(), 0.0, wscale ) / wscale );
+                            vec3d xEnd = g->CompPnt01( isurf, std::clamp( cs->m_UWEnd[ihinge].x(), 0.0, uscale ) / uscale, std::clamp( cs->m_UWEnd[ihinge].y(), 0.0, wscale ) / wscale );
 
                             fprintf( csf_file, "2 Hinge XYZ\n" );
                             fprintf( csf_file, "%16.10g %16.10g %16.10g\n", xStart.x(), xStart.y(), xStart.z() );
@@ -7876,7 +7876,7 @@ void Vehicle::WriteControlSurfaceFile( const string & file_name, const vector < 
                             fprintf( csf_file, "%d Boundary XYZ\n", nbndpt );
                             for ( int j = 0; j < nbndpt; j++ )
                             {
-                                vec3d x = g->CompPnt01( isurf, clamp( ppvec[ ihinge ][ j ].x(), 0.0, uscale ) / uscale, clamp( ppvec[ ihinge ][ j ].y(), 0.0, wscale ) / wscale );
+                                vec3d x = g->CompPnt01( isurf, std::clamp( ppvec[ ihinge ][ j ].x(), 0.0, uscale ) / uscale, std::clamp( ppvec[ ihinge ][ j ].y(), 0.0, wscale ) / wscale );
 
                                 fprintf( csf_file, "%16.10g %16.10g %16.10g\n", x.x(), x.y(), x.z() );
                             }
