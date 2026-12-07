@@ -314,9 +314,9 @@ constexpr double SCALERAD = 1.0e15 / M_PI;
 void ProjectionMgrSingleton::PointOcclusionPath( TMesh* &target_tm, const vec3d & cen, TMesh *fov,
                                                  Matrix4d & centranslatemat, Clipper2Lib::Paths64 & solution )
 {
-    // Equivalent to 180 deg rotation about Z, but without floating point error.
+    // Mirror X so az 0 looks forward, along -X, and positive azimuth turns toward +Y, as discrete
+    // directions do.  A sign change is exact, where a rotation would round.
     centranslatemat.scalex( -1.0 );
-    centranslatemat.scaley( -1.0 );
 
     centranslatemat.translatev( -cen );
 
@@ -513,6 +513,16 @@ string ProjectionMgrSingleton::VisibilityPost( Clipper2Lib::Paths64 &solution,
         centranslatemat.affineInverse();
         TransformMeshVec( result_tmv, centranslatemat );
 
+        // The mirror turns each triangle over; turn it back.
+        for ( int i = 0; i < ( int ) result_tmv.size(); i++ )
+        {
+            for ( int j = 0; j < ( int ) result_tmv[ i ]->m_TVec.size(); j++ )
+            {
+                TTri *t = result_tmv[ i ]->m_TVec[ j ];
+                std::swap( t->m_N0, t->m_N1 );
+            }
+        }
+
         TransformPolyVec( solutionPolyVec3d, centranslatemat );
     }
 
@@ -598,8 +608,7 @@ string ProjectionMgrSingleton::PointVisibility( vector < TMesh* > &targetTMeshVe
     }
 
     Matrix4d mastercentranslatemat;
-    mastercentranslatemat.scalex( -1.0 );
-    mastercentranslatemat.scaley( -1.0 );
+    mastercentranslatemat.scalex( -1.0 ); // As in PointOcclusionPath.
     mastercentranslatemat.translatev( -master_cen );
 
     vector < Clipper2Lib::Paths64 > pthsvec( cen_vec.size() );
@@ -1504,7 +1513,7 @@ void ProjectionMgrSingleton::SphericalDomainPath( Clipper2Lib::Paths64 & pth )
 void ProjectionMgrSingleton::OctantDomainPath( int ioct, Clipper2Lib::Paths64 & pth, string & label )
 {
     // Set up arrays to index through octants.
-    const double az[] = {-180, -90, 0, 90, -180, -90, 0, 90 };
+    const double az[] = { 90, 0, -90, -180, 90, 0, -90, -180 }; // Positive azimuth toward +Y, the right.
     const double el[] = { 0, 0, 0, 0, -90, -90, -90, -90 }; // Lower then upper.
     const char ud[] = { 'U', 'U', 'U', 'U', 'D', 'D', 'D', 'D'};
     const char fa[] = { 'A', 'F', 'F', 'A', 'A', 'F', 'F', 'A' };

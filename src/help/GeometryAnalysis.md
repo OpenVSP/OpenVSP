@@ -181,6 +181,10 @@ From Point Visibility can work in continuous or discrete mode.  In continuous mo
 calculate the visible (or occluded) domain from a specific point in space.  In discrete mode, it will
 calculate the visibility from a specific point in space along a set of specified directions.
 
+Directions are azimuth and elevation as seen from the viewpoint looking forward, along $-X$: azimuth is
+positive toward $+Y$, the right, and elevation is positive up.  The discrete directions, the visibility
+boundary in the results, and the octant labels (Up/Down, Fore/Aft, Left/Right) all follow this convention.
+
 Before calculating visibility, a CompGeom type analysis is run on the primary geometry set to compute the
 trimmed OML -- this step allows the geometry set to include negative components.  The secondary geometry is
 used to specify the viewpoint.

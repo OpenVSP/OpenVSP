@@ -146,3 +146,38 @@ def testAWingCornerUnderTheEyeIsSeenOnlyOnItsOwnSide():
     assert frac[4] > 0.5
     for i in ( 0, 1, 2, 3, 5, 6, 7 ):
         assert frac[i] == 0.0
+
+
+def testContinuousAndDiscreteVisibilityAgreeOnAzimuth():
+    # A pod to the right, at +Y, beside the eye.  Positive azimuth turns toward +Y in both modes.
+    newModel()
+    pid = vsp.AddGeom( "POD" )
+    vsp.SetParmVal( pid, "Length", "Design", 4.0 )
+    vsp.SetParmVal( pid, "Y_Rel_Location", "XForm", 5.0 )
+    vsp.Update()
+
+    case = vsp.AddGeometryAnalysis()
+    vsp.SetParmVal( vsp.FindParm( case, "IntererenceCheckType", "InterferenceCase" ), vsp.VISIBLE_FROM_POINT_ANALYSIS )
+    vsp.Update()
+    for name, val in ( ( "SecondaryType", vsp.XYZ_TARGET ), ( "SecondaryX", 2.0 ), ( "PolyVisibleFlag", 0 ) ):
+        vsp.SetParmVal( vsp.FindParm( case, name, "InterferenceCase" ), val )
+    vsp.SetAnalysisInputDefaults( "GeometryAnalysis" )
+    vsp.SetStringAnalysisInput( "GeometryAnalysis", "CaseID", [ case ] )
+
+    vsp.ExecAnalysis( "GeometryAnalysis" )
+    rid = vsp.FindLatestResultsID( "Point_Visibility" )
+    labels = vsp.GetStringResults( rid, "Octant_Labels" )
+    frac = vsp.GetDoubleResults( rid, "Octant_Area_Frac" )
+    for label, f in zip( labels, frac ):
+        assert ( f > 0.0 ) == ( label[2] == "R" )
+    for i in range( vsp.GetNumData( rid, "Vis_Boundary" ) ):
+        for p in vsp.GetVec3dResults( rid, "Vis_Boundary", i ):
+            assert p.y() >= 0.0
+
+    vsp.SetParmVal( vsp.FindParm( case, "DiscreteVisibilityFlag", "InterferenceCase" ), 1 )
+    vsp.AddGeometryAnalysisAzEl( case, 90.0, 0.0 )
+    vsp.AddGeometryAnalysisAzEl( case, -90.0, 0.0 )
+    vsp.Update()
+    vsp.ExecAnalysis( "GeometryAnalysis" )
+    rid = vsp.FindLatestResultsID( "Point_Visibility" )
+    assert list( vsp.GetIntResults( rid, "Visible" ) ) == [ 0, 1 ]
