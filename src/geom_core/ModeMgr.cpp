@@ -14,6 +14,8 @@
 #include "StlHelper.h"
 #include "VarPresetMgr.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "XmlUtil.h"
 
 //=========================================================================//
 //==========================        Mode       ============================//

@@ -13,6 +13,8 @@
 #include "ResultsMgr.h"
 #include "Vehicle.h"
 #include "XmlUtil.h"
+#include "APIDefines.h"
+#include "Vec3d.h"
 
 #include <algorithm>
 #include <cmath>

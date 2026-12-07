@@ -8,6 +8,12 @@
 #include "StackGeom.h"
 #include "Vehicle.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

@@ -38,6 +38,14 @@
 #include "NGonMeshGeom.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "Matrix4d.h"
+#include "MessageMgr.h"
+#include "PGMesh.h"
+#include "StringUtil.h"
+#include "SubSurface.h"
+#include "TMesh.h"
+#include "XmlUtil.h"
+#include "ResultsMgr.h"
 
 //==== Constructor ====//
 VspAeroControlSurf::VspAeroControlSurf()

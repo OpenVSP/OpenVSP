@@ -9,6 +9,11 @@
 #include "APIDefines.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "XSecSurf.h"
+#include "XSec.h"
 
 #include <algorithm>
 #include <cmath>

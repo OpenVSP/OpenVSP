@@ -45,6 +45,14 @@
 #include "delabella.h"
 #include "StlHelper.h"
 #include "DegenGeom.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "Matrix4d.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "Vec2d.h"
+#include "Vec3d.h"
 
 
 void CreateTMeshVecFromPts( const Geom * geom,

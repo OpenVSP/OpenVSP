@@ -35,6 +35,10 @@
 #include "StlHelper.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
 
 //==== Constructor ====//
 ProjectionMgrSingleton::ProjectionMgrSingleton()

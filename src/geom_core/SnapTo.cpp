@@ -17,6 +17,8 @@
 #include "MeshGeom.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "BndBox.h"
+#include "MessageMgr.h"
 
 SnapTo::SnapTo() : ParmContainer()
 {

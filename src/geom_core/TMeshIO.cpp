@@ -40,6 +40,9 @@
 
 #include "delabella.h"
 #include "StlHelper.h"
+#include "BndBox.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
 
 // The order a triangle's three nodes are written in; a flipped shape swaps two of them.
 // Each writer below keeps its own convention on top of this order.

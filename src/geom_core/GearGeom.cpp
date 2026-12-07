@@ -24,6 +24,10 @@
 #include "HingeGeom.h"
 #include "WingGeom.h"
 #include "VehicleMgr.h"
+#include "BndBox.h"
+#include "DegenGeom.h"
+#include "XmlUtil.h"
+#include "DrawObj.h"
 
 Bogie::Bogie()
 {

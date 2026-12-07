@@ -11,6 +11,15 @@
 #include "SubSurface.h"
 #include "IDMgr.h"
 #include "Geom.h"
+#include "BndBox.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
+#include "Airfoil.h"
+#include "XSec.h"
+#include "XSecSurf.h"
 
 #include <algorithm>
 #include <cmath>

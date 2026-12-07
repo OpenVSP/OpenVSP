@@ -8,6 +8,11 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "Vehicle.h"
+#include "ClippingMgr.h"
+#include "DrawObj.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "XmlUtil.h"
 #include <string>
 #include <vector>
 

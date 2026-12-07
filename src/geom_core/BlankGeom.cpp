@@ -8,6 +8,12 @@
 #include "BlankGeom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
 #include <cstdio>
 #include <string>
 #include <vector>

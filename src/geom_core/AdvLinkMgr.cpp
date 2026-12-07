@@ -12,6 +12,9 @@
 #include "StringUtil.h"
 #include "StlHelper.h"
 #include "AttributeManager.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "XmlUtil.h"
 #include <algorithm>
 
 

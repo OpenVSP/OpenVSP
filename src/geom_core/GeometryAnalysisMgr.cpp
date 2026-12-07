@@ -46,6 +46,13 @@
 #include "VSPAEROMgr.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "DegenGeom.h"
+#include "Matrix4d.h"
+#include "MessageMgr.h"
+#include "ResultsMgr.h"
+#include "VspUtil.h"
+#include "XmlUtil.h"
 
 GeometryAnalysisCase::GeometryAnalysisCase()
 {

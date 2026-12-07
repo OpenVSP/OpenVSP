@@ -25,6 +25,11 @@
 #include "BORGeom.h"
 #include "VspUtil.h"
 #include "StlHelper.h"
+#include "APIDefines.h"
+#include "Matrix4d.h"
+#include "VspSurf.h"
+#include "XSec.h"
+#include "XmlUtil.h"
 #include "eli/geom/curve/length.hpp"
 
 #include "eli/geom/intersect/intersect_curve.hpp"

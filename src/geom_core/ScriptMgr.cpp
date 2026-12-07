@@ -23,6 +23,8 @@
 #include "AttributeManager.h"
 #include "StringUtil.h"
 #include "FileUtil.h"
+#include "APIDefines.h"
+#include "ResultsMgr.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

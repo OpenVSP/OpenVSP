@@ -10,6 +10,11 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "VSP_Geom_API.h"
+#include "VspCurve.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
+#include "Matrix4d.h"
+#include "VspSurf.h"
 
 #include <algorithm>
 #include <cassert>

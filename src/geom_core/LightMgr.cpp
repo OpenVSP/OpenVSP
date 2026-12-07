@@ -1,4 +1,6 @@
 #include "LightMgr.h"
+#include "Parm.h"
+#include "XmlUtil.h"
 #include <cstdio>
 #include <string>
 #include <unordered_map>

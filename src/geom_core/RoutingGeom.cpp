@@ -18,6 +18,11 @@
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include "VehicleMgr.h"
+#include "Matrix4d.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
+#include "BndBox.h"
+#include "VspCurve.h"
 
 using namespace vsp;
 

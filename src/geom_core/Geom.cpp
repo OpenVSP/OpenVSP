@@ -22,6 +22,14 @@
 #include "HumanGeom.h"
 #include "VspUtil.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "MeshCommonSettings.h"
+#include "SnapTo.h"
+#include "Texture.h"
+#include "Vec2d.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
 #include <cassert>
 #include <cfloat>
 #include <cmath>

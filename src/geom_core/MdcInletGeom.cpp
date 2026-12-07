@@ -9,6 +9,8 @@
 #include "MdcBodGeom.h"
 #include "APIDefines.h"
 #include "Geom.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
 
 #include <algorithm>
 #include <cmath>

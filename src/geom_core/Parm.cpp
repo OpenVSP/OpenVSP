@@ -21,6 +21,10 @@
 #include "Combination.h"
 #include "StlHelper.h"
 #include "VspUtil.h"
+#include "APIDefines.h"
+#include "MessageMgr.h"
+#include "ParmContainer.h"
+#include "XmlUtil.h"
 
 using std::string;
 

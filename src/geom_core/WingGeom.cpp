@@ -17,6 +17,14 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "Cluster.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "GridDensity.h"
+#include "ParmContainer.h"
+#include "XmlUtil.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "XSecCurve.h"
 
 using namespace vsp;
 

@@ -24,6 +24,12 @@
 
 #include "Cluster.h"
 #include "SubSurfaceMgr.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "VspUtil.h"
+#include "XmlUtil.h"
 
 using namespace vsp;
 

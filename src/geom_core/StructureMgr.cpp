@@ -13,6 +13,9 @@
 #include "UnitConversion.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "XmlUtil.h"
+#include "SubSurface.h"
 #include <cstdio>
 #include <cstring>
 

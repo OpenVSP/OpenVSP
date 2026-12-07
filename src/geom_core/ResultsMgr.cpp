@@ -22,6 +22,11 @@
 #include "AttributeManager.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "Vec3d.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>

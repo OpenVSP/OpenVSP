@@ -8,6 +8,11 @@
 #include "GeomEngine.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "DrawObj.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "XSecSurf.h"
 #include <cstdio>
 #include <string>
 #include <vector>

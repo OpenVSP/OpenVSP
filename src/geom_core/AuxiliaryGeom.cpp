@@ -24,6 +24,14 @@
 
 #include "UnitConversion.h"
 #include "VehicleMgr.h"
+#include "BndBox.h"
+#include "DegenGeom.h"
+#include "SimpleFeatureTess.h"
+#include "SimpleTess.h"
+#include "VspSurf.h"
+#include "XSecSurf.h"
+#include "XmlUtil.h"
+#include "XSecCurve.h"
 
 using namespace vsp;
 

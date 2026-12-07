@@ -8,6 +8,11 @@
 #include "FuselageGeom.h"
 #include "Vehicle.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
 
 using namespace vsp;
 

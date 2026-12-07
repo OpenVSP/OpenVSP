@@ -12,6 +12,12 @@
 #include "BORGeom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "XmlUtil.h"
+#include "XSecCurve.h"
 
 typedef eli::geom::curve::piecewise_ellipse_creator<double, 3, curve_tolerance_type> piecewise_ellipse_creator;
 

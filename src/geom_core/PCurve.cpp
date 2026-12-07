@@ -10,6 +10,9 @@
 
 #include "PCurve.h"
 #include "ParmMgr.h"
+#include "APIDefines.h"
+#include "Vec3d.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <cfloat>
 #include <vector>

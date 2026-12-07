@@ -27,6 +27,12 @@
 
 #include "MaleGeomDataReduced.h"
 #include "FemaleGeomDataReduced.h"
+#include "APIDefines.h"
+#include "DegenGeom.h"
+#include "MaterialMgr.h"
+#include "VspSurf.h"
+#include "BndBox.h"
+#include "DrawObj.h"
 
 // The rotation by the rotation vector w ( radians, right handed ).
 static Matrix4d RotVecMat( const vec3d &w )

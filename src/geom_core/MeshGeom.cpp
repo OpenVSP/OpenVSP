@@ -31,6 +31,16 @@
 
 #include "SubSurfaceMgr.h"
 #include "VspUtil.h"
+#include "APIDefines.h"
+#include "PGMesh.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "VspSurf.h"
+#include "WaveDragMgr.h"
+#include "XmlUtil.h"
+#include "BndBox.h"
+#include "DegenGeom.h"
+#include "DrawObj.h"
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>

@@ -13,6 +13,8 @@
 #include "StlHelper.h"
 #include "FileUtil.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
 #include <algorithm>
 #include <cstdio>
 #include <exception>

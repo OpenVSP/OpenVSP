@@ -13,6 +13,8 @@
 #include "ResultsMgr.h"
 #include "ParmContainer.h"
 #include "StringUtil.h"
+#include "APIDefines.h"
+#include "AttributeManager.h"
 
 #include <algorithm>
 #include <cstdio>

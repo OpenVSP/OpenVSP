@@ -9,6 +9,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "SVGUtil.h"
+#include "APIDefines.h"
 #include <cstdio>
 
 void WriteSVGHeader( xmlNodePtr root, const BndBox &svgbox )

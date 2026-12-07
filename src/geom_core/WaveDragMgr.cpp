@@ -26,6 +26,17 @@
 #include "SubSurfaceMgr.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "DrawObj.h"
+#include "MessageMgr.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "TMesh.h"
+#include "Vec3d.h"
+#include "WaveDragMgr.h"
+#include "XmlUtil.h"
 
 WaveDragSingleton::WaveDragSingleton() : ParmContainer()
 {

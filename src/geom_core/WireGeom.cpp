@@ -10,6 +10,10 @@
 #include "StringUtil.h"
 #include "UnformattedFile.h"
 #include "VspUtil.h"
+#include "APIDefines.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
+#include "BndBox.h"
 #include <algorithm>
 #include <cmath>
 #include <string>

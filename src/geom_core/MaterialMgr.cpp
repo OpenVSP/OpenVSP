@@ -3,6 +3,7 @@
 #include "Vehicle.h"
 #include "ParmMgr.h"
 #include "Geom.h"
+#include "XmlUtil.h"
 #include <algorithm>
 
 

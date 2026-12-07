@@ -8,6 +8,9 @@
 #include "HingeGeom.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "DrawObj.h"
+#include "VspSurf.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

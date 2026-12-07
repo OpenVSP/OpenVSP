@@ -8,6 +8,10 @@
 #include "GeomCoreTestSuite.h"
 #include "MeshGeom.h"
 #include "Geom.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "TMesh.h"
+#include "XmlUtil.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <cmath>
 #include <cstdio>

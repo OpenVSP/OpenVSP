@@ -13,6 +13,11 @@
 #include "Vehicle.h"
 #include "StlHelper.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "MessageMgr.h"
+#include "Parm.h"
+#include "XmlUtil.h"
+#include "ParmContainer.h"
 #include <algorithm>
 #include <cstdio>
 #include <unordered_map>

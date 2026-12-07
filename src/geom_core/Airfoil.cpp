@@ -22,6 +22,10 @@
 #include "VspUtil.h"
 #include "VehicleMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Matrix4d.h"
+#include "Vec2d.h"
+#include "XmlUtil.h"
 
 using std::string;
 using namespace vsp;

@@ -15,6 +15,7 @@
 #include "StringUtil.h"
 #include "StlHelper.h"
 #include "VehicleMgr.h"
+#include "XmlUtil.h"
 #include <algorithm>
 
 using std::string;

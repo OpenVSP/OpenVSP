@@ -10,6 +10,11 @@
 #include "SubSurfaceMgr.h"
 #include "MeshGeom.h"
 #include "FileUtil.h"
+#include "APIDefines.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
+#include "BndBox.h"
 #include <cstdio>
 #include <filesystem>
 #include <list>

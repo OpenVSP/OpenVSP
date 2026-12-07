@@ -21,6 +21,9 @@
 #include "VspUtil.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "Matrix4d.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
 
 Probe::Probe() : ParmContainer()
 {

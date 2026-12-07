@@ -1,4 +1,6 @@
 #include "Atmosphere.h"
+#include "APIDefines.h"
+#include "UnitConversion.h"
 #include <cmath>
 #include <cstddef>
 #include <vector>

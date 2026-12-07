@@ -18,6 +18,14 @@
 #include "ModeMgr.h"
 #include "StringUtil.h"
 #include "VehicleMgr.h"
+#include "MessageMgr.h"
+#include "ResultsMgr.h"
+#include "SubSurface.h"
+#include "UnitConversion.h"
+#include "Vec3d.h"
+#include "VspSurf.h"
+#include "VspUtil.h"
+#include "XmlUtil.h"
 
 #include <numeric>
 #include <algorithm>

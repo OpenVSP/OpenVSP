@@ -22,6 +22,11 @@
 #include "StlHelper.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "Airfoil.h"
+#include "Matrix4d.h"
+#include "VspCurve.h"
+#include "XSecSurf.h"
+#include "XmlUtil.h"
 
 #include "tri_tri_intersect.h"
 

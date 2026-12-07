@@ -16,6 +16,10 @@
 #include "ParmMgr.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "XmlUtil.h"
 
 //==== Constructor ====//
 DesignVar:: DesignVar()

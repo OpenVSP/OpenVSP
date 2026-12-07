@@ -30,6 +30,12 @@
 
 #include "VSP_Geom_API.h"
 #include "VehicleMgr.h"
+#include "Airfoil.h"
+#include "FeaStructure.h"
+#include "Matrix4d.h"
+#include "VspCurve.h"
+#include "XSecSurf.h"
+#include "XmlUtil.h"
 
 #include "eli/geom/intersect/specified_distance_curve.hpp"
 

@@ -7,6 +7,11 @@
 
 #include "PodGeom.h"
 #include "Vehicle.h"
+#include "GridDensity.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
 #include <string>
 #include <vector>
 

@@ -29,6 +29,14 @@
 
 #include "IDMgr.h"
 #include "Geom.h"
+#include "AdvLink.h"
+#include "Link.h"
+#include "Measure.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "SubSurface.h"
+#include "XSecCurve.h"
+#include "XSecSurf.h"
 
 #include <algorithm>
 #include <iomanip>

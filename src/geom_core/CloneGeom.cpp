@@ -14,6 +14,19 @@
 #include "StringUtil.h"
 #include "SubSurfaceMgr.h"
 #include "XSec.h"
+#include "APIDefines.h"
+#include "BndBox.h"
+#include "DegenGeom.h"
+#include "GridDensity.h"
+#include "MessageMgr.h"
+#include "SimpleFeatureTess.h"
+#include "SimpleTess.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
+#include "XSecCurve.h"
+#include "XmlUtil.h"
+#include "SubSurface.h"
+#include "Vec3d.h"
 #include <utility>
 
 //==== Constructor ====//

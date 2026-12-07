@@ -11,6 +11,9 @@
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "LinkMgr.h"
+#include "APIDefines.h"
+#include "ResultsMgr.h"
+#include "XmlUtil.h"
 #include <cmath>
 #include <cstdlib>
 

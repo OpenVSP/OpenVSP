@@ -60,6 +60,10 @@
 
 #include "delabella.h"
 #include "StlHelper.h"
+#include "Parm.h"
+#include "SubSurface.h"
+#include "Vec2d.h"
+#include "XmlUtil.h"
 
 
 //===============================================//

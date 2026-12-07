@@ -13,6 +13,10 @@
 #include "StlHelper.h"
 #include "Vehicle.h"
 #include "VehicleMgr.h"
+#include "ParmContainer.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

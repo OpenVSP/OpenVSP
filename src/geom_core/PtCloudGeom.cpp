@@ -10,6 +10,12 @@
 #include "Vehicle.h"
 #include "FitModelMgr.h"
 #include "MeshGeom.h"
+#include "APIDefines.h"
+#include "TMesh.h"
+#include "VspSurf.h"
+#include "XmlUtil.h"
+#include "BndBox.h"
+#include "Vec3d.h"
 #include <cfloat>
 #include <cstdio>
 

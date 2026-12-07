@@ -1,4 +1,5 @@
 #include "TextureMgr.h"
+#include "XmlUtil.h"
 #include <cstdio>
 #include <unordered_map>
 

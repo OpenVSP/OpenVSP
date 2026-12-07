@@ -16,6 +16,12 @@
 #include "ParmContainer.h"
 #include "VehicleMgr.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "Parm.h"
+#include "ResultsMgr.h"
+#include "XmlUtil.h"
+#include "Vec3d.h"
 
 using namespace vsp;
 

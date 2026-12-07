@@ -7,6 +7,10 @@
 
 #include "EllipsoidGeom.h"
 #include "Vehicle.h"
+#include "Airfoil.h"
+#include "Vec3d.h"
+#include "VspCurve.h"
+#include "VspSurf.h"
 #include <algorithm>
 #include <string>
 #include <vector>

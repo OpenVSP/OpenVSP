@@ -1,5 +1,8 @@
 #include "MeasureMgr.h"
 #include "APIDefines.h"
+#include "Parm.h"
+#include "Vec3d.h"
+#include "XmlUtil.h"
 #include <cstdio>
 #include <unordered_map>
 

@@ -13,6 +13,12 @@
 #include "VSP_Geom_API.h"
 #include "APIErrorMgr.h"
 #include "VehicleMgr.h"
+#include "ParmContainer.h"
+#include "SubSurface.h"
+#include "VspSurf.h"
+#include "XSecSurf.h"
+#include "XmlUtil.h"
+#include "Matrix4d.h"
 
 #include <cstdlib>
 

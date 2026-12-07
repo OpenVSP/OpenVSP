@@ -15,6 +15,10 @@
 #include "VspUtil.h"
 #include "StlHelper.h"
 #include "VehicleMgr.h"
+#include "BndBox.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
+#include "XmlUtil.h"
 #include <cmath>
 #include "stb_image.h"
 

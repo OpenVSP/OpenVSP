@@ -1,4 +1,6 @@
 #include "ColorMgr.h"
+#include "Parm.h"
+#include "XmlUtil.h"
 
 ColorMgr::ColorMgr()
 {

@@ -16,6 +16,9 @@
 #include "ParmMgr.h"
 #include "IDMgr.h"
 #include "VehicleMgr.h"
+#include "Matrix4d.h"
+#include "MessageMgr.h"
+#include "XmlUtil.h"
 #include <cfloat>  //For DBL_EPSILON
 #include <algorithm>
 #include <cmath>

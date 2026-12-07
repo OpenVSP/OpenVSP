@@ -13,6 +13,10 @@
 #include "StlHelper.h"
 #include "IDMgr.h"
 #include "VehicleMgr.h"
+#include "AttributeManager.h"
+#include "Parm.h"
+#include "VspUtil.h"
+#include "XmlUtil.h"
 #include <cstdio>
 
 //=========================================================================//

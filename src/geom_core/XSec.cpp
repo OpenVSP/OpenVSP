@@ -21,6 +21,11 @@
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include "XmlUtil.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "BndBox.h"
+#include "VspUtil.h"
+#include "XSecSurf.h"
 #include <float.h>
 
 using std::string;

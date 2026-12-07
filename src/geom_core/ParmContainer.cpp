@@ -16,6 +16,10 @@
 #include "Vehicle.h"
 #include "VspUtil.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <map>
 #include <string>

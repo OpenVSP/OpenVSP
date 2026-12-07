@@ -8,6 +8,11 @@
 #include "Vehicle.h"
 #include "Geom.h"
 #include "VehicleMgr.h"
+#include "APIDefines.h"
+#include "GroupTransformations.h"
+#include "MaterialMgr.h"
+#include "Parm.h"
+#include "Vec3d.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>

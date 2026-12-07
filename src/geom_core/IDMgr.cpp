@@ -12,6 +12,12 @@
 #include "ParmMgr.h"
 #include "VspUtil.h"
 #include "VarPresetMgr.h"
+#include "APIDefines.h"
+#include "MessageMgr.h"
+#include "Parm.h"
+#include "ParmContainer.h"
+#include "ResultsMgr.h"
+#include "XmlUtil.h"
 #include <map>
 #include <vector>
 

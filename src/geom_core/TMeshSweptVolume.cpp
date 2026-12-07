@@ -11,6 +11,8 @@
 #include "TMesh.h"
 #include "MeshGeom.h"
 #include "PGMesh.h"
+#include "Matrix4d.h"
+#include "Vec3d.h"
 #include <cmath>
 #include <list>
 

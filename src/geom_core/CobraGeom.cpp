@@ -16,6 +16,9 @@
 #include "VspCurve.h"
 #include "VspSurf.h"
 #include "Vehicle.h"
+#include "APIDefines.h"
+#include "Airfoil.h"
+#include "Vec3d.h"
 
 //==== Constructor ====//
 CobraGeom::CobraGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )

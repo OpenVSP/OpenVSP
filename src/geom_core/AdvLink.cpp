@@ -14,6 +14,8 @@
 #include "APIErrorMgr.h"
 #include "StringUtil.h"
 #include "StlHelper.h"
+#include "MessageMgr.h"
+#include "XmlUtil.h"
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
