@@ -34,6 +34,7 @@
 #include "GuiInterface.h"
 #include "common.h"
 #include "MainThreadIDMgr.h"
+#include "Vehicle.h"
 
 using namespace vsp;
 using namespace std;

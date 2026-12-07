@@ -17,6 +17,7 @@
 #include "MessageMgr.h"
 #include "VspUtil.h"
 #include "ResultsMgr.h"
+#include "Vehicle.h"
 
 #include <map>
 #include <algorithm>

@@ -39,6 +39,9 @@
 #include <unordered_map>
 
 #include "StringUtil.h"
+#include "Geom.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 
 

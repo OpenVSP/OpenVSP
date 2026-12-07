@@ -20,6 +20,7 @@
 
 #ifdef VSP_USE_FLTK
 #include "ScreenMgr.h"
+#include "Vehicle.h"
 #endif
 
 #include "MainThreadIDMgr.h"

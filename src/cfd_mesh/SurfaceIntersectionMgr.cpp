@@ -39,6 +39,8 @@
 #include "eli/geom/intersect/minimum_distance_curve.hpp"
 
 #include "MeshAnalysis.h"
+#include "Geom.h"
+#include "VehicleMgr.h"
 
 
 #ifdef DEBUG_CFD_MESH
