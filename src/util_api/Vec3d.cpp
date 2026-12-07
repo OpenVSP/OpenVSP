@@ -2107,22 +2107,15 @@ template < typename T > T atan4( T y, T x, T ydet, T xdet )
 
     T th = std::atan2( y, x );
 
-    if ( thdet < 0 && th > 0 )
+    // A point on the +-pi seam can come out a few ulps across it, on the far side from ydet, xdet.  Such a point
+    // lies more than pi/2 from the detector; put it exactly on the seam, on the detector's side.
+    if ( thdet < 0 && th > 0.5 * M_PI )
     {
-        th = th - 2.0 * M_PI;
+        th = -M_PI;
     }
-    else if ( thdet > 0 && th < 0 )
+    else if ( thdet > 0 && th < -0.5 * M_PI )
     {
-        th = th + 2.0 * M_PI;
-    }
-
-    if ( th > M_PI )
-    {
-        th = th - 2.0 * M_PI;
-    }
-    else if ( th < -M_PI )
-    {
-        th = th + 2.0 * M_PI;
+        th = M_PI;
     }
 
     return th;
