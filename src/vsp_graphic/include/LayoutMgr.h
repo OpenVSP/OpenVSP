@@ -2,7 +2,6 @@
 #define _VSP_GRAPHIC_VIEWPORT_MANAGER_H
 
 #include <vector>
-#include "Common.h"
 
 namespace VSPGraphic
 {

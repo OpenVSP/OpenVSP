@@ -5,7 +5,6 @@
 #include <string>
 
 #include "Renderable.h"
-#include "Common.h"
 #include "glm/glm.hpp"
 
 namespace VSPGraphic
