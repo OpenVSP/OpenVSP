@@ -66,7 +66,6 @@
 #include "ICurve.h"
 #include "ISegChain.h"
 #include "BezierCurve.h"
-#include "Vehicle.h"
 #include "MessageMgr.h"
 #include "SimpleSubSurface.h"
 #include "SimpleMeshSettings.h"
@@ -93,6 +92,7 @@
 using namespace std;
 
 class WakeMgrSingleton;
+class Vehicle;
 
 class Wake
 {
