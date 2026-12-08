@@ -20,8 +20,6 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
-#include "XSec.h"
-#include "XSecSurf.h"
 #include "DrawObj.h"
 #include "Matrix4d.h"
 #include "Parm.h"

@@ -14,7 +14,6 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
-#include "StackGeom.h"
 #include "XSec.h"
 #include "XSecSurf.h"
 #include "Airfoil.h"

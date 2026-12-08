@@ -12,7 +12,6 @@
 #define VSPCLONEGEOM__INCLUDED_
 
 #include "Geom.h"
-#include "GeomInterface.h"
 #include "HingeGeom.h"
 #include "GearGeom.h"
 #include "AuxiliaryGeom.h"

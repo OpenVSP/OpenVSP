@@ -38,7 +38,6 @@ CustomGeomMgr - store parsed scripts
 
 #include "Geom.h"
 #include "XSec.h"
-#include "XSecSurf.h"
 #include "XSecSurfGeom.h"
 #include "GridDensity.h"
 #include "GuiDeviceEnums.h"

@@ -17,13 +17,9 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
-#include "XSec.h"
 
 #include "Vec3d.h"
-#include "Vec2d.h"
-#include "VspUtil.h"
 #include "Vsp1DCurve.h"
-#include "ResultsMgr.h"
 #include "HumanTetRig.h"
 #include "Matrix4d.h"
 #include "Parm.h"

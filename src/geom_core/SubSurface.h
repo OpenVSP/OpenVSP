@@ -17,7 +17,6 @@
 #include "Parm.h"
 #include "ParmContainer.h"
 #include "DrawObj.h"
-#include "ResultsMgr.h"
 #include "APIDefines.h"
 #include "XSecCurve.h"
 

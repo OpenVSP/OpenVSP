@@ -13,7 +13,6 @@
 
 #include "GeomEngine.h"
 #include "XSec.h"
-#include "XSecCurve.h"
 #include "XSecSurf.h"
 #include "Parm.h"
 #include <string>

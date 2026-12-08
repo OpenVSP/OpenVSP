@@ -18,7 +18,6 @@
 #define TRI_TEST_H
 
 
-#include "Vec2d.h"
 #include "Vec3d.h"
 #include "Matrix4d.h"
 #include "BndBox.h"

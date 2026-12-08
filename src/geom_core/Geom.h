@@ -26,12 +26,10 @@
 #include "MaterialMgr.h"
 #include "DegenGeom.h"
 #include "XSec.h"
-#include "XSecCurve.h"
 #include "XSecSurf.h"
 #include "FeaStructure.h"
 #include "SimpleTess.h"
 #include "SimpleFeatureTess.h"
-#include "AttributeManager.h"
 #include "Color.h"
 #include "VspCurve.h"
 

@@ -12,7 +12,6 @@
 #define VSP_ELLIPSOID_GEOM__INCLUDED_
 
 #include "Geom.h"
-#include "XSec.h"
 #include "Parm.h"
 
 

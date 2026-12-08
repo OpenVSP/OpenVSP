@@ -12,7 +12,6 @@
 #define VSPPODGEOM__INCLUDED_
 
 #include "Geom.h"
-#include "XSec.h"
 #include "Parm.h"
 
 

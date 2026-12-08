@@ -19,11 +19,8 @@
 
 
 
-#include "Vec2d.h"
 #include "Geom.h"
 #include "GeomInterface.h"
-#include "VspUtil.h"
-#include "ResultsMgr.h"
 #include "Matrix4d.h"
 #include "Parm.h"
 #include "TMesh.h"

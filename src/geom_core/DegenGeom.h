@@ -13,7 +13,6 @@
 #include <cstdio>
 #include <string>
 #include "Vec3d.h"
-#include "Vec2d.h"
 #include "Matrix4d.h"
 #include "SubSurface.h"
 #include "ResultsMgr.h"
