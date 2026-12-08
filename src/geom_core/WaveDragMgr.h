@@ -10,9 +10,6 @@
 #if !defined(WAVEDRAG__INCLUDED_)
 #define WAVEDRAG__INCLUDED_
 
-#include "VehicleMgr.h"
-#include "Vehicle.h"
-#include "Geom.h"
 #include "Parm.h"
 #include "DrawObj.h"
 #include "ParmContainer.h"

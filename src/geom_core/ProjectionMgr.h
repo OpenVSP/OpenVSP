@@ -17,7 +17,6 @@
 #include "Matrix4d.h"
 #include "TMesh.h"
 #include "DrawObj.h"
-#include "Parm.h"
 #include "ResultsMgr.h"
 #include "BndBox.h"
 

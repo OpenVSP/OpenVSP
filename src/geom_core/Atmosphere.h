@@ -1,11 +1,6 @@
 #if !defined(VSP_ATMOS__INCLUDED_)
 #define VSP_ATMOS__INCLUDED_
 
-#include "ParmContainer.h"
-#include "Parm.h"
-#include "ParmMgr.h"
-#include "UnitConversion.h"
-
 class Atmosphere
 {
 public:
