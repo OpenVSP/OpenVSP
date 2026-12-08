@@ -15,6 +15,7 @@
 #include "Parm.h"
 #include "ProcessUtil.h"
 #include "ParmContainer.h"
+#include "DrawObj.h"
 
 #include <vector>
 #include <string>
