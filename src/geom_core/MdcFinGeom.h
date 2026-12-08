@@ -13,6 +13,7 @@
 
 #include "XSecSurfGeom.h"
 #include "Parm.h"
+#include "Airfoil.h"
 #include <string>
 #include <vector>
 
