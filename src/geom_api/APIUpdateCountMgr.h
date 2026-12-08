@@ -11,7 +11,6 @@
 #if !defined(APIUPDATECOUNTMGR__INCLUDED_)
 #define APIUPDATECOUNTMGR__INCLUDED_
 
-#include "APIDefines.h"
 #include "MessageMgr.h"
 
 #include <string>

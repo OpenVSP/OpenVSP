@@ -2,7 +2,6 @@
 #define _VSP_GRAPHIC_TEXTURE_BASE_H
 
 #include "glm/glm.hpp"
-#include "Common.h"
 
 namespace VSPGraphic
 {

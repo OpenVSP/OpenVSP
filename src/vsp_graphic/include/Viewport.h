@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 #include "OpenGLHeaders.h"
-#include "Common.h"
 #include "glm/glm.hpp"
 #include <vector>
 
