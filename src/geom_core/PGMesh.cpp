@@ -3399,6 +3399,27 @@ void PGMesh::IdentifyIntersections( vector < vector < PGEdge * > > &intersection
     ResetEdgeLoopFlags();
 }
 
+namespace
+{
+
+// Takes a wake edge into a wake, with any other edge between its two nodes, which runs along it.
+void TakeWakeEdge( PGEdge *e )
+{
+    e->m_InLoopFlag = true;
+
+    const PGNode *n = e->m_N0;
+    for ( int i = 0; i < ( int )n->m_EdgeVec.size(); i++ )
+    {
+        PGEdge *ei = n->m_EdgeVec[ i ];
+        if ( ei && ei->ContainsNodes( e->m_N0, e->m_N1 ) )
+        {
+            ei->m_InLoopFlag = true;
+        }
+    }
+}
+
+}
+
 void PGMesh::ExtendWingWake( vector < PGEdge * > & wake, PGEdge *e, const PGNode *n )
 {
     e->m_InCurrentLoopFlag = true;
@@ -3416,7 +3437,7 @@ void PGMesh::ExtendWingWake( vector < PGEdge * > & wake, PGEdge *e, const PGNode
                 PGNode * ni = ei->OtherNode( n );
 
                 wake.push_back( ei );
-                ei->m_InLoopFlag = true;
+                TakeWakeEdge( ei );
 
                 ExtendWingWake( wake, ei, ni );
                 return;
@@ -3439,7 +3460,7 @@ void PGMesh::IdentifyWingWakes()
         int part = -1;
         if ( !( ( *e )->m_InLoopFlag ) && ( *e )->WingWakeEdge( this, part) )
         {
-            (*e)->m_InLoopFlag = true;
+            TakeWakeEdge( *e );
 
             vector < PGEdge * > wake;
             wake.push_back( *e );
@@ -3494,7 +3515,7 @@ void PGMesh::ExtendBodyWake( vector < PGEdge * > & wake, PGEdge *e, const PGNode
                 PGNode * ni = ei->OtherNode( n );
 
                 wake.push_back( ei );
-                ei->m_InLoopFlag = true;
+                TakeWakeEdge( ei );
 
                 ExtendBodyWake( wake, ei, ni );
                 return;
@@ -3517,7 +3538,7 @@ void PGMesh::IdentifyBodyWakes( )
         int part = -1;
         if ( !( ( *e )->m_InLoopFlag ) && ( *e )->BodyWakeEdge( this, part ) )
         {
-            (*e)->m_InLoopFlag = true;
+            TakeWakeEdge( *e );
 
             vector < PGEdge * > wake;
             wake.push_back( *e );

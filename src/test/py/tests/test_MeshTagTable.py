@@ -690,3 +690,28 @@ def test_reloaded_mesh_prepares_the_same_panel_mesh( tmp_path ):
     after = str( tmp_path / 'after' )
     export_ngon( ng, after )
     same_panel_mesh( before, after )
+
+
+def wing_on_its_mesh():
+    """A wing and its CompGeom mesh, both in THICK.  The mesh lies on the wing, so their panel mesh holds two
+    edges between the same two nodes, along the trailing edge among others."""
+    vsp.VSPRenew()
+    wing = vsp.AddGeom( 'WING' )
+    vsp.Update()
+    only_in( [ wing ], THICK )
+    m = vsp.ComputeCompGeom( THICK, False, 0 )
+    vsp.SetSetFlag( m, THICK, True )
+    only_in( [], THIN )
+
+
+def test_wake_runs_once_along_two_edges_between_the_same_nodes( tmp_path ):
+    """A wing wake takes both edges between the same two nodes at once, so none turns back onto the node
+    it just left, and the wing on its mesh has one wake on each level, as the wing alone has."""
+    wing_on_its_mesh()
+    ng = prepare_geometry( str( tmp_path / 'p' ), 1 )
+    stem = str( tmp_path / 'n' )
+    export_ngon( ng, stem )
+    for lv in vspgeom_levels( stem + '.vspgeom' )[2]:
+        assert len( lv['wakes'] ) == 1
+        n, part, ids = lv['wakes'][0]
+        assert all( ids[i] != ids[i + 2] for i in range( len( ids ) - 2 ) ), ids
