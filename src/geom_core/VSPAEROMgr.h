@@ -10,12 +10,8 @@
 #if !defined(VSPAERO_INCLUDED_)
 #define VSPAERO_INCLUDED_
 
-#include "VehicleMgr.h"
-#include "Vehicle.h"
-#include "Geom.h"
 #include "Parm.h"
 #include "ProcessUtil.h"
-#include "StringUtil.h"
 #include "APIDefines.h"
 #include "BndBox.h"
 #include "DrawObj.h"

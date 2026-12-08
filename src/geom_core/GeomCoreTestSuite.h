@@ -14,7 +14,6 @@
 #include "cpptest.h"
 #include "Vehicle.h"
 #include "Vec3d.h"
-#include "XSec.h"
 #include <string>
 #include <vector>
 

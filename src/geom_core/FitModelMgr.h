@@ -11,8 +11,6 @@
 #define FITMODEL__INCLUDED_
 
 #include "APIDefines.h"
-#include "VehicleMgr.h"
-#include "Vehicle.h"
 #include "Geom.h"
 #include "Parm.h"
 #include "DrawObj.h"

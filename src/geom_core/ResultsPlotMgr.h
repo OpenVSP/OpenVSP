@@ -9,7 +9,6 @@
 #ifndef VSP_TOP_RESULTSPLOTMGR_H
 #define VSP_TOP_RESULTSPLOTMGR_H
 
-#include "APIDefines.h"
 #include "ParmContainer.h"
 #include "Parm.h"
 

@@ -9,9 +9,6 @@
 #if !defined(AEROSTRUCT__INCLUDED_)
 #define AEROSTRUCT__INCLUDED_
 
-#include "VehicleMgr.h"
-#include "Vehicle.h"
-#include "Geom.h"
 #include "Parm.h"
 #include "ProcessUtil.h"
 #include "ParmContainer.h"
