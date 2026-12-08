@@ -12,9 +12,7 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "GuiDevice.h"
-#include "DesignVarMgr.h"
 #include "GroupLayout.h"
 #include <vector>
 

@@ -15,24 +15,8 @@
 #include "GuiDevice.h"
 
 #include <FL/Fl.H>
-#include "BlankScreen.h"
-#include "BORScreen.h"
-#include "ConformalScreen.h"
-#include "CustomScreen.h"
 #include "DrawObj.h"
-#include "EllipsoidScreen.h"
-#include "FuselageScreen.h"
-#include "HingeScreen.h"
-#include "HumanGeomScreen.h"
-#include "MeshScreen.h"
-#include "MultTransScreen.h"
-#include "PodScreen.h"
-#include "PropScreen.h"
-#include "PtCloudScreen.h"
-#include "StackScreen.h"
 #include "TreeIconWidget.h"
-#include "WingScreen.h"
-#include "WireScreen.h"
 #include "GroupLayout.h"
 #include <string>
 #include <vector>

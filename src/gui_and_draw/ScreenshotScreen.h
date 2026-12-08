@@ -9,7 +9,6 @@
 #define PRIVATEVSP_SCREENSHOTSCREEN_H
 
 #include "ScreenBase.h"
-#include "Parm.h"
 #include "GroupLayout.h"
 #include "GuiDevice.h"
 #include <iosfwd>

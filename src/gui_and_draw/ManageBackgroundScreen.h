@@ -9,7 +9,6 @@
 #define MANAGE_BACKGROUND_SCREEN_H
 
 #include "ScreenBase.h"
-#include "Parm.h"
 #include "GroupLayout.h"
 #include "GuiDevice.h"
 #include <string>

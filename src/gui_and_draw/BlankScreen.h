@@ -2,7 +2,6 @@
 #define BLANKSCREEN__INCLUDED_
 
 #include "ScreenBase.h"
-#include "GuiDevice.h"
 
 #include <FL/Fl.H>
 

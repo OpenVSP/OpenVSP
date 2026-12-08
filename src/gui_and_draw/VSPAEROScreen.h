@@ -12,12 +12,10 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "GuiDevice.h"
 #include "ProcessUtil.h"
 #include "VSPAEROMgr.h"
 
-#include "SelectFileScreen.h"
 #include "GroupLayout.h"
 #include <string>
 #include <utility>

@@ -12,7 +12,6 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "GuiDevice.h"
 #include "NavController.h"
 #include "GroupLayout.h"

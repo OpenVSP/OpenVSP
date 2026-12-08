@@ -10,8 +10,6 @@
 #include "ScreenBase.h"
 #include "GuiDevice.h"
 
-#include "StlHelper.h"
-
 #include "Vec3d.h"
 #include "GroupLayout.h"
 #include <string>

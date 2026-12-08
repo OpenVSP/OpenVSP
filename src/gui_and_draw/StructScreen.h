@@ -12,12 +12,8 @@
 
 #include "ScreenBase.h"
 #include "GuiDevice.h"
-#include "Vehicle.h"
 #include "ScreenMgr.h"
-#include "FeaStructure.h"
 #include "ProcessUtil.h"
-#include "MainVSPScreen.h"
-#include "MainGLWindow.h"
 #include "Common.h"
 #include "GroupLayout.h"
 #include <string>
