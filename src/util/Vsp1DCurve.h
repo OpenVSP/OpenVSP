@@ -10,9 +10,6 @@
 #ifndef VSP_1D_CURVE_H
 #define VSP_1D_CURVE_H
 
-#include "Matrix4d.h"
-#include "BndBox.h"
-
 #include <vector>
 using std::vector;
 
