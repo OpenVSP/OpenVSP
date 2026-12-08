@@ -62,19 +62,15 @@
 #include <functional>
 #include <unordered_map>
 #include "Surf.h"
-#include "Mesh.h"
 #include "SCurve.h"
 #include "ICurve.h"
 #include "ISegChain.h"
-#include "GridDensity.h"
 #include "BezierCurve.h"
 #include "Vehicle.h"
 #include "MessageMgr.h"
-#include "MeshCommonSettings.h"
 #include "SimpleSubSurface.h"
 #include "SimpleMeshSettings.h"
 #include "NURBS.h"
-#include "CADutil.h"
 #include "PntNodeMerge.h"
 #include "AnalysisMgr.h"
 

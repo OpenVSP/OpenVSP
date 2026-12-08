@@ -13,7 +13,6 @@
 
 #include <cmath>
 
-#include "Vec2d.h"
 #include "Vec3d.h"
 #include "BndBox.h"
 
@@ -23,8 +22,6 @@
 #include <vector>
 #include <list>
 using namespace std;
-
-#include "Vec3d.h"
 
 #include "eli/code_eli.hpp"
 

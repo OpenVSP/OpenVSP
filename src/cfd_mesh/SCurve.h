@@ -15,7 +15,6 @@
 #include "SimpleMeshSettings.h"
 #include "BezierCurve.h"
 
-#include "Vec2d.h"
 #include "Vec3d.h"
 
 #include "MapSource.h"

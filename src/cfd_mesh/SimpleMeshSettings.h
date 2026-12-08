@@ -11,8 +11,6 @@
 #define SIMPLEMESHSETTINGS_SIMPLEMESHSETTINGS__INCLUDED_
 
 
-#include "APIDefines.h"
-#include "Vehicle.h"
 #include "MeshCommonSettings.h"
 #include "GridDensity.h"
 #include <string>

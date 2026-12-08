@@ -15,7 +15,6 @@
 
 #include "Vec2d.h"
 #include "Vec3d.h"
-#include "BndBox.h"
 #include "SurfPatch.h"
 
 #include <cassert>

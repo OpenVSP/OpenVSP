@@ -14,16 +14,12 @@
 #include "nanoflann.hpp"
 
 #include "Surf.h"
-#include "GridDensity.h"
-#include "BezierCurve.h"
 #include "SCurve.h"
 
 #include "Vec2d.h"
 #include "Vec3d.h"
 
 #include "BndBox.h"
-
-#include "MapSource.h"
 
 #include <cassert>
 
