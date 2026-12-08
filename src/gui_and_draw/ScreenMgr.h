@@ -14,7 +14,6 @@
 #include <FL/Fl_Native_File_Chooser.H>
 
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "MessageMgr.h"
 #include "SelectFileScreen.h"
 #include "PickSetScreen.h"
@@ -25,6 +24,8 @@
 #include <string>
 #include <mutex>
 #include <condition_variable>
+
+class Vehicle;
 
 //==== ScreenMgr ====//
 class ScreenMgr : MessageBase
