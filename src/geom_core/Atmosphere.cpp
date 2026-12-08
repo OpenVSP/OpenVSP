@@ -34,10 +34,10 @@ Atmosphere::~Atmosphere()
 void Atmosphere::USStandardAtmosphere1976( double alt, double delta_temp, int altunit, int tempunit, int presunit, double gamma )
 {
     static const double arr1[] = { 0.0, 11.0, 20.0, 32.0, 47.0, 51.0, 71.0, 84.852 }; //kilometers
-    vector < double > StdAtmosAltSteps ( arr1, arr1 + sizeof( arr1 ) / sizeof( arr1[0] ) );
+    std::vector < double > StdAtmosAltSteps ( arr1, arr1 + sizeof( arr1 ) / sizeof( arr1[0] ) );
 
     static const double arr2[] = { -6.5, 0.0, 1.0, 2.8, 0.0, -2.8, -2.0}; // Kelvin per kilometer
-    vector < double > TempGradient ( arr2, arr2 + sizeof( arr2 ) / sizeof( arr2[0] ) );
+    std::vector < double > TempGradient ( arr2, arr2 + sizeof( arr2 ) / sizeof( arr2[0] ) );
 
     // Initial Alt 0 Quantities
     m_RHO0 = 1.22500; // kg/m3
