@@ -11,7 +11,6 @@
 #if !defined(IDMGR__INCLUDED_)
 #define IDMGR__INCLUDED_
 
-#include "MessageMgr.h"
 #include "XmlUtil.h"
 
 #include <map>

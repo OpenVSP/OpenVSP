@@ -19,7 +19,6 @@
 
 #include "XmlUtil.h"
 #include "VspUtil.h"
-#include "AttributeManager.h"
 #include "ResultsMgr.h"
 
 using std::string;
