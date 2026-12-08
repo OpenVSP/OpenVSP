@@ -11,7 +11,6 @@
 #define MODEMGR__INCLUDED_
 
 #include "Parm.h"
-#include "APIDefines.h"
 #include "ParmContainer.h"
 
 #include <vector>
