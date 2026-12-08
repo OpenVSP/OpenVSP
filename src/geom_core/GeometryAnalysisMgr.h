@@ -16,7 +16,6 @@
 #include "TMesh.h"
 #include "DrawObj.h"
 #include "MaterialMgr.h"
-#include "GeomInterface.h"
 #include "AuxiliaryGeom.h"
 #include "BndBox.h"
 #include "Vec3d.h"
