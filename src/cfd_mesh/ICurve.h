@@ -14,11 +14,6 @@
 #include "Surf.h"
 #include "BezierCurve.h"
 
-#include "Vec2d.h"
-#include "Vec3d.h"
-
-#include "BndBox.h"
-
 #include <cassert>
 
 #include <vector>

@@ -56,23 +56,16 @@
 #define CfdMeshMgr_CfdMeshMgr__INCLUDED_
 
 #include "Surf.h"
-#include "Mesh.h"
 #include "SCurve.h"
-#include "ICurve.h"
 #include "ISegChain.h"
 #include "GridDensity.h"
-#include "BezierCurve.h"
-#include "Vehicle.h"
 #include "SurfaceIntersectionMgr.h"
-#include "MeshCommonSettings.h"
-#include "SimpleSubSurface.h"
 #include "SimpleMeshSettings.h"
 #include "AnalysisMgr.h"
 
 #include "Vec2d.h"
 #include "Vec3d.h"
 #include "DrawObj.h"
-#include "XferSurf.h"
 #include "BndBox.h"
 #include "Face.h"
 

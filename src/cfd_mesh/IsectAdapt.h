@@ -18,7 +18,6 @@
 #define ISECTADAPT__INCLUDED_
 
 #include "Vec3d.h"
-#include "BezierCurve.h"
 
 #include <vector>
 
