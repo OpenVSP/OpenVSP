@@ -14,7 +14,6 @@
 
 #include "MenuItem.h"
 #include "ScreenBase.h"
-#include "GuiDevice.h"
 #include "NavDevice.h"
 #include "GroupLayout.h"
 #include "Vec3d.h"

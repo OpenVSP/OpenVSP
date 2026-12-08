@@ -28,7 +28,6 @@
 #include "GroupLayout.h"
 #include "VSPWindow.h"
 #include "AttributeEditor.h"
-#include "AttributeManager.h"
 #include "DrawObj.h"
 #include "XSecCurve.h"
 #include "XSec.h"
