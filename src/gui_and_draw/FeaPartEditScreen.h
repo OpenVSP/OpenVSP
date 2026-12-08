@@ -15,6 +15,7 @@
 #include "ScreenBase.h"
 #include "GroupLayout.h"
 #include "GuiDevice.h"
+#include "FeaStructure.h"
 #include <string>
 #include <vector>
 
