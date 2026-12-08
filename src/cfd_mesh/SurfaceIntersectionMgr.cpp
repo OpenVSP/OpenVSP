@@ -49,6 +49,7 @@
 #include "SubSurface.h"
 #include "SurfCore.h"
 #include "SurfPatch.h"
+#include "Vehicle.h"
 
 
 #ifdef DEBUG_CFD_MESH
