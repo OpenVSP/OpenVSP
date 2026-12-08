@@ -17,8 +17,6 @@
 #include <FL/Fl_File_Browser.H>
 #include <FL/Fl_File_Input.H>
 #include <FL/Fl_Menu_Button.H>
-#include "ScreenMgr.h"
-#include "StringUtil.h"
 #include "ScreenBase.h"
 #include "APIDefines.h"
 #include "GroupLayout.h"

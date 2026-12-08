@@ -21,8 +21,6 @@
 #include <FL/Fl_Tree.H>
 #include <FL/Fl_SVG_Image.H>
 
-#include "APIDefines.h"
-
 #include <list>
 #include <vector>
 #include <string>

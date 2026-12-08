@@ -15,7 +15,6 @@
 
 #include "ScreenBase.h"
 #include "MessageMgr.h"
-#include "SelectFileScreen.h"
 #include "PickSetScreen.h"
 #include "APIDefines.h"
 #include "GuiDevice.h"
