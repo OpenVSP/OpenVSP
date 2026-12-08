@@ -15,7 +15,6 @@
 #include "cpptest.h"
 #include "MessageMgr.h"
 #include "VspCurve.h"
-#include "VspSurf.h"
 #include "Vec3d.h"
 #include <memory>
 #include <cstddef>

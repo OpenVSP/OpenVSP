@@ -12,7 +12,6 @@
 #define VSP_DXFUtil_h
 
 #include "Vec3d.h"
-#include "APIDefines.h"
 #include "BndBox.h"
 
 #include <vector>
