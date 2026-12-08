@@ -14,7 +14,6 @@
 #include <cmath>
 
 #include <stdio.h>
-#include "Vec2d.h"
 #include "Vec3d.h"
 #include "BndBox.h"
 #include "XmlUtil.h"

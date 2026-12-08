@@ -11,7 +11,6 @@
 #if !defined(CLIPPINGMGR__INCLUDED_)
 #define CLIPPINGMGR__INCLUDED_
 
-#include "Vehicle.h"
 #include "DrawObj.h"
 #include "Parm.h"
 #include "ParmContainer.h"

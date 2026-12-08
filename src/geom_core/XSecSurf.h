@@ -13,7 +13,6 @@
 
 #include "XSec.h"
 #include "XSecCurve.h"
-#include "Airfoil.h"
 #include "Matrix4d.h"
 #include "ParmContainer.h"
 

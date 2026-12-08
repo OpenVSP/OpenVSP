@@ -16,8 +16,6 @@
 
 #include "Geom.h"
 #include "GeomInterface.h"
-#include "XSec.h"
-#include "XSecSurf.h"
 #include "DrawObj.h"
 #include "Parm.h"
 #include "ParmContainer.h"

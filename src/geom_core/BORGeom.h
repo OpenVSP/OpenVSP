@@ -13,7 +13,6 @@
 
 
 #include "Geom.h"
-#include "XSec.h"
 #include "Parm.h"
 #include "VspSurf.h"
 #include <string>

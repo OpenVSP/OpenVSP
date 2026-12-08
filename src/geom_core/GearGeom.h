@@ -12,7 +12,6 @@
 #define VSPGEARGEOM__INCLUDED_
 
 #include "Geom.h"
-#include "XSec.h"
 #include "GeomInterface.h"
 #include "APIDefines.h"
 #include "Matrix4d.h"

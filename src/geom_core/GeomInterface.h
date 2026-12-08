@@ -12,9 +12,7 @@
 #if !defined(VSPGEOMINTERFACE__INCLUDED_)
 #define VSPGEOMINTERFACE__INCLUDED_
 
-#include "Geom.h"
 #include "Matrix4d.h"
-#include "Vec3d.h"
 
 #include <string>
 #include <vector>
