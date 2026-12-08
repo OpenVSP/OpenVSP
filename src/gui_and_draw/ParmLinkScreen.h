@@ -4,7 +4,6 @@
 #include "ScreenBase.h"
 #include "GuiDevice.h"
 #include "ScreenMgr.h"
-#include "Vehicle.h"
 #include "DesignVarMgr.h"
 #include "AttributeEditor.h"
 #include "GroupLayout.h"

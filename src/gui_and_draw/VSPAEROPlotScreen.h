@@ -12,11 +12,8 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "GuiDevice.h"
 #include "Cartesian.H"
-#include "ProcessUtil.h"
-#include "VSPAEROMgr.h"
 #include "ResultsPlotCanvas.h"
 #include "GroupLayout.h"
 

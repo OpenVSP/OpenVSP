@@ -12,7 +12,6 @@
 
 #include "ScreenMgr.h"
 #include "ScreenBase.h"
-#include "Vehicle.h"
 #include "ParasiteDragMgr.h"
 #include "GroupLayout.h"
 #include "GuiDevice.h"
