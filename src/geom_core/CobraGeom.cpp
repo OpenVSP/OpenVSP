@@ -8,6 +8,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 #include "CobraGeom.h"
@@ -225,7 +226,7 @@ void CobraGeom::UpdateSurf()
     SE_SingleSuperEllipse_FixedPt_TangentLine_Define(
         xradN,
         yradN, powX, xlenA, yradA, XAftWaterLineTanPt, YAftWaterLineTanPt,
-        alineWL, xlineWL );
+        alineWL, xlineWL, false );
 
     // funSuperEllipse fe{};
     // fe.Set( xradN, yradN, powX );
@@ -253,7 +254,7 @@ void CobraGeom::UpdateSurf()
     SE_SingleSuperEllipse_FixedPt_TangentLine_Define(
         xradN,
         zradNL, powX, xlenA, zradAL, XAftLKeelTanPt, ZAftLKeelTanPt,
-        alineLKeel, xlineLKeel );
+        alineLKeel, xlineLKeel, false );
 
     bool ulsymm = false;
     // Aftbody Upper Keel
@@ -271,7 +272,7 @@ void CobraGeom::UpdateSurf()
         SE_SingleSuperEllipse_FixedPt_TangentLine_Define(
             xradN,
             zradNU, powX, xlenA, zradAU, XAftUKeelTanPt, ZAftUKeelTanPt,
-            alineUKeel, xlineUKeel );
+            alineUKeel, xlineUKeel, false );
     }
 
     double XpowNL = 0.0;
@@ -714,11 +715,140 @@ void SE_SuperEllipse_Line_Pts (
     }
 }
 
+// Support function h of the scaled super-ellipse |x|^p + |y|^p = 1 for the unit normal at angle phi, and the
+// point (xs,ys) where the tangent line with that normal touches it.  pc is the conjugate exponent p / ( p - 1 ).
+static void SE_SuperEllipse_Support( double phi, double pc, double &h, double &xs, double &ys )
+{
+    double c = cos( phi );
+    double s = sin( phi );
+    double ac = fabs( c );
+    double as = fabs( s );
+    double m = std::max( ac, as );
+    double r = std::min( ac, as ) / m;
+
+    // With t = r^pc the touch point's components are (1 + t)^(1/pc - 1) and r^(pc - 1) times that, whose
+    // p-th powers sum to 1 exactly, however large pc is.
+    double t = pow( r, pc );
+    double big = pow( 1.0 + t, 1.0 / pc - 1.0 );
+    double small = pow( r, pc - 1.0 ) * big;
+
+    h = m * pow( 1.0 + t, 1.0 / pc );
+    if ( ac >= as )
+    {
+        xs = copysign( big, c );
+        ys = copysign( small, s );
+    }
+    else
+    {
+        xs = copysign( small, c );
+        ys = copysign( big, s );
+    }
+}
+
+void SE_SingleSuperEllipse_FixedPt_TangentPt_Solve (
+    double ae, double be, double pe,
+    double xfx, double yfx,
+    double &xp0, double &yp0 )
+{
+    // Given a single super-ellipse (ae,be,pe) and a fixed pt (xfx,yfx) outside it, aft of its mid plane
+    // (xfx > 0) and not below its axis (yfx >= 0), find the tangent point (xp0,yp0) of the line from the
+    // fixed pt that passes above the ellipse.
+    //
+    // Super-ellipse: (x/ae)**pe + (y/be)**pe = 1
+    //
+    // Scaled by ae and be, the fixed pt is F = (X,Y) and the ellipse is |x|^p + |y|^p = 1.  The tangent line
+    // with unit normal n = (cos phi, sin phi) is n . x = h(phi), and it passes through F where
+    // k(phi) = n . F - h(phi) = 0.  k < 0 at the nose, phi = pi.  At the normal of the point where the ray
+    // from the origin to F crosses the ellipse, k > 0.  The tangent line sought is the one root between
+    // them, found by Newton's method, dk/dphi = (F - P) . (-sin phi, cos phi), kept inside that bracket.
+
+    if ( be <= 0.0 )
+    {
+        // An ellipse of no height is the segment between its ends, and the line touches it at the nose.
+        xp0 = -ae;
+        yp0 = 0.0;
+        return;
+    }
+
+    double X = xfx / ae;
+    double Y = yfx / be;
+
+    double rho = pow( pow( X, pe ) + pow( Y, pe ), 1.0 / pe );
+    if ( rho <= 1.0 )
+    {
+        // The fixed pt is on the ellipse.
+        xp0 = xfx;
+        yp0 = yfx;
+        return;
+    }
+
+    // An exponent of 1 is a diamond, whose support function is that of the infinite conjugate exponent.
+    double pc = std::numeric_limits < double >::infinity();
+    if ( pe > 1.0 )
+    {
+        pc = pe / ( pe - 1.0 );
+    }
+
+    double phi_lo = atan2( pow( Y, pe - 1.0 ), pow( X, pe - 1.0 ) );
+    double phi_hi = M_PI;
+
+    double phi = 0.5 * ( phi_lo + phi_hi );
+    double h, xs, ys;
+
+    constexpr int nmaxiter = 100;
+    for ( int i = 0; i < nmaxiter; i++ )
+    {
+        SE_SuperEllipse_Support( phi, pc, h, xs, ys );
+
+        double c = cos( phi );
+        double s = sin( phi );
+        double k = c * X + s * Y - h;
+
+        if ( k > 0.0 )
+        {
+            phi_lo = phi;
+        }
+        else if ( k < 0.0 )
+        {
+            phi_hi = phi;
+        }
+        else
+        {
+            break;
+        }
+
+        double dk = ( Y - ys ) * c - ( X - xs ) * s;
+        double step = k / dk;
+        if ( fabs( step ) <= 1.0e-15 )
+        {
+            break;
+        }
+
+        double phi_next = phi - step;
+        if ( !( phi_next > phi_lo && phi_next < phi_hi ) )
+        {
+            phi_next = 0.5 * ( phi_lo + phi_hi );
+        }
+
+        if ( phi_next == phi )
+        {
+            break;
+        }
+        phi = phi_next;
+    }
+
+    SE_SuperEllipse_Support( phi, pc, h, xs, ys );
+
+    xp0 = ae * xs;
+    yp0 = be * ys;
+}
+
 void SE_SingleSuperEllipse_FixedPt_TangentLine_Define (
     double ae, double be, double pe,
     double xfx, double yfx,
     double &xp0, double &yp0,
-    double &aline, double &xline )
+    double &aline, double &xline,
+    bool ref_solver )
 {
     // Given a single super-ellipse(ae,be,pe)
     // and a single fixed pt(xfx,yfx),
@@ -727,6 +857,9 @@ void SE_SingleSuperEllipse_FixedPt_TangentLine_Define (
     // Super-ellipse: (x/ae)**pe + (y/be)**pe = 1
     // Assumes ellipse is aligned on y=0 axis (so ye=0)
     // Ellipse assumed to the left of fixed pt (has smaller xe < xfx)
+    //
+    // ref_solver selects the iteration of NASA's reference implementation in place of
+    // SE_SingleSuperEllipse_FixedPt_TangentPt_Solve.
 
     // The two ways this construction has nothing to work with.
     //
@@ -799,6 +932,23 @@ void SE_SingleSuperEllipse_FixedPt_TangentLine_Define (
                 }
                 return;
             }
+        }
+
+        if ( !ref_solver )
+        {
+            SE_SingleSuperEllipse_FixedPt_TangentPt_Solve( ae, be, pe, xfx, yfx, xp0, yp0 );
+
+            aline = 0.0;
+            xline = xp0;
+            if ( xfx != xp0 )
+            {
+                aline = ( yfx - yp0 ) / ( xfx - xp0 );
+                if ( aline != 0.0 )
+                {
+                    xline = xp0 - yp0 / aline;
+                }
+            }
+            return;
         }
 
         // Establish starting "trial pt" for ellipse
