@@ -30,11 +30,17 @@ void SE_SuperEllipse_Line_Pts (
     double &xp2, double &yp2,
     double &Del, int &Ipts );
 
+void SE_SingleSuperEllipse_FixedPt_TangentPt_Solve (
+    double ae, double be, double pe,
+    double xfx, double yfx,
+    double &xp0, double &yp0 );
+
 void SE_SingleSuperEllipse_FixedPt_TangentLine_Define (
     double ae, double be, double pe,
     double xfx, double yfx,
     double &xp0, double &yp0,
-    double &aline, double &xline );
+    double &aline, double &xline,
+    bool ref_solver );
 
 void SE_SingleSuperEllipse_FixedPt_TangentLine_Calc (
     double xrng, double ae, double be,
