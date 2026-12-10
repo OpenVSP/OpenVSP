@@ -225,12 +225,12 @@ vector< TMesh* > SubSurface::CreateTMeshVec( const vector < double > &uvec, cons
 
         bool skip = false;
 
-        if ( p0.x() == p1.x() && vector_contains_val_approx( uvec, p0.x(), tol ) )
+        if ( std::abs( p0.x() - p1.x() ) < tol && vector_contains_val_approx( uvec, p0.x(), tol ) )
         {
             skip = true;
         }
 
-        if ( p0.y() == p1.y() && vector_contains_val_approx( vvec, p0.y(), tol ) )
+        if ( std::abs( p0.y() - p1.y() ) < tol && vector_contains_val_approx( vvec, p0.y(), tol ) )
         {
             skip = true;
         }
