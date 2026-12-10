@@ -560,12 +560,15 @@ def testCleaningKeepsAControlSurfacesCorners():
 
     Taking a straight-run node changes no area; taking a corner cuts it off and moves area from
     one tag to the other.  The surfaces are grouped for VSPAERO, which is what gives them their
-    own tags in the panel mesh.
+    own tags in the panel mesh.  The surface's ends are kept off the wing's tessellation lines,
+    and its hinge line passes near enough to tessellation nodes to leave short outline edges.
     """
     def mesh( clean ):
         vsp.VSPRenew()
         wing = vsp.AddGeom( "WING" )
-        vsp.AddSubSurf( wing, vsp.SS_CONTROL )
+        ss = vsp.AddSubSurf( wing, vsp.SS_CONTROL )
+        for name, value in ( ( "UStart", 0.41 ), ( "UEnd", 0.59 ), ( "Length_C_Start", 0.3 ), ( "Length_C_End", 0.3 ) ):
+            vsp.SetParmVal( vsp.FindParm( ss, name, "SS_Control" ), value )
         vsp.Update()
         vsp.AutoGroupVSPAEROControlSurfaces()
         vsp.Update()
