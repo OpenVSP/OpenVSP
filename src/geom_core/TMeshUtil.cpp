@@ -1691,15 +1691,12 @@ void PlaneInterferenceCheck( TMesh *primary_tm, const vec3d & org, const vec3d &
 
             FlattenTMeshVec( result_tmv ); // Not required for volume calculations, do it for visualization and later use.
 
-            int ifewer = 0;
-            if ( result_tmv[ 0 ]->m_TVec.size() > result_tmv[ 1 ]->m_TVec.size() )
-            {
-                ifewer = 1;
-            }
             result_tmv[ 0 ]->LoadBndBox();
             result_tmv[ 1 ]->LoadBndBox();
 
-            maximin = result_tmv[ ifewer ]->MaxMinDistancePt( result_tmv[ !ifewer ], maximin, pts[2], pts[3] );
+            // Hausdorff distance: the larger maximin distance of the two directions.
+            maximin = result_tmv[ 0 ]->MaxMinDistancePt( result_tmv[ 1 ], maximin, pts[2], pts[3] );
+            maximin = result_tmv[ 1 ]->MaxMinDistancePt( result_tmv[ 0 ], maximin, pts[2], pts[3] );
 
             min_dist = 0.0;
             con_dist = 1.0;
@@ -1807,15 +1804,12 @@ void CCEInterferenceCheck(  TMesh *primary_tm, TMesh *secondary_tm, const string
 
             FlattenTMeshVec( result_tmv ); // Not required for volume calculations, do it for visualization and later use.
 
-            int ifewer = 0;
-            if ( result_tmv[ 0 ]->m_TVec.size() > result_tmv[ 1 ]->m_TVec.size() )
-            {
-                ifewer = 1;
-            }
             result_tmv[ 0 ]->LoadBndBox();
             result_tmv[ 1 ]->LoadBndBox();
 
-            maximin = result_tmv[ ifewer ]->MaxMinDistancePt( result_tmv[ !ifewer ], maximin, pts[0], pts[1] );
+            // Hausdorff distance: the larger maximin distance of the two directions.
+            maximin = result_tmv[ 0 ]->MaxMinDistancePt( result_tmv[ 1 ], maximin, pts[0], pts[1] );
+            maximin = result_tmv[ 1 ]->MaxMinDistancePt( result_tmv[ 0 ], maximin, pts[0], pts[1] );
 
             min_dist = 0.0;
             con_dist = 1.0;
@@ -1955,15 +1949,12 @@ void ExteriorInterferenceCheck( TMesh *primary_tm, TMesh *secondary_tm, const st
 
             FlattenTMeshVec( result_tmv ); // Not required for volume calculations, do it for visualization and later use.
 
-            int ifewer = 0;
-            if ( result_tmv[ 0 ]->m_TVec.size() > result_tmv[ 1 ]->m_TVec.size() )
-            {
-                ifewer = 1;
-            }
             result_tmv[ 0 ]->LoadBndBox();
             result_tmv[ 1 ]->LoadBndBox();
 
-            maximin = result_tmv[ ifewer ]->MaxMinDistancePt( result_tmv[ !ifewer ], maximin, pts[0], pts[1] );
+            // Hausdorff distance: the larger maximin distance of the two directions.
+            maximin = result_tmv[ 0 ]->MaxMinDistancePt( result_tmv[ 1 ], maximin, pts[0], pts[1] );
+            maximin = result_tmv[ 1 ]->MaxMinDistancePt( result_tmv[ 0 ], maximin, pts[0], pts[1] );
 
             TMesh *result_tm = MergeTMeshVec( result_tmv );
             DeleteTMeshVec( result_tmv );
@@ -2133,15 +2124,12 @@ string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh
 
             FlattenTMeshVec( result_tmv ); // Not required for volume calculations, do it for visualization and later use.
 
-            int ifewer = 0;
-            if ( result_tmv[ 0 ]->m_TVec.size() > result_tmv[ 1 ]->m_TVec.size() )
-            {
-                ifewer = 1;
-            }
             result_tmv[ 0 ]->LoadBndBox();
             result_tmv[ 1 ]->LoadBndBox();
 
-            maximin = result_tmv[ ifewer ]->MaxMinDistancePt( result_tmv[ !ifewer ], maximin, pts[0], pts[1] );
+            // Hausdorff distance: the larger maximin distance of the two directions.
+            maximin = result_tmv[ 0 ]->MaxMinDistancePt( result_tmv[ 1 ], maximin, pts[0], pts[1] );
+            maximin = result_tmv[ 1 ]->MaxMinDistancePt( result_tmv[ 0 ], maximin, pts[0], pts[1] );
 
             min_dist = 0.0;
             con_dist = 1.0;
