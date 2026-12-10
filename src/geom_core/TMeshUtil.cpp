@@ -1929,7 +1929,7 @@ void ExteriorInterferenceCheck( TMesh *primary_tm, TMesh *secondary_tm, const st
     {
         result_tmv.push_back( primary_tm );
         result_tmv.push_back( secondary_tm );
-        MeshIntersect( result_tmv );
+        MeshIntersect( result_tmv, /* mergeopen */ false );
 
         // CheckIntersect() is a coarse triangle-level touch test.  Exactly-tangent
         // bodies pass it, but MeshIntersect() then ignores every triangle, so the
@@ -2383,7 +2383,7 @@ bool DecideIgnoreTri( int aType, const vector < int > & bTypes, const vector < b
     return ignoretri;
 }
 
-double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec )
+double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
     //==== Scale To 1000 Units ====//
     BndBox bbox;
@@ -2468,8 +2468,20 @@ double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector <
     SubTagTris( (bool)intSubsFlag, tmv, sub_vec );
 
     //==== Check For Open Meshes and Merge or Delete Them ====//
-    MeshInfo info;
-    MergeRemoveOpenMeshes( tmv, &info, /* deleteopen */ false );
+    if ( mergeopen )
+    {
+        MeshInfo info;
+        MergeRemoveOpenMeshes( tmv, &info, /* deleteopen */ false );
+    }
+    else
+    {
+        // Every mesh stays in tmv, so callers may keep using their pointers.
+        for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
+        {
+            tmv[i]->CheckIfClosed();
+            tmv[i]->RemoveDegenerate();
+        }
+    }
 
     //==== Create Bnd Box for  Mesh Geoms ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2495,9 +2507,9 @@ double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector <
     return scalefac;
 }
 
-void IntersectSplitClassify( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec )
+void IntersectSplitClassify( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec, bool mergeopen )
 {
-    double scalefac = IntersectSplit( tmv, intSubsFlag, sub_vec );
+    double scalefac = IntersectSplit( tmv, intSubsFlag, sub_vec, mergeopen );
 
     //==== Determine Which Triangle Are Interior/Exterior ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2694,7 +2706,7 @@ void MeshUnion( vector < TMesh * > &tmv )
 
 void MeshCCEIntersect( vector < TMesh * > &tmv )
 {
-    double scalefac = IntersectSplit( tmv, false );
+    double scalefac = IntersectSplit( tmv, false, vector < string > (), /* mergeopen */ false );
 
     vec3d upish( 0.000001, 0.000001, 1.0 );
 
@@ -2714,9 +2726,9 @@ void MeshCCEIntersect( vector < TMesh * > &tmv )
     }
 }
 
-void MeshIntersect( vector < TMesh * > &tmv )
+void MeshIntersect( vector < TMesh * > &tmv, bool mergeopen )
 {
-    IntersectSplitClassify( tmv, false );
+    IntersectSplitClassify( tmv, false, vector < string > (), mergeopen );
 
     //==== Mark which triangles to ignore ====//
     for ( int i = 0 ; i < ( int )tmv.size() ; i++ )
@@ -2728,7 +2740,7 @@ void MeshIntersect( vector < TMesh * > &tmv )
 // Subtract meshes i != 0 from mesh j == 0.
 void MeshSubtract( vector < TMesh* > & tmv )
 {
-    IntersectSplitClassify( tmv, false );
+    IntersectSplitClassify( tmv, false, vector < string > (), /* mergeopen */ false );
 
     vector < bool > mask( tmv.size(), false );
     mask[0] = true;
@@ -2744,7 +2756,7 @@ void MeshSubtract( vector < TMesh* > & tmv )
 
 void MeshCutAbovePlane( vector < TMesh* > & tmv, const vector <vec3d> & threepts )
 {
-    IntersectSplitClassify( tmv, false );
+    IntersectSplitClassify( tmv, false, vector < string > (), /* mergeopen */ false );
 
     tmv[0]->SetIgnoreOutsideAll();
     tmv[1]->SetIgnoreAbovePlane( threepts );

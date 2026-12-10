@@ -230,3 +230,57 @@ def testARiskAngleWithAFaceSquareToTheAxisFinishes( tmp_path ):
     assert done.returncode == 0, "the risk angle analysis of the cube ended with code %d" % done.returncode
     results = [ float( l.split()[1] ) for l in lines if l.startswith( "RESULT " ) ]
     assert len( results ) == 1 and 0.0 <= results[0] <= 360.0, "the risk angle analysis gave %s" % results
+
+
+OPEN_HALVES = """
+import sys
+import openvsp as vsp
+print( "READY", flush = True )
+vsp.VSPRenew()
+vsp.ErrorMgrSingleton.getInstance().SilenceErrors()
+halves = []
+for k in range( 2 ):
+    g = vsp.AddGeom( "FUSELAGE" )
+    xs = vsp.GetXSecSurf( g, 0 )
+    n = vsp.GetNumXSec( xs )
+    vsp.ChangeXSecShape( xs, n - 1, vsp.XS_CIRCLE )
+    vsp.Update()
+    vsp.SetParmVal( vsp.GetXSecParm( vsp.GetXSec( xs, n - 1 ), "Circle_Diameter" ), 1.0 )
+    vsp.SetParmVal( g, "CapUMaxOption", "EndCap", vsp.NO_END_CAP )
+    vsp.SetSetFlag( g, 3 + k, True )
+    halves.append( g )
+vsp.Update()
+length = vsp.GetParmVal( halves[0], "Length", "Design" )
+vsp.SetParmVal( halves[1], "Z_Rel_Rotation", "XForm", 180.0 )
+vsp.SetParmVal( halves[1], "X_Rel_Location", "XForm", 2 * length )
+vsp.Update()
+case = vsp.AddGeometryAnalysis()
+vsp.SetParmVal( vsp.FindParm( case, "IntererenceCheckType", "InterferenceCase" ), int( sys.argv[1] ) )
+vsp.SetParmVal( vsp.FindParm( case, "PrimarySet", "InterferenceCase" ), 3 )
+vsp.SetParmVal( vsp.FindParm( case, "SecondarySet", "InterferenceCase" ), 4 )
+vsp.Update()
+vsp.SetAnalysisInputDefaults( "GeometryAnalysis" )
+vsp.SetStringAnalysisInput( "GeometryAnalysis", "CaseID", [ case ] )
+rid = vsp.ExecAnalysis( "GeometryAnalysis" )
+print( "RESULT %.17g" % vsp.GetDoubleResults( rid, "Min_Dist" )[0], flush = True )
+"""
+
+
+@pytest.mark.parametrize( "check", [ "EXTERNAL_INTERFERENCE", "PACKAGING_INTERFERENCE" ] )
+def testOpenBodiesMeetingAtTheirOpenEndsAreChecked( check ):
+    """Two fuselages without aft caps, the second turned about and butted against the first, so
+    each is open where the other is open.  Intersecting the two merged them into one mesh and
+    freed the secondary, which the check went on using.  Run in a child process, as it crashed."""
+    import subprocess
+    import sys
+
+    done = subprocess.run( [ sys.executable, "-c", OPEN_HALVES, str( getattr( vsp, check ) ) ],
+                           capture_output = True, text = True, timeout = 120 )
+
+    lines = done.stdout.split( "\n" )
+    if "READY" not in lines:
+        pytest.skip( "the child could not load OpenVSP: %s" % done.stderr.strip()[-200:] )
+
+    assert done.returncode == 0, "the %s check of the open halves ended with code %d" % ( check, done.returncode )
+    results = [ float( l.split()[1] ) for l in lines if l.startswith( "RESULT " ) ]
+    assert len( results ) == 1, "the %s check of the open halves gave %s" % ( check, results )

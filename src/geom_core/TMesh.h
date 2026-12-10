@@ -770,15 +770,15 @@ void ExteriorInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* >
 string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* > & secondary_tmv, vector< TMesh* > & result_tmv );
 string ExteriorSelfInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh* > & result_tmv );
 bool DecideIgnoreTri( int aType, const vector < int > & bTypes, const vector < bool > & thicksurf, const vector < bool > & aInB );
-double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec = vector < string > () );
-void IntersectSplitClassify( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec = vector < string > () );
+double IntersectSplit( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec = vector < string > (), bool mergeopen = true );
+void IntersectSplitClassify( vector < TMesh * > &tmv, bool intSubsFlag, const vector < string > & sub_vec = vector < string > (), bool mergeopen = true );
 void NormalizeChain( vector < TEdge * > & chain );
 void BuildEdgeChains( vector< TEdge* > evec, vector < vector < TEdge* > > & echainvec );
 void FindISectChains( TMesh *tmA, TMesh *tmB, vector < vector < TEdge* > > & echainvec );
 void CSGMesh( vector < TMesh* > & tmv, bool intSubsFlag = false, const vector < string > & sub_vec = vector < string > () );
 void MeshUnion( vector < TMesh* > & tmv );
 void MeshCCEIntersect( vector < TMesh * > &tmv );
-void MeshIntersect( vector < TMesh* > & tmv );
+void MeshIntersect( vector < TMesh* > & tmv, bool mergeopen = true );
 void MeshSubtract( vector < TMesh* > & tmv );
 void MeshCutAbovePlane( vector < TMesh* > & tmv, const vector <vec3d> & threepts );
 TMesh* OctantSplitMesh( TMesh* tm );
