@@ -2656,6 +2656,34 @@ double TBndBox::MinDistanceRay( const vec3d &org, const vec3d &norm, double curr
     return curr_min_dist;
 }
 
+// Distance from a point to a triangle, and the triangle's nearest point.  GTE's conjugate
+// gradient query also measures a triangle of zero area.
+static double PtTriDistance( const vec3d &pt, const TTri* t, vec3d &cp )
+{
+    gte::DCPQuery < double, gte::Vector3 < double >, gte::Triangle3 < double > > dcpq;
+
+    gte::Vector3 < double > inPnt, v0, v1, v2;
+
+    for ( int j = 0; j < 3; j++ )
+    {
+        inPnt[j] = pt.v[j];
+        v0[j] = t->m_N0->m_Pnt.v[j];
+        v1[j] = t->m_N1->m_Pnt.v[j];
+        v2[j] = t->m_N2->m_Pnt.v[j];
+    }
+
+    gte::Triangle3 < double > tri( v0, v1, v2 );
+
+    gte::DCPQuery < double, gte::Vector3 < double >, gte::Triangle3 < double > >::Result result = dcpq.UseConjugateGradient( inPnt, tri );
+
+    for ( int j = 0; j < 3; j++ )
+    {
+        cp.v[j] = result.closest[1][j];
+    }
+
+    return result.distance;
+}
+
 double TBndBox::MinDistancePt( const vec3d &org, double curr_min_dist, vec3d &p1, vec3d &p2 )
 {
     if ( m_Box.IsEmpty() )
@@ -2687,31 +2715,14 @@ double TBndBox::MinDistancePt( const vec3d &org, double curr_min_dist, vec3d &p1
         {
             TTri* t0 = m_TriVec[i];
 
-            gte::DCPQuery < double, gte::Vector3 < double >, gte::Triangle3 < double > > dcpq;
+            vec3d cp;
+            double d = PtTriDistance( org, t0, cp );
 
-            gte::Vector3 < double > inPnt, v0, v1, v2;
-
-            for ( int j = 0; j < 3; j++ )
+            if ( d < curr_min_dist )
             {
-                inPnt[j] = org.v[j];
-                v0[j] = t0->m_N0->m_Pnt.v[j];
-                v1[j] = t0->m_N1->m_Pnt.v[j];
-                v2[j] = t0->m_N2->m_Pnt.v[j];
-            }
-
-            gte::Triangle3 < double > tri( v0, v1, v2 );
-
-            auto result = dcpq( inPnt, tri );
-
-            if ( result.distance < curr_min_dist )
-            {
-                curr_min_dist = result.distance;
-
-                for ( int j = 0; j < 3; j++ )
-                {
-                    p1.v[j] = result.closest[0][j];
-                    p2.v[j] = result.closest[1][j];
-                }
+                curr_min_dist = d;
+                p1 = org;
+                p2 = cp;
             }
         }
     }
