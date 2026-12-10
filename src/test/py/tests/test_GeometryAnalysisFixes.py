@@ -284,3 +284,40 @@ def testOpenBodiesMeetingAtTheirOpenEndsAreChecked( check ):
     assert done.returncode == 0, "the %s check of the open halves ended with code %d" % ( check, done.returncode )
     results = [ float( l.split()[1] ) for l in lines if l.startswith( "RESULT " ) ]
     assert len( results ) == 1, "the %s check of the open halves gave %s" % ( check, results )
+
+
+@pytest.mark.parametrize( "check, x, pins, sinp", [
+    ( "EXTERNAL_INTERFERENCE", 5.0, 0, 0 ),
+    ( "EXTERNAL_INTERFERENCE", 1.5, 0, 0 ),
+    ( "EXTERNAL_INTERFERENCE", 0.0, 0, 1 ),
+    ( "PACKAGING_INTERFERENCE", 5.0, 0, 0 ),
+    ( "PACKAGING_INTERFERENCE", 1.5, 0, 0 ),
+    ( "PACKAGING_INTERFERENCE", 0.0, 0, 1 ) ] )
+def testContainmentIsReportedOnlyWhenContained( check, x, pins, sinp ):
+    """A sphere of radius 2 is the primary and one of radius 1 the secondary, their centers x
+    apart: apart at 5, crossing at 1.5, the secondary inside at 0.  Secondary_In_Primary started
+    out set, so it was reported for spheres apart or crossing; packaging also set it for a
+    secondary outside the primary."""
+    vsp.VSPRenew()
+    vsp.ErrorMgrSingleton.getInstance().SilenceErrors()
+    spheres = []
+    for radius, s in ( ( 2.0, 3 ), ( 1.0, 4 ) ):
+        g = vsp.AddGeom( "ELLIPSOID" )
+        for name in ( "A_Radius", "B_Radius", "C_Radius" ):
+            vsp.SetParmVal( g, name, "Design", radius )
+        vsp.SetSetFlag( g, s, True )
+        spheres.append( g )
+    # An Ellipsoid's center is A_Radius aft of its origin.
+    vsp.SetParmVal( spheres[1], "X_Rel_Location", "XForm", 1.0 + x )
+    vsp.Update()
+
+    case = vsp.AddGeometryAnalysis()
+    vsp.SetParmVal( _case_parm( case, "IntererenceCheckType" ), getattr( vsp, check ) )
+    vsp.SetParmVal( _case_parm( case, "PrimarySet" ), 3 )
+    vsp.SetParmVal( _case_parm( case, "SecondarySet" ), 4 )
+    vsp.Update()
+
+    rid = _evaluate( case )
+    drop_errors()
+    got = ( vsp.GetIntResults( rid, "Primary_In_Secondary" )[0], vsp.GetIntResults( rid, "Secondary_In_Primary" )[0] )
+    assert got == ( pins, sinp ), "%s with centers %g apart: Primary_In_Secondary, Secondary_In_Primary = %s" % ( check, x, got )

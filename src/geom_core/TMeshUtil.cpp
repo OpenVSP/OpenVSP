@@ -1912,7 +1912,7 @@ void ExteriorInterferenceCheck( TMesh *primary_tm, TMesh *secondary_tm, const st
     double vol = 0;
 
     bool primary_in_secondary = false;
-    bool secondary_in_primary = true;
+    bool secondary_in_primary = false;
     vector < vec3d > pts( 2 );
 
     double vref = std::min( vol_primary, vol_secondary );
@@ -2085,7 +2085,7 @@ string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh
     double vol = 0;
 
     bool primary_in_secondary = false;
-    bool secondary_in_primary = true;
+    bool secondary_in_primary = false;
     vector < vec3d > pts( 2 );
 
 
@@ -2163,7 +2163,6 @@ string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh
             TTri *tri = secondary_tm->m_TVec[0];
             if ( !DeterIntExtTri( tri, primary_tm ) ) // b not inside a
             {
-                secondary_in_primary = true;
                 interference_flag = true;
                 result_tmv.push_back( secondary_tm );
                 con_vol = 1;
@@ -2172,6 +2171,7 @@ string PackagingInterferenceCheck( vector< TMesh* > & primary_tmv, vector< TMesh
             }
             else
             {
+                secondary_in_primary = true;
                 delete primary_tm;
                 delete secondary_tm;
             }
