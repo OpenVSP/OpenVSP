@@ -83,10 +83,21 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, PGMesh *pgm, const vector 
 
     int tmtris = trivec.size();
 
+    // Only triangular faces are passed on, as in PGMesh::CopyFaces.  A face that merging
+    // coincident nodes collapsed has fewer edges.
     int pgmtris = 0;
     for ( int i = 0; i < foreVec.size(); i++ )
     {
-        pgmtris += foreVec[ i ].size();
+        for ( int j = 0; j < foreVec[ i ].size(); j++ )
+        {
+            vector < PGNode * > tnods;
+            foreVec[i][j]->GetNodes( tnods );
+
+            if ( tnods.size() == 4 )
+            {
+                pgmtris++;
+            }
+        }
     }
 
     F.resize( tmtris + pgmtris, 3 );
@@ -115,14 +126,17 @@ void TMeshToIGL( TMesh * tm, vector< TTri* > &trivec, PGMesh *pgm, const vector 
             vector < PGNode * > tnods;
             foreVec[i][j]->GetNodes( tnods );
 
-            for ( int t = 0; t < tnods.size() - 1; t++ )
+            if ( tnods.size() == 4 )
             {
-                if ( tnods[ t ] )
+                for ( int t = 0; t < 3; t++ )
                 {
-                    F( k, t ) = tnods[ t ]->m_Pt->m_ID;
+                    if ( tnods[ t ] )
+                    {
+                        F( k, t ) = tnods[ t ]->m_Pt->m_ID;
+                    }
                 }
+                k++;
             }
-            k++;
         }
     }
 }

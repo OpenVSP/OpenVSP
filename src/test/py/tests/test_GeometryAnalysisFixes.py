@@ -321,3 +321,47 @@ def testContainmentIsReportedOnlyWhenContained( check, x, pins, sinp ):
     drop_errors()
     got = ( vsp.GetIntResults( rid, "Primary_In_Secondary" )[0], vsp.GetIntResults( rid, "Secondary_In_Primary" )[0] )
     assert got == ( pins, sinp ), "%s with centers %g apart: Primary_In_Secondary, Secondary_In_Primary = %s" % ( check, x, got )
+
+
+SWEPT = """
+import sys
+import openvsp as vsp
+print( "READY", flush = True )
+vsp.VSPRenew()
+vsp.ErrorMgrSingleton.getInstance().SilenceErrors()
+vsp.ReadVSPFile( sys.argv[1] )
+vsp.Update()
+vsp.DeleteAllGeometryAnalyses()
+case = vsp.AddGeometryAnalysis()
+vsp.SetParmVal( vsp.FindParm( case, "IntererenceCheckType", "InterferenceCase" ), vsp.LINEAR_SWEPT_VOLUME_ANALYSIS )
+vsp.Update()
+vsp.SetParmVal( vsp.FindParm( case, "PrimarySet", "InterferenceCase" ), vsp.SET_ALL )
+vsp.SetParmVal( vsp.FindParm( case, "SecondarySet", "InterferenceCase" ), vsp.SET_ALL )
+vsp.SetParmVal( vsp.FindParm( case, "DispX", "InterferenceCase" ), 0.1 )
+vsp.SetParmVal( vsp.FindParm( case, "DispZ", "InterferenceCase" ), 0.05 )
+vsp.Update()
+vsp.SetAnalysisInputDefaults( "GeometryAnalysis" )
+vsp.SetStringAnalysisInput( "GeometryAnalysis", "CaseID", [ case ] )
+rid = vsp.ExecAnalysis( "GeometryAnalysis" )
+print( "RESULT %.17g" % vsp.GetDoubleResults( rid, "InterferenceVol" )[0], flush = True )
+"""
+
+
+def testASweptVolumeWithCollapsedTrianglesIsChecked():
+    """The cone-nosed body of CfdConeNose.vsp3 swept a little aft and up.  Merging its coincident
+    nodes leaves some faces of fewer than three edges, and building the swept volume's mesh for
+    the winding number read the nodes of each such face as a triangle's and crashed.  Run in a
+    child process, as it crashed."""
+    import subprocess
+    import sys
+
+    model = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), "CfdConeNose.vsp3" )
+    done = subprocess.run( [ sys.executable, "-c", SWEPT, model ], capture_output = True, text = True, timeout = 120 )
+
+    lines = done.stdout.split( "\n" )
+    if "READY" not in lines:
+        pytest.skip( "the child could not load OpenVSP: %s" % done.stderr.strip()[-200:] )
+
+    assert done.returncode == 0, "the swept volume check of CfdConeNose ended with code %d" % done.returncode
+    results = [ float( l.split()[1] ) for l in lines if l.startswith( "RESULT " ) ]
+    assert len( results ) == 1 and results[0] > 0.0, "the swept volume check of CfdConeNose gave %s" % results
