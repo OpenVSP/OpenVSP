@@ -66,6 +66,16 @@ using namespace vsp;
 
 using std::map;
 
+// Window sizes
+//
+// Sizes are in FLTK units, logical pixels with the system's display scaling divided out: a 1920x1080 display at
+// 125% is 1536x864.  A size is the window's client area, without the title bar and borders the system adds.
+//
+// The target display is 1920x1080 logical.  On it:
+//   A window is at most MAX_WINDOW_PX_WIDTH wide and MAX_WINDOW_PX_HEIGHT high.
+//   The main window fills the work area of its display, MainVSPScreen::FillWorkArea.
+//
+// BasicScreen reports a window built taller than MAX_WINDOW_PX_HEIGHT or wider than MAX_WINDOW_PX_WIDTH.
 #define MAX_WINDOW_PX_HEIGHT 800
 #define MAX_WINDOW_PX_WIDTH 1400
 
