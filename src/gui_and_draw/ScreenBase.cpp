@@ -67,6 +67,7 @@ using namespace vsp;
 using std::map;
 
 #define MAX_WINDOW_PX_HEIGHT 800
+#define MAX_WINDOW_PX_WIDTH 1400
 
 // The label of an alias input sharing a line on the XSec tab.
 static const int XSEC_ALIAS_LABEL_W = 45;
@@ -583,6 +584,10 @@ BasicScreen::BasicScreen( ScreenMgr* mgr, int w, int h, const string & title, co
     if ( h > MAX_WINDOW_PX_HEIGHT )
     {
         printf( "Screen %s is too tall.  Currently: %d.  Maximum: %d.\n", title.c_str(), h, MAX_WINDOW_PX_HEIGHT );
+    }
+    if ( w > MAX_WINDOW_PX_WIDTH )
+    {
+        printf( "Screen %s is too wide.  Currently: %d.  Maximum: %d.\n", title.c_str(), w, MAX_WINDOW_PX_WIDTH );
     }
 
     //==== Window ====//
