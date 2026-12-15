@@ -875,6 +875,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_VIS_TYPE", "QUALITY_LENGTH", QUALITY_LENGTH );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_VIS_TYPE", "PATCH", PATCH );
+    assert( r >= 0 );
 
 
     r = se->RegisterEnum( "CF_COMPRESSIBILITY" );
