@@ -4322,7 +4322,13 @@ bool CfdMeshMgrSingleton::WritePOGSInputFile( const string &fn, const string &ro
         return false;
     }
 
-    double sharp = GetSettingsPtr()->m_SplitJoinAngle;  // Dihedral angle above which an edge counts as sharp, as split and join cuts
+    // Dihedral angle above which an edge counts as sharp: the angle the surfaces were cut at.
+    // Without split and join they are cut at every feature line, found with the fixed tolerance.
+    double sharp = CFDSharpAngle( CFD_SHARP_TOL );
+    if ( GetSettingsPtr()->m_SplitJoinSurfsFlag )
+    {
+        sharp = GetSettingsPtr()->m_SplitJoinAngle;
+    }
     double turntmax = 30.0;     // Max turning angle
     double tolsp = 1.0e-6;      // Seam point tolerance
     double tolonse = 1.0e-5;    // On-seam tolerance
