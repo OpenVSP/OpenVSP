@@ -393,8 +393,8 @@ With it on, a surface is cut at a joint between two of its patches only where it
 across the joint, $8.11^\circ$ by default; the edges of the leading and trailing edge strips, the edges of end caps
 and, in a half mesh, the symmetry plane are cut whatever the angle.  Raise *Angle* to keep a mild crease, such as a
 small break in dihedral, inside one patch, or lower it to cut at shallower corners.  *Color By Patch* on the Display
-tab shows the patches that result.  *Angle* changes nothing with *Split and Join Surfaces* off, which cuts at every
-feature line, but it is also the sharp edge angle written for POGS (see [POGS](#pogs)).
+tab shows the patches that result.  With *Split and Join Surfaces* off, *Angle* is greyed out: every feature line is
+cut, whatever its angle.
 
 What changes is the surfaces POGS is given.  A body comes out as two halves around its circumference instead of
 four; a blunt trailing edge is one surface instead of two; and a wing's end caps have fewer surfaces where they can.
@@ -517,8 +517,8 @@ The POGS output, named after the .i.tri file chosen, is:
 curves in the .cur file are fitted to, as a fraction of each segment's length.  The .pogs.i file starts POGS from
 the CFD Mesh settings: its maximum grid spacing is *Max Edge Len*, its maximum stretching ratio the *Growth Ratio*,
 its maximum dihedral angle $360^\circ$ divided by *Num Circle Segments*, and the angle above which it treats an edge
-as sharp the *Angle* of *Split and Join Surfaces*.  Its other parameters, among them the wall spacing of the volume
-grids and the distance to the far field, are defaults to be edited for the case.
+as sharp the *Angle* of *Split and Join Surfaces*, or $8.11^\circ$ with it off.  Its other parameters, among them the
+wall spacing of the volume grids and the distance to the far field, are defaults to be edited for the case.
 
 ## Sources
 

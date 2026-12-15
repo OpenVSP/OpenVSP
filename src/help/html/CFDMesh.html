@@ -776,9 +776,8 @@ of end caps and, in a half mesh, the symmetry plane are cut whatever the
 angle. Raise <em>Angle</em> to keep a mild crease, such as a small break
 in dihedral, inside one patch, or lower it to cut at shallower corners.
 <em>Color By Patch</em> on the Display tab shows the patches that
-result. <em>Angle</em> changes nothing with <em>Split and Join
-Surfaces</em> off, which cuts at every feature line, but it is also the
-sharp edge angle written for POGS (see <a href="#pogs">POGS</a>).</p>
+result. With <em>Split and Join Surfaces</em> off, <em>Angle</em> is
+greyed out: every feature line is cut, whatever its angle.</p>
 <p>What changes is the surfaces POGS is given. A body comes out as two
 halves around its circumference instead of four; a blunt trailing edge
 is one surface instead of two; and a wing's end caps have fewer surfaces
@@ -990,7 +989,9 @@ grid spacing is <em>Max Edge Len</em>, its maximum stretching ratio the
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
 divided by <em>Num Circle Segments</em>, and the angle above which it
 treats an edge as sharp the <em>Angle</em> of <em>Split and Join
-Surfaces</em>. Its other parameters, among them the wall spacing of the
+Surfaces</em>, or
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+with it off. Its other parameters, among them the wall spacing of the
 volume grids and the distance to the far field, are defaults to be
 edited for the case.</p>
 <h2 id="sources">Sources</h2>

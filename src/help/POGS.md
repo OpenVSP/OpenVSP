@@ -81,7 +81,7 @@ come from the Global tab and one from the Domain tab; the rest are starting valu
 | DSM       | Maximum grid spacing                        | *Max Edge Len*                                |
 | SRMAX     | Maximum stretching ratio                    | *Growth Ratio*                                |
 | MAXA      | Maximum dihedral angle, degrees             | $360^\circ$ divided by *Num Circle Segments*  |
-| SHARP     | Dihedral angle above which an edge is sharp, degrees | The *Angle* of Split and Join Surfaces |
+| SHARP     | Dihedral angle above which an edge is sharp, degrees | The *Angle* of Split and Join Surfaces, $8.11^\circ$ with it off |
 | ISYM      | Symmetry of the geometry                    | 0 for a whole model, 2 for a half mesh        |
 | DSWALL    | Wall normal grid spacing of the volume grids | $10^{-4}$, to set for the case               |
 | DOBND     | Outer boundary marching distance            | $-10$, to set for the case                    |
