@@ -8320,6 +8320,12 @@ static int SurfDrawKind( Surf* s )
     return 0;
 }
 
+// Whether a coloring gives each face a color of its own, and so is drawn from m_FaceColorDO.
+static bool ColorsFaceByFace( int mode )
+{
+    return mode == vsp::QUALITY_ANGLE || mode == vsp::QUALITY_LENGTH || mode == vsp::PATCH;
+}
+
 // How sound a face is, from 0 (worst) to 1 (best).  ind holds its n corners in pVec.
 static double FaceQuality( const vector< vec3d > &pVec, const SimpFace *sface, const int *ind, int n, bool bylen )
 {
@@ -8425,20 +8431,22 @@ void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
 
     m_FaceColorDOMode = GetCfdSettingsPtr()->m_ColorTagReason;
 
-    if ( m_FaceColorDOMode != vsp::QUALITY_ANGLE && m_FaceColorDOMode != vsp::QUALITY_LENGTH )
+    if ( !ColorsFaceByFace( m_FaceColorDOMode ) )
     {
         return;
     }
 
     bool bylen = ( m_FaceColorDOMode == vsp::QUALITY_LENGTH );
+    bool bypatch = ( m_FaceColorDOMode == vsp::PATCH );
 
     // What the ramp means, so the picture can be read.  Both ends are fixed rather than taken
     // from the data, so two meshes colored the same way can be held against each other.  The
-    // scale is drawn with the components' objects alone, so it is drawn once.
+    // scale is drawn with the components' objects alone, so it is drawn once.  A patch's color
+    // only tells it from its neighbors, so the patches have no scale.
     for ( int i = 0; i < ( int ) m_FaceColorDO.size(); i++ )
     {
         m_FaceColorDO[i].m_VertexColorFlag = true;
-        m_FaceColorDO[i].m_ColorScaleFlag = ( i < 2 );
+        m_FaceColorDO[i].m_ColorScaleFlag = ( i < 2 && !bypatch );
 
         if ( bylen )
         {
@@ -8462,6 +8470,10 @@ void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
         const vector< SimpFace >& fVec = m_SurfVec[ i ]->GetMesh()->GetSimpFaceVec();
         int kind = SurfDrawKind( m_SurfVec[i] );
 
+        // Each surface the mesher was handed is one patch: a piece a surface was cut into for
+        // meshing, and a face of the POGS files.
+        vec3d patchrgb = DrawObj::TagColor( i );
+
         for ( int f = 0 ; f < ( int ) fVec.size() ; f++ )
         {
             const SimpFace* sface = &fVec[f];
@@ -8484,9 +8496,12 @@ void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
             vec3d norm = cross( pVec[ind[1]] - pVec[ind[0]], pVec[ind[2]] - pVec[ind[0]] );
             norm.normalize();
 
-            double tface = FaceQuality( pVec, sface, ind, n, bylen );
+            vec3d rgb = patchrgb;
 
-            vec3d rgb = DrawObj::qualityColorRamp( tface );
+            if ( !bypatch )
+            {
+                rgb = DrawObj::qualityColorRamp( FaceQuality( pVec, sface, ind, n, bylen ) );
+            }
 
             for ( int k = 0 ; k < n ; k++ )
             {
@@ -8757,28 +8772,26 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
     kind_shown[2] = GetCfdSettingsPtr()->m_DrawFarFlag;
     kind_shown[3] = GetCfdSettingsPtr()->m_DrawSymmFlag;
 
-    // The quality objects, two for each kind of surface.  Their color is per vertex, so no
-    // material is set on them -- see UpdateFaceColorDrawObjs.
+    // The faces colored one by one, two objects for each kind of surface.  Their color is per
+    // vertex, so no material is set on them -- see UpdateFaceColorDrawObjs.
     if ( m_FaceColorDOMode != GetCfdSettingsPtr()->m_ColorTagReason &&
-         ( GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_ANGLE ||
-           GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_LENGTH ) )
+         ColorsFaceByFace( GetCfdSettingsPtr()->m_ColorTagReason ) )
     {
         UpdateFaceColorDrawObjs();
     }
 
     if ( m_FaceColorDO.size() == 2 * NUM_DRAW_KIND )
     {
-        bool onqual = GetCfdSettingsPtr()->m_ColorFacesFlag &&
-                      ( GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_ANGLE ||
-                        GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_LENGTH );
+        bool byface = GetCfdSettingsPtr()->m_ColorFacesFlag &&
+                      ColorsFaceByFace( GetCfdSettingsPtr()->m_ColorTagReason );
 
         for ( int i = 0; i < ( int ) m_FaceColorDO.size(); i++ )
         {
-            m_FaceColorDO[i].m_Visible = onqual && kind_shown[ i / 2 ];
+            m_FaceColorDO[i].m_Visible = byface && kind_shown[ i / 2 ];
             m_FaceColorDO[i].m_LineColor = vec3d( 0.4, 0.4, 0.4 );
 
             bool quad = ( i % 2 == 1 );
-            if ( onqual && !GetCfdSettingsPtr()->m_DrawMeshFlag )
+            if ( byface && !GetCfdSettingsPtr()->m_DrawMeshFlag )
             {
                 m_FaceColorDO[i].m_Type = DrawObj::VSP_SHADED_TRIS;
                 if ( quad )

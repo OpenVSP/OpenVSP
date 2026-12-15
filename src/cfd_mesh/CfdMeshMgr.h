@@ -158,7 +158,7 @@ public:
 
     virtual void UpdateDrawObjs() override;
 
-    // Sort every face into a quality band and fill m_FaceColorDO.
+    // Color every face by its quality or by the patch it lies on, and fill m_FaceColorDO.
     virtual void UpdateFaceColorDrawObjs();
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec ) override;
 
@@ -391,8 +391,8 @@ private:
     // and symmetry plane -- so each kind is shown by its own switch.
     vector< DrawObj > m_ReasonDO;
 
-    // Tris then quads for each kind of surface, as m_ReasonDO, and which of the two quality
-    // measures they were last filled for.
+    // Tris then quads for each kind of surface, as m_ReasonDO, and which coloring, a quality
+    // measure or the patches, they were last filled for.
     vector< DrawObj > m_FaceColorDO;
     int m_FaceColorDOMode = -1;
 

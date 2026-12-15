@@ -29,7 +29,7 @@ void MeshCommonSettings::InitCommonParms( bool curveFlagDefault )
     m_DrawMeshFlag.Init( "DrawMeshFlag", "DrawMesh", this, true, 0, 1 );
     m_ColorFacesFlag.Init( "ColorTagsFlag", "DrawMesh", this, true, 0, 1 );
     // The saved name is left alone so old files still find it.
-    m_ColorTagReason.Init( "ColorReasonFlag", "DrawMesh", this, vsp::TAG, vsp::TAG, vsp::QUALITY_LENGTH );
+    m_ColorTagReason.Init( "ColorReasonFlag", "DrawMesh", this, vsp::TAG, vsp::TAG, vsp::PATCH );
 
     m_ParallelMeshFlag.Init( "ParallelMeshFlag", "Global", this, true, 0, 1 );
     m_ParallelMeshFlag.SetDescript( "Mesh the surfaces on several threads" );

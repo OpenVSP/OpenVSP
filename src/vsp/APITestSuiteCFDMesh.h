@@ -25,6 +25,7 @@ public:
         TEST_ADD( APITestSuiteCFDMesh::FEAMeshAnalysisTest)
         TEST_ADD( APITestSuiteCFDMesh::ThePreviewsFollowTheSettings )
         TEST_ADD( APITestSuiteCFDMesh::EachMeshFaceIsDrawnOnce )
+        TEST_ADD( APITestSuiteCFDMesh::EachPatchIsDrawnInOneColor )
     }
 
 private:
@@ -38,6 +39,7 @@ private:
     void FEAMeshAnalysisTest();
     void ThePreviewsFollowTheSettings();
     void EachMeshFaceIsDrawnOnce();
+    void EachPatchIsDrawnInOneColor();
 };
 
 #endif // !defined(VSPAPITESTSUITECFDMESH__INCLUDED_)

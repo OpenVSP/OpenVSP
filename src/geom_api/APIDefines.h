@@ -289,7 +289,8 @@ enum CFD_MESH_SOURCE_TYPE { POINT_SOURCE,	/*!< Point source */
 enum CFD_VIS_TYPE { TAG,    /*!< Color mesh by tag value (component, subsurface, part, etc) */
                     REASON,    /*!< Color mesh by local edge length reason */
                     QUALITY_ANGLE,    /*!< Color mesh by the smallest angle of each face */
-                    QUALITY_LENGTH    /*!< Color mesh by realized edge length over target edge length */
+                    QUALITY_LENGTH,    /*!< Color mesh by realized edge length over target edge length */
+                    PATCH    /*!< Color mesh by the patch each face lies on: the pieces surfaces are cut into for meshing, which are the faces of the POGS files */
 };
 
 /*!

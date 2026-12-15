@@ -14,6 +14,7 @@
 #include "CfdMeshMgr.h"
 
 #include<fstream>
+#include <set>
 
 #include <chrono>
 using namespace std::chrono;
@@ -572,10 +573,86 @@ void APITestSuiteCFDMesh::EachMeshFaceIsDrawnOnce()
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::TAG, false, true ), all );
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::REASON, true, true ), all );
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::QUALITY_ANGLE, true, true ), all );
+    TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::PATCH, true, true ), all );
 
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::TAG, false, false ), body );
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::REASON, true, false ), body );
     TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::QUALITY_ANGLE, true, false ), body );
+    TEST_ASSERT_EQUALS( CountDrawnFaces( settings, vsp::PATCH, true, false ), body );
+
+    TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );
+}
+
+// The colors of the faces drawn colored one by one, each face's taken once, and whether any of
+// those objects asks for a color scale.
+static std::set< vector< double > > DrawnFaceColors( const string & settings, int colormode, bool & scale )
+{
+    vsp::SetParmVal( vsp::FindParm( settings, "ColorTagsFlag", "DrawMesh" ), true );
+    vsp::SetParmVal( vsp::FindParm( settings, "ColorReasonFlag", "DrawMesh" ), colormode );
+    CfdMeshMgr.UpdateDisplaySettings();
+
+    vector< DrawObj* > dos;
+    CfdMeshMgr.LoadDrawObjs( dos );
+
+    std::set< vector< double > > colors;
+    scale = false;
+    for ( int i = 0; i < ( int ) dos.size(); i++ )
+    {
+        if ( !dos[i]->m_Visible || !dos[i]->m_VertexColorFlag )
+        {
+            continue;
+        }
+        if ( dos[i]->m_ColorScaleFlag )
+        {
+            scale = true;
+        }
+        for ( int k = 0; k < ( int ) dos[i]->m_FaceColorVec.size(); k++ )
+        {
+            const vec3d & c = dos[i]->m_FaceColorVec[k];
+            colors.insert( { c.x(), c.y(), c.z() } );
+        }
+    }
+    return colors;
+}
+
+// Colored by patch, every patch the mesher was handed is drawn in a color of its own, and with no
+// color scale, since the colors are only labels.
+void APITestSuiteCFDMesh::EachPatchIsDrawnInOneColor()
+{
+    printf( "APITestSuiteCFDMesh::EachPatchIsDrawnInOneColor()\n" );
+    vsp::VSPRenew();
+
+    vsp::AddGeom( "WING" );
+    vsp::Update();
+
+    string analysis_name = "CfdMeshAnalysis";
+    vsp::SetAnalysisInputDefaults( analysis_name );
+    vsp::SetDoubleAnalysisInput( analysis_name, "BaseLen", { 0.5 } );
+    vsp::SetDoubleAnalysisInput( analysis_name, "MinLen", { 0.05 } );
+    vsp::SetIntAnalysisInput( analysis_name, "SplitJoinSurfs", { 1 } );
+    vector < int > off = { 0 };
+    vsp::SetIntAnalysisInput( analysis_name, "STLFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "POLYFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "TRIFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "FACETFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "OBJFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "GMSHFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "VSPGEOMFileFlag", off );
+    vsp::SetIntAnalysisInput( analysis_name, "POGSFileFlag", off );
+    string rid = vsp::ExecAnalysis( analysis_name );
+    int npatch = vsp::GetIntResults( rid, "Num_Surfs" )[0];
+
+    string settings = vsp::FindContainer( "CFDMeshSettings", 0 );
+
+    bool scale = false;
+    std::set< vector< double > > colors = DrawnFaceColors( settings, vsp::PATCH, scale );
+    printf( "\tpatches %d, colors drawn %d\n", npatch, ( int ) colors.size() );
+    TEST_ASSERT( npatch > 1 );
+    TEST_ASSERT_EQUALS( ( int ) colors.size(), npatch );
+    TEST_ASSERT( !scale );
+
+    DrawnFaceColors( settings, vsp::QUALITY_ANGLE, scale );
+    TEST_ASSERT( scale );
 
     TEST_ASSERT( !vsp::ErrorMgr.PopErrorAndPrint( stdout ) );
 }
