@@ -768,6 +768,17 @@ back together after the cut, and degenerate patches dropped, except at
 the lines that carry a feature, such as a leading or trailing edge or
 the edge of a cap. The mesh lines are kept along the joined boundaries,
 so the mesh is much the same either way.</p>
+<p>With it on, a surface is cut at a joint between two of its patches
+only where it turns through more than <em>Angle</em> across the joint,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+by default; the edges of the leading and trailing edge strips, the edges
+of end caps and, in a half mesh, the symmetry plane are cut whatever the
+angle. Raise <em>Angle</em> to keep a mild crease, such as a small break
+in dihedral, inside one patch, or lower it to cut at shallower corners.
+<em>Color By Patch</em> on the Display tab shows the patches that
+result. <em>Angle</em> changes nothing with <em>Split and Join
+Surfaces</em> off, which cuts at every feature line, but it is also the
+sharp edge angle written for POGS (see <a href="#pogs">POGS</a>).</p>
 <p>What changes is the surfaces POGS is given. A body comes out as two
 halves around its circumference instead of four; a blunt trailing edge
 is one surface instead of two; and a wing's end caps have fewer surfaces
@@ -825,6 +836,10 @@ to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>60</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">60^\circ</annotation></semantics></math>.</li>
 <li><em>Length</em> colors each face by how far its worst edge is from
 the target it was made for, from on target to a factor of two off.</li>
+<li><em>Patch</em> colors each patch its own color: the pieces the
+surfaces were cut into for meshing, which are the faces of the POGS
+files. It shows where <em>Split and Join Surfaces</em> cut and joined
+them.</li>
 </ul>
 <p><em>Reason</em> is the way to tune a mesh: it shows at once whether a
 region is sized by curvature, by a source, by the growth ratio, or by
@@ -971,11 +986,13 @@ surface of each component</td>
 in the .cur file are fitted to, as a fraction of each segment's length.
 The .pogs.i file starts POGS from the CFD Mesh settings: its maximum
 grid spacing is <em>Max Edge Len</em>, its maximum stretching ratio the
-<em>Growth Ratio</em>, and its maximum dihedral angle
+<em>Growth Ratio</em>, its maximum dihedral angle
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
-divided by <em>Num Circle Segments</em>. Its other parameters, among
-them the wall spacing of the volume grids and the distance to the far
-field, are defaults to be edited for the case.</p>
+divided by <em>Num Circle Segments</em>, and the angle above which it
+treats an edge as sharp the <em>Angle</em> of <em>Split and Join
+Surfaces</em>. Its other parameters, among them the wall spacing of the
+volume grids and the distance to the far field, are defaults to be
+edited for the case.</p>
 <h2 id="sources">Sources</h2>
 <p>A source asks for shorter edges in a region of a component's surface,
 below what <em>Max Edge Len</em> and the curvature rules give there. Use
@@ -1339,6 +1356,8 @@ MaxGap take effect only under <em>Abs</em>.</li>
 and the width rule.</li>
 <li>IntersectSubSurfs, SplitJoinSurfs, TopoInterior, ParallelMesh and
 GenerateHalfMesh: the toggles of those names.</li>
+<li>SplitJoinAngle: the <em>Angle</em> of Split and Join Surfaces, in
+degrees.</li>
 <li>SelectedSetIndex, SelectedDegenSetIndex, UseMode and ModeID: what is
 meshed.</li>
 <li>STLFileFlag, POLYFileFlag, TRIFileFlag, FACETFileFlag, OBJFileFlag,

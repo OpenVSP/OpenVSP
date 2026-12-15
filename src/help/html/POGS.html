@@ -289,9 +289,9 @@ component's name, the surface's number and the component's ID, such as
 its grid spacing to each component's size and to set up the component
 loads (Reference 1).</p>
 <p>The <em>.pogs.i</em> file names the case on its first line and holds
-the grid control parameters on the next three. Three come from the
-Global tab and one from the Domain tab; the rest are starting values to
-edit for the case:</p>
+the grid control parameters on the next three. Four come from the Global
+tab and one from the Domain tab; the rest are starting values to edit
+for the case:</p>
 <table>
 <thead>
 <tr>
@@ -319,6 +319,13 @@ style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/M
 divided by <em>Num Circle Segments</em></td>
 </tr>
 <tr>
+<td style="text-align: left;">SHARP</td>
+<td style="text-align: left;">Dihedral angle above which an edge is
+sharp, degrees</td>
+<td style="text-align: left;">The <em>Angle</em> of Split and Join
+Surfaces</td>
+</tr>
+<tr>
 <td style="text-align: left;">ISYM</td>
 <td style="text-align: left;">Symmetry of the geometry</td>
 <td style="text-align: left;">0 for a whole model, 2 for a half
@@ -340,8 +347,8 @@ style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/M
 to set for the case</td>
 </tr>
 <tr>
-<td style="text-align: left;">NPMIN, NFRINGE, STENQUAL, SHARP, TURNTMAX,
-TOLSP, TOLONSE</td>
+<td style="text-align: left;">NPMIN, NFRINGE, STENQUAL, TURNTMAX, TOLSP,
+TOLONSE</td>
 <td style="text-align: left;"></td>
 <td style="text-align: left;">The defaults of EGADS2SRF</td>
 </tr>
@@ -363,10 +370,14 @@ as the geometry allows (Reference 1). <em>Split and Join Surfaces</em>
 joins the patches back together where no feature needs a split: a body
 comes out as two halves instead of four quarters, a blunt trailing edge
 is one face instead of two, and a wing's end caps have fewer faces where
-they can. The mesh lines are kept along the joined boundaries, so the
-triangulation is much the same either way (see <a
-href="CFDMesh.html#split-and-join-surfaces">Split and Join Surfaces</a>
-on the CFD Mesh page).</p>
+they can. A corner where a surface turns through more than its
+<em>Angle</em>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+by default, is always kept as a split. <em>Color By Patch</em> on the
+Display tab draws each face in a color of its own. The mesh lines are
+kept along the joined boundaries, so the triangulation is much the same
+either way (see <a href="CFDMesh.html#split-and-join-surfaces">Split and
+Join Surfaces</a> on the CFD Mesh page).</p>
 <p>The small aircraft of the CFD Mesh page has 24 faces and 46 edges
 with it off, and 14 faces and 32 edges with it on; its Fuselage goes
 from 8 faces to 2.</p>

@@ -389,6 +389,13 @@ are joined back together after the cut, and degenerate patches dropped, except a
 such as a leading or trailing edge or the edge of a cap.  The mesh lines are kept along the joined boundaries, so the
 mesh is much the same either way.
 
+With it on, a surface is cut at a joint between two of its patches only where it turns through more than *Angle*
+across the joint, $8.11^\circ$ by default; the edges of the leading and trailing edge strips, the edges of end caps
+and, in a half mesh, the symmetry plane are cut whatever the angle.  Raise *Angle* to keep a mild crease, such as a
+small break in dihedral, inside one patch, or lower it to cut at shallower corners.  *Color By Patch* on the Display
+tab shows the patches that result.  *Angle* changes nothing with *Split and Join Surfaces* off, which cuts at every
+feature line, but it is also the sharp edge angle written for POGS (see [POGS](#pogs)).
+
 What changes is the surfaces POGS is given.  A body comes out as two halves around its circumference instead of
 four; a blunt trailing edge is one surface instead of two; and a wing's end caps have fewer surfaces where they can.
 At the defaults a Fuselage meshes 2 patches instead of 8, a wing with a blunt trailing edge 5 instead of 8, a wing
@@ -439,6 +446,8 @@ The Display tab (Figure 17) chooses what the 3D view shows of the mesh and the c
 - *Angle* colors each face by its smallest angle, from $0^\circ$ to $60^\circ$.
 - *Length* colors each face by how far its worst edge is from the target it was made for, from on target to a factor
   of two off.
+- *Patch* colors each patch its own color: the pieces the surfaces were cut into for meshing, which are the faces of
+  the POGS files.  It shows where *Split and Join Surfaces* cut and joined them.
 
 *Reason* is the way to tune a mesh: it shows at once whether a region is sized by curvature, by a source, by the
 growth ratio, or by *Max Edge Len* or *Min Edge Len*, and so which setting to change (see
@@ -507,8 +516,9 @@ The POGS output, named after the .i.tri file chosen, is:
 *Num Ref.* refines the tessellation of the surfaces in the .uvin file, and *Curve Relative Tol.* is the tolerance the
 curves in the .cur file are fitted to, as a fraction of each segment's length.  The .pogs.i file starts POGS from
 the CFD Mesh settings: its maximum grid spacing is *Max Edge Len*, its maximum stretching ratio the *Growth Ratio*,
-and its maximum dihedral angle $360^\circ$ divided by *Num Circle Segments*.  Its other parameters, among them the
-wall spacing of the volume grids and the distance to the far field, are defaults to be edited for the case.
+its maximum dihedral angle $360^\circ$ divided by *Num Circle Segments*, and the angle above which it treats an edge
+as sharp the *Angle* of *Split and Join Surfaces*.  Its other parameters, among them the wall spacing of the volume
+grids and the distance to the far field, are defaults to be edited for the case.
 
 ## Sources
 
@@ -770,6 +780,7 @@ the model's settings are put back afterward.  The inputs are:
   *Abs*.
 - RigorLimit, WidthLimit and NWidthSeg: Rigorous 3D Growth Limiting and the width rule.
 - IntersectSubSurfs, SplitJoinSurfs, TopoInterior, ParallelMesh and GenerateHalfMesh: the toggles of those names.
+- SplitJoinAngle: the *Angle* of Split and Join Surfaces, in degrees.
 - SelectedSetIndex, SelectedDegenSetIndex, UseMode and ModeID: what is meshed.
 - STLFileFlag, POLYFileFlag, TRIFileFlag, FACETFileFlag, OBJFileFlag, GMSHFileFlag, VSPGEOMFileFlag and
   POGSFileFlag, each with a FileName input of the same stem (STLFileName and so on), and TaggedMultiSolid, POGSNRef

@@ -73,7 +73,7 @@ has a component for each surface of each OpenVSP component, a symmetric copy apa
 component's name, the surface's number and the component's ID, such as `WingGeom_1_FTBNWVYMMQ`.  POGS uses the
 components to scale its grid spacing to each component's size and to set up the component loads (Reference 1).
 
-The *.pogs.i* file names the case on its first line and holds the grid control parameters on the next three.  Three
+The *.pogs.i* file names the case on its first line and holds the grid control parameters on the next three.  Four
 come from the Global tab and one from the Domain tab; the rest are starting values to edit for the case:
 
 | Parameter | Meaning                                     | Written as                                    |
@@ -81,10 +81,11 @@ come from the Global tab and one from the Domain tab; the rest are starting valu
 | DSM       | Maximum grid spacing                        | *Max Edge Len*                                |
 | SRMAX     | Maximum stretching ratio                    | *Growth Ratio*                                |
 | MAXA      | Maximum dihedral angle, degrees             | $360^\circ$ divided by *Num Circle Segments*  |
+| SHARP     | Dihedral angle above which an edge is sharp, degrees | The *Angle* of Split and Join Surfaces |
 | ISYM      | Symmetry of the geometry                    | 0 for a whole model, 2 for a half mesh        |
 | DSWALL    | Wall normal grid spacing of the volume grids | $10^{-4}$, to set for the case               |
 | DOBND     | Outer boundary marching distance            | $-10$, to set for the case                    |
-| NPMIN, NFRINGE, STENQUAL, SHARP, TURNTMAX, TOLSP, TOLONSE | | The defaults of EGADS2SRF                |
+| NPMIN, NFRINGE, STENQUAL, TURNTMAX, TOLSP, TOLONSE | | The defaults of EGADS2SRF                |
 
 POGS is usually run with *MAXA* at $4^\circ$, which 90 *Num Circle Segments* gives.  Set *DSWALL* and *DOBND* for the
 case before running POGS.  OpenVSP does not know the flow: the wall spacing depends on its Reynolds number
@@ -97,7 +98,9 @@ and each patch becomes a face for POGS.  POGS covers every face, edge and corner
 of grids it makes is about the number of faces, edges and corners together, and it works best with as few faces as
 the geometry allows (Reference 1).  *Split and Join Surfaces* joins the patches back together where no feature
 needs a split: a body comes out as two halves instead of four quarters, a blunt trailing edge is one face instead of
-two, and a wing's end caps have fewer faces where they can.  The mesh lines are kept along the joined boundaries, so
+two, and a wing's end caps have fewer faces where they can.  A corner where a surface turns through more than its
+*Angle*, $8.11^\circ$ by default, is always kept as a split.  *Color By Patch* on the Display tab draws each face in
+a color of its own.  The mesh lines are kept along the joined boundaries, so
 the triangulation is much the same either way (see [Split and Join Surfaces](CFDMesh.md#split-and-join-surfaces) on
 the CFD Mesh page).
 
