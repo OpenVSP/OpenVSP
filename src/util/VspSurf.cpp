@@ -5057,10 +5057,7 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
 
         piecewise_surface_type s( m_Surface );
 
-        if ( GetSurfType() == vsp::WING_SURF )
-        {
-            FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
-        }
+        FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
 
         vector < UWRegion > rv = MakeIdentityRegion( s.get_u0(), s.get_umax(), s.get_v0(), s.get_vmax() );
 
