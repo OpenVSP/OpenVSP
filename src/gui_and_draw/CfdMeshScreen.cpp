@@ -1070,6 +1070,15 @@ void CfdMeshScreen::UpdateGlobalTab()
     m_ParallelMesh.Update( m_Vehicle->GetCfdSettingsPtr()->m_ParallelMeshFlag.GetID() );
     m_SplitJoinSurfs.Update( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.GetID() );
     m_SplitJoinAngleSlider.Update( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinAngle.GetID() );
+
+    if ( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.Get() )
+    {
+        m_SplitJoinAngleSlider.Activate();
+    }
+    else
+    {
+        m_SplitJoinAngleSlider.Deactivate();
+    }
     m_TopoInterior.Update( m_Vehicle->GetCfdSettingsPtr()->m_TopoInteriorFlag.GetID() );
 
     //===== Global Mesh Control =====//
