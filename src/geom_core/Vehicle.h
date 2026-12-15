@@ -335,9 +335,9 @@ public:
     }
 
     // nthread surfaces are split at once.  The list comes out the same however many there are.
-    void FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, bool symcut = false, bool cfdcaps = false,
+    void FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, double sharptol = CFD_SHARP_TOL, bool symcut = false, bool cfdcaps = false,
                          int nthread = 1 );
-    void FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, bool symcut = false, bool cfdcaps = false,
+    void FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref = 0, bool splitjoin = true, double sharptol = CFD_SHARP_TOL, bool symcut = false, bool cfdcaps = false,
                         int nthread = 1 );
     //==== Computation File Names ====//
     string getExportFileName( int type );

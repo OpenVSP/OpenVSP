@@ -4695,7 +4695,7 @@ void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < do
 //
 // Every other feature line is held as a crease, so the mesh still follows it.  FEA leaves out
 // both kinds of line where a planar structural part lies along it.
-void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const vector < double > &usuppress,
+void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, double sharptol, const vector < double > &usuppress,
                                  const vector < double > &wsuppress, CFDMeshLines &lines ) const
 {
     double umin = m_Surface.get_u0();
@@ -4736,7 +4736,7 @@ void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const 
     for ( int i = 0; i < ( int )vpmap.size(); i++ )
     {
         m_Surface.get_vconst_curve( c, vpmap[i] );
-        c.find_discontinuities( CFD_SHARP_TOL, tdisc );
+        c.find_discontinuities( sharptol, tdisc );
 
         for ( int j = 0; j < ( int )tdisc.size(); j++ )
         {
@@ -4755,7 +4755,7 @@ void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const 
         }
 
         m_Surface.get_uconst_curve( c, upmap[i] );
-        c.find_discontinuities( CFD_SHARP_TOL, tdisc );
+        c.find_discontinuities( sharptol, tdisc );
 
         for ( int j = 0; j < ( int )tdisc.size(); j++ )
         {
@@ -5034,7 +5034,7 @@ static void FoldWingCaps( piecewise_surface_type &s, bool capumin, bool capumax,
     }
 }
 
-void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress, const vector < double > &utess, const vector < double > &wtess, bool capumin, bool capumax, bool splitjoin, bool symcut, bool cfdcaps ) const
+void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress, const vector < double > &utess, const vector < double > &wtess, bool capumin, bool capumax, bool splitjoin, double sharptol, bool symcut, bool cfdcaps ) const
 {
     vector < piecewise_surface_type > surfvec;
 
@@ -5053,7 +5053,7 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
     if ( splitjoin )
     {
         CFDMeshLines lines;
-        BuildCFDMeshLines( cutumin, cutumax, symcut, usuppress, wsuppress, lines );
+        BuildCFDMeshLines( cutumin, cutumax, symcut, sharptol, usuppress, wsuppress, lines );
 
         piecewise_surface_type s( m_Surface );
 

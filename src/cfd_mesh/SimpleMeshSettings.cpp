@@ -26,6 +26,7 @@ SimpleMeshCommonSettings::SimpleMeshCommonSettings()
     m_ColorFacesFlag = false;
     m_ParallelMeshFlag = true;
     m_SplitJoinSurfsFlag = true;
+    m_SplitJoinAngle = CFDSharpAngle( CFD_SHARP_TOL );
     m_ColorTagReason = vsp::TAG;
 
     m_DrawSourceWakeFlag = false;
@@ -84,6 +85,7 @@ void SimpleMeshCommonSettings::CopyFrom( MeshCommonSettings* settings )
     m_ColorFacesFlag = settings->m_ColorFacesFlag.Get();
     m_ParallelMeshFlag = settings->m_ParallelMeshFlag.Get();
     m_SplitJoinSurfsFlag = settings->m_SplitJoinSurfsFlag.Get();
+    m_SplitJoinAngle = settings->m_SplitJoinAngle.Get();
     m_ColorTagReason = settings->m_ColorTagReason.Get();
 
     m_DrawSourceWakeFlag = settings->m_DrawSourceWakeFlag.Get();

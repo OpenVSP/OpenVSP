@@ -1491,7 +1491,7 @@ void SurfaceIntersectionSingleton::addOutputText( string str, int output_type )
 void SurfaceIntersectionSingleton::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs )
 {
     m_Vehicle->FetchXFerSurfs( geomvec, xfersurfs, 0, GetSettingsPtr()->m_SplitJoinSurfsFlag,
-                               GetSettingsPtr()->m_HalfMeshFlag, false, StageThreadCount( std::numeric_limits< int >::max() ) );
+                               CFDSharpTol( GetSettingsPtr()->m_SplitJoinAngle ), GetSettingsPtr()->m_HalfMeshFlag, false, StageThreadCount( std::numeric_limits< int >::max() ) );
 }
 
 // n_ref asks each Geom for that many levels of tessellation refinement on the lines its
@@ -1514,7 +1514,8 @@ void SurfaceIntersectionSingleton::FetchSurfs( vector< XferSurf > &xfersurfs, in
 
     // As many threads as the stage may use; the fetch uses no more than it has surfaces.
     m_Vehicle->FetchXFerSurfs( normal_set, degen_set, xfersurfs, n_ref,
-                               GetSettingsPtr()->m_SplitJoinSurfsFlag, GetSettingsPtr()->m_HalfMeshFlag, cfdcaps,
+                               GetSettingsPtr()->m_SplitJoinSurfsFlag, CFDSharpTol( GetSettingsPtr()->m_SplitJoinAngle ),
+                               GetSettingsPtr()->m_HalfMeshFlag, cfdcaps,
                                StageThreadCount( std::numeric_limits< int >::max() ) );
 }
 

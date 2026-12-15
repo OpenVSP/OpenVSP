@@ -6282,7 +6282,7 @@ static XFerSurfTask MakeXFerSurfTask( Geom* geom, const VspSurf* surf, int j, in
 // own data, and each one's pieces are gathered in turn, so the list comes out as it would from
 // one thread.
 static void RunXFerSurfTasks( const vector < XFerSurfTask > &tasks, vector< XferSurf > &xfersurfs,
-                              bool splitjoin, bool symcut, bool cfdcaps, int nthread )
+                              bool splitjoin, double sharptol, bool symcut, bool cfdcaps, int nthread )
 {
     int n = ( int )tasks.size();
     vector < vector < XferSurf > > out( n );
@@ -6292,7 +6292,7 @@ static void RunXFerSurfTasks( const vector < XFerSurfTask > &tasks, vector< Xfer
         const XFerSurfTask &t = tasks[k];
         t.m_Surf->FetchXFerSurf( t.m_GeomID, t.m_Name, t.m_MainSurfID, t.m_Comp, t.m_CopyIndx, t.m_SurfNum, out[k],
                                  std::vector< double >(), std::vector< double >(), t.m_UTess, t.m_WTess,
-                                 t.m_CapUMin, t.m_CapUMax, splitjoin, symcut, cfdcaps );
+                                 t.m_CapUMin, t.m_CapUMax, splitjoin, sharptol, symcut, cfdcaps );
     };
 
     if ( nthread > n )
@@ -6377,7 +6377,7 @@ static void RunXFerSurfTasks( const vector < XFerSurfTask > &tasks, vector< Xfer
     }
 }
 
-void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, bool symcut, bool cfdcaps,
+void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, double sharptol, bool symcut, bool cfdcaps,
                               int nthread )
 {
     vector< Geom* > geom_vec = FindGeomVec( geomvec );
@@ -6397,10 +6397,10 @@ void Vehicle::FetchXFerSurfs( const vector < string > & geomvec, vector< XferSur
         }
     }
 
-    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, symcut, cfdcaps, nthread );
+    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, sharptol, symcut, cfdcaps, nthread );
 }
 
-void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, bool symcut, bool cfdcaps,
+void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &xfersurfs, int n_ref, bool splitjoin, double sharptol, bool symcut, bool cfdcaps,
                              int nthread )
 {
     vector< Geom* > geom_vec = FindGeomVec( GetGeomVec() );
@@ -6454,7 +6454,7 @@ void Vehicle::FetchXFerSurfs(int normal_set, int degen_set, vector< XferSurf > &
         }
     }
 
-    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, symcut, cfdcaps, nthread );
+    RunXFerSurfTasks( tasks, xfersurfs, splitjoin, sharptol, symcut, cfdcaps, nthread );
 }
 
 void Vehicle::WriteSTEPFile( const string & file_name, int write_set, bool useMode, const string &modeID )

@@ -283,7 +283,7 @@ public:
     bool CapScales( bool umax, int capType, double len, double str, bool swflag, double &lenscale, double &offscale ) const;
     bool CapTipPnt( bool umax, int capType, double len, double str, double offset, bool swflag, vec3d &pnt ) const;
 
-    void FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress = std::vector< double >(), const vector < double > &wsuppress = std::vector< double >(), const vector < double > &utess = std::vector< double >(), const vector < double > &wtess = std::vector< double >(), bool capumin = false, bool capumax = false, bool splitjoin = true, bool symcut = false, bool cfdcaps = false ) const;
+    void FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress = std::vector< double >(), const vector < double > &wsuppress = std::vector< double >(), const vector < double > &utess = std::vector< double >(), const vector < double > &wtess = std::vector< double >(), bool capumin = false, bool capumax = false, bool splitjoin = true, double sharptol = CFD_SHARP_TOL, bool symcut = false, bool cfdcaps = false ) const;
 
     void ResetUSkip() const;
     void FlagDuplicate( const VspSurf &othersurf ) const;
@@ -537,7 +537,7 @@ protected:
 
 private:
 
-    void BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, const vector < double > &usuppress,
+    void BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, double sharptol, const vector < double > &usuppress,
                             const vector < double > &wsuppress, CFDMeshLines &lines ) const;
     void AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts ) const;
     bool LineInSymPlane( bool uline, double t, double tol ) const;

@@ -39,6 +39,10 @@ public:
     // feature-line splitter cut it.
     BoolParm m_SplitJoinSurfsFlag;
 
+    // With split and join on, a patch joint is a sharp corner, and is cut, when the surface turns
+    // through more than this angle across it (deg).
+    Parm m_SplitJoinAngle;
+
     // What the face colors mean: vsp::CFD_VIS_TYPE.  The saved name still says Flag, so old files
     // still find it.
     IntParm m_ColorTagReason;

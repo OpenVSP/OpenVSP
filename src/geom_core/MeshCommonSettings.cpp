@@ -37,6 +37,9 @@ void MeshCommonSettings::InitCommonParms( bool curveFlagDefault )
     m_SplitJoinSurfsFlag.Init( "SplitJoinSurfsFlag", "Global", this, false, 0, 1 );
     m_SplitJoinSurfsFlag.SetDescript( "Cut wings and bodies into patches chosen for the feature they carry" );
 
+    m_SplitJoinAngle.Init( "SplitJoinAngle", "Global", this, CFDSharpAngle( CFD_SHARP_TOL ), 0.0, 180.0 );
+    m_SplitJoinAngle.SetDescript( "Angle a surface must turn through at a patch joint for split and join to cut it there (deg)" );
+
     m_DrawBorderFlag.Init( "DrawBorderFlag", "DrawMesh", this, curveFlagDefault, 0, 1 );
     m_DrawIsectFlag.Init( "DrawIsectFlag", "DrawMesh", this, curveFlagDefault, 0, 1 );
     m_DrawJoinFlag.Init( "DrawJoinFlag", "DrawMesh", this, curveFlagDefault, 0, 1 );
