@@ -8320,6 +8320,74 @@ static int SurfDrawKind( Surf* s )
     return 0;
 }
 
+// How sound a face is, from 0 (worst) to 1 (best).  ind holds its n corners in pVec.
+static double FaceQuality( const vector< vec3d > &pVec, const SimpFace *sface, const int *ind, int n, bool bylen )
+{
+    // One value for the whole face, taken from its worst corner.  Coloring each corner
+    // on its own hides the defect: a triangle with two sound corners and one bad one
+    // reads as mostly sound, and the bad corner is the thing worth seeing.  Wing tips
+    // and trailing edges are where that matters.
+    double tface = 1.0;
+
+    for ( int k = 0 ; k < n ; k++ )
+    {
+        const vec3d &a = pVec[ ind[ ( k + n - 1 ) % n ] ];
+        const vec3d &b = pVec[ ind[k] ];
+        const vec3d &c = pVec[ ind[ ( k + 1 ) % n ] ];
+
+        double lab = dist( a, b );
+        double lbc = dist( b, c );
+
+        double t = 1.0;
+
+        if ( bylen )
+        {
+            // Handled once for the whole face below, from the edges' own targets.
+            t = 1.0;
+        }
+        else
+        {
+            if ( lab > 0.0 && lbc > 0.0 )
+            {
+                double cosb = dot( a - b, c - b ) / ( lab * lbc );
+
+                if ( cosb > 1.0 )
+                {
+                    cosb = 1.0;
+                }
+                if ( cosb < -1.0 )
+                {
+                    cosb = -1.0;
+                }
+
+                t = ( acos( cosb ) * 180.0 / M_PI ) / 60.0;
+            }
+        }
+
+        if ( t < tface )
+        {
+            tface = t;
+        }
+    }
+
+    if ( bylen )
+    {
+        // Each edge against the target it was built to, worst edge wins.  The target at the face's
+        // centre is a different number wherever the target length varies quickly -- which is exactly
+        // where the mesh struggles -- and does not agree with the edge length report.
+        tface = 1.0;
+
+        if ( sface->m_WorstLenRatio > 0.0 )
+        {
+            // One octave off target is the bottom of the ramp; sqrt(2), where Split
+            // and Collapse act, is the middle.
+            tface = 1.0 - log2( max( sface->m_WorstLenRatio, 1.0 ) );
+        }
+    }
+
+    return tface;
+}
+
 void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
 {
     m_FaceColorDO.clear();
@@ -8416,67 +8484,7 @@ void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
             vec3d norm = cross( pVec[ind[1]] - pVec[ind[0]], pVec[ind[2]] - pVec[ind[0]] );
             norm.normalize();
 
-            // One value for the whole face, taken from its worst corner.  Coloring each corner
-            // on its own hides the defect: a triangle with two sound corners and one bad one
-            // reads as mostly sound, and the bad corner is the thing worth seeing.  Wing tips
-            // and trailing edges are where that matters.
-            double tface = 1.0;
-
-            for ( int k = 0 ; k < n ; k++ )
-            {
-                const vec3d &a = pVec[ ind[ ( k + n - 1 ) % n ] ];
-                const vec3d &b = pVec[ ind[k] ];
-                const vec3d &c = pVec[ ind[ ( k + 1 ) % n ] ];
-
-                double lab = dist( a, b );
-                double lbc = dist( b, c );
-
-                double t = 1.0;
-
-                if ( bylen )
-                {
-                    // Handled once for the whole face below, from the edges' own targets.
-                    t = 1.0;
-                }
-                else
-                {
-                    if ( lab > 0.0 && lbc > 0.0 )
-                    {
-                        double cosb = dot( a - b, c - b ) / ( lab * lbc );
-
-                        if ( cosb > 1.0 )
-                        {
-                            cosb = 1.0;
-                        }
-                        if ( cosb < -1.0 )
-                        {
-                            cosb = -1.0;
-                        }
-
-                        t = ( acos( cosb ) * 180.0 / M_PI ) / 60.0;
-                    }
-                }
-
-                if ( t < tface )
-                {
-                    tface = t;
-                }
-            }
-
-            if ( bylen )
-            {
-                // Each edge against the target it was built to, worst edge wins.  The target at the face's
-                // centre is a different number wherever the target length varies quickly -- which is exactly
-                // where the mesh struggles -- and does not agree with the edge length report.
-                tface = 1.0;
-
-                if ( sface->m_WorstLenRatio > 0.0 )
-                {
-                    // One octave off target is the bottom of the ramp; sqrt(2), where Split
-                    // and Collapse act, is the middle.
-                    tface = 1.0 - log2( max( sface->m_WorstLenRatio, 1.0 ) );
-                }
-            }
+            double tface = FaceQuality( pVec, sface, ind, n, bylen );
 
             vec3d rgb = DrawObj::qualityColorRamp( tface );
 
