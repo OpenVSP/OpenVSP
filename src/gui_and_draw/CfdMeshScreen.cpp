@@ -240,7 +240,16 @@ void CfdMeshScreen::CreateGlobalTab()
     m_GlobalTabLayout.SetFitWidthFlag( true );
 
     m_GlobalTabLayout.AddYGap();
+    m_GlobalTabLayout.SetSameLineFlag( true );
+    m_GlobalTabLayout.SetFitWidthFlag( false );
     m_GlobalTabLayout.AddButton( m_SplitJoinSurfs, "Split and Join Surfaces" );
+    m_GlobalTabLayout.SetFitWidthFlag( true );
+    m_GlobalTabLayout.AddSlider( m_SplitJoinAngleSlider, "Angle", 90.0, "%7.3f", 0, true );
+    m_GlobalTabLayout.ForceNewLine();
+
+    m_GlobalTabLayout.SetSameLineFlag( false );
+    m_GlobalTabLayout.SetFitWidthFlag( true );
+
     m_GlobalTabLayout.AddButton( m_TopoInterior, "Find Interior by Topology" );
 
     m_GlobalTabLayout.AddYGap();
@@ -1058,6 +1067,7 @@ void CfdMeshScreen::UpdateGlobalTab()
 {
     m_ParallelMesh.Update( m_Vehicle->GetCfdSettingsPtr()->m_ParallelMeshFlag.GetID() );
     m_SplitJoinSurfs.Update( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.GetID() );
+    m_SplitJoinAngleSlider.Update( m_Vehicle->GetCfdSettingsPtr()->m_SplitJoinAngle.GetID() );
     m_TopoInterior.Update( m_Vehicle->GetCfdSettingsPtr()->m_TopoInteriorFlag.GetID() );
 
     //===== Global Mesh Control =====//
