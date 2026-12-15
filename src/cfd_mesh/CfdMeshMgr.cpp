@@ -310,7 +310,7 @@ void CfdMeshMgrSingleton::CleanUp()
 
     m_TagDO.clear();
     m_ReasonDO.clear();
-    m_QualityDO.clear();
+    m_FaceColorDO.clear();
 }
 
 void CfdMeshMgrSingleton::AdjustAllSourceLen( double mult )
@@ -8320,21 +8320,21 @@ static int SurfDrawKind( Surf* s )
     return 0;
 }
 
-void CfdMeshMgrSingleton::UpdateQualityDrawObjs()
+void CfdMeshMgrSingleton::UpdateFaceColorDrawObjs()
 {
-    m_QualityDO.clear();
-    m_QualityDO.resize( 2 * NUM_DRAW_KIND );
+    m_FaceColorDO.clear();
+    m_FaceColorDO.resize( 2 * NUM_DRAW_KIND );
 
     char str[256];
     for ( int kind = 0; kind < NUM_DRAW_KIND; kind++ )
     {
         snprintf( str, sizeof( str ), "%s_TQUAL_%d", GetID().c_str(), kind );
-        m_QualityDO[ 2 * kind ].m_GeomID = string( str );
+        m_FaceColorDO[ 2 * kind ].m_GeomID = string( str );
         snprintf( str, sizeof( str ), "%s_QQUAL_%d", GetID().c_str(), kind );
-        m_QualityDO[ 2 * kind + 1 ].m_GeomID = string( str );
+        m_FaceColorDO[ 2 * kind + 1 ].m_GeomID = string( str );
 
-        m_QualityDO[ 2 * kind ].m_GeomChanged = true;
-        m_QualityDO[ 2 * kind + 1 ].m_GeomChanged = true;
+        m_FaceColorDO[ 2 * kind ].m_GeomChanged = true;
+        m_FaceColorDO[ 2 * kind + 1 ].m_GeomChanged = true;
     }
 
     // The material still has to be set even though the color comes per vertex.  Color material
@@ -8342,49 +8342,49 @@ void CfdMeshMgrSingleton::UpdateQualityDrawObjs()
     // material's, and DrawObj's default emission is opaque white, which on its own drives any
     // lit surface to white however right the colors underneath are.  Set to no highlight and
     // no glow, which is what a color map wants anyway.
-    for ( int i = 0; i < ( int ) m_QualityDO.size(); i++ )
+    for ( int i = 0; i < ( int ) m_FaceColorDO.size(); i++ )
     {
         for ( int k = 0; k < 4; k++ )
         {
-            m_QualityDO[i].m_MaterialInfo.Ambient[k] = 1.0f;
-            m_QualityDO[i].m_MaterialInfo.Diffuse[k] = 1.0f;
-            m_QualityDO[i].m_MaterialInfo.Specular[k] = 0.0f;
-            m_QualityDO[i].m_MaterialInfo.Emission[k] = 0.0f;
+            m_FaceColorDO[i].m_MaterialInfo.Ambient[k] = 1.0f;
+            m_FaceColorDO[i].m_MaterialInfo.Diffuse[k] = 1.0f;
+            m_FaceColorDO[i].m_MaterialInfo.Specular[k] = 0.0f;
+            m_FaceColorDO[i].m_MaterialInfo.Emission[k] = 0.0f;
         }
 
-        m_QualityDO[i].m_MaterialInfo.Shininess = 1.0f;
+        m_FaceColorDO[i].m_MaterialInfo.Shininess = 1.0f;
     }
 
-    m_QualityDOMetric = GetCfdSettingsPtr()->m_ColorTagReason;
+    m_FaceColorDOMode = GetCfdSettingsPtr()->m_ColorTagReason;
 
-    if ( m_QualityDOMetric != vsp::QUALITY_ANGLE && m_QualityDOMetric != vsp::QUALITY_LENGTH )
+    if ( m_FaceColorDOMode != vsp::QUALITY_ANGLE && m_FaceColorDOMode != vsp::QUALITY_LENGTH )
     {
         return;
     }
 
-    bool bylen = ( m_QualityDOMetric == vsp::QUALITY_LENGTH );
+    bool bylen = ( m_FaceColorDOMode == vsp::QUALITY_LENGTH );
 
     // What the ramp means, so the picture can be read.  Both ends are fixed rather than taken
     // from the data, so two meshes colored the same way can be held against each other.  The
     // scale is drawn with the components' objects alone, so it is drawn once.
-    for ( int i = 0; i < ( int ) m_QualityDO.size(); i++ )
+    for ( int i = 0; i < ( int ) m_FaceColorDO.size(); i++ )
     {
-        m_QualityDO[i].m_VertexColorFlag = true;
-        m_QualityDO[i].m_ColorScaleFlag = ( i < 2 );
+        m_FaceColorDO[i].m_VertexColorFlag = true;
+        m_FaceColorDO[i].m_ColorScaleFlag = ( i < 2 );
 
         if ( bylen )
         {
-            m_QualityDO[i].m_ColorScaleTitle = "Edge length";
-            m_QualityDO[i].m_ColorScaleLoLabel = "2x off";
-            m_QualityDO[i].m_ColorScaleMidLabel = "1.41x off";
-            m_QualityDO[i].m_ColorScaleHiLabel = "on target";
+            m_FaceColorDO[i].m_ColorScaleTitle = "Edge length";
+            m_FaceColorDO[i].m_ColorScaleLoLabel = "2x off";
+            m_FaceColorDO[i].m_ColorScaleMidLabel = "1.41x off";
+            m_FaceColorDO[i].m_ColorScaleHiLabel = "on target";
         }
         else
         {
-            m_QualityDO[i].m_ColorScaleTitle = "Worst angle";
-            m_QualityDO[i].m_ColorScaleLoLabel = "0 deg";
-            m_QualityDO[i].m_ColorScaleMidLabel = "30 deg";
-            m_QualityDO[i].m_ColorScaleHiLabel = "60 deg";
+            m_FaceColorDO[i].m_ColorScaleTitle = "Worst angle";
+            m_FaceColorDO[i].m_ColorScaleLoLabel = "0 deg";
+            m_FaceColorDO[i].m_ColorScaleMidLabel = "30 deg";
+            m_FaceColorDO[i].m_ColorScaleHiLabel = "60 deg";
         }
     }
 
@@ -8482,10 +8482,10 @@ void CfdMeshMgrSingleton::UpdateQualityDrawObjs()
 
             for ( int k = 0 ; k < n ; k++ )
             {
-                m_QualityDO[ ido ].m_PntVec.push_back( pVec[ ind[k] ] );
-                m_QualityDO[ ido ].m_NormVec.push_back( norm );
-                m_QualityDO[ ido ].m_FaceColorVec.push_back( rgb );
-                m_QualityDO[ ido ].m_FaceAlphaVec.push_back( 1.0f );
+                m_FaceColorDO[ ido ].m_PntVec.push_back( pVec[ ind[k] ] );
+                m_FaceColorDO[ ido ].m_NormVec.push_back( norm );
+                m_FaceColorDO[ ido ].m_FaceColorVec.push_back( rgb );
+                m_FaceColorDO[ ido ].m_FaceAlphaVec.push_back( 1.0f );
             }
         }
     }
@@ -8515,7 +8515,7 @@ void CfdMeshMgrSingleton::UpdateDrawObjs()
         }
     }
 
-    UpdateQualityDrawObjs();
+    UpdateFaceColorDrawObjs();
 
     for ( int i = 0 ; i < ( int )m_SurfVec.size() ; i++ )
     {
@@ -8750,44 +8750,44 @@ void CfdMeshMgrSingleton::LoadDrawObjs( vector< DrawObj* > &draw_obj_vec )
     kind_shown[3] = GetCfdSettingsPtr()->m_DrawSymmFlag;
 
     // The quality objects, two for each kind of surface.  Their color is per vertex, so no
-    // material is set on them -- see UpdateQualityDrawObjs.
-    if ( m_QualityDOMetric != GetCfdSettingsPtr()->m_ColorTagReason &&
+    // material is set on them -- see UpdateFaceColorDrawObjs.
+    if ( m_FaceColorDOMode != GetCfdSettingsPtr()->m_ColorTagReason &&
          ( GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_ANGLE ||
            GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_LENGTH ) )
     {
-        UpdateQualityDrawObjs();
+        UpdateFaceColorDrawObjs();
     }
 
-    if ( m_QualityDO.size() == 2 * NUM_DRAW_KIND )
+    if ( m_FaceColorDO.size() == 2 * NUM_DRAW_KIND )
     {
         bool onqual = GetCfdSettingsPtr()->m_ColorFacesFlag &&
                       ( GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_ANGLE ||
                         GetCfdSettingsPtr()->m_ColorTagReason == vsp::QUALITY_LENGTH );
 
-        for ( int i = 0; i < ( int ) m_QualityDO.size(); i++ )
+        for ( int i = 0; i < ( int ) m_FaceColorDO.size(); i++ )
         {
-            m_QualityDO[i].m_Visible = onqual && kind_shown[ i / 2 ];
-            m_QualityDO[i].m_LineColor = vec3d( 0.4, 0.4, 0.4 );
+            m_FaceColorDO[i].m_Visible = onqual && kind_shown[ i / 2 ];
+            m_FaceColorDO[i].m_LineColor = vec3d( 0.4, 0.4, 0.4 );
 
             bool quad = ( i % 2 == 1 );
             if ( onqual && !GetCfdSettingsPtr()->m_DrawMeshFlag )
             {
-                m_QualityDO[i].m_Type = DrawObj::VSP_SHADED_TRIS;
+                m_FaceColorDO[i].m_Type = DrawObj::VSP_SHADED_TRIS;
                 if ( quad )
                 {
-                    m_QualityDO[i].m_Type = DrawObj::VSP_SHADED_QUADS;
+                    m_FaceColorDO[i].m_Type = DrawObj::VSP_SHADED_QUADS;
                 }
             }
             else
             {
-                m_QualityDO[i].m_Type = DrawObj::VSP_CFD_HIDDEN_TRIS;
+                m_FaceColorDO[i].m_Type = DrawObj::VSP_CFD_HIDDEN_TRIS;
                 if ( quad )
                 {
-                    m_QualityDO[i].m_Type = DrawObj::VSP_CFD_HIDDEN_QUADS;
+                    m_FaceColorDO[i].m_Type = DrawObj::VSP_CFD_HIDDEN_QUADS;
                 }
             }
 
-            draw_obj_vec.push_back( &m_QualityDO[i] );
+            draw_obj_vec.push_back( &m_FaceColorDO[i] );
         }
     }
 

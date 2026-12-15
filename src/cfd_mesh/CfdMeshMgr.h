@@ -158,8 +158,8 @@ public:
 
     virtual void UpdateDrawObjs() override;
 
-    // Sort every face into a quality band and fill m_QualityDO.
-    virtual void UpdateQualityDrawObjs();
+    // Sort every face into a quality band and fill m_FaceColorDO.
+    virtual void UpdateFaceColorDrawObjs();
     virtual void LoadDrawObjs( vector< DrawObj* > & draw_obj_vec ) override;
 
     void UpdateDisplaySettings() override;
@@ -393,8 +393,8 @@ private:
 
     // Tris then quads for each kind of surface, as m_ReasonDO, and which of the two quality
     // measures they were last filled for.
-    vector< DrawObj > m_QualityDO;
-    int m_QualityDOMetric = -1;
+    vector< DrawObj > m_FaceColorDO;
+    int m_FaceColorDOMode = -1;
 
     DrawObj m_DegenCornerPointDO;
     DrawObj m_DegenCornerEdgeDO;
