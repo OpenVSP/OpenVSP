@@ -813,6 +813,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_TOPO_INTERIOR_FLAG", CFD_TOPO_INTERIOR_FLAG );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CFD_CONTROL_TYPE", "CFD_SPLIT_JOIN_ANGLE", CFD_SPLIT_JOIN_ANGLE );
+    assert( r >= 0 );
 
 
     r = se->RegisterEnum( "CFD_MESH_EXPORT_TYPE" );

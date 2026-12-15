@@ -44,6 +44,7 @@ void CfdMeshAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "TaggedMultiSolid", veh->m_STLMultiSolid(), "Flag to enable non-standard tagged multi-solid STL file export." ) );
         m_Inputs.Add( new NameValData( "GenerateHalfMesh", veh->GetCfdSettingsPtr()->m_HalfMeshFlag(), "Flag to generate a half mesh in +Y domain." ) );
         m_Inputs.Add( new NameValData( "SplitJoinSurfs", veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag(), "Flag to cut wings and bodies into patches chosen for the feature they carry." ) );
+        m_Inputs.Add( new NameValData( "SplitJoinAngle", veh->GetCfdSettingsPtr()->m_SplitJoinAngle(), "Angle a surface must turn through at a patch joint for split and join to cut it there (deg)." ) );
         m_Inputs.Add( new NameValData( "ParallelMesh", veh->GetCfdSettingsPtr()->m_ParallelMeshFlag(), "Flag to mesh on several threads." ) );
         m_Inputs.Add( new NameValData( "POGSNRef", veh->GetCfdSettingsPtr()->m_POGSNRef(), "Number of tessellation refinements in the POGS surface files." ) );
         m_Inputs.Add( new NameValData( "TopoInterior", veh->GetCfdSettingsPtr()->m_TopoInteriorFlag(), "Flag to find interior triangles from the topology of the intersection curves." ) );
@@ -138,6 +139,10 @@ string CfdMeshAnalysis::Execute()
         bool splitJoinSurfsOrig = veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag();
         nvd = m_Inputs.FindPtr( "SplitJoinSurfs", 0 );
         if( nvd ) veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.Set( nvd->GetInt( 0 ) );
+
+        double splitJoinAngleOrig = veh->GetCfdSettingsPtr()->m_SplitJoinAngle();
+        nvd = m_Inputs.FindPtr( "SplitJoinAngle", 0 );
+        if( nvd ) veh->GetCfdSettingsPtr()->m_SplitJoinAngle.Set( nvd->GetDouble( 0 ) );
 
         bool parallelMeshOrig = veh->GetCfdSettingsPtr()->m_ParallelMeshFlag();
         nvd = m_Inputs.FindPtr( "ParallelMesh", 0 );
@@ -253,6 +258,7 @@ string CfdMeshAnalysis::Execute()
         veh->m_STLMultiSolid.Set( taggedMultiSolidOrig );
         veh->GetCfdSettingsPtr()->m_HalfMeshFlag.Set( generateHalfMeshOrig );
         veh->GetCfdSettingsPtr()->m_SplitJoinSurfsFlag.Set( splitJoinSurfsOrig );
+        veh->GetCfdSettingsPtr()->m_SplitJoinAngle.Set( splitJoinAngleOrig );
         veh->GetCfdSettingsPtr()->m_ParallelMeshFlag.Set( parallelMeshOrig );
         veh->GetCfdSettingsPtr()->m_POGSNRef.Set( pogsNRefOrig );
         veh->GetCfdSettingsPtr()->m_TopoInteriorFlag.Set( topoInteriorOrig );

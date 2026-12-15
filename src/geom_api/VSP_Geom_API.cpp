@@ -813,6 +813,8 @@ double GetCFDMeshVal( int type )
         ret = GetVehicle()->GetCfdSettingsPtr()->m_POGSNRef();
     else if ( type == CFD_TOPO_INTERIOR_FLAG )
         ret = GetVehicle()->GetCfdSettingsPtr()->m_TopoInteriorFlag();
+    else if ( type == CFD_SPLIT_JOIN_ANGLE )
+        ret = GetVehicle()->GetCfdSettingsPtr()->m_SplitJoinAngle();
     else
     {
         ErrorMgr.AddError( VSP_CANT_FIND_TYPE, "GetCFDMeshVal::Can't Find Type " + to_string( ( long long )type ) );
@@ -879,6 +881,8 @@ void SetCFDMeshVal( int type, double val )
         GetVehicle()->GetCfdSettingsPtr()->m_POGSNRef = val;
     else if ( type == CFD_TOPO_INTERIOR_FLAG )
         GetVehicle()->GetCfdSettingsPtr()->m_TopoInteriorFlag = ToBool(val);
+    else if ( type == CFD_SPLIT_JOIN_ANGLE )
+        GetVehicle()->GetCfdSettingsPtr()->m_SplitJoinAngle = val;
     else
     {
         ErrorMgr.AddError( VSP_CANT_FIND_TYPE, "SetCFDMeshVal::Can't Find Type " + to_string( ( long long )type ) );
@@ -8612,6 +8616,8 @@ static double GetFeaMeshValImpl( FeaStructure* feastruct, int type, const std::s
         ret = feastruct->GetStructSettingsPtr()->m_HalfMeshFlag();
     else if ( type == CFD_SPLIT_JOIN_SURFS_FLAG )
         ret = feastruct->GetStructSettingsPtr()->m_SplitJoinSurfsFlag();
+    else if ( type == CFD_SPLIT_JOIN_ANGLE )
+        ret = feastruct->GetStructSettingsPtr()->m_SplitJoinAngle();
     else if ( type == CFD_PARALLEL_MESH_FLAG )
         ret = feastruct->GetStructSettingsPtr()->m_ParallelMeshFlag();
     else
@@ -8693,6 +8699,8 @@ static void SetFeaMeshValImpl( FeaStructure* feastruct, int type, double val, co
         feastruct->GetStructSettingsPtr()->m_HalfMeshFlag = ToBool( val );
     else if ( type == CFD_SPLIT_JOIN_SURFS_FLAG )
         feastruct->GetStructSettingsPtr()->m_SplitJoinSurfsFlag = ToBool( val );
+    else if ( type == CFD_SPLIT_JOIN_ANGLE )
+        feastruct->GetStructSettingsPtr()->m_SplitJoinAngle = val;
     else if ( type == CFD_PARALLEL_MESH_FLAG )
         feastruct->GetStructSettingsPtr()->m_ParallelMeshFlag = ToBool( val );
     else
