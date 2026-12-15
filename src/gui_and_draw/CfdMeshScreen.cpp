@@ -280,12 +280,13 @@ void CfdMeshScreen::CreateDisplayTab()
     m_DisplayTabLayout.SetFitWidthFlag( false );
     m_DisplayTabLayout.SetSameLineFlag( true );
 
-    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 5.0 );
+    m_DisplayTabLayout.SetButtonWidth( m_DisplayTabLayout.GetW() / 6.0 );
     m_DisplayTabLayout.AddButton( m_ColorFaces, "Color By:");
     m_DisplayTabLayout.AddButton( m_ColorByTag, "Tag" );
     m_DisplayTabLayout.AddButton( m_ColorByReason, "Reason" );
     m_DisplayTabLayout.AddButton( m_ColorByQualityAngle, "Angle" );
     m_DisplayTabLayout.AddButton( m_ColorByQualityLength, "Length" );
+    m_DisplayTabLayout.AddButton( m_ColorByPatch, "Patch" );
     m_DisplayTabLayout.ForceNewLine();
 
     // The order the buttons are added is the value each one sets, so it has to match
@@ -295,6 +296,7 @@ void CfdMeshScreen::CreateDisplayTab()
     m_ColorByToggleGroup.AddButton( m_ColorByReason.GetFlButton() );
     m_ColorByToggleGroup.AddButton( m_ColorByQualityAngle.GetFlButton() );
     m_ColorByToggleGroup.AddButton( m_ColorByQualityLength.GetFlButton() );
+    m_ColorByToggleGroup.AddButton( m_ColorByPatch.GetFlButton() );
 
     m_DisplayTabLayout.SetFitWidthFlag( true );
     m_DisplayTabLayout.SetSameLineFlag( false );

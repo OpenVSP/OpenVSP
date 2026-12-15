@@ -127,6 +127,7 @@ protected:
     ToggleButton m_ColorByReason;
     ToggleButton m_ColorByQualityAngle;
     ToggleButton m_ColorByQualityLength;
+    ToggleButton m_ColorByPatch;
     ToggleRadioGroup m_ColorByToggleGroup;
 
     ToggleButton m_DrawIsect;
