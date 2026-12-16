@@ -5295,6 +5295,48 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
         surfvec.erase( surfvec.begin(), surfvec.begin() + ncap );
         regionvec.erase( regionvec.begin(), regionvec.begin() + ncap );
 
+        // A cap that closes on a point, such as a cone, meets itself across the fold only at that
+        // point, and each side of the fold lies along the other from the end of the body to the
+        // tip.  The mesher cannot match a border of a surface with another border of the same
+        // surface, so such a cap is left as its two halves, which meet at the tip.
+        for ( int k = ( int )caps.size() - 1; k >= 0; k-- )
+        {
+            double ufold = caps[k].get_u0() + 1.0;
+            if ( ufold >= caps[k].get_umax() )
+            {
+                continue;
+            }
+
+            surface_bounding_box_type bbx;
+            caps[k].get_bounding_box( bbx );
+            double tol = 1.0e-10 * eli::geom::point::distance( bbx.get_min(), bbx.get_max() );
+
+            double v0 = caps[k].get_v0();
+            double dv = caps[k].get_vmax() - v0;
+            surface_point_type pfirst = caps[k].f( ufold, v0 );
+            bool point = true;
+            const int nsample = 16;
+            for ( int i = 1; i <= nsample && point; i++ )
+            {
+                if ( eli::geom::point::distance( caps[k].f( ufold, v0 + dv * i / nsample ), pfirst ) > tol )
+                {
+                    point = false;
+                }
+            }
+
+            if ( point )
+            {
+                piecewise_surface_type lo, hi;
+                vector < UWRegion > rlo, rhi;
+                caps[k].split_u( lo, hi, ufold );
+                SplitRegionsU( capregions[k], ufold, rlo, rhi );
+                caps[k] = std::move( lo );
+                capregions[k] = std::move( rlo );
+                caps.insert( caps.begin() + k + 1, std::move( hi ) );
+                capregions.insert( capregions.begin() + k + 1, std::move( rhi ) );
+            }
+        }
+
         vector < double > capucut, capwcut;
         for ( int i = 0; i < ( int )lines.m_UCut.size(); i++ )
         {
