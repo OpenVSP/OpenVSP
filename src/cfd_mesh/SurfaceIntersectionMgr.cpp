@@ -4912,8 +4912,8 @@ void SurfaceIntersectionSingleton::RunBySurface( const vector< Surf* > &s, const
     } );
 }
 
-void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, const SurfCore* coreA,
-                                                       const SurfCore* coreB )
+void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, double endseglen,
+                                                       const SurfCore* coreA, const SurfCore* coreB )
 {
     Puw* auw = ipnt->GetPuw( c->m_SurfA );
     Puw* buw = ipnt->GetPuw( c->m_SurfB );
@@ -5068,13 +5068,16 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
             keepnew = false;
         }
 
-        // Check if point has moved a significant distance.
-        // if ( dist3 > 1e-3 )
+        // An end solved against a border that runs along the other surface, rather than across
+        // it, can land anywhere along that border, all of it as close to the other surface as the
+        // end was: a flat cap lying in the plane of a body's section.  Refining an end only
+        // closes the small gap left between the two surfaces, so it moves about as far as that
+        // gap, and the chain was traced finely enough that the end is no farther from the
+        // border than its last segment is long.  An end that moves farther than both has slid
+        // off along the border, and keeps where it was.
+        if ( endpnt && dist3 > std::max( endseglen, dist1 ) )
         {
-            // printf( "2nd Refine ISegChain point failed d1 %f d %f d2 %f d3 %f A: %d B: %d\n", dist1, dist, dist2, dist3, borderA, borderB );
-            // printf( "  au %f aw %f bu %f bw %f\n", auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
-            // printf( "  %f %f %f\n\n", pmid.x(), pmid.y(), pmid.z() );
-            // keepnew = false;
+            keepnew = false;
         }
 
         if ( keepnew )
@@ -5093,11 +5096,16 @@ void SurfaceIntersectionSingleton::RefineISegChain( ISegChain* c, const SurfCore
 
     int nseg = c->m_ISegVec.size();
 
-    RefineISegChainSeg( c, c->m_ISegVec[0]->m_IPnt[0], true, coreA, coreB );
+    ISeg* front = c->m_ISegVec.front();
+    ISeg* back = c->m_ISegVec.back();
+    double frontlen = dist( front->m_IPnt[0]->m_Pnt, front->m_IPnt[1]->m_Pnt );
+    double backlen = dist( back->m_IPnt[0]->m_Pnt, back->m_IPnt[1]->m_Pnt );
+
+    RefineISegChainSeg( c, front->m_IPnt[0], true, frontlen, coreA, coreB );
 
     for ( int i = 0; i < nseg; i++ )
     {
-        RefineISegChainSeg( c, c->m_ISegVec[i]->m_IPnt[1], i == nseg - 1, coreA, coreB );
+        RefineISegChainSeg( c, c->m_ISegVec[i]->m_IPnt[1], i == nseg - 1, backlen, coreA, coreB );
     }
 }
 
