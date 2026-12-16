@@ -4957,127 +4957,148 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
             borderB = SurfCore::NOBNDY;
         }
 
-        if ( borderA == SurfCore::NOBNDY && borderB == SurfCore::NOBNDY )
+        // An end on a border of both surfaces can be solved against either border.  The first
+        // can run along the other surface, so that the end slides along it and is turned away
+        // below; the other then most likely crosses the first surface cleanly, and is tried in
+        // its place.
+        bool keepnew = false;
+        for ( int attempt = 0 ; attempt < 2 && !keepnew ; attempt++ )
         {
-            ret = eli::geom::intersect::intersect(uA, wA, uB, wB, dist, *( coreA->GetSurf() ),
-                                                  *( coreB->GetSurf() ), mid_point,
-                                                  auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
-        }
-        else
-        {
-            SurfCore surfA = *coreA;
-            SurfCore surfB = *coreB;
-
-            surfA.GetSurf()->translate( -mid_point );
-            surfB.GetSurf()->translate( -mid_point );
-
-            if ( borderA == SurfCore::UMIN || borderA == SurfCore::UMAX )
+            if ( attempt == 1 )
             {
-                Bezier_curve crv;
-                if ( borderA == SurfCore::UMIN )
+                if ( borderA == SurfCore::NOBNDY || borderB == SurfCore::NOBNDY )
                 {
-                    crv = surfA.GetBorderCurve( SurfCore::UMIN );
-                    uA = surfA.GetMinU();
+                    break;
                 }
-                else
-                {
-                    crv = surfA.GetBorderCurve( SurfCore::UMAX );
-                    uA = surfA.GetMaxU();
-                }
-
-                dist = eli::geom::intersect::intersect( uB, wB, wA,
-                                                        *( surfB.GetSurf() ),
-                                                        crv.GetCurve(),
-                                                        buw->m_UW[0], buw->m_UW[1], auw->m_UW[1] );
+                borderA = SurfCore::NOBNDY;
+                uA = auw->m_UW[0];
+                wA = auw->m_UW[1];
+                uB = buw->m_UW[0];
+                wB = buw->m_UW[1];
             }
-            else if ( borderA == SurfCore::WMIN || borderA == SurfCore::WMAX )
-            {
-                Bezier_curve crv;
-                if ( borderA == SurfCore::WMIN )
-                {
-                    crv = surfA.GetBorderCurve( SurfCore::WMIN );
-                    wA = surfA.GetMinW();
-                }
-                else
-                {
-                    crv = surfA.GetBorderCurve( SurfCore::WMAX );
-                    wA = surfA.GetMaxW();
-                }
 
-                dist = eli::geom::intersect::intersect( uB, wB, uA,
-                                                        *( surfB.GetSurf() ),
-                                                        crv.GetCurve(),
-                                                        buw->m_UW[0], buw->m_UW[1], auw->m_UW[0] );
-            }
-            else if ( borderB == SurfCore::UMIN || borderB == SurfCore::UMAX )
+            if ( borderA == SurfCore::NOBNDY && borderB == SurfCore::NOBNDY )
             {
-                Bezier_curve crv;
-                if ( borderB == SurfCore::UMIN )
-                {
-                    crv = surfB.GetBorderCurve( SurfCore::UMIN );
-                    uB = surfB.GetMinU();
-                }
-                else
-                {
-                    crv = surfB.GetBorderCurve( SurfCore::UMAX );
-                    uB = surfB.GetMaxU();
-                }
-
-                dist = eli::geom::intersect::intersect( uA, wA, wB,
-                                                        *( surfA.GetSurf() ),
-                                                        crv.GetCurve(),
-                                                        auw->m_UW[0], auw->m_UW[1], buw->m_UW[1] );
-            }
-            else if ( borderB == SurfCore::WMIN || borderB == SurfCore::WMAX )
-            {
-                Bezier_curve crv;
-                if ( borderB == SurfCore::WMIN )
-                {
-                    crv = surfB.GetBorderCurve( SurfCore::WMIN );
-                    wB = surfB.GetMinW();
-                }
-                else
-                {
-                    crv = surfB.GetBorderCurve( SurfCore::WMAX );
-                    wB = surfB.GetMaxW();
-                }
-
-                dist = eli::geom::intersect::intersect( uA, wA, uB,
-                                                        *( surfA.GetSurf() ),
-                                                        crv.GetCurve(),
-                                                        auw->m_UW[0], auw->m_UW[1], buw->m_UW[0] );
+                ret = eli::geom::intersect::intersect(uA, wA, uB, wB, dist, *( coreA->GetSurf() ),
+                                                      *( coreB->GetSurf() ), mid_point,
+                                                      auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
             }
             else
             {
-                printf( "Error, impossible condition\n" );
+                SurfCore surfA = *coreA;
+                SurfCore surfB = *coreB;
+
+                surfA.GetSurf()->translate( -mid_point );
+                surfB.GetSurf()->translate( -mid_point );
+
+                if ( borderA == SurfCore::UMIN || borderA == SurfCore::UMAX )
+                {
+                    Bezier_curve crv;
+                    if ( borderA == SurfCore::UMIN )
+                    {
+                        crv = surfA.GetBorderCurve( SurfCore::UMIN );
+                        uA = surfA.GetMinU();
+                    }
+                    else
+                    {
+                        crv = surfA.GetBorderCurve( SurfCore::UMAX );
+                        uA = surfA.GetMaxU();
+                    }
+
+                    dist = eli::geom::intersect::intersect( uB, wB, wA,
+                                                            *( surfB.GetSurf() ),
+                                                            crv.GetCurve(),
+                                                            buw->m_UW[0], buw->m_UW[1], auw->m_UW[1] );
+                }
+                else if ( borderA == SurfCore::WMIN || borderA == SurfCore::WMAX )
+                {
+                    Bezier_curve crv;
+                    if ( borderA == SurfCore::WMIN )
+                    {
+                        crv = surfA.GetBorderCurve( SurfCore::WMIN );
+                        wA = surfA.GetMinW();
+                    }
+                    else
+                    {
+                        crv = surfA.GetBorderCurve( SurfCore::WMAX );
+                        wA = surfA.GetMaxW();
+                    }
+
+                    dist = eli::geom::intersect::intersect( uB, wB, uA,
+                                                            *( surfB.GetSurf() ),
+                                                            crv.GetCurve(),
+                                                            buw->m_UW[0], buw->m_UW[1], auw->m_UW[0] );
+                }
+                else if ( borderB == SurfCore::UMIN || borderB == SurfCore::UMAX )
+                {
+                    Bezier_curve crv;
+                    if ( borderB == SurfCore::UMIN )
+                    {
+                        crv = surfB.GetBorderCurve( SurfCore::UMIN );
+                        uB = surfB.GetMinU();
+                    }
+                    else
+                    {
+                        crv = surfB.GetBorderCurve( SurfCore::UMAX );
+                        uB = surfB.GetMaxU();
+                    }
+
+                    dist = eli::geom::intersect::intersect( uA, wA, wB,
+                                                            *( surfA.GetSurf() ),
+                                                            crv.GetCurve(),
+                                                            auw->m_UW[0], auw->m_UW[1], buw->m_UW[1] );
+                }
+                else if ( borderB == SurfCore::WMIN || borderB == SurfCore::WMAX )
+                {
+                    Bezier_curve crv;
+                    if ( borderB == SurfCore::WMIN )
+                    {
+                        crv = surfB.GetBorderCurve( SurfCore::WMIN );
+                        wB = surfB.GetMinW();
+                    }
+                    else
+                    {
+                        crv = surfB.GetBorderCurve( SurfCore::WMAX );
+                        wB = surfB.GetMaxW();
+                    }
+
+                    dist = eli::geom::intersect::intersect( uA, wA, uB,
+                                                            *( surfA.GetSurf() ),
+                                                            crv.GetCurve(),
+                                                            auw->m_UW[0], auw->m_UW[1], buw->m_UW[0] );
+                }
+                else
+                {
+                    printf( "Error, impossible condition\n" );
+                }
             }
-        }
 
-        pA = coreA->CompPnt( uA, wA );
-        pB = coreB->CompPnt( uB, wB );
-        dist2 = ( pA - pB ).mag();
-        vec3d pmid2 = 0.5 * ( pA + pB );
-        dist3 = ( pmid2 - pmid ).mag();
+            pA = coreA->CompPnt( uA, wA );
+            pB = coreB->CompPnt( uB, wB );
+            dist2 = ( pA - pB ).mag();
+            vec3d pmid2 = 0.5 * ( pA + pB );
+            dist3 = ( pmid2 - pmid ).mag();
 
-        bool keepnew = true;
-        if ( dist2 > dist1 )
-        {
-            // printf( "1st Refine ISegChain point failed d1 %f d %f d2 %f d3 %f A: %d B: %d\n", dist1, dist, dist2, dist3, borderA, borderB );
-            // printf( "  au %f aw %f bu %f bw %f\n", auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
-            // printf( "  %f %f %f\n\n", pmid.x(), pmid.y(), pmid.z() );
-            keepnew = false;
-        }
+            keepnew = true;
+            if ( dist2 > dist1 )
+            {
+                // printf( "1st Refine ISegChain point failed d1 %f d %f d2 %f d3 %f A: %d B: %d\n", dist1, dist, dist2, dist3, borderA, borderB );
+                // printf( "  au %f aw %f bu %f bw %f\n", auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
+                // printf( "  %f %f %f\n\n", pmid.x(), pmid.y(), pmid.z() );
+                keepnew = false;
+            }
 
-        // An end solved against a border that runs along the other surface, rather than across
-        // it, can land anywhere along that border, all of it as close to the other surface as the
-        // end was: a flat cap lying in the plane of a body's section.  Refining an end only
-        // closes the small gap left between the two surfaces, so it moves about as far as that
-        // gap, and the chain was traced finely enough that the end is no farther from the
-        // border than its last segment is long.  An end that moves farther than both has slid
-        // off along the border, and keeps where it was.
-        if ( endpnt && dist3 > std::max( endseglen, dist1 ) )
-        {
-            keepnew = false;
+            // An end solved against a border that runs along the other surface, rather than across
+            // it, can land anywhere along that border, all of it as close to the other surface as the
+            // end was: a flat cap lying in the plane of a body's section.  Refining an end only
+            // closes the small gap left between the two surfaces, so it moves about as far as that
+            // gap, and the chain was traced finely enough that the end is no farther from the
+            // border than its last segment is long.  An end that moves farther than both has slid
+            // off along the border, and keeps where it was.
+            if ( endpnt && dist3 > std::max( endseglen, dist1 ) )
+            {
+                keepnew = false;
+            }
         }
 
         if ( keepnew )
