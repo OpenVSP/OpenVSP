@@ -2745,6 +2745,93 @@ void SurfaceIntersectionSingleton::BuildGrid()
     WakeMgr.AppendWakeSurfs( m_SurfVec );
 }
 
+// Cut a border curve where another surface's border ends part way along it and runs on along it
+// from there.  SplitBordersToMatch cuts only where two curves already share an end; an end cap
+// left whole meets the pieces of the body it closes along borders that overlap without sharing
+// one.  A border that only touches another, and leaves it, cuts nothing.  True if a curve was cut.
+bool SurfaceIntersectionSingleton::SplitBordersAtOverlaps()
+{
+    double tol = 1.0e-5;
+    int nsurf = m_SurfVec.size();
+
+    vector< vector< SCurveTake > > takes( nsurf );
+    for ( int i = 0 ; i < nsurf ; i++ )
+    {
+        vector< SCurve* > &cv = m_SurfVec[i]->GetSCurveVec();
+        takes[i].resize( cv.size() );
+        for ( int c = 0 ; c < ( int )cv.size() ; c++ )
+        {
+            TakeSCurve( cv[c], tol, takes[i][c] );
+        }
+    }
+
+    bool any = false;
+    for ( int i = 0 ; i < nsurf ; i++ )
+    {
+        vector< SCurve* > &cva = m_SurfVec[i]->GetSCurveVec();
+
+        for ( int a = 0 ; a < ( int )cva.size() ; a++ )
+        {
+            bool cut = true;
+            while ( cut && takes[i][a].m_HasSide )
+            {
+                cut = false;
+                const SCurveTake &ta = takes[i][a];
+
+                for ( int j = 0 ; j < nsurf && !cut ; j++ )
+                {
+                    if ( j == i || !Compare( m_SurfVec[i]->GetBBox(), m_SurfVec[j]->GetBBox(), tol ) )
+                    {
+                        continue;
+                    }
+
+                    vector< SCurve* > &cvb = m_SurfVec[j]->GetSCurveVec();
+                    for ( int b = 0 ; b < ( int )cvb.size() && !cut ; b++ )
+                    {
+                        const SCurveTake &tb = takes[j][b];
+                        if ( !tb.m_HasSide || !Compare( ta.m_Box, tb.m_Box, tol ) )
+                        {
+                            continue;
+                        }
+
+                        for ( int e = 0 ; e < 2 && !cut ; e++ )
+                        {
+                            vec3d end = tb.m_End0;
+                            vec3d inside = SCurvePnt( cvb[b], 0.02 );
+                            if ( e == 1 )
+                            {
+                                end = tb.m_End1;
+                                inside = SCurvePnt( cvb[b], 0.98 );
+                            }
+
+                            if ( dist( end, ta.m_End0 ) < tol || dist( end, ta.m_End1 ) < tol ||
+                                 !ta.m_Box.CheckPnt( end ) )
+                            {
+                                continue;
+                            }
+
+                            double t = FindOnSCurve( ta.m_Side, end, tol );
+                            if ( t < 0.01 || t > 0.99 || FindOnSCurve( ta.m_Side, inside, tol ) < 0.0 )
+                            {
+                                continue;
+                            }
+
+                            SplitSCurveAt( cva, a, t, m_SurfVec[i] );
+                            takes[i].resize( cva.size() );
+                            TakeSCurve( cva[a], tol, takes[i][a] );
+                            TakeSCurve( cva.back(), tol, takes[i].back() );
+                            cut = true;
+                            any = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return any;
+}
+
 void SurfaceIntersectionSingleton::MatchBorderCurves()
 {
     int i, j;
@@ -2756,6 +2843,10 @@ void SurfaceIntersectionSingleton::MatchBorderCurves()
     }
 
     SplitBordersToMatch();
+    for ( int pass = 0 ; pass < 100 && SplitBordersAtOverlaps() ; pass++ )
+    {
+        SplitBordersToMatch();
+    }
 
     if ( !m_RemovedFlatFaces.empty() )
     {

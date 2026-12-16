@@ -437,6 +437,7 @@ public:
     virtual void DeleteDuplicateSurfs();
     virtual void PairCoincidentFaces();
     virtual void SplitBordersToMatch();
+    virtual bool SplitBordersAtOverlaps();
     virtual void BuildGrid();
 
     // Match each border curve with the one it meets, stitching the surfaces' pieces together
