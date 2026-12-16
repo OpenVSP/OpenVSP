@@ -285,6 +285,7 @@ public:
     virtual void JoinLooseChainEnds();
     virtual void TessellateChains();
     virtual void TieCoincidentBorderChains();
+    virtual void TieChainsAlongBorders();
     virtual void SetWakeAttachChain( ISegChain* c );
     virtual void MatchWakes();
     virtual void AddWakeCoPlanarSurfaceChains();
