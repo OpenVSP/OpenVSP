@@ -464,8 +464,7 @@ public:
     virtual void CleanChain( ISegChain* c );
     virtual void RefineChains();
 
-    void RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, double endseglen, const SurfCore* coreA,
-                             const SurfCore* coreB );
+    void RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, const SurfCore* coreA, const SurfCore* coreB );
     void RefineISegChain( ISegChain* c, const SurfCore* coreA, const SurfCore* coreB );
 
     virtual void ExpandChain( ISegChain* chain, PNTree* PN_tree );

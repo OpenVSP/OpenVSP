@@ -4914,8 +4914,8 @@ void SurfaceIntersectionSingleton::RunBySurface( const vector< Surf* > &s, const
     } );
 }
 
-void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, double endseglen,
-                                                       const SurfCore* coreA, const SurfCore* coreB )
+void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, const SurfCore* coreA,
+                                                       const SurfCore* coreB )
 {
     Puw* auw = ipnt->GetPuw( c->m_SurfA );
     Puw* buw = ipnt->GetPuw( c->m_SurfB );
@@ -4959,22 +4959,27 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
             borderB = SurfCore::NOBNDY;
         }
 
-        // An end on a border of both surfaces can be solved against either border.  The first
-        // can run along the other surface, so that the end slides along it and is turned away
-        // below, or stops where it started with the gap no smaller; the other then most likely
-        // crosses the first surface cleanly.  So where the first leaves any gap, the other is
-        // tried too, and whichever leaves the smaller gap is kept.
+        // An end on a border of both surfaces can be solved against either border.  One can run
+        // along the other surface rather than across it -- a flat cap lying in the plane of a
+        // body's section -- so that every point of it is about as close to the other surface as
+        // the end was.  Solved against that border, the end either stops where it started with
+        // the gap no smaller, or slides off along the border to some far point where the gap
+        // closes.  The other border most likely crosses the first surface cleanly.  So both are
+        // solved, and the one kept is a solve that closes the gap, the one that moves the end
+        // least; failing any, the one that leaves the smaller gap.
         double size = std::max( c->m_SurfA->GetBBox().DiagDist(), c->m_SurfB->GetBBox().DiagDist() );
-        double closetol = 1.0e-12 * size;
+        double closetol = std::max( 1.0e-12 * size, 0.01 * dist1 );
         bool keepnew = false;
+        bool bestclosed = false;
         double bestgap = 0.0;
+        double bestmove = 0.0;
         vec2d bestA;
         vec2d bestB;
         for ( int attempt = 0 ; attempt < 2 ; attempt++ )
         {
             if ( attempt == 1 )
             {
-                if ( borderA == SurfCore::NOBNDY || borderB == SurfCore::NOBNDY || ( keepnew && bestgap <= closetol ) )
+                if ( borderA == SurfCore::NOBNDY || borderB == SurfCore::NOBNDY )
                 {
                     break;
                 }
@@ -5096,24 +5101,37 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
                 ok = false;
             }
 
-            // An end solved against a border that runs along the other surface, rather than across
-            // it, can land anywhere along that border, all of it as close to the other surface as the
-            // end was: a flat cap lying in the plane of a body's section.  Refining an end only
-            // closes the small gap left between the two surfaces, so it moves about as far as that
-            // gap, and the chain was traced finely enough that the end is no farther from the
-            // border than its last segment is long.  An end that moves farther than both has slid
-            // off along the border, and keeps where it was.
-            if ( endpnt && dist3 > std::max( endseglen, dist1 ) )
+            if ( ok )
             {
-                ok = false;
-            }
+                bool closed = dist2 <= closetol;
 
-            if ( ok && ( !keepnew || dist2 < bestgap ) )
-            {
-                keepnew = true;
-                bestgap = dist2;
-                bestA = vec2d( uA, wA );
-                bestB = vec2d( uB, wB );
+                bool better = false;
+                if ( !keepnew )
+                {
+                    better = true;
+                }
+                else if ( closed != bestclosed )
+                {
+                    better = closed;
+                }
+                else if ( closed )
+                {
+                    better = dist3 < bestmove;
+                }
+                else
+                {
+                    better = dist2 < bestgap;
+                }
+
+                if ( better )
+                {
+                    keepnew = true;
+                    bestclosed = closed;
+                    bestgap = dist2;
+                    bestmove = dist3;
+                    bestA = vec2d( uA, wA );
+                    bestB = vec2d( uB, wB );
+                }
             }
         }
 
@@ -5131,16 +5149,11 @@ void SurfaceIntersectionSingleton::RefineISegChain( ISegChain* c, const SurfCore
 
     int nseg = c->m_ISegVec.size();
 
-    ISeg* front = c->m_ISegVec.front();
-    ISeg* back = c->m_ISegVec.back();
-    double frontlen = dist( front->m_IPnt[0]->m_Pnt, front->m_IPnt[1]->m_Pnt );
-    double backlen = dist( back->m_IPnt[0]->m_Pnt, back->m_IPnt[1]->m_Pnt );
-
-    RefineISegChainSeg( c, front->m_IPnt[0], true, frontlen, coreA, coreB );
+    RefineISegChainSeg( c, c->m_ISegVec[0]->m_IPnt[0], true, coreA, coreB );
 
     for ( int i = 0; i < nseg; i++ )
     {
-        RefineISegChainSeg( c, c->m_ISegVec[i]->m_IPnt[1], i == nseg - 1, backlen, coreA, coreB );
+        RefineISegChainSeg( c, c->m_ISegVec[i]->m_IPnt[1], i == nseg - 1, coreA, coreB );
     }
 }
 
