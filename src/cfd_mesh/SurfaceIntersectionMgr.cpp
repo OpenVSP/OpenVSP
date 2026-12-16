@@ -5956,13 +5956,6 @@ void SurfaceIntersectionSingleton::SplitBorderChains( vector< ISegChain* > &chai
                 m_DelISegChainVec.push_back( new_chains[j] );
             }
         }
-
-        // The splits are spent; a chain cut again later starts from none.
-        for ( int k = 0 ; k < ( int )chains[i]->m_SplitVec.size() ; k++ )
-        {
-            delete chains[i]->m_SplitVec[k];
-        }
-        chains[i]->m_SplitVec.clear();
     }
 }
 
@@ -6336,6 +6329,11 @@ void SurfaceIntersectionSingleton::SplitBordersAlongChains()
     vector< ISegChain* > cut;
     std::set< ISegChain* > incut;
 
+    // A border keeps the splits it was cut at, which later seed the mesh density at the curve ends
+    // that made them, but they are spent: they number segments the border no longer has.  A
+    // border to be cut again sets them aside until it is cut, and takes them back after.
+    std::unordered_map< ISegChain*, vector< ISegSplit* > > spent;
+
     for ( c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
     {
         ISegChain* ch = *c;
@@ -6379,6 +6377,11 @@ void SurfaceIntersectionSingleton::SplitBordersAlongChains()
                         continue;
                     }
 
+                    if ( !spent.count( b ) )
+                    {
+                        spent[ b ].swap( b->m_SplitVec );
+                    }
+
                     Puw* uw = ends[e]->GetPuw( s );
                     if ( uw && b->AddBorderSplit( uw ) && !incut.count( b ) )
                     {
@@ -6391,6 +6394,12 @@ void SurfaceIntersectionSingleton::SplitBordersAlongChains()
     }
 
     SplitBorderChains( cut );
+
+    std::unordered_map< ISegChain*, vector< ISegSplit* > >::iterator sp;
+    for ( sp = spent.begin() ; sp != spent.end() ; ++sp )
+    {
+        sp->first->m_SplitVec.insert( sp->first->m_SplitVec.end(), sp->second.begin(), sp->second.end() );
+    }
 }
 
 // The tail of chain c after its segment k, as a chain of its own; c keeps segments 0 to k
