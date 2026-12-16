@@ -62,6 +62,10 @@ struct CFDMeshLines
     vector < double > m_WCut;
     vector < double > m_UJoin;
     vector < double > m_WJoin;
+
+    // The cuts among those only because the surface closes on itself in that direction.
+    vector < double > m_UPeriodic;
+    vector < double > m_WPeriodic;
 };
 
 class VspSurf

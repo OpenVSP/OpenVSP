@@ -4832,11 +4832,27 @@ void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, double
 
     if ( uclosed )
     {
+        vector < double > before = lines.m_UCut;
         AddPeriodicCuts( true, symtol, utol, lines.m_UCut );
+        for ( int i = 0; i < ( int )lines.m_UCut.size(); i++ )
+        {
+            if ( !HasLine( before, lines.m_UCut[i], utol ) )
+            {
+                lines.m_UPeriodic.push_back( lines.m_UCut[i] );
+            }
+        }
     }
     if ( wclosed )
     {
+        vector < double > before = lines.m_WCut;
         AddPeriodicCuts( false, symtol, wtol, lines.m_WCut );
+        for ( int i = 0; i < ( int )lines.m_WCut.size(); i++ )
+        {
+            if ( !HasLine( before, lines.m_WCut[i], wtol ) )
+            {
+                lines.m_WPeriodic.push_back( lines.m_WCut[i] );
+            }
+        }
     }
 
     std::sort( lines.m_UCut.begin(), lines.m_UCut.end() );
@@ -5161,6 +5177,7 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
         piecewise_surface_type s( m_Surface );
 
         FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
+        int ncap = surfvec.size();
 
         vector < UWRegion > rv = MakeIdentityRegion( s.get_u0(), s.get_umax(), s.get_v0(), s.get_vmax() );
 
@@ -5192,8 +5209,39 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
             joins.push_back( make_pair( vec3d( umin, lines.m_WJoin[i], 0 ), vec3d( umax, lines.m_WJoin[i], 0 ) ) );
         }
 
+        // A folded cap is open, so the cuts that only open a closed surface are not made in it.
+        vector < piecewise_surface_type > caps( std::make_move_iterator( surfvec.begin() ),
+                                                std::make_move_iterator( surfvec.begin() + ncap ) );
+        vector < vector < UWRegion > > capregions( std::make_move_iterator( regionvec.begin() ),
+                                                   std::make_move_iterator( regionvec.begin() + ncap ) );
+        surfvec.erase( surfvec.begin(), surfvec.begin() + ncap );
+        regionvec.erase( regionvec.begin(), regionvec.begin() + ncap );
+
+        vector < double > capucut, capwcut;
+        for ( int i = 0; i < ( int )lines.m_UCut.size(); i++ )
+        {
+            if ( !HasLine( lines.m_UPeriodic, lines.m_UCut[i], 1.0e-9 * ( umax - umin ) ) )
+            {
+                capucut.push_back( lines.m_UCut[i] );
+            }
+        }
+        for ( int i = 0; i < ( int )lines.m_WCut.size(); i++ )
+        {
+            if ( !HasLine( lines.m_WPeriodic, lines.m_WCut[i], 1.0e-9 * ( vmax - vmin ) ) )
+            {
+                capwcut.push_back( lines.m_WCut[i] );
+            }
+        }
+
+        SplitSurfsU( caps, capucut, capregions );
+        SplitSurfsW( caps, capwcut, capregions );
+
         SplitSurfsU( surfvec, lines.m_UCut, regionvec );
         SplitSurfsW( surfvec, lines.m_WCut, regionvec );
+
+        surfvec.insert( surfvec.begin(), std::make_move_iterator( caps.begin() ), std::make_move_iterator( caps.end() ) );
+        regionvec.insert( regionvec.begin(), std::make_move_iterator( capregions.begin() ),
+                          std::make_move_iterator( capregions.end() ) );
     }
     else
     {
