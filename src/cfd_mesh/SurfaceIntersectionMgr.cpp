@@ -4961,14 +4961,20 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
 
         // An end on a border of both surfaces can be solved against either border.  The first
         // can run along the other surface, so that the end slides along it and is turned away
-        // below; the other then most likely crosses the first surface cleanly, and is tried in
-        // its place.
+        // below, or stops where it started with the gap no smaller; the other then most likely
+        // crosses the first surface cleanly.  So where the first leaves any gap, the other is
+        // tried too, and whichever leaves the smaller gap is kept.
+        double size = std::max( c->m_SurfA->GetBBox().DiagDist(), c->m_SurfB->GetBBox().DiagDist() );
+        double closetol = 1.0e-12 * size;
         bool keepnew = false;
-        for ( int attempt = 0 ; attempt < 2 && !keepnew ; attempt++ )
+        double bestgap = 0.0;
+        vec2d bestA;
+        vec2d bestB;
+        for ( int attempt = 0 ; attempt < 2 ; attempt++ )
         {
             if ( attempt == 1 )
             {
-                if ( borderA == SurfCore::NOBNDY || borderB == SurfCore::NOBNDY )
+                if ( borderA == SurfCore::NOBNDY || borderB == SurfCore::NOBNDY || ( keepnew && bestgap <= closetol ) )
                 {
                     break;
                 }
@@ -5081,13 +5087,13 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
             vec3d pmid2 = 0.5 * ( pA + pB );
             dist3 = ( pmid2 - pmid ).mag();
 
-            keepnew = true;
+            bool ok = true;
             if ( dist2 > dist1 )
             {
                 // printf( "1st Refine ISegChain point failed d1 %f d %f d2 %f d3 %f A: %d B: %d\n", dist1, dist, dist2, dist3, borderA, borderB );
                 // printf( "  au %f aw %f bu %f bw %f\n", auw->m_UW[0], auw->m_UW[1], buw->m_UW[0], buw->m_UW[1] );
                 // printf( "  %f %f %f\n\n", pmid.x(), pmid.y(), pmid.z() );
-                keepnew = false;
+                ok = false;
             }
 
             // An end solved against a border that runs along the other surface, rather than across
@@ -5099,16 +5105,22 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
             // off along the border, and keeps where it was.
             if ( endpnt && dist3 > std::max( endseglen, dist1 ) )
             {
-                keepnew = false;
+                ok = false;
+            }
+
+            if ( ok && ( !keepnew || dist2 < bestgap ) )
+            {
+                keepnew = true;
+                bestgap = dist2;
+                bestA = vec2d( uA, wA );
+                bestB = vec2d( uB, wB );
             }
         }
 
         if ( keepnew )
         {
-            auw->m_UW[0] = uA;
-            auw->m_UW[1] = wA;
-            buw->m_UW[0] = uB;
-            buw->m_UW[1] = wB;
+            auw->m_UW = bestA;
+            buw->m_UW = bestB;
         }
     }
 
