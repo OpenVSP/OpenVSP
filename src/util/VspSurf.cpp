@@ -5050,6 +5050,38 @@ static void FoldWingCaps( piecewise_surface_type &s, bool capumin, bool capumax,
     }
 }
 
+// True if the patch has no extent in u: along u, each run of its control points is one point.
+static bool PatchCollapsedU( const surface_patch_type *patch, double tol )
+{
+    for ( int j = 0; j <= ( int )patch->degree_v(); j++ )
+    {
+        for ( int i = 1; i <= ( int )patch->degree_u(); i++ )
+        {
+            if ( eli::geom::point::distance( patch->get_control_point( i, j ), patch->get_control_point( 0, j ) ) > tol )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// True if the patch has no extent in v.
+static bool PatchCollapsedV( const surface_patch_type *patch, double tol )
+{
+    for ( int i = 0; i <= ( int )patch->degree_u(); i++ )
+    {
+        for ( int j = 1; j <= ( int )patch->degree_v(); j++ )
+        {
+            if ( eli::geom::point::distance( patch->get_control_point( i, j ), patch->get_control_point( i, 0 ) ) > tol )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 // Cut off each strip of patches that has no area -- every patch across the surface at those
 // parameters -- so that the check for a valid surface drops it.  A flat end cap ruled across a
 // straight side has one at each end, where both points it rules between lie on that side.
@@ -5083,6 +5115,52 @@ static void SplitOffNoArea( vector< piecewise_surface_type > &surfvec, vector< v
                 {
                     colnone[jp] = false;
                     rownone[ip] = false;
+                }
+            }
+        }
+
+        // A strip with no length across it is left: cutting it off would gain nothing, and its
+        // neighbour's border, which still carries the strip's end as a segment of no length, would
+        // no longer match this surface's.
+        surface_bounding_box_type bbx;
+        s.get_bounding_box( bbx );
+        double tol = 1.0e-10 * eli::geom::point::distance( bbx.get_min(), bbx.get_max() );
+
+        for ( int ip = 0; ip < nu; ip++ )
+        {
+            if ( rownone[ip] )
+            {
+                bool collapsed = true;
+                for ( int jp = 0; jp < nv && collapsed; jp++ )
+                {
+                    const surface_patch_type *patch = s.get_patch( ip, jp );
+                    if ( patch && !PatchCollapsedU( patch, tol ) )
+                    {
+                        collapsed = false;
+                    }
+                }
+                if ( collapsed )
+                {
+                    rownone[ip] = false;
+                }
+            }
+        }
+        for ( int jp = 0; jp < nv; jp++ )
+        {
+            if ( colnone[jp] )
+            {
+                bool collapsed = true;
+                for ( int ip = 0; ip < nu && collapsed; ip++ )
+                {
+                    const surface_patch_type *patch = s.get_patch( ip, jp );
+                    if ( patch && !PatchCollapsedV( patch, tol ) )
+                    {
+                        collapsed = false;
+                    }
+                }
+                if ( collapsed )
+                {
+                    colnone[jp] = false;
                 }
             }
         }
