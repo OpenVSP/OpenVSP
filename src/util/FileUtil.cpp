@@ -468,20 +468,14 @@ void EnforceFilter( string &in, const string & filter )
     string desiredlower = desiredext;
     std::transform( desiredlower.begin(), desiredlower.end(), desiredlower.begin(), ::tolower );
 
-    std::string::size_type extIndex = in.find_last_of( '.' );
+    string inlower = in;
+    std::transform( inlower.begin(), inlower.end(), inlower.begin(), ::tolower );
 
-    if( extIndex == std::string::npos )
+    // Compare the whole extension, not only what follows the last dot: an extension such as .i.tri has two.
+    if ( inlower.size() < desiredlower.size() ||
+         inlower.compare( inlower.size() - desiredlower.size(), desiredlower.size(), desiredlower ) != 0 )
     {
         in += desiredext;
-    }
-    else
-    {
-        std::string ext = in.substr( extIndex, in.size() - extIndex );
-        std::transform( ext.begin(), ext.end(), ext.begin(), ::tolower );
-        if( ext != desiredlower ) // compare in lower case
-        {
-            in += desiredext;
-        }
     }
 }
 
