@@ -72,7 +72,40 @@ jobs:
         brew uninstall bicep 2>/dev/null || true
         brew untap azure/bicep || true
 
-        brew install swig libomp doxygen graphviz pandoc
+        # --overwrite: the runner image's own files (e.g. python.org's links in /usr/local/bin) must not
+        # stop a formula from linking.
+        if [ "${{ matrix.os }}" == "macos-15-intel" ]; then
+          # Homebrew makes no new Intel bottles, so a formula without one builds from source (hours).  Its
+          # old bottles stay on ghcr.io: install those, pinned by hash.  Each is the formula's last Intel
+          # bottle in homebrew-core (commit noted); a bottle carries its own formula.  Dependencies come
+          # first and --ignore-dependencies keeps brew from building newer ones.  A formula the runner
+          # image already has is left as it is.  The documentation is generated on macos-15 alone and the
+          # help's html is committed, so the documentation tools are left out.
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          pour() {
+            if brew list --versions "$1" > /dev/null; then
+              echo "$1 is already installed: $(brew list --versions "$1")"
+              return 0
+            fi
+            curl -fsSL -H "Authorization: Bearer QQ==" -o "$2" "https://ghcr.io/v2/homebrew/core/$1/blobs/sha256:$3"
+            echo "$3  $2" | shasum -a 256 -c -
+            brew install --overwrite --ignore-dependencies "./$2"
+          }
+          pour pcre2  pcre2--10.47_1.sequoia.bottle.tar.gz   167ef6d2b6337706884e23ee902cfc2ff8faeb455f2e07d23233e3061268867c  # ee08cc645f
+          pour swig   swig--4.5.0.sequoia.bottle.tar.gz      a0ff2a63bf01d8920e0c0dd947770122674130c241acb1d2a0495413d7fd4505  # a1ec5184d1
+          pour libomp libomp--22.1.8.sonoma.bottle.tar.gz    569a93ca1ac3c3674c56055baddd0f9697a95a32cc2f3c485da3d7c8a53711f4  # ddbdc91ebe
+          pour xz     xz--5.8.3.sequoia.bottle.tar.gz        be9bd234f1e9ec28b25cd8ce0850ea841751cd337dffd6f104432c57cdc32c78  # 113d969515
+          pour lz4    lz4--1.10.0.sequoia.bottle.1.tar.gz    f75cb29a4d25d37e1db38d95c5970cc45de7ec63ce43cfa881a877b424154a42  # ba5f440dac
+          pour zstd   zstd--1.5.7_1.sequoia.bottle.tar.gz    8b2443dfa62b9d28cf0321e0e670bb096b2680fe72739999228291f36018311f  # badfedf5cb
+
+          # Homebrew kept llvm@16's Intel bottles; its Python is skipped as on Apple Silicon (see below).
+          brew install --overwrite llvm@${{ matrix.llvm-version }} --ignore-dependencies
+
+          pip install sphinx numpy
+          exit 0
+        fi
+
+        brew install --overwrite swig libomp doxygen graphviz pandoc
 
         # llvm@16/18 depends on Python 3.12, but installing it via brew can conflict with the Python
         # already installed by the runner image or actions/setup-python.
@@ -86,8 +119,8 @@ jobs:
         # brew deps --tree llvm@${{ matrix.llvm-version }}
 
         # Inspection of that tree shows that installing zstd should cover all non-python dependencies.
-        brew install zstd
-        brew install llvm@${{ matrix.llvm-version }} --ignore-dependencies
+        brew install --overwrite zstd
+        brew install --overwrite llvm@${{ matrix.llvm-version }} --ignore-dependencies
 
         pip install sphinx numpy
 
