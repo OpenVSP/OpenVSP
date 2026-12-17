@@ -4818,8 +4818,8 @@ void CfdMeshMgrSingleton::ReportPOGSWrite( const string &fn, bool ok )
     printf( "%s", str );
 }
 
-// The two faces either side of a curve and the curve's sense on each, the face that exists
-// first, and where the curve begins and ends.
+// The two faces either side of a curve and the curve's sense on each, and which of the curve's
+// parents is the face that exists first.
 struct POGSCurveFaces
 {
     POGSCurveFaces()
@@ -4832,9 +4832,77 @@ struct POGSCurveFaces
     int m_Face[2];
     int m_Sense[2];
     bool m_FirstIsB;
-    vec3d m_Front;
-    vec3d m_Back;
 };
+
+// The curve ends a loop joins.  Walking the loop, each curve leaves by one end and the next
+// enters by its end nearest that one; a loop of one curve joins its own two ends.  An end is
+// numbered 2 * curve ID for a curve's front and 2 * curve ID + 1 for its back.
+//
+// The loops were formed by taking the nearest end within a generous tolerance, so this is
+// which ends the faces take to meet -- even where an intersection curve, fitted to its own
+// two surfaces, stops just short of where the next one, fitted to another pair, begins.
+static void LoopEndPairs( const NURBS_Loop &loop, const vector < NURBS_Curve > &curves, vector < pair < int, int > > &pairs )
+{
+    const vector < pair < NURBS_Curve, bool > > &oc = loop.m_OrderedCurves;
+    int n = ( int )oc.size();
+
+    if ( n == 0 )
+    {
+        return;
+    }
+
+    int id0 = oc[0].first.m_CurveID;
+
+    if ( n == 1 )
+    {
+        pairs.push_back( pair < int, int > ( 2 * id0, 2 * id0 + 1 ) );
+        return;
+    }
+
+    // The end of curve id nearest p.
+    auto nearest_end = [&]( int id, const vec3d &p )
+    {
+        if ( dist( curves[id].m_PntVec.back(), p ) < dist( curves[id].m_PntVec.front(), p ) )
+        {
+            return 1;
+        }
+        return 0;
+    };
+
+    // The first curve leaves by its end nearer the second curve.
+    const NURBS_Curve &c1 = curves[ oc[1].first.m_CurveID ];
+    double dfront = std::min( dist( curves[id0].m_PntVec.front(), c1.m_PntVec.front() ),
+                              dist( curves[id0].m_PntVec.front(), c1.m_PntVec.back() ) );
+    double dback = std::min( dist( curves[id0].m_PntVec.back(), c1.m_PntVec.front() ),
+                             dist( curves[id0].m_PntVec.back(), c1.m_PntVec.back() ) );
+
+    int exit0 = 2 * id0;
+    int entry0 = 2 * id0 + 1;
+    if ( dback < dfront )
+    {
+        exit0 = 2 * id0 + 1;
+        entry0 = 2 * id0;
+    }
+
+    int exit = exit0;
+    for ( int i = 1; i < n; i++ )
+    {
+        int id = oc[i].first.m_CurveID;
+
+        const NURBS_Curve &prev = curves[ exit / 2 ];
+        vec3d p = prev.m_PntVec.front();
+        if ( exit % 2 == 1 )
+        {
+            p = prev.m_PntVec.back();
+        }
+
+        int e = nearest_end( id, p );
+        pairs.push_back( pair < int, int > ( exit, 2 * id + e ) );
+        exit = 2 * id + 1 - e;
+    }
+
+    pairs.push_back( pair < int, int > ( exit, entry0 ) );
+}
 
 // Whether two curves that meet at a node can be one edge: they lie between the same two faces,
 // and each face is on the same side of both when they are walked as one.  same_dir says they
@@ -4880,10 +4948,12 @@ static bool POGSCurvesJoin( const POGSCurveFaces &c0, const POGSCurveFaces &c1, 
 
 // Join curves end to end into the edges of the topology.  A node where exactly two curve ends
 // meet, from two different curves that lie between the same two faces, is no corner of the
-// faces -- the chains were only split there for meshing -- and the two are one edge.  Each run
-// lists its curves in order with whether each is walked backward; a run whose every node is
-// joined goes all the way round and is a closed edge.
-static void JoinPOGSCurves( const vector < POGSCurveFaces > &curves, vector < vector < pair < int, bool > > > &runs )
+// faces -- the chains were only split there for meshing -- and the two are one edge.  Ends 2k
+// and 2k+1 are the front and back of curve k, and node_ends lists the ends at each node.  Each
+// run lists its curves in order with whether each is walked backward; a run whose every node
+// is joined goes all the way round and is a closed edge.
+static void JoinPOGSCurves( const vector < POGSCurveFaces > &curves, const vector < vector < int > > &node_ends,
+                            vector < vector < pair < int, bool > > > &runs )
 {
     runs.clear();
 
@@ -4893,69 +4963,14 @@ static void JoinPOGSCurves( const vector < POGSCurveFaces > &curves, vector < ve
         return;
     }
 
-    // Ends 2k and 2k+1 are the front and back of curve k.
     int nend = 2 * ncurve;
-    vector < vec3d > endpnt( nend );
-    BndBox box;
-    for ( int k = 0; k < ncurve; k++ )
-    {
-        endpnt[ 2 * k ] = curves[k].m_Front;
-        endpnt[ 2 * k + 1 ] = curves[k].m_Back;
-        box.Update( curves[k].m_Front );
-        box.Update( curves[k].m_Back );
-    }
-
-    // The tolerance the loops are joined with.
-    double tol = box.DiagDist() * 1e-8;
-
-    // Gather the ends into nodes.  Sorted along x, only ends within tol in x need comparing.
-    vector < int > order( nend );
-    for ( int i = 0; i < nend; i++ )
-    {
-        order[i] = i;
-    }
-    std::sort( order.begin(), order.end(), [&]( int i, int j ) { return endpnt[i].x() < endpnt[j].x(); } );
-
-    vector < int > node( nend );
-    for ( int i = 0; i < nend; i++ )
-    {
-        node[i] = i;
-    }
-
-    std::function < int( int ) > find_node = [&]( int i )
-    {
-        while ( node[i] != i )
-        {
-            node[i] = node[ node[i] ];
-            i = node[i];
-        }
-        return i;
-    };
-
-    for ( int a = 0; a < nend; a++ )
-    {
-        for ( int b = a + 1; b < nend && endpnt[ order[b] ].x() - endpnt[ order[a] ].x() <= tol; b++ )
-        {
-            if ( dist( endpnt[ order[a] ], endpnt[ order[b] ] ) <= tol )
-            {
-                node[ find_node( order[a] ) ] = find_node( order[b] );
-            }
-        }
-    }
-
-    std::map < int, vector < int > > node_ends;
-    for ( int i = 0; i < nend; i++ )
-    {
-        node_ends[ find_node( i ) ].push_back( i );
-    }
 
     // The end each end is joined to, or -1.
     vector < int > link( nend, -1 );
 
-    std::map < int, vector < int > >::const_iterator nit;
-    for ( nit = node_ends.begin(); nit != node_ends.end(); ++nit )
+    for ( int n = 0; n < ( int )node_ends.size(); n++ )
     {
-        const vector < int > &ends = nit->second;
+        const vector < int > &ends = node_ends[n];
 
         if ( ends.size() != 2 )
         {
@@ -5221,6 +5236,9 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
     // or the right of the curve's own direction.
     std::map < int, std::map < int, int > > curve_face_sense;
 
+    // The curve ends each face's loops join, which make the corners of the topology.
+    vector < pair < int, int > > loop_end_pairs;
+
     int nface = face_surf_vec.size();
 
 
@@ -5336,6 +5354,7 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
             }
 
             AccumulateLoopSense( *loop_ptr[j], nurbs_surf.m_SurfID, j != iouter, flip_flag, curve_face_sense );
+            LoopEndPairs( *loop_ptr[j], m_NURBSCurveVec, loop_end_pairs );
         }
     }
 
@@ -5369,8 +5388,84 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
             cf.m_FirstIsB = true;
         }
 
-        cf.m_Front = nurbs_curve.m_PntVec.front();
-        cf.m_Back = nurbs_curve.m_PntVec.back();
+    }
+
+    // The corners of the topology: the curve ends the faces' loops join, gathered across every
+    // face.  Ends 2k and 2k+1 are the front and back of curve k.
+    std::map < int, int > curve_index;
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        curve_index[ curve_ids[k] ] = k;
+    }
+
+    vector < int > end_root( 2 * ncurve );
+    for ( int i = 0; i < 2 * ncurve; i++ )
+    {
+        end_root[i] = i;
+    }
+
+    std::function < int( int ) > find_root = [&]( int i )
+    {
+        while ( end_root[i] != i )
+        {
+            end_root[i] = end_root[ end_root[i] ];
+            i = end_root[i];
+        }
+        return i;
+    };
+
+    for ( int p = 0; p < ( int )loop_end_pairs.size(); p++ )
+    {
+        std::map < int, int >::const_iterator i0 = curve_index.find( loop_end_pairs[p].first / 2 );
+        std::map < int, int >::const_iterator i1 = curve_index.find( loop_end_pairs[p].second / 2 );
+
+        if ( i0 == curve_index.end() || i1 == curve_index.end() )
+        {
+            continue;
+        }
+
+        int e0 = 2 * i0->second + loop_end_pairs[p].first % 2;
+        int e1 = 2 * i1->second + loop_end_pairs[p].second % 2;
+        end_root[ find_root( e0 ) ] = find_root( e1 );
+    }
+
+    std::map < int, int > root_node;
+    vector < vector < int > > node_ends;
+    vector < int > end_node( 2 * ncurve );
+    for ( int i = 0; i < 2 * ncurve; i++ )
+    {
+        int r = find_root( i );
+        std::map < int, int >::const_iterator it = root_node.find( r );
+        if ( it == root_node.end() )
+        {
+            it = root_node.insert( pair < int, int > ( r, ( int )node_ends.size() ) ).first;
+            node_ends.push_back( vector < int > () );
+        }
+        end_node[i] = it->second;
+        node_ends[ it->second ].push_back( i );
+    }
+
+    // Each corner is put at the middle of the curve ends that meet there, and the curves are
+    // written to end exactly on it, so that curves that meet in the topology meet in the curve
+    // file too.
+    vector < vec3d > node_pnt( node_ends.size() );
+    for ( int n = 0; n < ( int )node_ends.size(); n++ )
+    {
+        vec3d sum;
+        for ( int j = 0; j < ( int )node_ends[n].size(); j++ )
+        {
+            int e = node_ends[n][j];
+            const NURBS_Curve &c = m_NURBSCurveVec[ curve_ids[ e / 2 ] ];
+            if ( e % 2 == 0 )
+            {
+                sum = sum + c.m_PntVec.front();
+            }
+            else
+            {
+                sum = sum + c.m_PntVec.back();
+            }
+        }
+        node_pnt[n] = sum / ( double )node_ends[n].size();
     }
 
     // Curves that meet end to end with nothing else, between the same two faces, are one edge
@@ -5378,7 +5473,7 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
     // meshing, not a corner of the faces.  Each edge is a run of curves, each walked forward
     // or backward.
     vector < vector < pair < int, bool > > > edge_runs;
-    JoinPOGSCurves( curve_faces, edge_runs );
+    JoinPOGSCurves( curve_faces, node_ends, edge_runs );
 
     // The topology file numbers its edges by their position in edge_runs, and those numbers
     // are what index the curve file, so both are written from the same list.  An edge runs the
@@ -5443,7 +5538,16 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
                     i = npnt - 1 - j;
                 }
 
-                pnts.push_back( nurbs_curve.m_PntVec[i] );
+                vec3d p = nurbs_curve.m_PntVec[i];
+                if ( i == 0 )
+                {
+                    p = node_pnt[ end_node[ 2 * k ] ];
+                }
+                else if ( i == npnt - 1 )
+                {
+                    p = node_pnt[ end_node[ 2 * k + 1 ] ];
+                }
+                pnts.push_back( p );
 
                 double uvw[4] = { 0.0, 0.0, 0.0, 0.0 };
                 if ( i < ( int )uw_first->size() )

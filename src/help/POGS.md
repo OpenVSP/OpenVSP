@@ -110,7 +110,8 @@ its Fuselage goes from 8 faces to 2.
 An edge is written whole, from corner to corner.  CFD Mesh splits its curves in more places than the faces have
 corners, so where two curves meet end to end with nothing else at that point, and the same two faces lie on either
 side of both, the *.cur* and *.topo* files join them into one edge.  A loop of curves joined all the way round
-is one closed edge.
+is one closed edge.  Each edge ends exactly on its corners: where curves that meet at a corner stop a little short
+of one another, each is written to end at the middle of their ends.
 
 The mesh itself looks the same either way, so Figures 3 and 4 draw only the curves that bound the faces: the
 intersection curves (orange) and the border curves (blue), with the mesh, the face colors and *Show Patch Join
