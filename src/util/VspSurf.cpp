@@ -5102,7 +5102,19 @@ static void SplitOffNoArea( vector< piecewise_surface_type > &surfvec, vector< v
             for ( int jp = 0; jp < nv; jp++ )
             {
                 const surface_patch_type *patch = s.get_patch( ip, jp );
-                noarea[ip][jp] = ( patch && patch->degenerate_area( 1.0e-10 ) );
+                if ( patch )
+                {
+                    // A patch of degree zero either way is a curve or a point, and has no
+                    // area; its derivative that way does not exist to ask.
+                    if ( patch->degree_u() == 0 || patch->degree_v() == 0 )
+                    {
+                        noarea[ip][jp] = true;
+                    }
+                    else
+                    {
+                        noarea[ip][jp] = patch->degenerate_area( 1.0e-10 );
+                    }
+                }
             }
         }
 
