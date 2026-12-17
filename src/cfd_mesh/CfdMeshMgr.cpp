@@ -4818,6 +4818,228 @@ void CfdMeshMgrSingleton::ReportPOGSWrite( const string &fn, bool ok )
     printf( "%s", str );
 }
 
+// The two faces either side of a curve and the curve's sense on each, the face that exists
+// first, and where the curve begins and ends.
+struct POGSCurveFaces
+{
+    POGSCurveFaces()
+    {
+        m_Face[0] = m_Face[1] = 0;
+        m_Sense[0] = m_Sense[1] = 0;
+        m_FirstIsB = false;
+    }
+
+    int m_Face[2];
+    int m_Sense[2];
+    bool m_FirstIsB;
+    vec3d m_Front;
+    vec3d m_Back;
+};
+
+// Whether two curves that meet at a node can be one edge: they lie between the same two faces,
+// and each face is on the same side of both when they are walked as one.  same_dir says they
+// run the same way through the node -- one ends where the other begins.
+static bool POGSCurvesJoin( const POGSCurveFaces &c0, const POGSCurveFaces &c1, bool same_dir )
+{
+    // A face on both sides of a curve is a seam of that face; leave it where it is.
+    if ( c0.m_Face[0] == c0.m_Face[1] || c1.m_Face[0] == c1.m_Face[1] )
+    {
+        return false;
+    }
+
+    int rel = 1;
+    if ( !same_dir )
+    {
+        rel = -1;
+    }
+
+    for ( int i = 0; i < 2; i++ )
+    {
+        bool found = false;
+
+        for ( int j = 0; j < 2; j++ )
+        {
+            if ( c1.m_Face[j] == c0.m_Face[i] )
+            {
+                if ( rel * c1.m_Sense[j] != c0.m_Sense[i] )
+                {
+                    return false;
+                }
+                found = true;
+            }
+        }
+
+        if ( !found )
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Join curves end to end into the edges of the topology.  A node where exactly two curve ends
+// meet, from two different curves that lie between the same two faces, is no corner of the
+// faces -- the chains were only split there for meshing -- and the two are one edge.  Each run
+// lists its curves in order with whether each is walked backward; a run whose every node is
+// joined goes all the way round and is a closed edge.
+static void JoinPOGSCurves( const vector < POGSCurveFaces > &curves, vector < vector < pair < int, bool > > > &runs )
+{
+    runs.clear();
+
+    int ncurve = ( int )curves.size();
+    if ( ncurve == 0 )
+    {
+        return;
+    }
+
+    // Ends 2k and 2k+1 are the front and back of curve k.
+    int nend = 2 * ncurve;
+    vector < vec3d > endpnt( nend );
+    BndBox box;
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        endpnt[ 2 * k ] = curves[k].m_Front;
+        endpnt[ 2 * k + 1 ] = curves[k].m_Back;
+        box.Update( curves[k].m_Front );
+        box.Update( curves[k].m_Back );
+    }
+
+    // The tolerance the loops are joined with.
+    double tol = box.DiagDist() * 1e-8;
+
+    // Gather the ends into nodes.  Sorted along x, only ends within tol in x need comparing.
+    vector < int > order( nend );
+    for ( int i = 0; i < nend; i++ )
+    {
+        order[i] = i;
+    }
+    std::sort( order.begin(), order.end(), [&]( int i, int j ) { return endpnt[i].x() < endpnt[j].x(); } );
+
+    vector < int > node( nend );
+    for ( int i = 0; i < nend; i++ )
+    {
+        node[i] = i;
+    }
+
+    std::function < int( int ) > find_node = [&]( int i )
+    {
+        while ( node[i] != i )
+        {
+            node[i] = node[ node[i] ];
+            i = node[i];
+        }
+        return i;
+    };
+
+    for ( int a = 0; a < nend; a++ )
+    {
+        for ( int b = a + 1; b < nend && endpnt[ order[b] ].x() - endpnt[ order[a] ].x() <= tol; b++ )
+        {
+            if ( dist( endpnt[ order[a] ], endpnt[ order[b] ] ) <= tol )
+            {
+                node[ find_node( order[a] ) ] = find_node( order[b] );
+            }
+        }
+    }
+
+    std::map < int, vector < int > > node_ends;
+    for ( int i = 0; i < nend; i++ )
+    {
+        node_ends[ find_node( i ) ].push_back( i );
+    }
+
+    // The end each end is joined to, or -1.
+    vector < int > link( nend, -1 );
+
+    std::map < int, vector < int > >::const_iterator nit;
+    for ( nit = node_ends.begin(); nit != node_ends.end(); ++nit )
+    {
+        const vector < int > &ends = nit->second;
+
+        if ( ends.size() != 2 )
+        {
+            continue;
+        }
+
+        int k0 = ends[0] / 2;
+        int k1 = ends[1] / 2;
+
+        if ( k0 == k1 )
+        {
+            continue;
+        }
+
+        // A back meeting a front, either way round, is a curve running on into the next.
+        bool same_dir = ( ends[0] % 2 ) != ( ends[1] % 2 );
+
+        if ( POGSCurvesJoin( curves[k0], curves[k1], same_dir ) )
+        {
+            link[ ends[0] ] = ends[1];
+            link[ ends[1] ] = ends[0];
+        }
+    }
+
+    // Whether each curve is in a run yet.
+    vector < bool > used( ncurve, false );
+
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        if ( used[k] )
+        {
+            continue;
+        }
+
+        // Back up to the start of the run, or all the way round to k if it closes.
+        int cur = k;
+        bool rev = false;
+        for ( int step = 0; step < ncurve; step++ )
+        {
+            int front = 2 * cur;
+            if ( rev )
+            {
+                front = 2 * cur + 1;
+            }
+
+            int other = link[ front ];
+            if ( other < 0 || other / 2 == k )
+            {
+                break;
+            }
+
+            // The curve before is walked so that it ends at the shared end.
+            cur = other / 2;
+            rev = ( other % 2 == 0 );
+        }
+
+        // Then forward to its end.
+        vector < pair < int, bool > > run;
+        for ( int step = 0; step < ncurve; step++ )
+        {
+            run.push_back( pair < int, bool > ( cur, rev ) );
+            used[ cur ] = true;
+
+            int back = 2 * cur + 1;
+            if ( rev )
+            {
+                back = 2 * cur;
+            }
+
+            int other = link[ back ];
+            if ( other < 0 || used[ other / 2 ] )
+            {
+                break;
+            }
+
+            // The curve after is walked so that it begins at the shared end.
+            cur = other / 2;
+            rev = ( other % 2 == 1 );
+        }
+
+        runs.push_back( run );
+    }
+}
+
 void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 {
     string base = pogs_fn;
@@ -5117,77 +5339,139 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
         }
     }
 
-    // The topology file numbers its edges by their position in used_curve_set, and those
-    // numbers are what index the curve file, so both are written from the same walk of
-    // the set.  A curve is written in its own direction, which is the direction the
-    // topology file's edge senses are stated against.
+    // The faces on either side of each curve and the curve's sense on each, as the topology
+    // file states them: the face that exists goes in the first pair.  first_is_b says that
+    // is the curve's B surface, which decides which of its parametric copies goes first.
+    vector < int > curve_ids( used_curve_set.begin(), used_curve_set.end() );
+    int ncurve = ( int )curve_ids.size();
+
+    vector < POGSCurveFaces > curve_faces( ncurve );
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        NURBS_Curve &nurbs_curve = m_NURBSCurveVec[ curve_ids[k] ];
+        POGSCurveFaces &cf = curve_faces[k];
+
+        GetTopoEdgeFaceChecked( nurbs_curve.m_SurfA_ID, surf_id_face_num, curve_face_sense, curve_ids[k], cf.m_Face[0], cf.m_Sense[0] );
+
+        // A curve whose two parents are the same surface lies on an open boundary
+        // of that surface -- there is no face on the other side of it.
+        if ( nurbs_curve.m_SurfB_ID != nurbs_curve.m_SurfA_ID )
+        {
+            GetTopoEdgeFaceChecked( nurbs_curve.m_SurfB_ID, surf_id_face_num, curve_face_sense, curve_ids[k], cf.m_Face[1], cf.m_Sense[1] );
+        }
+
+        // A parent surface that never became a face leaves its half of the pair
+        // empty.  The face that does exist belongs in the first pair of columns.
+        if ( cf.m_Face[0] == 0 )
+        {
+            std::swap( cf.m_Face[0], cf.m_Face[1] );
+            std::swap( cf.m_Sense[0], cf.m_Sense[1] );
+            cf.m_FirstIsB = true;
+        }
+
+        cf.m_Front = nurbs_curve.m_PntVec.front();
+        cf.m_Back = nurbs_curve.m_PntVec.back();
+    }
+
+    // Curves that meet end to end with nothing else, between the same two faces, are one edge
+    // of the topology: the node between them is an artifact of how the chains were split for
+    // meshing, not a corner of the faces.  Each edge is a run of curves, each walked forward
+    // or backward.
+    vector < vector < pair < int, bool > > > edge_runs;
+    JoinPOGSCurves( curve_faces, edge_runs );
+
+    // The topology file numbers its edges by their position in edge_runs, and those numbers
+    // are what index the curve file, so both are written from the same list.  An edge runs the
+    // way its first curve does, which is the direction the topology file's senses are stated
+    // against.
     vector < vector < vec3d > > edge_curve_vec;
-    edge_curve_vec.reserve( used_curve_set.size() );
+    edge_curve_vec.reserve( edge_runs.size() );
 
     // The same curves in the parameter space of the faces on either side of them.
     vector < vector < int > > cuv_dim_vec;
     vector < vector < vector < double > > > cuv_var_vec;
 
-    std::set < int >::iterator cit;
-    for ( cit = used_curve_set.begin(); cit != used_curve_set.end(); cit++ )
+    for ( int e = 0; e < ( int )edge_runs.size(); e++ )
     {
-        NURBS_Curve &nurbs_curve = m_NURBSCurveVec[ *cit ];
+        const vector < pair < int, bool > > &run = edge_runs[e];
+        const POGSCurveFaces &ef = curve_faces[ run[0].first ];
 
-        edge_curve_vec.push_back( nurbs_curve.m_PntVec );
+        vector < vec3d > pnts;
+        vector < vector < double > > var( 4 );
 
-        int npnt = nurbs_curve.m_PntVec.size();
+        for ( int r = 0; r < ( int )run.size(); r++ )
+        {
+            int k = run[r].first;
+            bool reversed = run[r].second;
+            NURBS_Curve &nurbs_curve = m_NURBSCurveVec[ curve_ids[k] ];
+
+            // u and w along the edge's first face, then along its second.  The topology file
+            // writes the face that exists in its first pair of columns, which can put the
+            // curve's B surface there, so make the same choice here to keep the two files
+            // reading in the same order.  A curve joined to the edge has the same two faces,
+            // but may have them the other way round.
+            bool b_first = curve_faces[k].m_FirstIsB;
+            if ( curve_faces[k].m_Face[0] != ef.m_Face[0] )
+            {
+                b_first = !b_first;
+            }
+
+            const vector < vec3d > *uw_first = &nurbs_curve.m_UWPntVec_A;
+            const vector < vec3d > *uw_second = &nurbs_curve.m_UWPntVec_B;
+
+            if ( b_first )
+            {
+                uw_first = &nurbs_curve.m_UWPntVec_B;
+                uw_second = &nurbs_curve.m_UWPntVec_A;
+            }
+
+            // The parametric copies are sampled at the same places as the points, so they
+            // line up with them one for one.  Where one curve meets the next, the point they
+            // share is written once.
+            int npnt = nurbs_curve.m_PntVec.size();
+            int istart = 0;
+            if ( r > 0 )
+            {
+                istart = 1;
+            }
+
+            for ( int j = istart; j < npnt; j++ )
+            {
+                int i = j;
+                if ( reversed )
+                {
+                    i = npnt - 1 - j;
+                }
+
+                pnts.push_back( nurbs_curve.m_PntVec[i] );
+
+                double uvw[4] = { 0.0, 0.0, 0.0, 0.0 };
+                if ( i < ( int )uw_first->size() )
+                {
+                    uvw[0] = ( *uw_first )[i].x();
+                    uvw[1] = ( *uw_first )[i].y();
+                }
+
+                if ( i < ( int )uw_second->size() )
+                {
+                    uvw[2] = ( *uw_second )[i].x();
+                    uvw[3] = ( *uw_second )[i].y();
+                }
+
+                for ( int v = 0; v < 4; v++ )
+                {
+                    var[v].push_back( uvw[v] );
+                }
+            }
+        }
 
         vector < int > dim;
-        dim.push_back( npnt );
+        dim.push_back( ( int )pnts.size() );
         dim.push_back( 1 );
         dim.push_back( 1 );
         cuv_dim_vec.push_back( dim );
 
-        // u and w along the first of the curve's two faces, then along the second.  The
-        // topology file writes the face that exists in its first pair of columns, which
-        // can put the curve's B surface there, so make the same choice here to keep the
-        // two files reading in the same order.
-        int faceA = 0, senseA = 0;
-        int faceB = 0, senseB = 0;
-
-        GetTopoEdgeFaceChecked( nurbs_curve.m_SurfA_ID, surf_id_face_num, curve_face_sense, *cit, faceA, senseA );
-        if ( nurbs_curve.m_SurfB_ID != nurbs_curve.m_SurfA_ID )
-        {
-            GetTopoEdgeFaceChecked( nurbs_curve.m_SurfB_ID, surf_id_face_num, curve_face_sense, *cit, faceB, senseB );
-        }
-
-        const vector < vec3d > *uw_first = &nurbs_curve.m_UWPntVec_A;
-        const vector < vec3d > *uw_second = &nurbs_curve.m_UWPntVec_B;
-
-        if ( faceA == 0 )
-        {
-            uw_first = &nurbs_curve.m_UWPntVec_B;
-            uw_second = &nurbs_curve.m_UWPntVec_A;
-        }
-
-        // The parametric copies are sampled at the same places as the points, so they
-        // line up with them one for one.
-        vector < vector < double > > var( 4 );
-        for ( int v = 0; v < 4; v++ )
-        {
-            var[v].resize( npnt, 0.0 );
-        }
-
-        for ( int i = 0; i < npnt; i++ )
-        {
-            if ( i < ( int )uw_first->size() )
-            {
-                var[0][i] = ( *uw_first )[i].x();
-                var[1][i] = ( *uw_first )[i].y();
-            }
-
-            if ( i < ( int )uw_second->size() )
-            {
-                var[2][i] = ( *uw_second )[i].x();
-                var[3][i] = ( *uw_second )[i].y();
-            }
-        }
-
+        edge_curve_vec.push_back( pnts );
         cuv_var_vec.push_back( var );
     }
 
@@ -5222,42 +5506,25 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 
     if ( topo_fp )
     {
-        fprintf( topo_fp, "%6d%6d%6d%23.12E   ISYM,NEDGE,NFACE,SCALE (Symmetry, # Non-degen. Edges & Faces)\n", isym, (int) used_curve_set.size(), nface, 1.0 );
-        int i = 0;
-        std::set < int >::iterator it;
-        for ( it = used_curve_set.begin(); it != used_curve_set.end(); it++ )
-        {
-            int icurve = (*it);
-            NURBS_Curve & nurbs_curve = m_NURBSCurveVec[ icurve ];
+        fprintf( topo_fp, "%6d%6d%6d%23.12E   ISYM,NEDGE,NFACE,SCALE (Symmetry, # Non-degen. Edges & Faces)\n", isym, ( int )edge_runs.size(), nface, 1.0 );
 
+        for ( int e = 0; e < ( int )edge_runs.size(); e++ )
+        {
             // Column 1 = edge index
             // Column 2 = face index on one side of edge
             // Column 3 = sense of edge relative to face (+1 if face is on left side of edge in the positive edge index direction, -1 of opposite)
             // Column 4 = face index on the other side of edge, 0 if no face
             // Column 5 = similar to column 3, 0 if no face
-            int faceA = 0, senseA = 0;
-            int faceB = 0, senseB = 0;
-
-            GetTopoEdgeFaceChecked( nurbs_curve.m_SurfA_ID, surf_id_face_num, curve_face_sense, icurve, faceA, senseA );
-
-            // A curve whose two parents are the same surface lies on an open boundary
-            // of that surface -- there is no face on the other side of it.
-            if ( nurbs_curve.m_SurfB_ID != nurbs_curve.m_SurfA_ID )
+            //
+            // The edge runs the way its first curve is walked.
+            const POGSCurveFaces &ef = curve_faces[ edge_runs[e][0].first ];
+            int dir = 1;
+            if ( edge_runs[e][0].second )
             {
-                GetTopoEdgeFaceChecked( nurbs_curve.m_SurfB_ID, surf_id_face_num, curve_face_sense, icurve, faceB, senseB );
+                dir = -1;
             }
 
-            // A parent surface that never became a face leaves its half of the pair
-            // empty.  The face that does exist belongs in the first pair of columns.
-            if ( faceA == 0 )
-            {
-                std::swap( faceA, faceB );
-                std::swap( senseA, senseB );
-            }
-
-            fprintf( topo_fp, "%8d%8d%8d%8d%8d\n", i + 1, faceA, senseA, faceB, senseB );
-
-            i++;
+            fprintf( topo_fp, "%8d%8d%8d%8d%8d\n", e + 1, ef.m_Face[0], dir * ef.m_Sense[0], ef.m_Face[1], dir * ef.m_Sense[1] );
         }
 
         fclose( topo_fp );
