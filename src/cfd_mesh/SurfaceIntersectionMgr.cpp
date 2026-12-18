@@ -4932,6 +4932,27 @@ void SurfaceIntersectionSingleton::RunBySurface( const vector< Surf* > &s, const
     } );
 }
 
+// How squarely a border of one surface crosses another surface at a point on both: |t . n|, the
+// border's unit tangent against the other surface's unit normal, which is the sine of the angle
+// between the border and the surface.  -1 where the point is on no border.
+static double BorderCross( const SurfCore* core, int border, double u, double w, const SurfCore* other, double uo, double wo )
+{
+    if ( border == SurfCore::NOBNDY )
+    {
+        return -1.0;
+    }
+
+    vec3d t = core->CompTanU( u, w );
+    if ( border == SurfCore::UMIN || border == SurfCore::UMAX )
+    {
+        t = core->CompTanW( u, w );
+    }
+    vec3d n = other->CompNorm( uo, wo );
+    t.normalize();
+    n.normalize();
+    return std::abs( dot( t, n ) );
+}
+
 void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt, bool endpnt, const SurfCore* coreA,
                                                        const SurfCore* coreB )
 {
@@ -4975,6 +4996,34 @@ void SurfaceIntersectionSingleton::RefineISegChainSeg( ISegChain* c, IPnt* ipnt,
         {
             borderA = SurfCore::NOBNDY;
             borderB = SurfCore::NOBNDY;
+        }
+
+        // An end on a border is solved where that border crosses the other surface.  That place
+        // is fixed by the two only where the border crosses the surface; one that runs along it
+        // -- a flat cap lying in the plane of a body's section -- is about as close to it all the
+        // way, and the solve either stops where it started or slides off along the border to
+        // wherever the gap happens to close.  So the border solved against is one that crosses
+        // the other surface, by more than BorderCrossTol in the sine of the angle between them,
+        // and of two such, the one that crosses more squarely.  An end on no such border stays
+        // where the trace put it.
+        if ( borderA != SurfCore::NOBNDY || borderB != SurfCore::NOBNDY )
+        {
+            double crossA = BorderCross( coreA, borderA, uA, wA, coreB, uB, wB );
+            double crossB = BorderCross( coreB, borderB, uB, wB, coreA, uA, wA );
+            const double BorderCrossTol = 1.0e-3;
+
+            if ( crossA < BorderCrossTol && crossB < BorderCrossTol )
+            {
+                return;
+            }
+            if ( crossB > crossA )
+            {
+                borderA = SurfCore::NOBNDY;
+            }
+            else
+            {
+                borderB = SurfCore::NOBNDY;
+            }
         }
 
         if ( borderA == SurfCore::NOBNDY && borderB == SurfCore::NOBNDY )
