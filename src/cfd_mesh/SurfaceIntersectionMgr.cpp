@@ -5944,6 +5944,47 @@ void SurfaceIntersectionSingleton::BuildSubSurfIntChains()
     }
 }
 
+// Cut each border chain at the splits put on it, adding the pieces to the chain list.
+void SurfaceIntersectionSingleton::SplitBorderChains( vector< ISegChain* > &chains )
+{
+    for ( int i = 0 ; i < ( int )chains.size() ; i++ )
+    {
+        chains[i]->MergeSplits();
+        vector< ISegChain* > new_chains = chains[i]->SortAndSplit( this );
+
+        // The pieces come back from the far end of the border first; the border itself keeps the
+        // first piece.  A piece too short to keep lies between two splits that should have been
+        // one -- the ends of two curves that meet the border at the same place, found a hair
+        // apart -- and dropping it would leave a gap in the loop around both surfaces the border
+        // runs between.  So the pieces on either side of it are made to meet: the next piece
+        // starts where the dropped one started, or, where the dropped one is the last, the one
+        // before it runs on to the border's end, which the borders at that corner share.
+        ISegChain* prev = chains[i];
+        for ( int j = ( int )new_chains.size() - 1 ; j >= 0 ; j-- )
+        {
+            new_chains[j]->m_BorderFlag = true;
+            if ( new_chains[j]->Valid() )
+            {
+                new_chains[j]->m_SSIntersectIndex = chains[i]->m_SSIntersectIndex; // Track SubSurface Index
+                m_ISegChainList.push_back( new_chains[j] );
+                prev = new_chains[j];
+            }
+            else
+            {
+                if ( j > 0 )
+                {
+                    new_chains[j - 1]->m_ISegVec.front()->m_IPnt[0] = new_chains[j]->m_ISegVec.front()->m_IPnt[0];
+                }
+                else
+                {
+                    prev->m_ISegVec.back()->m_IPnt[1] = new_chains[j]->m_ISegVec.back()->m_IPnt[1];
+                }
+                m_DelISegChainVec.push_back( new_chains[j] );
+            }
+        }
+    }
+}
+
 void SurfaceIntersectionSingleton::SplitBorderCurves()
 {
     vector< IPnt* > splitPnts;
@@ -6025,43 +6066,7 @@ void SurfaceIntersectionSingleton::SplitBorderCurves()
         }
     }
 
-    //==== Split Chains ====//
-    for ( int i = 0 ; i < ( int )chains.size() ; i++ )
-    {
-        chains[i]->MergeSplits();
-        vector< ISegChain* > new_chains = chains[i]->SortAndSplit( this );
-
-        // The pieces come back from the far end of the border first; the border itself keeps the
-        // first piece.  A piece too short to keep lies between two splits that should have been
-        // one -- the ends of two curves that meet the border at the same place, found a hair
-        // apart -- and dropping it would leave a gap in the loop around both surfaces the border
-        // runs between.  So the pieces on either side of it are made to meet: the next piece
-        // starts where the dropped one started, or, where the dropped one is the last, the one
-        // before it runs on to the border's end, which the borders at that corner share.
-        ISegChain* prev = chains[i];
-        for ( int j = ( int )new_chains.size() - 1 ; j >= 0 ; j-- )
-        {
-            new_chains[j]->m_BorderFlag = true;
-            if ( new_chains[j]->Valid() )
-            {
-                new_chains[j]->m_SSIntersectIndex = chains[i]->m_SSIntersectIndex; // Track SubSurface Index
-                m_ISegChainList.push_back( new_chains[j] );
-                prev = new_chains[j];
-            }
-            else
-            {
-                if ( j > 0 )
-                {
-                    new_chains[j - 1]->m_ISegVec.front()->m_IPnt[0] = new_chains[j]->m_ISegVec.front()->m_IPnt[0];
-                }
-                else
-                {
-                    prev->m_ISegVec.back()->m_IPnt[1] = new_chains[j]->m_ISegVec.back()->m_IPnt[1];
-                }
-                m_DelISegChainVec.push_back( new_chains[j] );
-            }
-        }
-    }
+    SplitBorderChains( chains );
 
     //==== Load Only Border Chains ====//
     chains.clear();

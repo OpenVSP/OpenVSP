@@ -486,6 +486,7 @@ public:
 
     virtual void LoadBorderCurves();
     virtual void SplitBorderCurves();
+    void SplitBorderChains( vector< ISegChain* > &chains );
 
     virtual void DebugWriteChainVec( const char* name, vector< ISegChain* > chainvec );
     virtual void DebugWriteChains( const char* name, bool tessFlag );
