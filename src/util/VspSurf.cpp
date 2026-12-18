@@ -4614,6 +4614,16 @@ static bool HasLine( const vector < double > &lines, double t, double tol )
     return false;
 }
 
+// Add a line that is not there already, and note it among those added.
+static void AddNewLine( vector < double > &lines, double t, double tol, vector < double > &added )
+{
+    if ( !HasLine( lines, t, tol ) )
+    {
+        lines.push_back( t );
+        added.push_back( t );
+    }
+}
+
 // On a closed direction the seam is one line with two names; call it by its start.
 static double SeamToStart( double t, double tmin, double tmax, bool closed, double tol )
 {
@@ -4671,7 +4681,7 @@ bool VspSurf::LineInSymPlane( bool uline, double t, double tol ) const
 // body starts at the side of its sections, so its quarter and three quarter lines run along the
 // top and bottom.  A pair lying in the symmetry plane is taken whatever the skinning, so that a
 // half mesh throws away whole patches.
-void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts ) const
+void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts, vector < double > &added ) const
 {
     double tmin = m_Surface.get_v0();
     double tmax = m_Surface.get_vmax();
@@ -4689,7 +4699,7 @@ void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < do
         {
             t -= period;
         }
-        AddLine( cuts, t, tol );
+        AddNewLine( cuts, t, tol, added );
     }
     else if ( cuts.empty() )
     {
@@ -4702,13 +4712,13 @@ void VspSurf::AddPeriodicCuts( bool udir, double symtol, double tol, vector < do
 
         if ( start_in_plane || ( !qtr_in_plane && GetSkinType() == SKIN_BODY_REV ) )
         {
-            AddLine( cuts, tmin, tol );
-            AddLine( cuts, tmid, tol );
+            AddNewLine( cuts, tmin, tol, added );
+            AddNewLine( cuts, tmid, tol, added );
         }
         else
         {
-            AddLine( cuts, tqtr, tol );
-            AddLine( cuts, tthreeqtr, tol );
+            AddNewLine( cuts, tqtr, tol, added );
+            AddNewLine( cuts, tthreeqtr, tol, added );
         }
     }
 }
@@ -4861,11 +4871,13 @@ void VspSurf::BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, double
 
     if ( uclosed )
     {
-        AddPeriodicCuts( true, symtol, utol, lines.m_UCut );
+        // A surface closed in u has no end caps to leave these cuts out of.
+        vector < double > uperiodic;
+        AddPeriodicCuts( true, symtol, utol, lines.m_UCut, uperiodic );
     }
     if ( wclosed )
     {
-        AddPeriodicCuts( false, symtol, wtol, lines.m_WCut );
+        AddPeriodicCuts( false, symtol, wtol, lines.m_WCut, lines.m_WPeriodic );
     }
 
     std::sort( lines.m_UCut.begin(), lines.m_UCut.end() );
@@ -5273,6 +5285,43 @@ static void SplitOffNoArea( vector< piecewise_surface_type > &surfvec, vector< v
     regionvec.swap( outregion );
 }
 
+// Whether the edge of a surface at its first or last v is a single point: every control point
+// along it lies within tol of its first.  The convex hull makes the test exact.
+static bool VEdgeIsPoint( const piecewise_surface_type &s, bool vmax, double tol )
+{
+    int jp = 0;
+    if ( vmax )
+    {
+        jp = s.number_v_patches() - 1;
+    }
+
+    const surface_patch_type *first = s.get_patch( 0, jp );
+    int jfirst = 0;
+    if ( vmax )
+    {
+        jfirst = first->degree_v();
+    }
+    surface_point_type p0 = first->get_control_point( 0, jfirst );
+
+    for ( int ip = 0; ip < s.number_u_patches(); ip++ )
+    {
+        const surface_patch_type *patch = s.get_patch( ip, jp );
+        int j = 0;
+        if ( vmax )
+        {
+            j = patch->degree_v();
+        }
+        for ( int i = 0; i <= ( int )patch->degree_u(); i++ )
+        {
+            if ( eli::geom::point::distance( patch->get_control_point( i, j ), p0 ) > tol )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress, const vector < double > &utess, const vector < double > &wtess, bool capumin, bool capumax, bool splitjoin, double sharptol, bool symcut, bool cfdcaps ) const
 {
     vector < piecewise_surface_type > surfvec;
@@ -5296,10 +5345,8 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
 
         piecewise_surface_type s( m_Surface );
 
-        if ( GetSurfType() == vsp::WING_SURF )
-        {
-            FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
-        }
+        FoldWingCaps( s, capumin, capumax, surfvec, regionvec, joins );
+        int ncap = surfvec.size();
 
         vector < UWRegion > rv = MakeIdentityRegion( s.get_u0(), s.get_umax(), s.get_v0(), s.get_vmax() );
 
@@ -5331,8 +5378,67 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
             joins.push_back( make_pair( vec3d( umin, lines.m_WJoin[i], 0 ), vec3d( umax, lines.m_WJoin[i], 0 ) ) );
         }
 
+        // A folded cap is open, so the cuts that only open a closed surface are not made in it.
+        vector < piecewise_surface_type > caps( std::make_move_iterator( surfvec.begin() ),
+                                                std::make_move_iterator( surfvec.begin() + ncap ) );
+        vector < vector < UWRegion > > capregions( std::make_move_iterator( regionvec.begin() ),
+                                                   std::make_move_iterator( regionvec.begin() + ncap ) );
+        surfvec.erase( surfvec.begin(), surfvec.begin() + ncap );
+        regionvec.erase( regionvec.begin(), regionvec.begin() + ncap );
+
+        // A folded cap's two v-edges are the lines from the body out to the fold and back that
+        // the cap was folded about.  Where the cap closes on a line, as a flat or round cap does,
+        // those lines have no length.  Where they have length -- a cap that closes on a point, as
+        // a cone does, or a round cap extended at the trailing edge -- they run out and back along
+        // themselves, so the cap's border would have to match another border of the same surface,
+        // which the mesher cannot do: a point on it keeps one set of parameters per surface.  Such
+        // a cap is left as its two halves.
+        for ( int k = ( int )caps.size() - 1; k >= 0; k-- )
+        {
+            double ufold = caps[k].get_u0() + 1.0;
+            if ( ufold >= caps[k].get_umax() )
+            {
+                continue;
+            }
+
+            surface_bounding_box_type bbx;
+            caps[k].get_bounding_box( bbx );
+            double tol = 1.0e-10 * eli::geom::point::distance( bbx.get_min(), bbx.get_max() );
+
+            bool retraces = !VEdgeIsPoint( caps[k], false, tol ) || !VEdgeIsPoint( caps[k], true, tol );
+
+            if ( retraces )
+            {
+                piecewise_surface_type lo, hi;
+                vector < UWRegion > rlo, rhi;
+                caps[k].split_u( lo, hi, ufold );
+                SplitRegionsU( capregions[k], ufold, rlo, rhi );
+                caps[k] = std::move( lo );
+                capregions[k] = std::move( rlo );
+                caps.insert( caps.begin() + k + 1, std::move( hi ) );
+                capregions.insert( capregions.begin() + k + 1, std::move( rhi ) );
+            }
+        }
+
+        // The cuts that only open the surface are the very values AddPeriodicCuts added.
+        vector < double > capwcut;
+        for ( int i = 0; i < ( int )lines.m_WCut.size(); i++ )
+        {
+            if ( std::find( lines.m_WPeriodic.begin(), lines.m_WPeriodic.end(), lines.m_WCut[i] ) == lines.m_WPeriodic.end() )
+            {
+                capwcut.push_back( lines.m_WCut[i] );
+            }
+        }
+
+        SplitSurfsU( caps, lines.m_UCut, capregions );
+        SplitSurfsW( caps, capwcut, capregions );
+
         SplitSurfsU( surfvec, lines.m_UCut, regionvec );
         SplitSurfsW( surfvec, lines.m_WCut, regionvec );
+
+        surfvec.insert( surfvec.begin(), std::make_move_iterator( caps.begin() ), std::make_move_iterator( caps.end() ) );
+        regionvec.insert( regionvec.begin(), std::make_move_iterator( capregions.begin() ),
+                          std::make_move_iterator( capregions.end() ) );
     }
     else
     {

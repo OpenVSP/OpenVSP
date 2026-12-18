@@ -64,6 +64,10 @@ struct CFDMeshLines
     vector < double > m_WCut;
     vector < double > m_UJoin;
     vector < double > m_WJoin;
+
+    // The cuts among m_WCut made only because the surface closes on itself in w.  The end caps
+    // are open, so they are left out of the caps.
+    vector < double > m_WPeriodic;
 };
 
 class VspSurf
@@ -542,7 +546,7 @@ private:
 
     void BuildCFDMeshLines( bool capumin, bool capumax, bool symcut, double sharptol, const vector < double > &usuppress,
                             const vector < double > &wsuppress, CFDMeshLines &lines ) const;
-    void AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts ) const;
+    void AddPeriodicCuts( bool udir, double symtol, double tol, vector < double > &cuts, vector < double > &added ) const;
     bool LineInSymPlane( bool uline, double t, double tol ) const;
     mutable vector < bool > m_USkip;
 
