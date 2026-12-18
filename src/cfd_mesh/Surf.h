@@ -279,6 +279,12 @@ public:
 
     void InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > &adduw, SurfaceIntersectionSingleton *MeshMgr );
 
+    // Whether two points of chains on this surface are the one point of its mesh: close in u,w,
+    // and in 3D to within tol3d where that is not negative.
+    static double MergeTol3D( SurfaceIntersectionSingleton *MeshMgr );
+    static bool SameMeshPnt( const vec2d &uwa, const vec3d &pa, const vec2d &uwb, const vec3d &pb, double tol3d );
+    static constexpr double UW_MERGE_TOL = 1.0e-4;
+
     void FindSTBox( const vec2d &st, int &i_match, int &j_match );
 
     void BuildDistMap();

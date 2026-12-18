@@ -1811,6 +1811,23 @@ static bool UWPntIndexCompare( const pair< vec2d, IPnt* > &a, const pair< vec2d,
     return a.first.y() < b.first.y();
 }
 
+// The 3D tolerance two chain points of one surface are merged with, the one MergeBorderEndPoints
+// joins chain ends with; negative where there is no grid to take it from.
+double Surf::MergeTol3D( SurfaceIntersectionSingleton *MeshMgr )
+{
+    SimpleGridDensity* gd = MeshMgr->GetGridDensityPtr();
+    if ( gd )
+    {
+        return gd->m_MinLen / 100.0;
+    }
+    return -1.0;
+}
+
+bool Surf::SameMeshPnt( const vec2d &uwa, const vec3d &pa, const vec2d &uwb, const vec3d &pb, double tol3d )
+{
+    return dist( uwa, uwb ) < UW_MERGE_TOL && ( tol3d < 0.0 || dist( pa, pb ) < tol3d );
+}
+
 void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > &adduw, SurfaceIntersectionSingleton *MeshMgr )
 {
     //==== Store Only One Instance of each IPnt ====//
@@ -1852,12 +1869,7 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
 
     // A point is taken to be one already numbered only where the two are close in 3D as well as
     // in u,w, to the tolerance MergeBorderEndPoints joins chain ends with.
-    double tol3d = -1.0;
-    SimpleGridDensity* gd = MeshMgr->GetGridDensityPtr();
-    if ( gd )
-    {
-        tol3d = gd->m_MinLen / 100.0;
-    }
+    double tol3d = MergeTol3D( MeshMgr );
     vector < vec3d > pntVec;
 
     for ( int k = 0 ; k < ( int )ipnts.size() ; k++ )
@@ -1869,7 +1881,7 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
         // The points are taken in order of u, so those already numbered are too.  A point
         // further than the merge tolerance in u alone is further than it in u,w and cannot be
         // the one taken, so the scan starts at the first point within twice that in u.
-        int istart = std::lower_bound( uwPntVec.begin(), uwPntVec.end(), uw.x() - 2.0e-4,
+        int istart = std::lower_bound( uwPntVec.begin(), uwPntVec.end(), uw.x() - 2.0 * UW_MERGE_TOL,
                                        []( const vec2d &a, double u ) { return a.x() < u; } ) - uwPntVec.begin();
 
         int min_id = -1;
@@ -1877,14 +1889,14 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
         for ( int i = istart ; i < ( int )uwPntVec.size() ; i++ )
         {
             double d = dist( uwPntVec[i], uw );
-            if ( d < min_dist && ( tol3d < 0.0 || dist( pntVec[i], p ) < tol3d ) )
+            if ( d < min_dist && SameMeshPnt( uwPntVec[i], pntVec[i], uw, p, tol3d ) )
             {
                 min_dist = d;
                 min_id = i;
             }
         }
 
-        if ( min_dist < 1.0e-4 )
+        if ( min_id >= 0 )
         {
             pntindex[ ipt ] = min_id;
         }
