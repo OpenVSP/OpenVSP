@@ -5063,6 +5063,216 @@ static void FoldWingCaps( piecewise_surface_type &s, bool capumin, bool capumax,
     }
 }
 
+// True if the patch has no extent in u: along u, each run of its control points is one point.
+static bool PatchCollapsedU( const surface_patch_type *patch, double tol )
+{
+    for ( int j = 0; j <= ( int )patch->degree_v(); j++ )
+    {
+        for ( int i = 1; i <= ( int )patch->degree_u(); i++ )
+        {
+            if ( eli::geom::point::distance( patch->get_control_point( i, j ), patch->get_control_point( 0, j ) ) > tol )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// True if the patch has no extent in v.
+static bool PatchCollapsedV( const surface_patch_type *patch, double tol )
+{
+    for ( int i = 0; i <= ( int )patch->degree_u(); i++ )
+    {
+        for ( int j = 1; j <= ( int )patch->degree_v(); j++ )
+        {
+            if ( eli::geom::point::distance( patch->get_control_point( i, j ), patch->get_control_point( i, 0 ) ) > tol )
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Clear every flag but those in the runs at either end of the vector.
+static void KeepEndRuns( vector < bool > &flag )
+{
+    int n = ( int )flag.size();
+    int lo = 0;
+    while ( lo < n && flag[lo] )
+    {
+        lo++;
+    }
+    int hi = n - 1;
+    while ( hi >= lo && flag[hi] )
+    {
+        hi--;
+    }
+    for ( int i = lo; i <= hi; i++ )
+    {
+        flag[i] = false;
+    }
+}
+
+// Cut off each strip of patches at an end of a surface that has no area -- every patch across the
+// surface at those parameters -- so that the check for a valid surface drops it.  A flat end cap
+// ruled across a straight side has one at each end, where both points it rules between lie on that
+// side.
+static void SplitOffNoArea( vector< piecewise_surface_type > &surfvec, vector< vector< UWRegion > > &regionvec )
+{
+    vector < piecewise_surface_type > outsurf;
+    vector < vector < UWRegion > > outregion;
+
+    for ( int j = 0; j < ( int )surfvec.size(); j++ )
+    {
+        piecewise_surface_type &s = surfvec[j];
+        int nu = s.number_u_patches();
+        int nv = s.number_v_patches();
+
+        vector < vector < bool > > noarea( nu, vector < bool > ( nv, false ) );
+        for ( int ip = 0; ip < nu; ip++ )
+        {
+            for ( int jp = 0; jp < nv; jp++ )
+            {
+                const surface_patch_type *patch = s.get_patch( ip, jp );
+                noarea[ip][jp] = ( patch && PatchHasNoArea( patch ) );
+            }
+        }
+
+        vector < bool > colnone( nv, true ), rownone( nu, true );
+        for ( int ip = 0; ip < nu; ip++ )
+        {
+            for ( int jp = 0; jp < nv; jp++ )
+            {
+                if ( !noarea[ip][jp] )
+                {
+                    colnone[jp] = false;
+                    rownone[ip] = false;
+                }
+            }
+        }
+
+        // A strip with no length across it is left: cutting it off would gain nothing, and its
+        // neighbour's border, which still carries the strip's end as a segment of no length, would
+        // no longer match this surface's.
+        surface_bounding_box_type bbx;
+        s.get_bounding_box( bbx );
+        double tol = 1.0e-10 * eli::geom::point::distance( bbx.get_min(), bbx.get_max() );
+
+        for ( int ip = 0; ip < nu; ip++ )
+        {
+            if ( rownone[ip] )
+            {
+                bool collapsed = true;
+                for ( int jp = 0; jp < nv && collapsed; jp++ )
+                {
+                    const surface_patch_type *patch = s.get_patch( ip, jp );
+                    if ( patch && !PatchCollapsedU( patch, tol ) )
+                    {
+                        collapsed = false;
+                    }
+                }
+                if ( collapsed )
+                {
+                    rownone[ip] = false;
+                }
+            }
+        }
+        for ( int jp = 0; jp < nv; jp++ )
+        {
+            if ( colnone[jp] )
+            {
+                bool collapsed = true;
+                for ( int ip = 0; ip < nu && collapsed; ip++ )
+                {
+                    const surface_patch_type *patch = s.get_patch( ip, jp );
+                    if ( patch && !PatchCollapsedV( patch, tol ) )
+                    {
+                        collapsed = false;
+                    }
+                }
+                if ( collapsed )
+                {
+                    colnone[jp] = false;
+                }
+            }
+        }
+
+        // Only a strip at an end of the surface is cut off.  Everything such a strip covers lies
+        // on the border it leaves behind, which the neighbouring surface's border runs along.  A
+        // strip in the middle would leave the pieces either side meeting along two different
+        // stretches of the curve it folds onto, a slit with open borders; the caps that make
+        // these strips never put one there.
+        KeepEndRuns( rownone );
+        KeepEndRuns( colnone );
+
+        vector < double > upmap, vpmap;
+        s.get_pmap_uv( upmap, vpmap );
+
+        vector < double > ucuts, vcuts;
+        for ( int ip = 1; ip < nu; ip++ )
+        {
+            if ( rownone[ip] != rownone[ip - 1] )
+            {
+                ucuts.push_back( upmap[ip] );
+            }
+        }
+        for ( int jp = 1; jp < nv; jp++ )
+        {
+            if ( colnone[jp] != colnone[jp - 1] )
+            {
+                vcuts.push_back( vpmap[jp] );
+            }
+        }
+
+        vector < piecewise_surface_type > pieces;
+        vector < vector < UWRegion > > pieceregions;
+        pieces.push_back( std::move( s ) );
+        pieceregions.push_back( std::move( regionvec[j] ) );
+
+        // Each cut is in the surface's own parameters, which splitting leaves as they were.
+        for ( int i = ( int )vcuts.size() - 1; i >= 0; i-- )
+        {
+            piecewise_surface_type lo, hi;
+            vector < UWRegion > rlo, rhi;
+            pieces[0].split_v( lo, hi, vcuts[i] );
+            SplitRegionsW( pieceregions[0], vcuts[i], rlo, rhi );
+            pieces[0] = std::move( lo );
+            pieceregions[0] = std::move( rlo );
+            pieces.insert( pieces.begin() + 1, std::move( hi ) );
+            pieceregions.insert( pieceregions.begin() + 1, std::move( rhi ) );
+        }
+        for ( int k = 0; k < ( int )pieces.size(); k++ )
+        {
+            vector < piecewise_surface_type > upieces;
+            vector < vector < UWRegion > > upieceregions;
+            upieces.push_back( std::move( pieces[k] ) );
+            upieceregions.push_back( std::move( pieceregions[k] ) );
+
+            for ( int i = ( int )ucuts.size() - 1; i >= 0; i-- )
+            {
+                piecewise_surface_type lo, hi;
+                vector < UWRegion > rlo, rhi;
+                upieces[0].split_u( lo, hi, ucuts[i] );
+                SplitRegionsU( upieceregions[0], ucuts[i], rlo, rhi );
+                upieces[0] = std::move( lo );
+                upieceregions[0] = std::move( rlo );
+                upieces.insert( upieces.begin() + 1, std::move( hi ) );
+                upieceregions.insert( upieceregions.begin() + 1, std::move( rhi ) );
+            }
+            for ( int m = 0; m < ( int )upieces.size(); m++ )
+            {
+                outsurf.push_back( std::move( upieces[m] ) );
+                outregion.push_back( std::move( upieceregions[m] ) );
+            }
+        }
+    }
+
+    surfvec.swap( outsurf );
+    regionvec.swap( outregion );
+}
+
 void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name, int surf_ind, int comp_ind, int copyindex, int part_surf_num, vector< XferSurf > &xfersurfs, const vector < double > &usuppress, const vector < double > &wsuppress, const vector < double > &utess, const vector < double > &wtess, bool capumin, bool capumax, bool splitjoin, double sharptol, bool symcut, bool cfdcaps ) const
 {
     vector < piecewise_surface_type > surfvec;
@@ -5146,6 +5356,8 @@ void VspSurf::FetchXFerSurf( const std::string &geom_id, const std::string &name
             SplitSurfsU( surfvec, ucap, regionvec );
         }
     }
+
+    SplitOffNoArea( surfvec, regionvec );
 
     int num_sections = surfvec.size();
 
