@@ -112,6 +112,7 @@ protected:
 
     ToggleButton m_ParallelMesh;
     ToggleButton m_SplitJoinSurfs;
+    SliderAdjRangeInput m_SplitJoinAngleSlider;
     ToggleButton m_TopoInterior;
 
     //===== Display Tab Items =====//
