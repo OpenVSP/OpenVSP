@@ -3832,6 +3832,8 @@ void SurfaceIntersectionSingleton::Intersect()
 
     addOutputText( "IntersectSplitChains\n" );
     IntersectSplitChains();
+
+    SplitBordersAlongChains();
     // DebugWriteChains( "IntersectSplitChains", false );
 
     addOutputText( "SplitNearlyTouchingChains\n" );
@@ -6223,6 +6225,210 @@ void SurfaceIntersectionSingleton::IntersectSplitChains()
 
     // DebugWriteChainVec( "valid_new_chains", valid_new_chains );
     // WriteChainSplits( "valid_new_chains", valid_new_chains );
+}
+
+// The border line of s that a border chain lies on, and the range of the free parameter along
+// it that the chain covers.  Returns false for a chain not on one of s's borders.
+static bool BorderChainLine( ISegChain* b, Surf* s, int &line, double &tmin, double &tmax )
+{
+    Puw* p0 = b->m_ISegVec.front()->m_IPnt[0]->GetPuw( s );
+    Puw* p1 = b->m_ISegVec.back()->m_IPnt[1]->GetPuw( s );
+    if ( !p0 || !p1 )
+    {
+        return false;
+    }
+
+    // Halfway between the ends, on the line both lie on, and away from either corner
+    vec2d mid = 0.5 * ( p0->m_UW + p1->m_UW );
+    line = s->GetSurfCore()->UWPointOnBorder( mid[0], mid[1], 1.0e-9 );
+
+    int k = 1;
+    if ( line == SurfCore::UMIN || line == SurfCore::UMAX )
+    {
+        k = 1;
+    }
+    else if ( line == SurfCore::WMIN || line == SurfCore::WMAX )
+    {
+        k = 0;
+    }
+    else
+    {
+        return false;
+    }
+
+    tmin = std::min( p0->m_UW[k], p1->m_UW[k] );
+    tmax = std::max( p0->m_UW[k], p1->m_UW[k] );
+    return true;
+}
+
+// Whether every point of chain c lies, on surface s, on the stretch of border line `line` from
+// tmin to tmax: within tol in 3D of where the point lands when moved onto the line.
+static bool ChainOnBorderLine( ISegChain* c, Surf* s, int line, double tmin, double tmax, double tol )
+{
+    const SurfCore* core = s->GetSurfCore();
+    double tslop = 1.0e-9 * ( 1.0 + std::abs( tmax - tmin ) );
+
+    for ( int i = 0 ; i <= ( int )c->m_ISegVec.size() ; i++ )
+    {
+        IPnt* ip;
+        if ( i < ( int )c->m_ISegVec.size() )
+        {
+            ip = c->m_ISegVec[i]->m_IPnt[0];
+        }
+        else
+        {
+            ip = c->m_ISegVec.back()->m_IPnt[1];
+        }
+
+        Puw* puw = ip->GetPuw( s );
+        if ( !puw )
+        {
+            return false;
+        }
+
+        vec2d uw = puw->m_UW;
+        vec2d on = uw;
+        double t;
+        if ( line == SurfCore::UMIN )
+        {
+            on[0] = core->GetMinU();
+            t = uw[1];
+        }
+        else if ( line == SurfCore::UMAX )
+        {
+            on[0] = core->GetMaxU();
+            t = uw[1];
+        }
+        else if ( line == SurfCore::WMIN )
+        {
+            on[1] = core->GetMinW();
+            t = uw[0];
+        }
+        else
+        {
+            on[1] = core->GetMaxW();
+            t = uw[0];
+        }
+
+        if ( t < tmin - tslop || t > tmax + tslop )
+        {
+            return false;
+        }
+
+        if ( dist( core->CompPnt( uw[0], uw[1] ), core->CompPnt( on[0], on[1] ) ) > tol )
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// An intersection curve can run along a border of one of its own surfaces: a flat cap lying in
+// the plane where a body's sections meet cuts the body exactly along that join.  The curve and
+// the border are then the same curve, and they are made one when they are tessellated (see
+// CfdMeshMgrSingleton::TieChainsAlongBorders), which needs the two to start and end together.
+// SplitBorderCurves cut the borders at the curves' ends, but a curve can since have been cut
+// where a curve on its other surface crosses it, and end part way along the border.  Cut the
+// border there too.
+void SurfaceIntersectionSingleton::SplitBordersAlongChains()
+{
+    SimpleGridDensity* gd = GetGridDensityPtr();
+    if ( !gd )
+    {
+        return;
+    }
+    double tol = 0.01 * gd->m_MinLen;
+
+    std::unordered_map< Surf*, vector< ISegChain* > > borders;
+    list< ISegChain* >::iterator c;
+    for ( c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
+    {
+        if ( ( *c )->m_BorderFlag && !( *c )->m_ISegVec.empty() )
+        {
+            borders[ ( *c )->m_SurfA ].push_back( *c );
+            if ( ( *c )->m_SurfB != ( *c )->m_SurfA )
+            {
+                borders[ ( *c )->m_SurfB ].push_back( *c );
+            }
+        }
+    }
+
+    vector< ISegChain* > cut;
+    std::set< ISegChain* > incut;
+
+    // A border keeps the splits it was cut at, which later seed the mesh density at the curve ends
+    // that made them, but they are spent: they number segments the border no longer has.
+    // SortAndSplit cuts a chain at every split it holds, so a border to be cut again sets its spent
+    // ones aside while it holds only the new, and takes them back after.
+    std::unordered_map< ISegChain*, vector< ISegSplit* > > spent;
+
+    for ( c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
+    {
+        ISegChain* ch = *c;
+        if ( ch->m_BorderFlag || ch->m_SurfA == ch->m_SurfB || ch->m_ISegVec.empty() )
+        {
+            continue;
+        }
+
+        IPnt* ends[2] = { ch->m_ISegVec.front()->m_IPnt[0], ch->m_ISegVec.back()->m_IPnt[1] };
+        Surf* surfs[2] = { ch->m_SurfA, ch->m_SurfB };
+
+        for ( int is = 0 ; is < 2 ; is++ )
+        {
+            Surf* s = surfs[is];
+            std::unordered_map< Surf*, vector< ISegChain* > >::iterator it = borders.find( s );
+            if ( it == borders.end() )
+            {
+                continue;
+            }
+
+            for ( int ib = 0 ; ib < ( int )it->second.size() ; ib++ )
+            {
+                ISegChain* b = it->second[ib];
+
+                int line;
+                double tmin, tmax;
+                if ( !BorderChainLine( b, s, line, tmin, tmax ) ||
+                     !ChainOnBorderLine( ch, s, line, tmin, tmax, tol ) )
+                {
+                    continue;
+                }
+
+                vec3d b0 = b->m_ISegVec.front()->m_IPnt[0]->m_Pnt;
+                vec3d b1 = b->m_ISegVec.back()->m_IPnt[1]->m_Pnt;
+
+                for ( int e = 0 ; e < 2 ; e++ )
+                {
+                    // An end that is already one of the border's needs no cut
+                    if ( dist( ends[e]->m_Pnt, b0 ) < tol || dist( ends[e]->m_Pnt, b1 ) < tol )
+                    {
+                        continue;
+                    }
+
+                    if ( !spent.count( b ) )
+                    {
+                        spent[ b ].swap( b->m_SplitVec );
+                    }
+
+                    Puw* uw = ends[e]->GetPuw( s );
+                    if ( uw && b->AddBorderSplit( uw ) && !incut.count( b ) )
+                    {
+                        incut.insert( b );
+                        cut.push_back( b );
+                    }
+                }
+            }
+        }
+    }
+
+    SplitBorderChains( cut );
+
+    std::unordered_map< ISegChain*, vector< ISegSplit* > >::iterator sp;
+    for ( sp = spent.begin() ; sp != spent.end() ; ++sp )
+    {
+        sp->first->m_SplitVec.insert( sp->first->m_SplitVec.end(), sp->second.begin(), sp->second.end() );
+    }
 }
 
 // The tail of chain c after its segment k, as a chain of its own; c keeps segments 0 to k
