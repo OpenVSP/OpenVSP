@@ -3684,6 +3684,35 @@ void SurfaceIntersectionSingleton::BuildNURBSCurvesVec( bool classify, bool cad 
     {
         printf( "%s", warn[k].c_str() );
     }
+
+    if ( !cad )
+    {
+        for ( int k = 0 ; k < ncurve ; k++ )
+        {
+            PinCurveEnds( curve_chain[k], m_NURBSCurveVec[k] );
+        }
+    }
+}
+
+// A curve is adapted on its own two surfaces, so where three surfaces meet the curves of the
+// three pairs stop a hair short of one another.  The mesh closes those gaps: the chains that
+// meet at a corner end on one shared point.  So a curve is made to end where its chain's
+// points do, and the curves that meet in the mesh meet exactly in the curve file too.  The
+// chain's points run the way its A curve does, as the polyline does.  The move is a hair, and
+// only the point is moved: its place on each surface is left as the curve found it, which
+// agrees with its neighbours along the curve where a seam or a pole gives the surface more
+// than one name for the same point.
+void SurfaceIntersectionSingleton::PinCurveEnds( ISegChain* chain, NURBS_Curve &curve )
+{
+    const vector< IPnt* > &tv = chain->m_TessVec;
+    int npnt = ( int )curve.m_PntVec.size();
+    if ( tv.size() < 2 || npnt < 2 )
+    {
+        return;
+    }
+
+    curve.m_PntVec.front() = tv.front()->m_Pnt;
+    curve.m_PntVec.back() = tv.back()->m_Pnt;
 }
 
 void SurfaceIntersectionSingleton::BuildCurves()

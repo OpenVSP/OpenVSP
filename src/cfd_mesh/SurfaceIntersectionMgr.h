@@ -678,6 +678,7 @@ protected:
     // adapted polyline.
     // Where m_ChainCADVec holds the chains, cad reuses their curves.
     void BuildNURBSCurvesVec( bool classify = true, bool cad = true );
+    void PinCurveEnds( ISegChain* chain, NURBS_Curve &curve );
 
     Vehicle* m_Vehicle;
 
