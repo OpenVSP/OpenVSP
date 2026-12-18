@@ -5795,6 +5795,96 @@ static double SegDist( const vec3d &a, const vec3d &b, const vec3d &q )
     return dist( a + ab * t, q );
 }
 
+// Make two chains that lie on one another, end to end, one curve: the coarser is tessellated
+// at the finer's points, and each point is shared by the surfaces of both.  bkwd says the second
+// runs the other way.  Returns false, changing nothing, where a point of the finer does not lie
+// on the coarser within tol.
+static bool TieChains( CfdMeshMgrSingleton* mgr, ISegChain* c1, ISegChain* c2, bool bkwd, double tol,
+                       vector< IPnt* > &delvec )
+{
+    // The finer of the two lends its points to the other.
+    ISegChain* from = c1;
+    ISegChain* to = c2;
+    if ( c2->m_TessVec.size() > c1->m_TessVec.size() )
+    {
+        from = c2;
+        to = c1;
+    }
+
+    vector< double > utess = to->m_ACurve.GetUTessPnts();
+    vector< vec3d > tpnts( utess.size() );
+    for ( int k = 0 ; k < ( int )utess.size() ; k++ )
+    {
+        tpnts[k] = ChainPnt( to, utess[k] );
+    }
+
+    vector< double > ftess = from->m_ACurve.GetUTessPnts();
+    vector< vec3d > fpnts( ftess.size() );
+    for ( int k = 0 ; k < ( int )fpnts.size() ; k++ )
+    {
+        fpnts[k] = ChainPnt( from, ftess[k] );
+    }
+    if ( bkwd )
+    {
+        std::reverse( fpnts.begin(), fpnts.end() );
+    }
+
+    // Where each point of the one chain lies along the other, which it must lie on.
+    int n = ( int )fpnts.size();
+    vector< double > unew( n );
+    unew[0] = 0.0;
+    unew[n - 1] = 1.0;
+    bool on = true;
+    for ( int k = 1 ; k < n - 1 && on ; k++ )
+    {
+        int mmin = 0;
+        double dmin = 1.0e12;
+        for ( int m = 0 ; m + 1 < ( int )tpnts.size() ; m++ )
+        {
+            double d = SegDist( tpnts[m], tpnts[m + 1], fpnts[k] );
+            if ( d < dmin )
+            {
+                dmin = d;
+                mmin = m;
+            }
+        }
+        unew[k] = ChainParm( to, utess, mmin, fpnts[k] );
+
+        if ( dist( ChainPnt( to, unew[k] ), fpnts[k] ) > tol || unew[k] <= unew[k - 1] )
+        {
+            on = false;
+        }
+    }
+    if ( !on )
+    {
+        return false;
+    }
+
+    to->m_ACurve.Tesselate( unew );
+    to->TransferTess();
+    to->ApplyTess( mgr );
+
+    for ( int k = 1 ; k < n - 1 ; k++ )
+    {
+        int kf = k;
+        if ( bkwd )
+        {
+            kf = n - 1 - k;
+        }
+
+        IPnt* mip = new IPnt();
+        delvec.push_back( mip );
+        mip->AddPuws( from->m_TessVec[kf] );
+        mip->AddPuws( to->m_TessVec[k] );
+        mip->CompPnt();
+
+        from->m_TessVec[kf] = mip;
+        to->m_TessVec[k] = mip;
+    }
+
+    return true;
+}
+
 // Where a face lying on a face of another body shares an edge with both bodies, the edge is a
 // border four ways over: the face and the body it closes on one chain, the other face and its
 // body on another.  Which surfaces keep their triangles along it is decided only when the
@@ -5854,84 +5944,9 @@ void CfdMeshMgrSingleton::TieCoincidentBorderChains()
                 continue;
             }
 
-            // The finer of the two lends its points to the other.
-            ISegChain* from = c1;
-            ISegChain* to = c2;
-            if ( c2->m_TessVec.size() > c1->m_TessVec.size() )
-            {
-                from = c2;
-                to = c1;
-            }
-
-            vector< double > utess = to->m_ACurve.GetUTessPnts();
-            vector< vec3d > tpnts( utess.size() );
-            for ( int k = 0 ; k < ( int )utess.size() ; k++ )
-            {
-                tpnts[k] = ChainPnt( to, utess[k] );
-            }
-
-            vector< double > ftess = from->m_ACurve.GetUTessPnts();
-            vector< vec3d > fpnts( ftess.size() );
-            for ( int k = 0 ; k < ( int )fpnts.size() ; k++ )
-            {
-                fpnts[k] = ChainPnt( from, ftess[k] );
-            }
-            if ( bkwd )
-            {
-                std::reverse( fpnts.begin(), fpnts.end() );
-            }
-
-            // Where each point of the one chain lies along the other, which it must lie on.
-            int n = ( int )fpnts.size();
-            vector< double > unew( n );
-            unew[0] = 0.0;
-            unew[n - 1] = 1.0;
-            bool on = true;
-            for ( int k = 1 ; k < n - 1 && on ; k++ )
-            {
-                int mmin = 0;
-                double dmin = 1.0e12;
-                for ( int m = 0 ; m + 1 < ( int )tpnts.size() ; m++ )
-                {
-                    double d = SegDist( tpnts[m], tpnts[m + 1], fpnts[k] );
-                    if ( d < dmin )
-                    {
-                        dmin = d;
-                        mmin = m;
-                    }
-                }
-                unew[k] = ChainParm( to, utess, mmin, fpnts[k] );
-
-                if ( dist( ChainPnt( to, unew[k] ), fpnts[k] ) > tol || unew[k] <= unew[k - 1] )
-                {
-                    on = false;
-                }
-            }
-            if ( !on )
+            if ( !TieChains( this, c1, c2, bkwd, tol, m_DelIPntVec ) )
             {
                 continue;
-            }
-
-            to->m_ACurve.Tesselate( unew );
-            to->TransferTess();
-            to->ApplyTess( this );
-
-            for ( int k = 1 ; k < n - 1 ; k++ )
-            {
-                int kf = k;
-                if ( bkwd )
-                {
-                    kf = n - 1 - k;
-                }
-
-                IPnt* mip = new IPnt();
-                m_DelIPntVec.push_back( mip );
-                mip->AddPuws( from->m_TessVec[kf] );
-                mip->AddPuws( to->m_TessVec[k] );
-                mip->CompPnt();
-
-                from->m_TessVec[kf] = mip;
-                to->m_TessVec[k] = mip;
             }
 
             tied.insert( c1 );
