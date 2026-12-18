@@ -3544,6 +3544,17 @@ static void POGSTess( const vector < double > &tess, double lo, double hi, vecto
 bool CfdMeshMgrSingleton::PntTrimmedAway( const vec3d &pnt, Surf *srf, double x_dist,
                                           vector < vector < double > > &t_vec_vec )
 {
+    vector < bool > inside;
+    PntInsideFlags( pnt, srf, x_dist, t_vec_vec, inside );
+
+    return SetDeleteTriFlag( srf->GetSurfaceCfdType(), srf->GetSymPlaneFlag(), inside );
+}
+
+// Which components other than its own a point of srf lies inside, as PntTrimmedAway asks it:
+// inside[c] for component c, as wide as t_vec_vec.
+void CfdMeshMgrSingleton::PntInsideFlags( const vec3d &pnt, Surf *srf, double x_dist,
+                                          vector < vector < double > > &t_vec_vec, vector < bool > &inside )
+{
     for ( int c = 0 ; c < ( int )t_vec_vec.size() ; c++ )
     {
         t_vec_vec[c].clear();
@@ -3586,7 +3597,7 @@ bool CfdMeshMgrSingleton::PntTrimmedAway( const vec3d &pnt, Surf *srf, double x_
         }
     }
 
-    vector < bool > inside( t_vec_vec.size(), false );
+    inside.assign( t_vec_vec.size(), false );
 
     for ( int i = 0 ; i < ( int )m_SurfVec.size() ; i++ )
     {
@@ -3642,8 +3653,6 @@ bool CfdMeshMgrSingleton::PntTrimmedAway( const vec3d &pnt, Surf *srf, double x_
     {
         inside[ pairc ] = pairinside;
     }
-
-    return SetDeleteTriFlag( srf->GetSurfaceCfdType(), srf->GetSymPlaneFlag(), inside );
 }
 
 // Whether uw lies inside polygon poly, by crossings of a ray toward +u.

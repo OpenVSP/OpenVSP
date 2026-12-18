@@ -184,6 +184,8 @@ public:
     virtual bool WritePOGSInputFile( const string &fn, const string &rootname, int isym );
     virtual bool PntTrimmedAway( const vec3d &pnt, Surf *srf, double x_dist,
                                  vector < vector < double > > &t_vec_vec );
+    void PntInsideFlags( const vec3d &pnt, Surf *srf, double x_dist,
+                         vector < vector < double > > &t_vec_vec, vector < bool > &inside );
 
 
     void ExportFiles() override;
