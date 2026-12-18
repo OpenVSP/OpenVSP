@@ -293,6 +293,9 @@ public:
     // The segments InitMesh would hand the triangulator from these chains that cross once taken
     // to the parameters it works in.  Each is named as ( chain, segment index ) for SplitTessSeg.
     void FindCrossingTessSegs( const vector< ISegChain* > &chains, vector< pair< ISegChain*, int > > &segs );
+
+    // A short line into each corner made by two edges the same two opposing faces share.
+    void AddCornerLines( vector< vec2d > &uwPntVec, vector< MeshSeg > &isegVec, SurfaceIntersectionSingleton *MeshMgr );
     vec2d GetST( const vec2d &uw );
     vec2d GetUW( const vec2d &st );
 

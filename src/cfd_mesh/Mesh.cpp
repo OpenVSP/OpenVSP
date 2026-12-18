@@ -3656,6 +3656,14 @@ void Mesh::InitMesh( vector< vec2d > & uw_points, vector< MeshSeg > & segs_index
 
             Edge *e = n0->FindEdge( n1 );
 
+            // A segment on no chain is a line Surf::AddCornerLines drew into a corner: kept, but
+            // no border.
+            if ( e && !segs_indexes[j].m_Chain[0] )
+            {
+                e->ridge = true;
+                continue;
+            }
+
             if ( e )
             {
                 e->border = true;

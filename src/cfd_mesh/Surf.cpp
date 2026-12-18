@@ -1972,6 +1972,8 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
 
     BuildDistMap();
 
+    AddCornerLines( uwPntVec, isegVec, MeshMgr );
+
     m_Mesh.InitMesh( uwPntVec, isegVec, MeshMgr );
 
     CleanupDistMap();
@@ -2674,6 +2676,189 @@ void Surf::FindCrossingTessSegs( const vector< ISegChain* > &chains, vector< pai
     }
 
     segs.assign( found.begin(), found.end() );
+}
+
+// A corner made by two edges that the same two opposing faces share -- two segments of different
+// chains meeting at a node, both chains lying between this surface and one other -- gets a short
+// line from the corner into its convex side, along the corner's bisector.  The two halves of a cap
+// left unfolded meet so at the end where its section closes on a line, lying flat on one another.
+// Without the line the triangle across such a corner can have all three nodes on edges the other
+// surface shares, and the other surface can then make the same triangle, wound the other way: a
+// closed pocket of no volume, whose edge across the corner carries four triangles.  The line keeps
+// any triangle from spanning the corner from one edge to the other, and its far end is a node of
+// this surface alone.  A triangle can span a corner only on its convex side, so the line goes
+// there.  The corner's nearest nodes along its two edges are never further from it than the far
+// ends of the two segments it is fed with -- splitting a segment only brings one closer -- and an
+// edge between two such nodes crosses the bisector short of the longer segment's length.  So the
+// line is that long.  It is handed to the triangulator as a segment on no chain, which the mesh
+// keeps as a ridge, whose nodes stay where they are.
+//
+// Everything strictly inside the parameter rectangle is meshed, the chains inside the surface on
+// both sides, so a line that ends inside the rectangle and crosses no segment lies in the mesh.
+void Surf::AddCornerLines( vector< vec2d > &uwPntVec, vector< MeshSeg > &isegVec, SurfaceIntersectionSingleton *MeshMgr )
+{
+    // The most two of the segments handed in may turn, one after the other, along one smooth
+    // curve: each is two of the curve's segments, and those are cut so that each turns at most
+    // a circle's worth over the number of segments it is cut into.  A sharper turn is a corner.
+    SimpleGridDensity* gd = MeshMgr->GetGridDensityPtr();
+    if ( !gd )
+    {
+        return;
+    }
+    double ncirc = gd->m_NCircSeg;
+    if ( GetFarFlag() )
+    {
+        ncirc = gd->m_FarNCircSeg;
+    }
+    if ( ncirc <= 0.0 )
+    {
+        return;
+    }
+    double maxturn = 2.0 * ( 2.0 * M_PI / ncirc );
+
+    double umin = m_SurfCore.GetMinU();
+    double umax = m_SurfCore.GetMaxU();
+    double wmin = m_SurfCore.GetMinW();
+    double wmax = m_SurfCore.GetMaxW();
+
+    // InitMesh's merge tolerance in u,w.
+    const double tol = 1.0e-4;
+
+    int npt = ( int )uwPntVec.size();
+    int nseg = ( int )isegVec.size();
+
+    vector < vector < int > > segsat( npt );
+    for ( int k = 0 ; k < nseg ; k++ )
+    {
+        segsat[ isegVec[k].m_Index[0] ].push_back( k );
+        segsat[ isegVec[k].m_Index[1] ].push_back( k );
+    }
+
+    for ( int c = 0 ; c < npt ; c++ )
+    {
+        if ( segsat[c].size() != 2 )
+        {
+            continue;
+        }
+
+        const MeshSeg &s0 = isegVec[ segsat[c][0] ];
+        const MeshSeg &s1 = isegVec[ segsat[c][1] ];
+        if ( !s0.m_Chain[0] || !s1.m_Chain[0] || s0.m_Chain[0] == s1.m_Chain[0] )
+        {
+            continue;
+        }
+
+        Surf* o0 = s0.m_Chain[0]->m_SurfA;
+        if ( o0 == this )
+        {
+            o0 = s0.m_Chain[0]->m_SurfB;
+        }
+        Surf* o1 = s1.m_Chain[0]->m_SurfA;
+        if ( o1 == this )
+        {
+            o1 = s1.m_Chain[0]->m_SurfB;
+        }
+        if ( !o0 || o0 != o1 || o0 == this )
+        {
+            continue;
+        }
+
+        vec2d uwc = uwPntVec[c];
+
+        int ia = s0.m_Index[0];
+        if ( ia == c )
+        {
+            ia = s0.m_Index[1];
+        }
+        int ib = s1.m_Index[0];
+        if ( ib == c )
+        {
+            ib = s1.m_Index[1];
+        }
+
+        vec2d stc = GetST( uwc );
+        vec2d da = GetST( uwPntVec[ia] ) - stc;
+        vec2d db = GetST( uwPntVec[ib] ) - stc;
+        double la = da.mag();
+        double lb = db.mag();
+        if ( la <= 0.0 || lb <= 0.0 )
+        {
+            continue;
+        }
+
+        // The edges' turn at the point, in space: not the same as in s,t, which stretch the
+        // surface.
+        vec3d pc = CompPnt( uwc.x(), uwc.y() );
+        vec3d ta = CompPnt( uwPntVec[ia].x(), uwPntVec[ia].y() ) - pc;
+        vec3d tb = CompPnt( uwPntVec[ib].x(), uwPntVec[ib].y() ) - pc;
+        if ( ta.mag() <= 0.0 || tb.mag() <= 0.0 )
+        {
+            continue;
+        }
+        double turn = M_PI - angle( ta, tb );
+        if ( turn <= maxturn )
+        {
+            continue;       // The edges run on as one smooth curve: no corner.
+        }
+
+        vec2d bis = da / la + db / lb;
+        double lbis = bis.mag();
+        if ( lbis < 1.0e-6 )
+        {
+            continue;
+        }
+
+        double h = max( la, lb );
+        vec2d stp = stc + bis * ( h / lbis );
+        vec2d uwp = GetUW( stp );
+        if ( uwp.x() <= umin + tol || uwp.x() >= umax - tol || uwp.y() <= wmin + tol || uwp.y() >= wmax - tol )
+        {
+            continue;
+        }
+
+        // The line must cross no other segment, a line drawn into another corner included.
+        bool crosses = false;
+        for ( int k = 0 ; k < ( int )isegVec.size() && !crosses ; k++ )
+        {
+            const MeshSeg &q = isegVec[k];
+            if ( q.m_Index[0] == c || q.m_Index[1] == c )
+            {
+                continue;
+            }
+            vec2d qa = GetST( uwPntVec[ q.m_Index[0] ] );
+            vec2d qb = GetST( uwPntVec[ q.m_Index[1] ] );
+            double d1 = Orient2D( stc, stp, qa );
+            double d2 = Orient2D( stc, stp, qb );
+            double d3 = Orient2D( qa, qb, stc );
+            double d4 = Orient2D( qa, qb, stp );
+            if ( d1 * d2 <= 0.0 && d3 * d4 <= 0.0 )
+            {
+                crosses = true;
+            }
+        }
+        if ( crosses )
+        {
+            continue;
+        }
+
+        MeshSeg line;
+        line.m_Index[0] = c;
+        line.m_Index[1] = ( int )uwPntVec.size();
+        if ( s0.m_Index[0] == c )
+        {
+            line.m_P[0] = s0.m_P[0];
+        }
+        else
+        {
+            line.m_P[0] = s0.m_P[1];
+        }
+        line.m_P[1] = CompPnt( uwp.x(), uwp.y() );
+        line.m_UWmid = ( uwc + uwp ) * 0.5;
+        line.m_Pmid = CompPnt( line.m_UWmid.x(), line.m_UWmid.y() );
+
+        uwPntVec.push_back( uwp );
+        isegVec.push_back( line );
+    }
 }
 
 bool Surf::ValidUW( vec2d & uw, double slop ) const
