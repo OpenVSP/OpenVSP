@@ -15,6 +15,7 @@ typedef eli::geom::surface::bezier<double, 3> surface_patch_type;
 typedef eli::geom::surface::piecewise<eli::geom::surface::bezier, double, 3> piecewise_surface_type;
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <string>
 #include <vector>
@@ -27,7 +28,19 @@ using std::make_pair;
 
 // A patch joint counts as a sharp corner when the tangents either side of it differ by more
 // than this in 1 - cos( angle ), about 8.1 degrees.  CFDMesh cuts its patches at sharp corners.
+// The angle is a setting; this is its default.
 #define CFD_SHARP_TOL 0.01
+
+// The angle, in degrees, that CFD_SHARP_TOL stands for, and the tolerance for any angle.
+inline double CFDSharpAngle( double tol )
+{
+    return acos( 1.0 - tol ) * 180.0 / M_PI;
+}
+
+inline double CFDSharpTol( double angle )
+{
+    return 1.0 - cos( angle * M_PI / 180.0 );
+}
 
 // One piece of a patch that came from one piece of the Geom's surface.
 //

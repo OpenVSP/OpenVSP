@@ -35,6 +35,7 @@ public:
     bool m_ColorFacesFlag;
     bool m_ParallelMeshFlag;
     bool m_SplitJoinSurfsFlag;
+    double m_SplitJoinAngle;
     int m_ColorTagReason;
 
     bool m_DrawSourceWakeFlag;
