@@ -5697,6 +5697,8 @@ void CfdMeshMgrSingleton::InitMesh( )
 
     TieCoincidentBorderChains();
 
+    TieChainsAlongBorders();
+
 //DebugWriteChains( "Tess_UW", true );
 
     addOutputText( "MergeBorderEndPoints\n" );
@@ -5952,6 +5954,80 @@ void CfdMeshMgrSingleton::TieCoincidentBorderChains()
             tied.insert( c1 );
             tied.insert( c2 );
             break;
+        }
+    }
+}
+
+// An intersection curve that runs along a border of one of its own surfaces is that border: a
+// flat cap lying where a body's sections meet cuts the body exactly along the join.  Traced and
+// tessellated apart, the two lie a hair from each other and cross back and forth, and the
+// surface they share is meshed with slivers between them that cannot be classified, leaving
+// holes.  SurfaceIntersectionSingleton::SplitBordersAlongChains has cut the border at the
+// curve's ends, so here the two run end to end, and they are made one curve.
+void CfdMeshMgrSingleton::TieChainsAlongBorders()
+{
+    double tol = GetGridDensityPtr()->m_MinLen / 100.0;
+
+    std::unordered_map< Surf*, vector< ISegChain* > > borders;
+    list< ISegChain* >::iterator c;
+    for ( c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
+    {
+        if ( ( *c )->m_BorderFlag && ( *c )->m_TessVec.size() > 1 && !( *c )->GetWakeAttachChain() )
+        {
+            borders[ ( *c )->m_SurfA ].push_back( *c );
+            if ( ( *c )->m_SurfB != ( *c )->m_SurfA )
+            {
+                borders[ ( *c )->m_SurfB ].push_back( *c );
+            }
+        }
+    }
+
+    // A chain is tied once; tying it again would take its points from under the first.
+    set< ISegChain* > tied;
+
+    for ( c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
+    {
+        ISegChain* ch = *c;
+        if ( ch->m_BorderFlag || ch->m_SurfA == ch->m_SurfB || ch->m_TessVec.size() < 2 || tied.count( ch ) )
+        {
+            continue;
+        }
+
+        vec3d a0 = ch->m_TessVec.front()->m_Pnt;
+        vec3d a1 = ch->m_TessVec.back()->m_Pnt;
+
+        Surf* surfs[2] = { ch->m_SurfA, ch->m_SurfB };
+        bool done = false;
+        for ( int is = 0 ; is < 2 && !done ; is++ )
+        {
+            std::unordered_map< Surf*, vector< ISegChain* > >::iterator it = borders.find( surfs[is] );
+            if ( it == borders.end() )
+            {
+                continue;
+            }
+
+            for ( int ib = 0 ; ib < ( int )it->second.size() && !done ; ib++ )
+            {
+                ISegChain* b = it->second[ib];
+                if ( tied.count( b ) )
+                {
+                    continue;
+                }
+
+                vec3d b0 = b->m_TessVec.front()->m_Pnt;
+                vec3d b1 = b->m_TessVec.back()->m_Pnt;
+
+                bool fwd = dist( a0, b0 ) < tol && dist( a1, b1 ) < tol;
+                bool bkwd = dist( a0, b1 ) < tol && dist( a1, b0 ) < tol;
+                if ( ( !fwd && !bkwd ) || !TieChains( this, ch, b, bkwd, tol, m_DelIPntVec ) )
+                {
+                    continue;
+                }
+
+                tied.insert( ch );
+                tied.insert( b );
+                done = true;
+            }
         }
     }
 }
