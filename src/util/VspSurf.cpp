@@ -4359,6 +4359,19 @@ void VspSurf::TrimClosedV( double vstart, double vend )
     }
 }
 
+// Whether a patch encloses no area: every control point of |Su x Sv|^2 vanishes, which Code-Eli
+// tests exactly.  A patch of degree zero one way is a curve or a point, with no area and no
+// derivative that way for the test to ask about -- degenerate_area throws on it -- so it is
+// answered directly.
+static bool PatchHasNoArea( const surface_patch_type *patch )
+{
+    if ( patch->degree_u() == 0 || patch->degree_v() == 0 )
+    {
+        return true;
+    }
+    return patch->degenerate_area( 1.0e-10 );
+}
+
 // Check for degenerate patches by looking for coincident corners and edges.
 // This will return false for normal watertight surfaces, so it should only be
 // used to test patches from split surfaces.
@@ -4441,7 +4454,7 @@ bool VspSurf::CheckValidPatch( const piecewise_surface_type &surf )
         {
             const surface_patch_type *patch = surf.get_patch( ip, jp );
 
-            if ( patch && !patch->degenerate_area( 1.0e-10 ) )
+            if ( patch && !PatchHasNoArea( patch ) )
             {
                 anyarea = true;
             }
