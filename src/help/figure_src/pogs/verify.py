@@ -159,7 +159,7 @@ isym, nedge_off, nface_off = topo( d_off )
 isym, nedge_on, nface_on = topo( d_on )
 check( ( nface_off, nface_on ) == ( 24, 14 ), "the aircraft has 24 faces with Split and Join off, 14 on: %d, %d"
        % ( nface_off, nface_on ) )
-check( ( nedge_off, nedge_on ) == ( 46, 32 ), "and 46 edges off, 32 on: %d, %d" % ( nedge_off, nedge_on ) )
+check( ( nedge_off, nedge_on ) == ( 46, 25 ), "and 46 edges off, 25 on: %d, %d" % ( nedge_off, nedge_on ) )
 check( len( plot3d_dims( os.path.join( d_on, "plane.uvin" ) ) ) == nface_on, "the .uvin holds one surface per face" )
 fus_off = [ f for n, f in gcomp( d_off ) if n.startswith( "FuselageGeom_0_" ) ][ 0 ]
 fus_on = [ f for n, f in gcomp( d_on ) if n.startswith( "FuselageGeom_0_" ) ][ 0 ]

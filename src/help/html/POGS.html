@@ -381,8 +381,15 @@ kept along the joined boundaries, so the triangulation is much the same
 either way (see <a href="CFDMesh.html#split-and-join-surfaces">Split and
 Join Surfaces</a> on the CFD Mesh page).</p>
 <p>The small aircraft of the CFD Mesh page has 24 faces and 46 edges
-with it off, and 14 faces and 32 edges with it on; its Fuselage goes
+with it off, and 14 faces and 25 edges with it on; its Fuselage goes
 from 8 faces to 2.</p>
+<p>An edge is written whole, from corner to corner. CFD Mesh splits its
+curves in more places than the faces have corners, so where two curves
+meet end to end with nothing else at that point, and the same two faces
+lie on either side of both, the <em>.cur</em> and <em>.topo</em> files
+join them into one edge. A loop of curves joined all the way round is
+one closed edge. Each edge ends exactly where the mesh's own boundary
+does, so edges that meet at a corner of the mesh meet there exactly.</p>
 <p>The mesh itself looks the same either way, so Figures 3 and 4 draw
 only the curves that bound the faces: the intersection curves (orange)
 and the border curves (blue), with the mesh, the face colors and

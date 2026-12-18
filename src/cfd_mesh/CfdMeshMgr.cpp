@@ -4549,6 +4549,157 @@ struct POGSCurveFaces
     bool m_FirstIsB;
 };
 
+// Whether two curves that meet at a node can be one edge: they lie between the same two faces,
+// and each face is on the same side of both when they are walked as one.  same_dir says they
+// run the same way through the node -- one ends where the other begins.
+static bool POGSCurvesJoin( const POGSCurveFaces &c0, const POGSCurveFaces &c1, bool same_dir )
+{
+    // A face on both sides of a curve is a seam of that face; leave it where it is.
+    if ( c0.m_Face[0] == c0.m_Face[1] || c1.m_Face[0] == c1.m_Face[1] )
+    {
+        return false;
+    }
+
+    int rel = 1;
+    if ( !same_dir )
+    {
+        rel = -1;
+    }
+
+    for ( int i = 0; i < 2; i++ )
+    {
+        bool found = false;
+
+        for ( int j = 0; j < 2; j++ )
+        {
+            if ( c1.m_Face[j] == c0.m_Face[i] )
+            {
+                if ( rel * c1.m_Sense[j] != c0.m_Sense[i] )
+                {
+                    return false;
+                }
+                found = true;
+            }
+        }
+
+        if ( !found )
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Join curves end to end into the edges of the topology.  A node where exactly two curve ends
+// meet, from two different curves that lie between the same two faces, is no corner of the
+// faces -- the chains were only split there for meshing -- and the two are one edge.  Ends 2k
+// and 2k+1 are the front and back of curve k, and node_ends lists the ends at each node.  Each
+// run lists its curves in order with whether each is walked backward; a run whose every node
+// is joined goes all the way round and is a closed edge.
+static void JoinPOGSCurves( const vector < POGSCurveFaces > &curves, const vector < vector < int > > &node_ends,
+                            vector < vector < pair < int, bool > > > &runs )
+{
+    runs.clear();
+
+    int ncurve = ( int )curves.size();
+    if ( ncurve == 0 )
+    {
+        return;
+    }
+
+    int nend = 2 * ncurve;
+
+    // The end each end is joined to, or -1.
+    vector < int > link( nend, -1 );
+
+    for ( int n = 0; n < ( int )node_ends.size(); n++ )
+    {
+        const vector < int > &ends = node_ends[n];
+
+        if ( ends.size() != 2 )
+        {
+            continue;
+        }
+
+        int k0 = ends[0] / 2;
+        int k1 = ends[1] / 2;
+
+        if ( k0 == k1 )
+        {
+            continue;
+        }
+
+        // A back meeting a front, either way round, is a curve running on into the next.
+        bool same_dir = ( ends[0] % 2 ) != ( ends[1] % 2 );
+
+        if ( POGSCurvesJoin( curves[k0], curves[k1], same_dir ) )
+        {
+            link[ ends[0] ] = ends[1];
+            link[ ends[1] ] = ends[0];
+        }
+    }
+
+    // Whether each curve is in a run yet.
+    vector < bool > used( ncurve, false );
+
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        if ( used[k] )
+        {
+            continue;
+        }
+
+        // Back up to the start of the run, or all the way round to k if it closes.
+        int cur = k;
+        bool rev = false;
+        for ( int step = 0; step < ncurve; step++ )
+        {
+            int front = 2 * cur;
+            if ( rev )
+            {
+                front = 2 * cur + 1;
+            }
+
+            int other = link[ front ];
+            if ( other < 0 || other / 2 == k )
+            {
+                break;
+            }
+
+            // The curve before is walked so that it ends at the shared end.
+            cur = other / 2;
+            rev = ( other % 2 == 0 );
+        }
+
+        // Then forward to its end.
+        vector < pair < int, bool > > run;
+        for ( int step = 0; step < ncurve; step++ )
+        {
+            run.push_back( pair < int, bool > ( cur, rev ) );
+            used[ cur ] = true;
+
+            int back = 2 * cur + 1;
+            if ( rev )
+            {
+                back = 2 * cur;
+            }
+
+            int other = link[ back ];
+            if ( other < 0 || used[ other / 2 ] )
+            {
+                break;
+            }
+
+            // The curve after is walked so that it begins at the shared end.
+            cur = other / 2;
+            rev = ( other % 2 == 1 );
+        }
+
+        runs.push_back( run );
+    }
+}
+
 void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 {
     string base = pogs_fn;
@@ -4910,12 +5061,33 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 
     int ncurve = ( int )curve_ids.size();
 
-    // Each curve is an edge of the topology, walked its own way.
-    vector < vector < pair < int, bool > > > edge_runs( ncurve );
+    // The corners of the topology: the points the curves end on.  Each curve was made to end
+    // where its chain's points do, which the mesh shares with every chain that meets it there,
+    // so the ends are gathered the way the mesh's own points are merged.  Ends 2k and 2k+1 are
+    // the front and back of curve k.
+    vector < vec3d > end_pnt( 2 * ncurve );
     for ( int k = 0; k < ncurve; k++ )
     {
-        edge_runs[k].push_back( pair < int, bool > ( k, false ) );
+        end_pnt[ 2 * k ] = m_NURBSCurveVec[ curve_ids[k] ].m_PntVec.front();
+        end_pnt[ 2 * k + 1 ] = m_NURBSCurveVec[ curve_ids[k] ].m_PntVec.back();
     }
+
+    PntNodeCloud end_cloud;
+    end_cloud.AddPntNodes( end_pnt );
+    IndexPntNodes( end_cloud, PT_MERGE_TOL );
+
+    vector < vector < int > > node_ends( end_cloud.m_NumUsedPts );
+    for ( int i = 0; i < 2 * ncurve; i++ )
+    {
+        node_ends[ end_cloud.GetNodeUsedIndex( i ) ].push_back( i );
+    }
+
+    // Curves that meet end to end with nothing else, between the same two faces, are one edge
+    // of the topology: the node between them is an artifact of how the chains were split for
+    // meshing, not a corner of the faces.  Each edge is a run of curves, each walked forward
+    // or backward.
+    vector < vector < pair < int, bool > > > edge_runs;
+    JoinPOGSCurves( curve_faces, node_ends, edge_runs );
 
     // The topology file numbers its edges by their position in edge_runs, and those numbers
     // are what index the curve file, so both are written from the same list.  An edge runs the
