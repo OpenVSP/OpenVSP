@@ -14,6 +14,7 @@
 //******************************************************************************
 
 #include <cmath>
+#include <map>
 
 #include "PGMesh.h"
 #include "StlHelper.h"
@@ -3004,34 +3005,37 @@ void PGMesh::MergeEdges( PGEdge *ea, PGEdge *eb )
     }
 }
 
-// Profiling shows this routine to be quite slow -- and in testing, it never finds a duplicate edge.
-// consequently, it has been removed from the code paths, but this will remain in case something like
-// this is needed later.
+// Merges edges that join the same two nodes into the first of them, which takes all their faces.  A mesh built from
+// triangles has none, but CleanColinearVerts() makes them: RemoveNodeMergeEdges() stretches an edge to the next node
+// without looking for one already there.
 int PGMesh::MergeDuplicateEdges()
 {
     int nmerged = 0;
-    vector < bool > dupflag( m_EdgeList.size(), false );
+
+    // The first edge found between each pair of nodes, by the lower node pointer first.  Only looked up, never walked,
+    // so the result does not depend on where the nodes are in memory.
+    std::map< std::pair< const PGNode*, const PGNode* >, PGEdge* > first;
 
     // Copy list to vector because removal from list will corrupt list in-use.
     vector< PGEdge* > eVec( m_EdgeList.begin(), m_EdgeList.end() );
     for ( int i = 0; i < eVec.size(); i++ )
     {
-        if ( !dupflag[i] )
+        const PGNode* a = eVec[i]->m_N0;
+        const PGNode* b = eVec[i]->m_N1;
+        if ( b < a )
         {
-            PGEdge *e1 = eVec[ i ];
-            for ( int j = i + 1; j < eVec.size(); j++ )
-            {
-                if ( !dupflag[j] )
-                {
-                    PGEdge *e2 = eVec[ j ];
-                    if ( e2->ContainsNode( e1->m_N0 ) && e2->ContainsNode( e1->m_N1 ))
-                    {
-                        MergeEdges( e1, e2 );
-                        dupflag[ j ] = true;
-                        nmerged++;
-                    }
-                }
-            }
+            std::swap( a, b );
+        }
+
+        PGEdge* &e = first[ std::make_pair( a, b ) ];
+        if ( e )
+        {
+            MergeEdges( e, eVec[i] );
+            nmerged++;
+        }
+        else
+        {
+            e = eVec[i];
         }
     }
 
