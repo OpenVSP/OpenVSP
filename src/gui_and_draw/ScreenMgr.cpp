@@ -113,6 +113,8 @@
 #include <FL/Fl_Input_.H>
 #include <FL/Fl_Text_Editor.H>
 
+#include <cstdlib>
+
 #define UPDATE_TIME (1.0/30.0)
 
 //==== Constructor ====//
@@ -1347,10 +1349,7 @@ void ScreenMgr::FirstShow()
     }
 
     KeepBrowsersInPanel( true );
-    int right, y;
-    GetPlaceByBrowser( right, y );
-    VSP_Window::SetGeomRight( right );
-    VSP_Window::SetGeomY( y );
+    PlaceGeomScreensByBrowser();
     SetWindowMode( GetWindowModePref() );
 
     // Show() after setting non_modal, as modality can not change if window shown.
@@ -1378,6 +1377,77 @@ void ScreenMgr::GetPlaceByBrowser( int &right, int &y )
 
     right = mw->x() + view->x() + view->w() - main->GetSidePanel()->PanelWidth() - side;
     y = mw->y() + view->y() + top;
+}
+
+void ScreenMgr::GetShownGeomScreens( vector< VspScreen* > &screens )
+{
+    vector< VspScreen* > all;
+    GetWindowScreens( all );
+    screens.clear();
+    for ( int i = 0; i < ( int )all.size(); i++ )
+    {
+        VSP_Window* vw = dynamic_cast< VSP_Window* >( all[i]->GetFlWindow() );
+        if ( vw && vw->GetGeomScreenFlag() && all[i]->IsShown() )
+        {
+            screens.push_back( all[i] );
+        }
+    }
+}
+
+bool ScreenMgr::GeomScreensByBrowser()
+{
+    // Within the rounding of a scaled display
+    const int tol = 2;
+    int right, y;
+    GetPlaceByBrowser( right, y );
+
+    // A frame moves with the main window and is kept inside it, so it is asked itself
+    bool framed = false;
+    vector< VspScreen* > screens;
+    GetShownGeomScreens( screens );
+    for ( int i = 0; i < ( int )screens.size(); i++ )
+    {
+        VspCaptiveFrame* frame = screens[i]->GetCaptiveFrame();
+        if ( frame )
+        {
+            framed = true;
+            if ( !frame->IsGeomAt( right, y, tol ) )
+            {
+                return false;
+            }
+        }
+    }
+    if ( framed )
+    {
+        return true;
+    }
+
+    return std::abs( VSP_Window::GetGeomRight() - right ) <= tol && std::abs( VSP_Window::GetGeomY() - y ) <= tol;
+}
+
+void ScreenMgr::PlaceGeomScreensByBrowser()
+{
+    int right, y;
+    GetPlaceByBrowser( right, y );
+    VSP_Window::SetGeomRight( right );
+    VSP_Window::SetGeomY( y );
+
+    vector< VspScreen* > screens;
+    GetShownGeomScreens( screens );
+    for ( int i = 0; i < ( int )screens.size(); i++ )
+    {
+        VspCaptiveFrame* frame = screens[i]->GetCaptiveFrame();
+        if ( frame )
+        {
+            frame->PlaceGeom();
+            frame->Clamp();
+        }
+        else
+        {
+            Fl_Window* w = screens[i]->GetFlWindow();
+            w->position( right - w->w(), y );
+        }
+    }
 }
 
 //==== Update All Displayed Screens ====//

@@ -47,7 +47,8 @@ the top when it is clicked or typed in.  A change moves the open screens in or o
 start.
 
 The Geom windows share one place, their right edges against the Geom Browser's panel, and each opens where the last
-one was left.  A window made taller keeps its controls their size: its plot, 3D view, list or table, where it has one,
+one was left.  Until they are moved, they stay against the panel as its width is changed; once moved away, they stay
+where they were put.  A window made taller keeps its controls their size: its plot, 3D view, list or table, where it has one,
 takes the extra height.
 
 ## Toolbar

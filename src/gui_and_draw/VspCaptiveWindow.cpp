@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 
 static Fl_Event_Dispatch s_PrevDispatch = nullptr;
 
@@ -273,13 +274,7 @@ void VspCaptiveFrame::ShowFrame()
 {
     if ( !shown() )
     {
-        // The Geom screens share one place on the screen, as windows of their own do
-        VSP_Window* vw = dynamic_cast< VSP_Window* >( m_Body );
-        Fl_Window* top = window();
-        if ( vw && vw->GetGeomScreenFlag() && top )
-        {
-            position( VSP_Window::GetGeomRight() - m_Body->w() - top->x() - EDGE, VSP_Window::GetGeomY() - top->y() - TITLE_H );
-        }
+        PlaceGeom();
         Clamp();
     }
 
@@ -295,6 +290,32 @@ void VspCaptiveFrame::ShowFrame()
     CaptiveShowSubwindows( m_Body );
     m_Layer->Restack();
     m_Layer->UpdateActive();
+}
+
+void VspCaptiveFrame::PlaceGeom()
+{
+    // The Geom screens share one place on the screen, as windows of their own do
+    VSP_Window* vw = dynamic_cast< VSP_Window* >( m_Body );
+    Fl_Window* top = window();
+    if ( vw && vw->GetGeomScreenFlag() && top )
+    {
+        position( VSP_Window::GetGeomRight() - m_Body->w() - top->x() - EDGE, VSP_Window::GetGeomY() - top->y() - TITLE_H );
+    }
+}
+
+bool VspCaptiveFrame::IsGeomAt( int right, int y_in, int tol )
+{
+    Fl_Window* top = window();
+    if ( !top )
+    {
+        return false;
+    }
+    int px = right - m_Body->w() - top->x() - EDGE;
+    int py = y_in - top->y() - TITLE_H;
+    // As Clamp() places it
+    px = std::max( m_Layer->x(), std::min( px, m_Layer->x() + m_Layer->w() - w() ) );
+    py = std::max( m_Layer->y(), std::min( py, m_Layer->y() + m_Layer->h() - h() ) );
+    return std::abs( x() - px ) <= tol && std::abs( y() - py ) <= tol;
 }
 
 void VspCaptiveFrame::HideFrame()

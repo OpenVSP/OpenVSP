@@ -98,8 +98,9 @@ protected:
     // The width the screens' windows were dragged to, or 0 for their own
     int m_Width;
 
-    // The drag of the left edge under way
+    // The drag of the left edge under way, and whether the Geom screens go along with it
     bool m_Sizing;
+    bool m_GeomFollows;
     bool m_GripCursor;
     int m_StartMX;
     int m_StartW;

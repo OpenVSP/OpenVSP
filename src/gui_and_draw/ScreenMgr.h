@@ -129,6 +129,11 @@ public:
 
     void LoadModeChoice( const vector < Choice* > &choicevec, vector < string > &modeIDVec, const vector <string> &selModeIDvec );
 
+    // Whether the place the Geom screens share is still the one against the Geom Browser's panel, not one they were moved to
+    bool GeomScreensByBrowser();
+    // Makes the place against the panel the one the Geom screens share, and moves those shown there
+    void PlaceGeomScreensByBrowser();
+
     // Writes images of the screens for testing and documentation; see ScreenDumper::Dump
     int DumpScreens( int screen, int geom_screen, const string &dir, double scale );
 
@@ -180,6 +185,7 @@ protected:
 
     // Every screen with a window but the main one, the Geom screens included
     void GetWindowScreens( vector< VspScreen* > &screens );
+    void GetShownGeomScreens( vector< VspScreen* > &screens );
     // The place against the Geom Browser's panel, by the upper-right corner as the Geom screens share it
     void GetPlaceByBrowser( int &right, int &y );
     void KeepBrowsersInPanel( bool keep );

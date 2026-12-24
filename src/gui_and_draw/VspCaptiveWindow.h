@@ -82,6 +82,10 @@ public:
 
     void ShowFrame();
     void HideFrame();
+    // Puts a Geom screen's frame where the Geom screens share a place
+    void PlaceGeom();
+    // Whether the frame is where a Geom screen with this upper-right corner on the screen goes, kept inside the layer
+    bool IsGeomAt( int right, int y, int tol );
     bool FrameShown();
 
     // Draws the frame above the others

@@ -10,6 +10,7 @@
 
 #include "VspSidePanel.h"
 #include "ScreenBase.h"
+#include "ScreenMgr.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Preferences.H>
@@ -25,6 +26,7 @@ VspSidePanel::VspSidePanel( VspCaptiveLayer* layer ) : Fl_Double_Window( layer->
     m_InPlace = false;
     m_Docked = false;
     m_Sizing = false;
+    m_GeomFollows = false;
     m_GripCursor = false;
     m_StartMX = 0;
     m_StartW = 0;
@@ -372,7 +374,8 @@ void VspSidePanel::SetGripCursor( bool on )
     }
 }
 
-// The left edge is dragged to size the panel.
+// The left edge is dragged to size the panel.  Geom screens at their place against the panel go along with the edge;
+// moved away from it, they stay where they are.
 int VspSidePanel::handle( int event )
 {
     bool on_grip = Fl::event_x() >= 0 && Fl::event_x() < GRIP;
@@ -386,6 +389,7 @@ int VspSidePanel::handle( int event )
                 break;
             }
             m_Sizing = true;
+            m_GeomFollows = m_Screens[m_Shown]->GetScreenMgr()->GeomScreensByBrowser();
             m_StartMX = Fl::event_x_root();
             m_StartW = m_Screens[m_Shown]->GetFlWindow()->w();
             return 1;
@@ -403,6 +407,10 @@ int VspSidePanel::handle( int event )
             {
                 Place();
                 m_Layer->window()->redraw();
+                if ( m_GeomFollows )
+                {
+                    m_Screens[m_Shown]->GetScreenMgr()->PlaceGeomScreensByBrowser();
+                }
             }
             return 1;
         }
