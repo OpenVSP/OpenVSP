@@ -22,7 +22,7 @@ def testAChildReadAfterItsParentIsKept():
     vsp.VSPRenew()
     drop_errors()
     hinge = vsp.AddGeom( "HINGE" )
-    vsp.AddGeom( "Capsule", hinge )
+    vsp.AddGeom( "Cone", hinge )
     aux = vsp.AddGeom( "AUXILIARY" )
     wing = vsp.AddGeom( "WING", aux )
     vsp.Update()
@@ -36,7 +36,7 @@ def testAChildReadAfterItsParentIsKept():
     vsp.Update()
 
     names = sorted( vsp.GetGeomName( g ) for g in vsp.FindGeoms() )
-    assert names == sorted( [ "HingeGeom", "Capsule", "AuxiliaryGeom", "WingGeom", "WingGeom_Clone" ] ), names
+    assert names == sorted( [ "HingeGeom", "Cone", "AuxiliaryGeom", "WingGeom", "WingGeom_Clone" ] ), names
     aux = vsp.FindGeomsWithName( "AuxiliaryGeom" )[0]
     # A Clone is made beside its original
     assert sorted( vsp.GetGeomName( c ) for c in vsp.GetGeomChildren( aux ) ) == [ "WingGeom", "WingGeom_Clone" ]
