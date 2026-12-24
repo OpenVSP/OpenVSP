@@ -1,6 +1,8 @@
 """The VSPAERO geometry file Prepare Geometry writes for a fuselage and wing, against a stored copy.  The
-file's structure and every integer must match; real numbers may differ only in their last bits, and an
-alternate triangle may start from any of its vertices, as they can between platforms."""
+file's structure must match, and every number to within a tolerance, as the last bits of a real number can
+differ between platforms: a zero on one can be 1e-18 on another.  The tolerance is far below one, so
+integers must match exactly.  An alternate triangle may start from any of its vertices, which also turns on
+the last bits."""
 
 import os
 
@@ -9,18 +11,17 @@ import openvsp as vsp
 REFERENCE = os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), 'PrepareGeometryFuselageWing.vspgeom' )
 
 
-def is_real( tok ):
-    """A number that is not an integer."""
-    try:
-        int( tok )
-        return False
-    except ValueError:
-        pass
-    try:
-        float( tok )
+def same( got, want ):
+    """Whether two entries of the file are the same text, or numbers equal to within the tolerance."""
+    if got == want:
         return True
+    try:
+        g = float( got )
+        w = float( want )
     except ValueError:
         return False
+    # Absolute near zero, relative for large numbers
+    return abs( g - w ) <= 1e-12 * ( 1.0 + abs( w ) )
 
 
 def start_triangles_at_lowest_node( lines ):
@@ -79,7 +80,4 @@ def test_prepare_geometry_writes_the_stored_file( tmp_path ):
         wt = w.split()
         assert len( gt ) == len( wt ), 'line %d: %s != %s' % ( n + 1, g, w )
         for a, b in zip( gt, wt ):
-            if is_real( a ) or is_real( b ):
-                assert abs( float( a ) - float( b ) ) <= 1e-12 * ( 1.0 + abs( float( b ) ) ), 'line %d: %s != %s' % ( n + 1, g, w )
-            else:
-                assert a == b, 'line %d: %s != %s' % ( n + 1, g, w )
+            assert same( a, b ), 'line %d: %s != %s' % ( n + 1, g, w )
