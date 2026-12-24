@@ -656,23 +656,19 @@ def testAControlSurfaceOutlineHasNoDoubledEdges( shift, merge, clean ):
     assert _edge_counts() == ( 0, 0, 0 ), "edges with one face, more than two, and doubled"
 
 
-def testCleaningKeepsAControlSurfacesCorners():
+@pytest.mark.parametrize( "shift", [ 0.0005, -0.0005 ] )
+def testCleaningKeepsAControlSurfacesCorners( shift ):
     """Cleaning may take nodes off a control surface outline, but never one of its corners.
+
+    Each end of the control surface is just off a line of the wing's mesh, so the hinge line
+    crosses that line right beside the corner: a short edge that does not depend on round-off.
 
     Taking a straight-run node changes no area; taking a corner cuts it off and moves area from
     one tag to the other.  The surfaces are grouped for VSPAERO, which is what gives them their
-    own tags in the panel mesh.  The surface's ends are kept off the wing's tessellation lines,
-    and its hinge line passes near enough to tessellation nodes to leave short outline edges.
+    own tags in the panel mesh.
     """
     def mesh( clean ):
-        vsp.VSPRenew()
-        wing = vsp.AddGeom( "WING" )
-        ss = vsp.AddSubSurf( wing, vsp.SS_CONTROL )
-        for name, value in ( ( "UStart", 0.41 ), ( "UEnd", 0.59 ), ( "Length_C_Start", 0.3 ), ( "Length_C_End", 0.3 ) ):
-            vsp.SetParmVal( vsp.FindParm( ss, name, "SS_Control" ), value )
-        vsp.Update()
-        vsp.AutoGroupVSPAEROControlSurfaces()
-        vsp.Update()
+        _wing_with_a_control_surface( shift )
         points, levels = _prepare_levels( clean = clean, ratio = 0.1 )
         fine = levels[-1]
         areas = {}
