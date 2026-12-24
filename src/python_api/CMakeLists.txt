@@ -256,6 +256,18 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
         ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp
     )
 
+    # Include the example custom components, which __init__.py adds when the package is imported.
+    install( DIRECTORY
+            ${VSP_SOURCE_DIR}/../examples/CustomScripts/
+            DESTINATION python/openvsp/openvsp/CustomScripts
+    )
+
+    add_custom_target ( py_copy_custom_scripts ALL
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${VSP_SOURCE_DIR}/../examples/CustomScripts/
+            ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/openvsp/CustomScripts/
+    )
+
     # Both generators take the source directory rather than one header.  The API is spread over
     # several -- see the HEADERS list in api_headers.py, which tracks the INPUT list in Doxyfile.in.
     add_custom_command( TARGET pyvsp POST_BUILD

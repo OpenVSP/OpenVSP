@@ -48,6 +48,7 @@ def setup_vspaero_path():
     base_dir = os.path.dirname(__file__)
     if  CheckForVSPAERO( base_dir ):
         SetVSPAEROPath( base_dir )
+    AddCustomScriptsPath( base_dir + "/CustomScripts" )
 
 if ignore_imports or not (load_facade or load_multi_facade):
     setup_vspaero_path()

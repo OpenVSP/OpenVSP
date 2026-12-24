@@ -73,7 +73,7 @@
     are defined in \\*.vsppart files in a CustomScripts directory. Examples of Custom Components are in the
     CustomScripts directory installed with OpenVSP. OpenVSP reads the CustomScripts folder in three places, in
     this order, once when it starts: the working directory, the home directory, and the directory of the VSP
-    executable.
+    executable.  The Python package then adds the CustomScripts folder in its own directory with AddCustomScriptsPath.
     Note, these functions are specific to defining Custom Components and can't be called from standard API scripts
     (i.e. \\*.vspscript). However, a Custom Component can be created as a \\*.vsppart file and then accessed through
     secondary API scripts.

@@ -65,6 +65,8 @@ When OpenVSP starts, it reads every file ending in .vsppart in three folders nam
 2. `CustomScripts` in the user's home folder (`~/CustomScripts`; on Windows, in the user profile folder);
 3. `CustomScripts` beside the OpenVSP program, where an OpenVSP installation puts the shipped examples.
 
+The OpenVSP Python package also reads the examples shipped with it, from `CustomScripts` in the package's own folder.
+
 Each script that compiles becomes a type, named after its file without the extension.  The folders are read once per
 session: a script added or changed while OpenVSP runs is not seen until it is started again, and *File > New* does not
 read them again.

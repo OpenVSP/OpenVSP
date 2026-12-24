@@ -6,6 +6,7 @@ include openvsp/vsploads*
 include openvsp/vspviewer*
 
 graft openvsp/help_vsp
+graft openvsp/CustomScripts
 
 recursive-include openvsp *.py
 
