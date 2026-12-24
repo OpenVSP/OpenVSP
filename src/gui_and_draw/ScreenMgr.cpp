@@ -1317,25 +1317,17 @@ void ScreenMgr::FirstShow()
     }
     VSP_Window::SetGeomScreen( screen );
 
-    // The Geom Browser is kept in the side panel along the 3D view's right edge, and the Geom screens open to its
-    // left, their right edges against it.  Room is left for a window's title bar and borders, its own or a
-    // frame's inside the main window, so the windows are placed alike either way.
+    // Room is left for a window's title bar and borders, its own or a frame's inside the main window, so the windows are
+    // placed alike either way.
     VspCaptiveLayer* view = main->GetCaptiveLayer();
     Fl_Window* mw = main->GetFlWindow();
     int vx = mw->x() + view->x();
     int vy = mw->y() + view->y();
-    int vw = view->w();
 
     int side, top;
     main->GetDecoration( side, top );
     side = std::max( side, ( int )VspCaptiveFrame::EDGE );
     top = std::max( top, ( int )VspCaptiveFrame::TITLE_H );
-
-    Fl_Window* browser = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow();
-    int px = vx + vw - VspSidePanel::OuterW( browser->w() );
-
-    VSP_Window::SetGeomRight( px - side );
-    VSP_Window::SetGeomY( vy + top );
 
     // The notes at the view's upper left
     Fl_Window* notes = m_ScreenVec[vsp::VSP_VEH_NOTES_SCREEN]->GetFlWindow();
@@ -1355,6 +1347,10 @@ void ScreenMgr::FirstShow()
     }
 
     KeepBrowsersInPanel( true );
+    int right, y;
+    GetPlaceByBrowser( right, y );
+    VSP_Window::SetGeomRight( right );
+    VSP_Window::SetGeomY( y );
     SetWindowMode( GetWindowModePref() );
 
     // Show() after setting non_modal, as modality can not change if window shown.
@@ -1365,6 +1361,24 @@ void ScreenMgr::FirstShow()
     {
         ShowScreen( vsp::VSP_VEH_NOTES_SCREEN );
     }
+}
+
+// The Geom Browser is kept in the side panel along the 3D view's right edge, and the Geom screens open to its left, their
+// right edges against it, with room for a window's title bar and borders
+void ScreenMgr::GetPlaceByBrowser( int &right, int &y )
+{
+    MainVSPScreen* main = dynamic_cast< MainVSPScreen* >( m_ScreenVec[vsp::VSP_MAIN_SCREEN] );
+    VspCaptiveLayer* view = main->GetCaptiveLayer();
+    Fl_Window* mw = main->GetFlWindow();
+
+    int side, top;
+    main->GetDecoration( side, top );
+    side = std::max( side, ( int )VspCaptiveFrame::EDGE );
+    top = std::max( top, ( int )VspCaptiveFrame::TITLE_H );
+
+    Fl_Window* browser = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow();
+    right = mw->x() + view->x() + view->w() - VspSidePanel::OuterW( browser->w() ) - side;
+    y = mw->y() + view->y() + top;
 }
 
 //==== Update All Displayed Screens ====//

@@ -180,6 +180,8 @@ protected:
 
     // Every screen with a window but the main one, the Geom screens included
     void GetWindowScreens( vector< VspScreen* > &screens );
+    // The place against the Geom Browser's panel, by the upper-right corner as the Geom screens share it
+    void GetPlaceByBrowser( int &right, int &y );
     void KeepBrowsersInPanel( bool keep );
 
     int m_WindowMode;
