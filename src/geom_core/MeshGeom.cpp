@@ -1725,10 +1725,11 @@ string MeshGeom::CreateNGonMeshGeom( bool cullfracflag, double cullfrac, int n_r
 
         // The NGon mesh sits at the model origin, so its points are placed by this mesh's XForm.
         pgm->BuildMergedFromTMeshVec( m_TMeshVec, m_TagTable, XFormMat, flatten, DecideModelLen(), release );
-        // pgm->MergeDuplicateEdges();
 
         pgm->PolygonizeMesh();
         pgm->CleanColinearVerts();
+        // Taking nodes off a boundary between tags can leave each side with an edge of its own
+        pgm->MergeDuplicateEdges();
         pgm->RemoveDegenEdges();
 
         double dbtol = 1.0e-11 * DecideModelLen();

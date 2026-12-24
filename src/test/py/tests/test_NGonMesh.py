@@ -333,6 +333,11 @@ def _edge_health( merge = False, clean = False, thin = False ):
     vsp.SetIntAnalysisInput( "VSPAEROComputeGeometry", "MergeDegenTriRegionsFlag", [ int( merge ) ] )
     vsp.SetIntAnalysisInput( "VSPAEROComputeGeometry", "CleanIntersectionsFlag", [ int( clean ) ] )
     vsp.ExecAnalysis( "VSPAEROComputeGeometry" )
+    return _edge_counts()
+
+
+def _edge_counts():
+    """Edges with one face, with more than two, and doubled, from the last Prepare Geometry."""
     res = vsp.FindLatestResultsID( "VSPAERO_Geom" )
     return tuple( vsp.GetIntResults( res, k )[0]
                   for k in ( "Num_Edges_One_Face", "Num_Edges_Many_Faces", "Num_Duplicate_Edges" ) )
@@ -344,8 +349,7 @@ def testAllThickGeometryMakesAManifoldMesh( merge, clean ):
 
     Edges with one face or more than two belong where thin surfaces end or meet thick ones;
     here there are none.  The thin set is none: a body in both sets is meshed as its thin
-    plates too, and those split its skin where they meet it.  (A control surface grouped for
-    VSPAERO still leaves doubled edges along its outline; that is not covered here.)
+    plates too, and those split its skin where they meet it.
     """
     one, many, dup = _edge_health( merge, clean )
     assert ( one, many, dup ) == ( 0, 0, 0 ), \
@@ -618,6 +622,38 @@ def _area( points, loop ):
         a[1] += p[2] * q[0] - p[0] * q[2]
         a[2] += p[0] * q[1] - p[1] * q[0]
     return 0.5 * ( a[0] ** 2 + a[1] ** 2 + a[2] ** 2 ) ** 0.5
+
+
+def _wing_with_a_control_surface( shift = 0.0 ):
+    """A wing and a control surface grouped for VSPAERO, both its ends moved by shift in eta.
+
+    Unmoved, each end lies on a line of the wing's mesh."""
+    vsp.VSPRenew()
+    wing = vsp.AddGeom( "WING" )
+    cs = vsp.AddSubSurf( wing, vsp.SS_CONTROL )
+    vsp.Update()
+    if shift:
+        parms = { vsp.GetParmName( p ): p for p in vsp.GetSubSurfParmIDs( cs ) }
+        vsp.SetParmVal( parms[ "EtaFlag" ], 1 )
+        vsp.Update()
+        for name, eta in ( ( "EtaStart", 0.2 ), ( "EtaEnd", 0.8 ) ):
+            vsp.SetParmVal( parms[ name ], eta + shift )
+        vsp.Update()
+    vsp.AutoGroupVSPAEROControlSurfaces()
+    vsp.Update()
+
+
+@pytest.mark.parametrize( "merge, clean", [ ( False, False ), ( True, False ), ( False, True ), ( True, True ) ] )
+@pytest.mark.parametrize( "shift", [ 0.0, 0.0005, -0.03 ] )
+def testAControlSurfaceOutlineHasNoDoubledEdges( shift, merge, clean ):
+    """The faces either side of a control surface's outline share its edges.
+
+    Taking a node off the outline once left each side with an edge of its own, which broke the
+    outline into pieces and hid their short edges from cleaning.
+    """
+    _wing_with_a_control_surface( shift )
+    _prepare_levels( merge = merge, clean = clean )
+    assert _edge_counts() == ( 0, 0, 0 ), "edges with one face, more than two, and doubled"
 
 
 def testCleaningKeepsAControlSurfacesCorners():
