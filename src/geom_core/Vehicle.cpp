@@ -526,12 +526,7 @@ void Vehicle::Init()
     m_GeomTypeVec.push_back( GeomType( MDC_INLET_GEOM_TYPE, "MDC_INLET", true ) );
     m_GeomTypeVec.push_back( GeomType( MDC_FIN_GEOM_TYPE, "MDC_FIN", true ) );
 
-    //==== Get Custom Geom Types =====//
-    vector< GeomType > custom_types = CustomGeomMgr.GetCustomTypes();
-    for ( int i = 0 ; i < ( int ) custom_types.size() ; i++ )
-    {
-        m_GeomTypeVec.push_back( custom_types[i] );
-    }
+    LoadCustomGeomTypes();
 
     LinkMgr.RegisterContainer( this->GetID() );
     LinkMgr.RegisterContainer( m_CfdSettings.GetID() );
@@ -992,6 +987,25 @@ bool Vehicle::SetHelpPath( const string & path )
         return true;
     }
     return false;
+}
+
+// The directories known at startup were read when the Vehicle was made, so a later one is read here.
+bool Vehicle::AddCustomScriptDir( const string & path )
+{
+    std::error_code ec;
+    if ( !std::filesystem::is_directory( path, ec ) )
+    {
+        return false;
+    }
+
+    string dir = path + "/";
+    if ( !vector_contains_val( m_CustomScriptDirs, dir ) )
+    {
+        m_CustomScriptDirs.push_back( dir );
+        CustomGeomMgr.ReadCustomScriptDir( dir );
+        LoadCustomGeomTypes();
+    }
+    return true;
 }
 
 //=== NewFile ===//
@@ -4155,6 +4169,18 @@ void Vehicle::CopyPasteSet(int copyIndex, int pasteIndex)
         {
             gptr->SetSetFlag(pasteIndex, false);
         }
+    }
+}
+
+//==== List The Custom Geom Types After The Fixed Ones ====//
+void Vehicle::LoadCustomGeomTypes()
+{
+    m_GeomTypeVec.resize( GetNumFixedGeomTypes(), GeomType( 0, "" ) );
+
+    vector< GeomType > custom_types = CustomGeomMgr.GetCustomTypes();
+    for ( int i = 0 ; i < ( int ) custom_types.size() ; i++ )
+    {
+        m_GeomTypeVec.push_back( custom_types[i] );
     }
 }
 

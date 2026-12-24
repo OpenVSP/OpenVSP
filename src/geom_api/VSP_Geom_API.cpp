@@ -19427,6 +19427,18 @@ bool CheckForVSPAERO( const std::string & path )
     return false;
 }
 
+bool AddCustomScriptsPath( const std::string & path )
+{
+    Vehicle* veh = VehicleMgr.GetVehicle();
+    if( veh )
+    {
+        ErrorMgr.NoError();
+        return veh->AddCustomScriptDir( path );
+    }
+    ErrorMgr.AddError( VSP_INVALID_PTR, "AddCustomScriptsPath::Can't Find Vehicle" );
+    return false;
+}
+
 bool SetVSPHelpPath( const std::string & path )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();

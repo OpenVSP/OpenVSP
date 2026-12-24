@@ -1140,6 +1140,46 @@ extern bool CheckForVSPAERO( const std::string & path );
     \ingroup APIUtilities
 */
 /*!
+    Add a directory of Custom Components (\\*.vsppart files), and read the components in it. OpenVSP reads the
+    CustomScripts folders in the working directory, the home directory, and the directory of the VSP executable when it
+    starts. Python may treat the location of the Python executable as the VSP executable path, so the Python package
+    calls this function when it is imported to add the components it is distributed with. A component that has already
+    been read is not added again.
+    \forcpponly
+    \code{.cpp}
+    if ( !AddCustomScriptsPath( GetVSPExePath() + "/CustomScripts" ) )
+    {
+        Print( "There is no CustomScripts directory beside the VSP executable." );
+    }
+
+    // A directory that does not exist is rejected
+    if ( AddCustomScriptsPath( "/no/such/directory/anywhere" ) )
+    {
+        Print( "ERROR: AddCustomScriptsPath accepted a nonexistent directory" );
+    }
+    \endcode
+    \endforcpponly
+    \beginPythonOnly
+    \code{.py}
+    if not AddCustomScriptsPath( GetVSPExePath() + "/CustomScripts" ) :
+        print( "There is no CustomScripts directory beside the VSP executable." )
+
+    # A directory that does not exist is rejected
+    assert not AddCustomScriptsPath( "/no/such/directory/anywhere" ), "AddCustomScriptsPath accepted a nonexistent directory"
+
+    \endcode
+    \endPythonOnly
+    \sa GetVSPExePath, GetGeomTypes
+    \param [in] path Absolute path to directory containing Custom Component files
+    \return Flag that indicates whether or not the directory exists
+*/
+
+extern bool AddCustomScriptsPath( const std::string & path );
+
+/*!
+    \ingroup APIUtilities
+*/
+/*!
     Set the path to the OpenVSP help files. By default, OpenVSP will assume that the OpenVSP help directory is in the
     same directory as the VSP executable. However, this may need to be changed when using certain API languages like MATLAB and Python. For example,
     Python may treat the location of the Python executable as the VSP executable path, so either the VSPAERO executable needs to be moved to the same

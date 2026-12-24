@@ -277,6 +277,7 @@ public:
     //==== Get Script Dir to Write Scripts ====//
     string GetWriteScriptDir()                              { return m_CustomScriptDirs[0]; }
     vector < string > GetCustomScriptDirs()                 { return m_CustomScriptDirs; }
+    bool AddCustomScriptDir( const string & path );
 
     //=== Export Files ===//
     // Return Mesh Geom ID if the export generates a mesh, otherwise return an
@@ -717,6 +718,7 @@ protected:
     NameValData m_BlankNvd;
 
     vector< GeomType > m_GeomTypeVec;
+    void LoadCustomGeomTypes();
 
     bool m_UpdatingBBox;
     BndBox m_BBox;                              // Bounding Box Around All Geometries

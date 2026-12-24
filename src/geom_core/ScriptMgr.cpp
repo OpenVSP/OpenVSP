@@ -7960,6 +7960,10 @@ void ScriptMgrSingleton::RegisterUtility( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterGlobalFunction( "bool AddCustomScriptsPath( const string & in path )", asFUNCTION( vsp::AddCustomScriptsPath ), asCALL_CDECL );
+    assert( r >= 0 );
+
+
     r = se->RegisterGlobalFunction( "bool SetVSPHelpPath( const string & in path )", asFUNCTION( vsp::SetVSPHelpPath ), asCALL_CDECL );
     assert( r >= 0 );
 
