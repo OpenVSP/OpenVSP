@@ -255,6 +255,9 @@
    handful of variables.  These variables may be relevant to some
    or all of the projects.
 
+
+
+
 ##### All project variables:
 
    - `VSP_NO_GRAPHICS` -- Set this variable to disable everything
