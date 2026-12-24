@@ -19,15 +19,17 @@ class VspSideTab;
 
 // A place inside the main window along the 3D view's right edge, over the view or docked beside it, its full height,
 // that holds screens' windows and shows one at a time, in either window mode.  A close button at the right of the
-// screen's title hides it, and a tab at the top of the view's right edge, also over the view, brings it back.
+// screen's title hides it, and a tab at the top of the view's right edge, also over the view, brings it back.  Its left
+// edge is dragged to size it, and the width is kept in the preferences.
 class VspSidePanel : public Fl_Double_Window, public VspBodyHolder
 {
 public:
     explicit VspSidePanel( VspCaptiveLayer* layer );
     ~VspSidePanel() override;
 
-    // The width of the edges around the screen's window, and of the close button
+    // The width of the edges around the screen's window, of the left edge, which sizes the panel, and of the close button
     static const int EDGE = 2;
+    static const int GRIP = 6;
     static const int CLOSE_W = 20;
 
     // Takes a screen's window in, hidden, or gives it back as a window of its own, placed where it was on the screen at
@@ -54,14 +56,26 @@ public:
     // The width the panel takes for a screen's window of this width
     static int OuterW( int body_w )
     {
-        return body_w + 2 * EDGE;
+        return body_w + GRIP + EDGE;
     }
 
+    // The width the panel takes for the screen it shows, or would show
+    int PanelWidth();
+
     void BodyResized() override;
+    int handle( int event ) override;
 
 protected:
 
+    // The 3D view left clear of the panel as it is widened
+    static const int MIN_VIEW = 200;
+
     int IndexOf( VspScreen* screen );
+    // The screen shown, else the one shown last, else the first, or -1 with none
+    int CurrentIndex();
+    // The width of a screen's window: the one the panel was dragged to, within what the screen and the view allow
+    int BodyWidth( int i );
+    void SetGripCursor( bool on );
     void Forget( int i );
 
     static void CloseCB( Fl_Widget* w, void* data );
@@ -70,8 +84,9 @@ protected:
     VspSideTab* m_Tab;
 
     std::vector< VspScreen* > m_Screens;
-    // Whether each window had a border as a window of its own, which FLTK takes from a subwindow, and its height
+    // Whether each window had a border as a window of its own, which FLTK takes from a subwindow, and its size
     std::vector< bool > m_BodyBorders;
+    std::vector< int > m_BodyWidths;
     std::vector< int > m_BodyHeights;
     // The close button the panel put in each window
     std::vector< Fl_Button* > m_CloseButtons;
@@ -79,6 +94,15 @@ protected:
     // The screen shown, and the one shown last, or -1
     int m_Shown;
     int m_LastShown;
+
+    // The width the screens' windows were dragged to, or 0 for their own
+    int m_Width;
+
+    // The drag of the left edge under way
+    bool m_Sizing;
+    bool m_GripCursor;
+    int m_StartMX;
+    int m_StartW;
 
     bool m_InPlace;
     bool m_Docked;

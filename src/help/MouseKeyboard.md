@@ -32,7 +32,8 @@ Alt for Alt or Option.
 
 The Geom Browser sits in a panel along the right edge of the 3D view, its full height.  The button at the right of its
 title hides it, and the small tab left at the right edge of the view, Model > Geometry or the
-toolbar's Geometry browser button brings it back.
+toolbar's Geometry browser button brings it back.  Drag the panel's left edge to make it wider or narrower; it is never
+narrower than its controls need, and its width is kept for the next start.
 
 File > Preferences > General > Windows > Geom Browser sets where the panel goes.  Docked, the default, puts it beside
 the view: the view narrows to make room while the browser is shown and widens again when it is hidden.  Floating puts

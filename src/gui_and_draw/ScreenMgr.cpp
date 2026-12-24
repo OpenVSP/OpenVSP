@@ -1376,8 +1376,7 @@ void ScreenMgr::GetPlaceByBrowser( int &right, int &y )
     side = std::max( side, ( int )VspCaptiveFrame::EDGE );
     top = std::max( top, ( int )VspCaptiveFrame::TITLE_H );
 
-    Fl_Window* browser = m_ScreenVec[vsp::VSP_MANAGE_GEOM_SCREEN]->GetFlWindow();
-    right = mw->x() + view->x() + view->w() - VspSidePanel::OuterW( browser->w() ) - side;
+    right = mw->x() + view->x() + view->w() - main->GetSidePanel()->PanelWidth() - side;
     y = mw->y() + view->y() + top;
 }
 
