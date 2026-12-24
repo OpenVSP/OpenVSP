@@ -101,3 +101,10 @@ TARGET_LINK_LIBRARIES(vspscript
 )
 
 INSTALL( TARGETS vspscript RUNTIME DESTINATION . )
+
+# Copy the example custom components beside the executables, where an installation has them.
+add_custom_target ( copy_custom_scripts ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${VSP_SOURCE_DIR}/../examples/CustomScripts/
+        ${CMAKE_CURRENT_BINARY_DIR}/CustomScripts/
+)
