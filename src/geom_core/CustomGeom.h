@@ -94,6 +94,7 @@ public:
     string GetRunningCustomGeom()                         { return m_RunningGeom; }
 
     void ReadCustomScripts( Vehicle* veh );
+    void ReadCustomScriptDir( const string & dir );
     vector< GeomType > GetCustomTypes()                    { return m_CustomTypeVec; }
 
     //==== Adds A Parm To The Current Custom Geom - Return Index of The Added Parm ====//
