@@ -1548,10 +1548,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         double roughness_h = 0, double gamma = 1.4, double taw_tw_ratio = 0, double te_tw_ratio = 0 )
 {
     double CfOut = 0;
-    double CfGuess, f, heightRatio;
-    double lnterm;
-    double r = 0.89; // Recovery Factor
-    double n = 0.67; // Viscosity Power-Law Exponent
+    double CfGuess, heightRatio;
 
     if (ReyIn == 0)
     {
@@ -1730,12 +1727,18 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         break;
 
     case vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH:
-        f = ( 1 + ( 0.22 * r * ( ( gamma - 1.0 ) / 2.0 ) *
-                    m_Mach() * m_Mach() * te_tw_ratio ) ) /
-            ( 1 + ( 0.3 * ( taw_tw_ratio - 1.0 ) ) );
-
-        lnterm = log( 0.056 * f * pow( te_tw_ratio, 1.0 + n ) * ReyIn );
-        CfOut = ( 0.451 * f * f * te_tw_ratio ) / ( lnterm * lnterm );
+        // Local equation (wrong) White & Christoph 1971, p. 36 eq 48
+        // double f, lnterm;
+        // double r = 0.89; // Recovery Factor
+        // double n = 0.67; // Viscosity Power-Law Exponent
+        //
+        // f = ( 1 + ( 0.22 * r * ( ( gamma - 1.0 ) / 2.0 ) *
+        //             m_Mach() * m_Mach() * te_tw_ratio ) ) /
+        //     ( 1 + ( 0.3 * ( taw_tw_ratio - 1.0 ) ) );
+        //
+        // lnterm = log( 0.056 * f * pow( te_tw_ratio, 1.0 + n ) * ReyIn );
+        // CfOut = ( 0.451 * f * f * te_tw_ratio ) / ( lnterm * lnterm );
+        CfOut = -1.0e-3;
 
         break;
 
