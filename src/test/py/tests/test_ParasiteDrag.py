@@ -1248,6 +1248,25 @@ def testACloneTakesItsOriginalsDragSettings():
         assert clone[q][0] == 1.0 and original[q][0] == 1.3, ( geom_type, original[q], clone[q] )
 
 
+def testTheSchlichtingEquationIsIncompressible():
+    """CF_TURB_SCHLICHTING_COMPRESSIBLE names an equation of the Reynolds number alone, shown as Schlichting."""
+    for mach in ( 0.2, 2.0 ):
+        fresh()
+        vsp.AddGeom( "POD" )
+        vsp.Update()
+        vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "TurbCfEqnChoice", [ vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "FreestreamPropChoice", [ vsp.ATMOS_TYPE_MANUAL_RE_L ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Re_L", [ 1.0e6 ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Mach", [ mach ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        drop_errors()
+        assert vsp.GetStringResults( rid, "TurbCfEqnName" )[0] == "Schlichting"
+        re = vsp.GetDoubleResults( rid, "Comp_Re" )[0]
+        expect = 0.455 / math.log10( re ) ** 2.58
+        assert abs( vsp.GetDoubleResults( rid, "Comp_Cf" )[0] - expect ) < 1e-12, mach
+
+
 def testTheFileNameInputNamesTheFile():
     fresh()
     vsp.AddGeom( "POD" )

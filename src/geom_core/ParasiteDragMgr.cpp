@@ -1564,6 +1564,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         break;
 
     case vsp::CF_TURB_SCHLICHTING_COMPRESSIBLE:
+        // The enum's name is misleading: this is the incompressible Prandtl-Schlichting equation, with no Mach number.
         CfOut = 0.455 / pow( log10( ReyIn ), 2.58 );       // Hoerner 2-5 eq 24, Schlicting 21.16
         break;
 
@@ -1775,7 +1776,7 @@ string ParasiteDragMgrSingleton::AssignTurbCfEqnName( int cf_case )
         break;
 
     case vsp::CF_TURB_SCHLICHTING_COMPRESSIBLE:
-        eqn_name = "Compressible Schlichting";
+        eqn_name = "Schlichting";
         break;
 
     case vsp::DO_NOT_USE_CF_TURB_SCHLICHTING_INCOMPRESSIBLE:

@@ -276,7 +276,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TurbCfEqnChoice.AddItem( "Power Law Prandtl Low Re", vsp::CF_TURB_POWER_LAW_PRANDTL_LOW_RE );
     m_TurbCfEqnChoice.AddItem( "Power Law Prandtl Medium Re", vsp::CF_TURB_POWER_LAW_PRANDTL_MEDIUM_RE );
     m_TurbCfEqnChoice.AddItem( "Power Law Prandtl High Re", vsp::CF_TURB_POWER_LAW_PRANDTL_HIGH_RE );
-    m_TurbCfEqnChoice.AddItem( "Schlichting Compressible", vsp::CF_TURB_SCHLICHTING_COMPRESSIBLE );
+    m_TurbCfEqnChoice.AddItem( "Schlichting", vsp::CF_TURB_SCHLICHTING_COMPRESSIBLE );
     m_TurbCfEqnChoice.AddItem( "Schultz-Grunow Estimate of Schoenherr", vsp::CF_TURB_SCHULTZ_GRUNOW_SCHOENHERR );
     m_TurbCfEqnChoice.SetFlagByVal( vsp::CF_TURB_SCHULTZ_GRUNOW_SCHOENHERR, FL_MENU_DIVIDER );
     m_TurbCfEqnChoice.AddItem( "Roughness Schlichting Avg", vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG );

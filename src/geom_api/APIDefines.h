@@ -313,7 +313,7 @@ enum CF_TURB_EQN { CF_TURB_EXPLICIT_FIT_SPALDING = 0,	/*!< Explicit Fit of Spald
                    CF_TURB_POWER_LAW_PRANDTL_LOW_RE,	/*!<Power Law Prandtl Low Re turbulent Cf equation */
                    CF_TURB_POWER_LAW_PRANDTL_MEDIUM_RE,	/*!< Power Law Prandtl Medium Re turbulent Cf equation */
                    CF_TURB_POWER_LAW_PRANDTL_HIGH_RE,	/*!< Power Law Prandtl High Re turbulent Cf equation */
-                   CF_TURB_SCHLICHTING_COMPRESSIBLE,	/*!< Schlichting Compressible turbulent Cf equation */
+                   CF_TURB_SCHLICHTING_COMPRESSIBLE,	/*!< Schlichting turbulent Cf equation. COMPRESSIBLE in the name is misleading: the equation is for incompressible flow and does not depend on Mach number. */
                    DO_NOT_USE_CF_TURB_SCHLICHTING_INCOMPRESSIBLE,	/*!< Schlichting Incompressible turbulent Cf equation (DO NOT USE) */
                    DO_NOT_USE_CF_TURB_SCHLICHTING_PRANDTL,	/*!< Schlichting-Prandtl turbulent Cf equation (DO NOT USE) */
                    DO_NOT_USE_CF_TURB_SCHULTZ_GRUNOW_HIGH_RE,	/*!< Schultz-Grunow High Re turbulent Cf equation (DO NOT USE) */
