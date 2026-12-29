@@ -24,3 +24,12 @@ StartupWMClass=FLTK
 EOL
 chmod +x /usr/share/applications/vsp.desktop;
 desktop-file-install /usr/share/applications/vsp.desktop;
+if [ -f /opt/OpenVSP/udev/70-openvsp-spacemouse.rules ]; then
+    echo "Setting up SpaceMouse access ...";
+    mkdir -p /usr/lib/udev/rules.d;
+    cp /opt/OpenVSP/udev/70-openvsp-spacemouse.rules /usr/lib/udev/rules.d/;
+    chmod 644 /usr/lib/udev/rules.d/70-openvsp-spacemouse.rules;
+    # There may be no udev running, as in a container.
+    udevadm control --reload-rules 2>/dev/null || true;
+    udevadm trigger --subsystem-match=hidraw --action=add 2>/dev/null || true;
+fi

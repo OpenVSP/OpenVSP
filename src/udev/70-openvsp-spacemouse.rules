@@ -1,0 +1,11 @@
+# Let the user logged in at this computer read a 3Dconnexion SpaceMouse, or another of their
+# six-axis devices, through hidraw.  OpenVSP reads them that way, with no vendor driver.
+#
+# systemd 257 and later have a rule like this one, and having both does no harm.  The name of
+# this file must sort before 73-seat-late.rules, which grants the access.
+
+# Older devices have Logitech's vendor ID, so name each one.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c603|c605|c606|c621|c623|c625|c626|c627|c628|c629|c62b|c640", TAG+="uaccess"
+
+# Newer devices have 3Dconnexion's own.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="256f", TAG+="uaccess"

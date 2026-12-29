@@ -9,3 +9,6 @@ rm -f /usr/local/bin/vspviewer;
 echo "Removing desktop entry ...";
 rm -f /usr/share/pixmaps/vspIcon.png
 rm -f /usr/share/applications/vsp.desktop
+echo "Removing SpaceMouse access ...";
+rm -f /usr/lib/udev/rules.d/70-openvsp-spacemouse.rules
+udevadm control --reload-rules 2>/dev/null || true;

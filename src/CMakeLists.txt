@@ -476,6 +476,13 @@ ENDIF()
 IF( VSP_ENABLE_SPNAVDEV AND NOT VSP_NO_GRAPHICS )
     INSTALL( FILES ${SPNAVDEV_SOURCE_DIR}/COPYING DESTINATION licenses/libspnavdev )
     INSTALL( FILES ${HIDAPI_SOURCE_DIR}/LICENSE.txt ${HIDAPI_SOURCE_DIR}/LICENSE-bsd.txt DESTINATION licenses/hidapi )
+    IF( CMAKE_SYSTEM_NAME STREQUAL "Linux" )
+        # The udev rule that lets users read a SpaceMouse, and a script that installs it.  The
+        # DEB's postinst installs the rule itself.  Copied beside vsp in the build tree too.
+        INSTALL( FILES udev/70-openvsp-spacemouse.rules DESTINATION udev )
+        INSTALL( PROGRAMS udev/install_spacemouse_rule.sh DESTINATION udev )
+        FILE( COPY udev DESTINATION ${VSP_BINARY_DIR}/vsp )
+    ENDIF()
 ENDIF()
 INSTALL( FILES ../README.md DESTINATION . )
 INSTALL( FILES ../CHANGELOG.md DESTINATION . )
