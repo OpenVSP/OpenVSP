@@ -175,7 +175,9 @@
    - [libspnavdev](https://github.com/ruevs/libspnavdev) - Reads 3Dconnexion
    SpaceMouse and other six-axis devices straight from USB, used to move the 3D
    view with them.  VSP_ENABLE_SPNAVDEV=OFF leaves it and the library below
-   out.  On Linux it needs libudev.  GRAPHICS_ONLY
+   out.  On Linux it needs libudev, and users need a udev rule to read the
+   device: systemd 257 and later have one, the DEB package installs one, and
+   udev/install_spacemouse_rule.sh installs it otherwise.  GRAPHICS_ONLY
      - [hidapi](https://github.com/libusb/hidapi) - USB HID device library.
 
    - [pcg-cpp](https://github.com/imneme/pcg-cpp) - Random number generator

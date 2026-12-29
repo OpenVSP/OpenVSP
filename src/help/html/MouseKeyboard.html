@@ -383,10 +383,34 @@ the view a quarter turn clockwise and counterclockwise, Rot turns the
 cap's turns off and on, Pan/Zoom its pans and zoom, Dom switches Acting
 Axes, and + and - make it faster and slower. If 3Dconnexion's own driver
 is running, it may keep the device to itself; quit it to use the device
-in OpenVSP. On Linux the device must be readable by the user, which
-usually takes a udev rule such as
-<code>SUBSYSTEM=="hidraw", ATTRS{idVendor}=="256f", TAG+="uaccess"</code>
-(046d for older devices), and spacenavd must not hold it.</p>
+in OpenVSP.</p>
+<h4 id="spacemouse-on-linux">SpaceMouse on Linux</h4>
+<p>Linux lets only the administrator read these devices until a udev
+rule says otherwise. The rule is needed once per computer, not each time
+OpenVSP runs:</p>
+<ul>
+<li>Systems with systemd 257 or later, such as Ubuntu 26.04, have a rule
+for most of these devices already.</li>
+<li>OpenVSP's .deb package installs one.</li>
+<li>Otherwise, as from a .zip file on RHEL 8 or 9, SLES 15 or Ubuntu
+24.04, an administrator runs the script that comes with OpenVSP, from
+the directory OpenVSP is in:
+<code>sudo sh udev/install_spacemouse_rule.sh</code>. With
+<code>--remove</code> after it, the script takes the rule out
+again.</li>
+</ul>
+<p><code>systemctl --version</code> tells which systemd a computer has.
+Where the script is not at hand, put these lines in
+<code>/etc/udev/rules.d/70-openvsp-spacemouse.rules</code>, then restart
+the computer:</p>
+<pre><code>KERNEL==&quot;hidraw*&quot;, ATTRS{idVendor}==&quot;046d&quot;, ATTRS{idProduct}==&quot;c603|c605|c606|c62?|c640&quot;, TAG+=&quot;uaccess&quot;
+KERNEL==&quot;hidraw*&quot;, ATTRS{idVendor}==&quot;256f&quot;, TAG+=&quot;uaccess&quot;</code></pre>
+<p>When a SpaceMouse is plugged in but may not be read, its icon shows
+at the bottom left all the same, and its tooltip says so; on the
+SpaceMouse tab of the Preferences, the Fix button beside the status
+tells what to do. The rule covers whoever is logged in at the computer
+itself, not someone connected to it over a network. If spacenavd is
+running, it must not hold the device.</p>
 <h2 id="picking-and-selecting">Picking and selecting</h2>
 <p>Several tools ask for a point on the model and then wait for a click:
 Set Rotation Center (r), View Normal To (n), the rulers, probes and
@@ -738,7 +762,9 @@ view, or moves with the cap.</td>
 <tr>
 <td></td>
 <td>Status</td>
-<td>Whether a SpaceMouse is open, and its name.</td>
+<td>Whether a SpaceMouse is open, and its name. On Linux, a Fix button
+shows here if one is plugged in but may not be read; see <a
+href="#spacemouse-on-linux">SpaceMouse on Linux</a>.</td>
 </tr>
 <tr>
 <td>Motion</td>

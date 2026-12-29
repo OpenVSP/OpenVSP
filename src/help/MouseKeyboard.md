@@ -178,9 +178,31 @@ opens the SpaceMouse preferences.  On the larger devices, T, F, R, L, B and BK s
 bottom and rear views, ISO1 and ISO2 the left and right isometric views, Roll + and Roll - turn the view a quarter
 turn clockwise and counterclockwise, Rot turns the cap's turns off and on, Pan/Zoom its pans and zoom, Dom switches
 Acting Axes, and + and - make it faster and slower.  If 3Dconnexion's own driver is running, it may keep the device to
-itself; quit it to use the device in OpenVSP.  On Linux the device must be readable by the user, which usually takes a
-udev rule such as `SUBSYSTEM=="hidraw", ATTRS{idVendor}=="256f", TAG+="uaccess"` (046d for older devices), and
-spacenavd must not hold it.
+itself; quit it to use the device in OpenVSP.
+
+#### SpaceMouse on Linux
+
+Linux lets only the administrator read these devices until a udev rule says otherwise.  The rule is needed once per
+computer, not each time OpenVSP runs:
+
+- Systems with systemd 257 or later, such as Ubuntu 26.04, have a rule for most of these devices already.
+- OpenVSP's .deb package installs one.
+- Otherwise, as from a .zip file on RHEL 8 or 9, SLES 15 or Ubuntu 24.04, an administrator runs the script that comes
+  with OpenVSP, from the directory OpenVSP is in: `sudo sh udev/install_spacemouse_rule.sh`.  With `--remove` after it,
+  the script takes the rule out again.
+
+`systemctl --version` tells which systemd a computer has.  Where the script is not at hand, put these lines in
+`/etc/udev/rules.d/70-openvsp-spacemouse.rules`, then restart the computer:
+
+```
+KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c603|c605|c606|c62?|c640", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="256f", TAG+="uaccess"
+```
+
+When a SpaceMouse is plugged in but may not be read, its icon shows at the bottom left all the same, and its tooltip
+says so; on the SpaceMouse tab of the Preferences, the Fix button beside the status tells what to do.  The rule covers
+whoever is logged in at the computer itself, not someone connected to it over a network.  If
+spacenavd is running, it must not hold the device.
 
 ## Picking and selecting
 
@@ -317,7 +339,7 @@ The SpaceMouse tab appears in builds with libspnavdev.
 |---|---|---|
 | Device | SpaceMouse | Whether to use a SpaceMouse when one is plugged in. |
 | | Cursor | macOS only: whether the cursor is held still while the cap moves the view, or moves with the cap. |
-| | Status | Whether a SpaceMouse is open, and its name. |
+| | Status | Whether a SpaceMouse is open, and its name.  On Linux, a Fix button shows here if one is plugged in but may not be read; see [SpaceMouse on Linux](#spacemouse-on-linux). |
 | Motion | Speed | How fast the SpaceMouse turns, pans and zooms the view, from Slowest to Fastest; each step doubles it. |
 | | Turns | Off: the axes that turn the model do nothing. |
 | | Pan and Zoom | Off: the axes that pan and zoom do nothing. |
