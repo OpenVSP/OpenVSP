@@ -1387,7 +1387,7 @@ void ParasiteDragFullAnalysis::SetDefaults()
     if ( veh )
     {
         // File Name
-        m_Inputs.Add( new NameValData( "FileName",          ParasiteDragMgr.m_FileName, "File name." ) );
+        m_Inputs.Add( new NameValData( "FileName",          string(), "File name for the csv file. Empty for the DRAG_BUILD_CSV_TYPE computation file name." ) );
 
         // Geometry to Degen
         m_Inputs.Add( new NameValData( "GeomSet",           ParasiteDragMgr.m_SetChoice.Get(), "Geometry Set for analysis."  ) );
@@ -1448,11 +1448,11 @@ string ParasiteDragFullAnalysis::Execute()
         NameValData *nvd = nullptr;
 
         // File Name
-        string fileNameOrig = ParasiteDragMgr.m_FileName;
+        string fileName;
         nvd = m_Inputs.FindPtr( "FileName", 0 );
         if ( nvd )
         {
-            ParasiteDragMgr.m_FileName = nvd->GetString( 0 );
+            fileName = nvd->GetString( 0 );
         }
 
         // Geometry Set Choice
@@ -1661,7 +1661,7 @@ string ParasiteDragFullAnalysis::Execute()
         ParasiteDragMgr.SetRecomputeGeomFlag( (bool)(nvd->GetInt(0)) );
 
         // Execute analysis
-        res_id = ParasiteDragMgr.ComputeBuildUp();
+        res_id = ParasiteDragMgr.ComputeBuildUp( fileName );
 
         // ==== Restore original values that were overwritten by analysis inputs ==== //
         // Geometry Set

@@ -110,7 +110,7 @@ public:
     void Calculate_f();
     void Calculate_CD();
     void Calculate_ALL();
-    string ComputeBuildUp(); // Used only through API
+    string ComputeBuildUp( const string & file_name ); // Used only through API
 
     // Grouped Geom Overwrite methods
     void OverwritePropertiesFromAncestorGeom();
@@ -242,7 +242,6 @@ public:
     void SetExcresValueLimits( int type );
 
     // Export Methods
-    string ExportToCSV();
     string ExportToCSV( const string & file_name );
 
     // General Methods
@@ -307,9 +306,6 @@ public:
     Parm m_KineVisc;
     Parm m_Mach;
     Parm m_ReqL;
-
-    // CSV File Name Default
-    string m_FileName;
 
     BoolParm m_ExportSubCompFlag;
 

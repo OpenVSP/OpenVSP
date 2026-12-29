@@ -39,7 +39,6 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
     SetDefaultStruct();
     m_Name = "ParasiteDragSettings";
     SetReadsIntoSelf( true );
-    m_FileName = "ParasiteDragBuildUp.csv";
     string groupname = "ParasiteDrag";
     m_LamCfEqnName = "Blasius";
     m_TurbCfEqnName = "Blasius Power Law";
@@ -174,7 +173,6 @@ void ParasiteDragMgrSingleton::Renew()
 
     SetDefaultStruct();
 
-    m_FileName = "ParasiteDragBuildUp.csv";
     m_LamCfEqnName = "Blasius";
     m_TurbCfEqnName = "Blasius Power Law";
     m_RefGeomID = "";
@@ -1375,7 +1373,7 @@ void ParasiteDragMgrSingleton::CorrectTurbEquation()
     }
 }
 
-string ParasiteDragMgrSingleton::ComputeBuildUp()
+string ParasiteDragMgrSingleton::ComputeBuildUp( const string & file_name )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
     if ( veh )
@@ -1394,7 +1392,7 @@ string ParasiteDragMgrSingleton::ComputeBuildUp()
 
         UpdateExportLabels();
 
-        return ExportToCSV();
+        return ExportToCSV( file_name );
     }
     return "";
 }
@@ -2582,9 +2580,6 @@ void ParasiteDragMgrSingleton::ConsolidateExcres()
 
 void ParasiteDragMgrSingleton::Update()
 {
-    // Update Filename
-    ParasiteDragMgr.m_FileName = VehicleMgr.GetVehicle()->getExportFileName( vsp::DRAG_BUILD_CSV_TYPE );
-
     UpdateRefWing();
 
     UpdateTempLimits();
@@ -3341,7 +3336,8 @@ void ParasiteDragMgrSingleton::SetExcresValueLimits( int type )
     }
 }
 
-string ParasiteDragMgrSingleton::ExportToCSV()
+//==== Make the results and write them to a file, the vehicle's build up file if no name is given ====//
+string ParasiteDragMgrSingleton::ExportToCSV( const string & file_name )
 {
     Vehicle* veh = VehicleMgr.GetVehicle();
 
@@ -3489,16 +3485,14 @@ string ParasiteDragMgrSingleton::ExportToCSV()
     res->Add( new NameValData( "Total_CD_Total", GetTotalCD(), "Drag coefficient." ) );
     res->Add( new NameValData( "Total_Perc_Total", GetPercTotal(), "Total percent of CD (should be 1.0)." ) );
 
-    string f_name = veh->getExportFileName( vsp::DRAG_BUILD_CSV_TYPE );
+    string f_name = file_name;
+    if ( f_name.empty() )
+    {
+        f_name = veh->getExportFileName( vsp::DRAG_BUILD_CSV_TYPE );
+    }
     res->WriteParasiteDragFile( f_name );
 
     return res->GetID();
-}
-
-string ParasiteDragMgrSingleton::ExportToCSV( const string & file_name )
-{
-    m_FileName = file_name;
-    return ExportToCSV();
 }
 
 // ========================================================== //

@@ -1246,3 +1246,27 @@ def testACloneTakesItsOriginalsDragSettings():
         original, clone = rows( geom_type, 0 )
         q = names.index( "Comp_Q" )
         assert clone[q][0] == 1.0 and original[q][0] == 1.3, ( geom_type, original[q], clone[q] )
+
+
+def testTheFileNameInputNamesTheFile():
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.Update()
+    out = tempfile.mkdtemp()
+    given, default, exported = ( os.path.join( out, n ) for n in ( "given.csv", "default.csv", "exported.csv" ) )
+
+    # The default follows the computation file name, even one set after the defaults
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetComputationFileName( vsp.DRAG_BUILD_CSV_TYPE, default )
+    vsp.ExecAnalysis( "ParasiteDrag" )
+    assert os.listdir( out ) == [ "default.csv" ]
+    os.remove( default )
+
+    vsp.SetStringAnalysisInput( "ParasiteDrag", "FileName", [ given ] )
+    vsp.ExecAnalysis( "ParasiteDrag" )
+    assert os.listdir( out ) == [ "given.csv" ]
+    os.remove( given )
+
+    vsp.ExportParasiteDragToCSV( exported )
+    assert os.listdir( out ) == [ "exported.csv" ]
+    drop_errors()
