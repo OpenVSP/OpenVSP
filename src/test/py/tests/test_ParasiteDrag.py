@@ -1270,3 +1270,21 @@ def testTheFileNameInputNamesTheFile():
     vsp.ExportParasiteDragToCSV( exported )
     assert os.listdir( out ) == [ "exported.csv" ]
     drop_errors()
+
+
+def testABodysLengthIsBetweenItsSectionCenters():
+    """A cone frustum's length is that of its axis, however it is turned."""
+    fresh()
+    f = vsp.AddGeom( "FUSELAGE" )
+    xs = vsp.GetXSecSurf( f, 0 )
+    last = vsp.GetNumXSec( xs ) - 1
+    for i in range( last + 1 ):
+        vsp.ChangeXSecShape( xs, i, vsp.XS_CIRCLE )
+    vsp.Update()
+    for i in range( last + 1 ):
+        vsp.SetParmVal( vsp.GetXSecParm( vsp.GetXSec( xs, i ), "Circle_Diameter" ), 1.0 + 4.0 * i / last )
+    vsp.SetParmVal( f, "Y_Rel_Rotation", "XForm", 30.0 )
+    vsp.Update()
+    length = vsp.GetParmVal( f, "Length", "Design" )
+    row = list( build_up().values() )[0]
+    assert abs( row["Comp_Lref"] / length - 1.0 ) < 1e-9

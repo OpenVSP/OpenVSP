@@ -768,22 +768,19 @@ double ParasiteDragMgrSingleton::CalcReferenceLength( int index, const string & 
     }
 }
 
-// Use Bounding Box to approximate x directional length
+//==== Distance between the centers of a body's end sections ====//
 double ParasiteDragMgrSingleton::CalcReferenceBodyLength( int index )
 {
-    // TODO: Improve Reference Length Calculations
-    double delta_x, delta_y, delta_z, lref;
     vector <DegenStick> m_DegenStick = m_DegenGeomVec[index].getDegenSticks();
     if ( m_DegenStick.empty() || m_DegenStick[0].xle.empty() )
     {
         return 0;
     }
-    delta_x = abs( m_DegenStick[0].xle.front().x() - m_DegenStick[0].xle.back().x() );
-    delta_y = abs( m_DegenStick[0].xle.front().y() - m_DegenStick[0].xle.back().y() );
-    delta_z = abs( m_DegenStick[0].xle.front().z() - m_DegenStick[0].xle.back().z() );
-    lref = sqrt( pow( delta_x, 2.0 ) + pow( delta_y, 2.0 ) + pow( delta_z, 2.0 ) );
 
-    return lref;
+    // The stick's ends are opposite points of a section
+    vec3d first = ( m_DegenStick[0].xle.front() + m_DegenStick[0].xte.front() ) * 0.5;
+    vec3d last = ( m_DegenStick[0].xle.back() + m_DegenStick[0].xte.back() ) * 0.5;
+    return dist( first, last );
 }
 
 // Use weighted average to approximate reference chord
