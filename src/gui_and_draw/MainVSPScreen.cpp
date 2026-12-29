@@ -883,7 +883,7 @@ void MainVSPScreen::UpdateSpaceMouseButton()
     m_SpaceMouseTip = "SpaceMouse: " + m_SpaceMouse->GetStatus() + ".  Click for its preferences.";
     m_SpaceMouseButton->tooltip( m_SpaceMouseTip.c_str() );
 
-    bool show = m_SpaceMouse->IsAvailable();
+    bool show = m_SpaceMouse->IsAvailable() || m_SpaceMouse->IsDenied();
     if ( show == ( m_SpaceMouseButton->visible() != 0 ) )
     {
         return;

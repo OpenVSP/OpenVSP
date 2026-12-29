@@ -12,7 +12,8 @@
 // view moves as the cap does: push to pan, pull toward you to zoom in, tilt and twist to turn the
 // model.  Its buttons act through the bindings.  On macOS, which moves the cursor with the cap
 // too, the cursor is held still while the cap moves the view.  With no device it looks again every two seconds,
-// and nothing about it is shown.
+// and nothing about it is shown.  On Linux, reading the device usually takes a udev rule; a device
+// that is plugged in but may not be read is reported, as IsDenied.
 //
 //////////////////////////////////////////////////////////////////////
 
@@ -49,6 +50,14 @@ public:
 
     // True while a device is open.
     bool IsAvailable() const;
+
+    // True while a six-axis device is plugged in, none is open, and the user may not read it (Linux).
+    bool IsDenied() const;
+
+    // What to do about a denied device, for people, and the command that does it, or an empty
+    // string if the script that installs the rule is not in the udev directory of exe_path.
+    static std::string GetDeniedHelp( const std::string & exe_path );
+    static std::string GetDeniedCommand( const std::string & exe_path );
 
     // The device's state, for people.
     std::string GetStatus() const;

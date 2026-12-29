@@ -159,7 +159,8 @@ public:
     // Show the device's status on its bottom strip button and in the View menu.
     void UpdateDeviceButton();
 
-    // Show the SpaceMouse's button on the bottom strip only while a device is open.
+    // Show the SpaceMouse's button on the bottom strip only while a device is open, or is
+    // plugged in but may not be read.
     void UpdateSpaceMouseButton();
 
     static Fl_SVG_Image * MakeIcon( const char * svg );

@@ -33,6 +33,8 @@
 #include "APIDefines.h"
 #include "NavProfile.h"
 #include "SpaceMouse.h"
+#include "Vehicle.h"
+#include "VehicleMgr.h"
 
 // Values offered for the numeric 3D interaction preferences.
 static const double BALL_SIZES[] = { 0.6, 0.75, 0.9, 1.0 };
@@ -713,6 +715,8 @@ PreferencesScreen::PreferencesScreen( ScreenMgr* mgr ) : TabScreen( mgr, 460, 80
     {
         m_AxisMeter[i] = nullptr;
     }
+    m_SpaceMouseStatusOutput = nullptr;
+    m_SpaceMouseFixButton = nullptr;
     if ( VSPGUI::SpaceMouse::IsBuilt() )
     {
         Fl_Group * sm_tab = AddTab( "SpaceMouse" );
@@ -739,6 +743,22 @@ PreferencesScreen::PreferencesScreen( ScreenMgr* mgr ) : TabScreen( mgr, 460, 80
         int sm_button_w = m_SpaceMouseLayout.GetButtonWidth();
         m_SpaceMouseLayout.SetButtonWidth( m_SpaceMouseLayout.GetChoiceButtonWidth() );
         m_SpaceMouseLayout.AddOutput( m_SpaceMouseStatus, "Status" );
+        m_SpaceMouseStatusOutput = dynamic_cast < Fl_Output * > ( sm_group->child( sm_group->children() - 1 ) );
+
+        // Over the end of the status, and hidden but for a device that may not be read.
+        if ( m_SpaceMouseStatusOutput )
+        {
+            int fix_w = 60;
+            Fl_Output * out = m_SpaceMouseStatusOutput;
+            m_SpaceMouseFixButton = new Fl_Button( out->x() + out->w() - fix_w, out->y(), fix_w, out->h(), "Fix..." );
+            m_SpaceMouseFixButton->labelfont( FL_HELVETICA_BOLD );
+            m_SpaceMouseFixButton->labelsize( 12 );
+            m_SpaceMouseFixButton->labelcolor( FL_DARK_BLUE );
+            m_SpaceMouseFixButton->tooltip( "How to let OpenVSP read the device" );
+            m_SpaceMouseFixButton->callback( staticScreenCB, this );
+            m_SpaceMouseFixButton->hide();
+            sm_group->add( m_SpaceMouseFixButton );
+        }
         m_SpaceMouseLayout.SetButtonWidth( sm_button_w );
         m_SpaceMouseLayout.AddYGap();
 
@@ -869,7 +889,7 @@ bool PreferencesScreen::Update()
     }
     if ( main && VSPGUI::SpaceMouse::IsBuilt() )
     {
-        m_SpaceMouseStatus.Update( main->GetSpaceMouse()->GetStatus() );
+        ShowSpaceMouseStatus( main );
     }
 
     // A device came or went: its button rows come or go.
@@ -936,6 +956,35 @@ void PreferencesScreen::ShowMeters()
             m_AxisMeter[i]->SetCounts( counts[i] );
         }
     }
+}
+
+void PreferencesScreen::ShowSpaceMouseStatus( MainVSPScreen * main )
+{
+    m_SpaceMouseStatus.Update( main->GetSpaceMouse()->GetStatus() );
+
+    if ( !m_SpaceMouseFixButton )
+    {
+        return;
+    }
+    bool denied = main->GetSpaceMouse()->IsDenied();
+    if ( denied == ( m_SpaceMouseFixButton->visible() != 0 ) )
+    {
+        return;
+    }
+
+    // The button takes the end of the status's line while it is shown.
+    Fl_Output * out = m_SpaceMouseStatusOutput;
+    if ( denied )
+    {
+        out->size( out->w() - m_SpaceMouseFixButton->w(), out->h() );
+        m_SpaceMouseFixButton->show();
+    }
+    else
+    {
+        m_SpaceMouseFixButton->hide();
+        out->size( out->w() + m_SpaceMouseFixButton->w(), out->h() );
+    }
+    out->parent()->init_sizes();
 }
 
 bool PreferencesScreen::HasDevice()
@@ -1795,6 +1844,20 @@ void PreferencesScreen::CallBack( Fl_Widget* w )
             m_SelBinding = m_BindingRows[ row ];
         }
         ShowBindings();
+    }
+    else if ( w == m_SpaceMouseFixButton )
+    {
+        string exe_path = VehicleMgr.GetVehicle()->GetExePath();
+        string help = VSPGUI::SpaceMouse::GetDeniedHelp( exe_path );
+        string command = VSPGUI::SpaceMouse::GetDeniedCommand( exe_path );
+        if ( command.empty() )
+        {
+            fl_message( "%s", help.c_str() );
+        }
+        else if ( fl_choice( "%s", "Close", "Copy Command", nullptr, help.c_str() ) == 1 )
+        {
+            Fl::copy( command.c_str(), command.size(), 1 );
+        }
     }
     else if ( w == m_PressBox )
     {

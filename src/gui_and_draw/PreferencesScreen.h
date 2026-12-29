@@ -21,6 +21,7 @@
 
 using namespace std;
 
+class MainVSPScreen;
 class NavPressBox;
 class NavAxisMeter;
 
@@ -99,6 +100,9 @@ protected:
 
     // True if a six-axis device is open, so its buttons can be bound and its rows are shown.
     bool HasDevice();
+
+    // Show the SpaceMouse's status, with the Fix button only while a device may not be read.
+    void ShowSpaceMouseStatus( MainVSPScreen * main );
 
     // The binding before (step -1) or after (step 1) the selected one that is of the same kind,
     // mouse or device, or -1.
@@ -199,6 +203,8 @@ protected:
     Choice m_SpaceMouseChoice;
     Choice m_SpaceMouseCursorChoice;
     StringOutput m_SpaceMouseStatus;
+    Fl_Output * m_SpaceMouseStatusOutput;
+    Fl_Button * m_SpaceMouseFixButton;
     Choice m_SpaceMouseSpeedChoice;
     Choice m_SpaceMouseRotateChoice;
     Choice m_SpaceMouseMoveChoice;

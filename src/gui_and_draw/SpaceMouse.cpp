@@ -23,6 +23,12 @@
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
 #endif
+#ifdef __linux__
+#include <cerrno>
+#include <fstream>
+#include <dirent.h>
+#include <unistd.h>
+#endif
 #endif
 
 namespace VSPGUI
@@ -69,6 +75,113 @@ static double Response( int counts )
     return s * s;
 }
 
+#if defined( VSP_SPNAVDEV ) && defined( __linux__ )
+// The six-axis devices libspnavdev knows.  Both vendors make ordinary mice too, so a device is
+// only reported as denied if it is one of these.
+static bool IsSixAxis( unsigned int vendor, unsigned int product )
+{
+    static const unsigned int logitech[] = { 0xc603, 0xc605, 0xc606, 0xc621, 0xc623, 0xc625,
+                                             0xc626, 0xc627, 0xc628, 0xc629, 0xc62b, 0xc640 };
+    static const unsigned int connexion[] = { 0xc62c, 0xc62e, 0xc62f, 0xc631, 0xc632, 0xc633,
+                                              0xc635, 0xc636, 0xc652 };
+    if ( vendor == 0x046d )
+    {
+        for ( unsigned int p : logitech )
+        {
+            if ( p == product )
+            {
+                return true;
+            }
+        }
+    }
+    else if ( vendor == 0x256f )
+    {
+        for ( unsigned int p : connexion )
+        {
+            if ( p == product )
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Look through the HID devices without opening any.  Returns true if there is one to try to open.
+// Otherwise denied is the name of a six-axis device the user may not read, or empty.
+static bool FindDevice( std::string & denied )
+{
+    denied.clear();
+    const std::string sys = "/sys/class/hidraw/";
+    DIR * dir = opendir( sys.c_str() );
+    if ( !dir )
+    {
+        return false;
+    }
+
+    bool found = false;
+    while ( struct dirent * entry = readdir( dir ) )
+    {
+        std::string node = entry->d_name;
+        if ( node[0] == '.' )
+        {
+            continue;
+        }
+
+        unsigned int bus = 0;
+        unsigned int vendor = 0;
+        unsigned int product = 0;
+        std::string name;
+        std::string line;
+        std::ifstream uevent( sys + node + "/device/uevent" );
+        while ( std::getline( uevent, line ) )
+        {
+            if ( line.compare( 0, 7, "HID_ID=" ) == 0 )
+            {
+                sscanf( line.c_str() + 7, "%x:%x:%x", &bus, &vendor, &product );
+            }
+            else if ( line.compare( 0, 9, "HID_NAME=" ) == 0 )
+            {
+                name = line.substr( 9 );
+                // Short enough for the preferences' status line.
+                const std::string maker = "3Dconnexion ";
+                if ( name.compare( 0, maker.size(), maker ) == 0 )
+                {
+                    name.erase( 0, maker.size() );
+                }
+            }
+        }
+
+        // Leave 3Dconnexion devices that are not in the list to libspnavdev.
+        bool six_axis = IsSixAxis( vendor, product );
+        if ( !six_axis && vendor != 0x256f )
+        {
+            continue;
+        }
+
+        if ( access( ( "/dev/" + node ).c_str(), R_OK | W_OK ) == 0 )
+        {
+            found = true;
+        }
+        else if ( six_axis && ( errno == EACCES || errno == EPERM ) )
+        {
+            denied = name;
+            if ( denied.empty() )
+            {
+                denied = "SpaceMouse";
+            }
+        }
+    }
+    closedir( dir );
+
+    if ( found )
+    {
+        denied.clear();
+    }
+    return found;
+}
+#endif
+
 struct SpaceMouse::Impl
 {
     VspGlWindow * m_Win;
@@ -76,6 +189,8 @@ struct SpaceMouse::Impl
     bool m_Moving;              // The device moved the view in the last half second.
     bool m_Log;                 // VSP_SPACEMOUSE_LOG is set: write what the device sends.
     std::string m_Name;         // The open device's name.
+    std::string m_Denied;       // The name of a device the user may not read, once sure of it.
+    std::string m_MaybeDenied;  // The same, as of the last look.
     std::string m_LastStatus;   // As last reported to the status callback.
     int m_Counts[ 6 ];          // The axes as the device last reported them.
     std::chrono::steady_clock::time_point m_LastPoll;
@@ -177,6 +292,31 @@ void SpaceMouse::Impl::Look( void * data )
 #ifdef VSP_SPNAVDEV
     SpaceMouse * dev = ( SpaceMouse * )data;
     Impl * impl = dev->m_Impl.get();
+
+#ifdef __linux__
+    // libspnavdev writes to the terminal each time it finds nothing it can open, so only ask it
+    // when there is something to open.
+    std::string denied;
+    bool found = FindDevice( denied );
+
+    // A device just plugged in is denied until udev has seen to it, so be sure at the second look.
+    std::string sure;
+    if ( denied == impl->m_MaybeDenied )
+    {
+        sure = denied;
+    }
+    impl->m_MaybeDenied = denied;
+    if ( sure != impl->m_Denied )
+    {
+        impl->m_Denied = sure;
+        dev->StatusChanged();
+    }
+    if ( !found )
+    {
+        Fl::repeat_timeout( LOOK_PERIOD, Look, data );
+        return;
+    }
+#endif
 
     impl->m_Dev = spndev_open( nullptr );
     if ( !impl->m_Dev )
@@ -358,6 +498,8 @@ void SpaceMouse::Stop()
     Fl::remove_timeout( Impl::Poll, this );
     Fl::remove_timeout( Impl::ClearMoving, this );
     m_Impl->m_Moving = false;
+    m_Impl->m_Denied.clear();
+    m_Impl->m_MaybeDenied.clear();
     m_Impl->Close();
     StatusChanged();
 }
@@ -372,6 +514,57 @@ bool SpaceMouse::IsAvailable() const
     return m_Impl->IsOpen();
 }
 
+bool SpaceMouse::IsDenied() const
+{
+    return !m_Impl->IsOpen() && !m_Impl->m_Denied.empty();
+}
+
+std::string SpaceMouse::GetDeniedCommand( const std::string & exe_path )
+{
+#if defined( VSP_SPNAVDEV ) && defined( __linux__ )
+    std::string script = exe_path + "/udev/install_spacemouse_rule.sh";
+    if ( access( script.c_str(), R_OK ) == 0 )
+    {
+        // Quoted for the shell.
+        std::string quoted = "'";
+        for ( char c : script )
+        {
+            if ( c == '\'' )
+            {
+                quoted += "'\\''";
+            }
+            else
+            {
+                quoted += c;
+            }
+        }
+        return "sudo sh " + quoted + "'";
+    }
+#else
+    ( void )exe_path;
+#endif
+    return "";
+}
+
+std::string SpaceMouse::GetDeniedHelp( const std::string & exe_path )
+{
+    std::string help = "A SpaceMouse is plugged in, but this computer does not let you read it.\n\n"
+                       "Linux needs a udev rule to allow it.  An administrator installs the rule once; "
+                       "it is not needed again.\n\n";
+    std::string command = GetDeniedCommand( exe_path );
+    if ( !command.empty() )
+    {
+        help += "Run this in a terminal:\n\n" + command + "\n\n"
+                "OpenVSP then finds the device by itself.  If it does not, unplug the device and plug it in "
+                "again.";
+    }
+    else
+    {
+        help += "The rule is under SpaceMouse on Linux, on the Mouse and Keyboard page of the help.";
+    }
+    return help;
+}
+
 std::string SpaceMouse::GetStatus() const
 {
     if ( !IsBuilt() )
@@ -381,6 +574,10 @@ std::string SpaceMouse::GetStatus() const
     if ( !m_Impl->m_Started )
     {
         return "Off";
+    }
+    if ( IsDenied() )
+    {
+        return "No permission to read " + m_Impl->m_Denied;
     }
     if ( !m_Impl->IsOpen() )
     {
