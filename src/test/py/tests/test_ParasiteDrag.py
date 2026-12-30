@@ -1278,6 +1278,7 @@ CF_COMPS = (
     vsp.CF_COMP_SPALDING_CHI,
     vsp.CF_COMP_WHITE_CHRISTOPH,
     vsp.CF_COMP_ECKERT,
+    vsp.CF_COMP_WINTER_GAUDET,
 )
 
 # Those that take a wall temperature
@@ -1360,6 +1361,9 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_ECKERT:
         t = 0.5 + 0.039 * mach * mach + 0.5 * f
         return 1.0 / t, visc( te ) / visc( t * te ) / t, lam
+    if comp == vsp.CF_COMP_WINTER_GAUDET:
+        t = math.sqrt( 1.0 + 0.2 * mach * mach )
+        return 1.0 / t, ( 1.0 + 0.056 * mach * mach ) / t, lam
     raise ValueError( comp )
 
 
