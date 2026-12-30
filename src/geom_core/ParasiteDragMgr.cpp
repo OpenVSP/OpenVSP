@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "Vehicle.h"
+#include "EquilibriumAir.h"
 #include "IDMgr.h"
 #include "StlHelper.h"
 #include "WingGeom.h"
@@ -65,7 +66,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_WINTER_GAUDET );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_ECKERT_ENTHALPY );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1840,11 +1841,18 @@ bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
     case vsp::CF_COMP_SPALDING_CHI:
     case vsp::CF_COMP_WHITE_CHRISTOPH:
     case vsp::CF_COMP_ECKERT:
+    case vsp::CF_COMP_ECKERT_ENTHALPY:
         return true;
 
     default:
         return false;
     }
+}
+
+//==== Kinetic energy of the freestream, u^2 / 2, J / kg ====//
+static double KineticEnergy( double mach, double gamma, double temp_e )
+{
+    return 0.5 * mach * mach * gamma * EquilibriumAir::GetGasConstant() * temp_e;
 }
 
 //==== Wall temperature of the correction in use, K ====//
@@ -1854,6 +1862,15 @@ double ParasiteDragMgrSingleton::GetCfWallTemp()
     if ( m_WallTempFlag() && CfCompUsesWallTemp( comp_type ) )
     {
         return ConvertTemperature( m_WallTemp(), m_TempUnit(), vsp::TEMP_UNIT_K );
+    }
+
+    if ( comp_type == vsp::CF_COMP_ECKERT_ENTHALPY )
+    {
+        EquilibriumAir air;
+        air.SetTempPres( GetCfCompTemp(), GetCfCompPres() );
+        double h_aw = air.GetEnthalpy() + CfCompRecovery( comp_type ) * KineticEnergy( m_Mach(), m_SpecificHeatRatio(), GetCfCompTemp() );
+        air.SetEnthalpyPres( h_aw, GetCfCompPres() );
+        return air.GetTemp();
     }
 
     double m = 0.5 * ( m_SpecificHeatRatio() - 1.0 ) * m_Mach() * m_Mach();
@@ -1888,6 +1905,28 @@ static double VanDriestFc( double rm, double tw_te )
     return s * s * ratio * ratio;
 }
 
+//==== Eckert's reference enthalpy method ====//
+// Air's density and viscosity at the enthalpy h* = ( h_e + h_w ) / 2 + 0.22 r u^2 / 2, over those of the freestream.  With
+// a perfect gas this is the reference temperature method.
+static void ReferenceEnthalpyRatios( double r, double kinetic, double temp_e, double pres_e, double temp_w, double &rho_ratio, double &mu_ratio )
+{
+    EquilibriumAir edge;
+    edge.SetTempPres( temp_e, pres_e );
+
+    double h_w = edge.GetEnthalpy() + r * kinetic;
+    if ( temp_w >= 0.0 )
+    {
+        EquilibriumAir wall;
+        wall.SetTempPres( temp_w, pres_e );
+        h_w = wall.GetEnthalpy();
+    }
+
+    EquilibriumAir ref;
+    ref.SetEnthalpyPres( 0.5 * ( edge.GetEnthalpy() + h_w ) + 0.22 * r * kinetic, pres_e );
+    rho_ratio = ref.GetDensity() / edge.GetDensity();
+    mu_ratio = ref.CalcViscosity() / edge.CalcViscosity();
+}
+
 //==== Factors that make an incompressible Cf equation compressible ====//
 // The turbulent corrections are transformations,
 //     Cf( Re, M ) = Cf_i( Re * F_Rx ) / F_c
@@ -1905,6 +1944,19 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
     double m = 0.5 * ( gamma - 1.0 ) * mach * mach;
     double r = CfCompRecovery( comp_type );
     double taw_te = 1.0 + r * m;
+
+    if ( comp_type == vsp::CF_COMP_ECKERT_ENTHALPY )
+    {
+        double kinetic = KineticEnergy( mach, gamma, temp_e );
+        double rho = 1.0;
+        double mu = 1.0;
+        ReferenceEnthalpyRatios( r, kinetic, temp_e, pres_e, temp_w, rho, mu );
+        comp.m_TurbCf = rho;
+        comp.m_TurbRe = rho / mu;
+        ReferenceEnthalpyRatios( sqrt( 0.72 ), kinetic, temp_e, pres_e, temp_w, rho, mu );
+        comp.m_LamCf = sqrt( rho * mu );
+        return comp;
+    }
 
     // Laminar flow has a recovery factor sqrt( Pr )
     double tw_te = taw_te;
@@ -2040,6 +2092,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_WINTER_GAUDET:
         comp_name = "Winter-Gaudet";
+        break;
+
+    case vsp::CF_COMP_ECKERT_ENTHALPY:
+        comp_name = "Eckert h*";
         break;
 
     default:

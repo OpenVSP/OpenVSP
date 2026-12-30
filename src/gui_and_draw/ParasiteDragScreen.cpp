@@ -291,6 +291,8 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_CfCompChoice.AddItem( "Spalding-Chi", vsp::CF_COMP_SPALDING_CHI );
     m_CfCompChoice.AddItem( "Sommer-Short T'", vsp::CF_COMP_SOMMER_SHORT );
     m_CfCompChoice.AddItem( "Eckert T*", vsp::CF_COMP_ECKERT );
+    m_CfCompChoice.AddItem( "Eckert h*", vsp::CF_COMP_ECKERT_ENTHALPY );
+    m_CfCompChoice.SetFlagByVal( vsp::CF_COMP_ECKERT_ENTHALPY, FL_MENU_DIVIDER );
     m_CfCompChoice.AddItem( "Winter-Gaudet", vsp::CF_COMP_WINTER_GAUDET );
     m_CfCompChoice.AddItem( "Frankl-Voishel", vsp::CF_COMP_FRANKL_VOISHEL );
     m_CfCompChoice.AddItem( "Raymer", vsp::CF_COMP_RAYMER );

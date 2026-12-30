@@ -1279,6 +1279,7 @@ CF_COMPS = (
     vsp.CF_COMP_WHITE_CHRISTOPH,
     vsp.CF_COMP_ECKERT,
     vsp.CF_COMP_WINTER_GAUDET,
+    vsp.CF_COMP_ECKERT_ENTHALPY,
 )
 
 # Those that take a wall temperature
@@ -1288,6 +1289,7 @@ WALL_COMPS = (
     vsp.CF_COMP_SPALDING_CHI,
     vsp.CF_COMP_WHITE_CHRISTOPH,
     vsp.CF_COMP_ECKERT,
+    vsp.CF_COMP_ECKERT_ENTHALPY,
 )
 
 
@@ -1369,6 +1371,8 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
 
 def testCompressibilityCorrectionsMatchThePublishedFormulas():
     for comp in CF_COMPS:
+        if comp == vsp.CF_COMP_ECKERT_ENTHALPY:
+            continue    # Real air
         for mach, gamma in ( ( 0.8, 1.4 ), ( 2.0, 1.4 ), ( 3.0, 1.3 ) ):
             fc, frx, lam = comp_factors( comp, mach, 216.65, gamma )
             cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, gamma=gamma )
@@ -1405,6 +1409,124 @@ def testWhiteChristophMatchesPublishedCharts():
     for ratio, chart in ( ( 2.0, 0.81 ), ( 5.0, 0.515 ), ( 10.0, 0.345 ), ( 20.0, 0.225 ) ):
         cf = cf_run( eq, vsp.CF_COMP_WHITE_CHRISTOPH, 0.0, re_l=1.0e7 / lref, tw=ratio * 216.65 )[0]
         assert abs( cf / plain / chart - 1.0 ) < 0.04, "Tw / Te %g: %g, chart %g" % ( ratio, cf / plain, chart )
+
+
+def flight_run( comp, mach, temp, pres, tw=None, perclam=0.0, unit=vsp.LEN_FT ):
+    """Cf, Re and wall temperature of a pod of 10 units at Mach, K and Pa, with the Schlichting equation; tw is the wall temperature in K."""
+    fresh()
+    p = vsp.AddGeom( "POD" )
+    vsp.SetParmVal( p, "PercLam", "ParasiteDragProps", perclam )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    for name, val in ( ( "CfCompChoice", comp ), ( "FreestreamPropChoice", vsp.ATMOS_TYPE_MANUAL_P_T ), ( "TempUnit", vsp.TEMP_UNIT_K ),
+                       ( "PresUnit", vsp.PRES_UNIT_PA ), ( "LengthUnit", unit ), ( "VelocityUnit", vsp.V_UNIT_MACH ), ( "WallTempFlag", tw is not None ) ):
+        vsp.SetIntAnalysisInput( "ParasiteDrag", name, [ int( val ) ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Vinf", [ mach ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Temperature", [ temp ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Pressure", [ pres ] )
+    if tw is not None:
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "WallTemp", [ tw ] )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    return tuple( vsp.GetDoubleResults( rid, n )[0] for n in ( "Comp_Cf", "Comp_Re", "FC_WallTemp" ) )
+
+
+def nasa_air( t ):
+    """Enthalpy, J/kg, compressibility factor and viscosity, Pa s, of equilibrium air at 0.01 atm, 500 to 7250 K: NASA TM-104107."""
+    x = math.log( t / 1.0e4 )
+    a = ( 0.653358, 5.96886, 20.1689, 30.9518, 17.4843 )
+    if t > 2750.0:
+        a = ( 4.31122, 26.7604, 54.1203, 46.2077, 15.2182 )
+    if t > 5250.0:
+        a = ( -1.26229, 11.3432, 10.9117, 4.00303, 2.84253 )
+    h = 4.184e6 * math.exp( sum( c * x ** ( 4 - i ) for i, c in enumerate( a ) ) )
+    x = t / 1000.0
+    a = ( 0.873086, 0.434929, -0.454400, 0.176448, -0.0212727 )
+    if t > 3250.0:
+        a = ( -1.95828, 3.24383, -1.23210, 0.198816, -0.0110471 )
+    z = sum( c * x ** i for i, c in enumerate( a ) )
+    a = ( 0.5085043e-4, 0.4774840e-3, -0.1322133e-3, 0.2362256e-4, -0.8014978e-6, -0.6458338e-7 )
+    return h, z, 0.1 * sum( c * x ** i for i, c in enumerate( a ) )
+
+
+def testEckertReferenceEnthalpyMatchesNasaEquilibriumAir():
+    """The method worked by hand with NASA's curve fits, good to 4% each, in place of the program's own air."""
+    te, pres = 250.0, 1013.25
+    he = 1004.2 * te
+    differs = 0
+    for mach in ( 6.0, 10.0, 15.0, 20.0, 25.0 ):
+        ke = 0.5 * mach * mach * 1.4 * 287.05 * te
+        for tw in ( None, 600.0, 1500.0 ):
+            for perclam, r in ( ( 0.0, 0.89 ), ( 100.0, math.sqrt( 0.72 ) ) ):
+                hw = he + r * ke
+                if tw is not None:
+                    hw = nasa_air( tw )[0]
+                hs = 0.5 * ( he + hw ) + 0.22 * r * ke
+                lo, hi = 500.0, 7250.0
+                for i in range( 50 ):
+                    ts = 0.5 * ( lo + hi )
+                    if nasa_air( ts )[0] < hs:
+                        lo = ts
+                    else:
+                        hi = ts
+                assert 510.0 < ts < 7200.0
+                h, z, mu = nasa_air( ts )
+                rho = te / ( ts * z )
+                mu /= 1.458e-6 * visc( te )
+                cf, re, wall = flight_run( vsp.CF_COMP_ECKERT_ENTHALPY, mach, te, pres, tw=tw, perclam=perclam )
+                expect = rho * schlichting( re * rho / mu )
+                if perclam > 0.0:
+                    expect = 1.32824 * math.sqrt( rho * mu / re )
+                assert abs( cf / expect - 1.0 ) < 0.04, "Mach %g, wall %s, r %.2f, T* %.0f: %g, %g" % ( mach, tw, r, ts, cf, expect )
+                if tw is not None:
+                    assert abs( wall - tw ) < 1e-6
+                elif perclam == 0.0:
+                    assert abs( nasa_air( wall )[0] / hw - 1.0 ) < 0.05, "Mach %g: wall %g K" % ( mach, wall )
+                perfect = flight_run( vsp.CF_COMP_ECKERT, mach, te, pres, tw=tw, perclam=perclam )[0]
+                differs += abs( perfect / expect - 1.0 ) > 0.08
+    assert differs > 5  # A perfect gas would fail
+
+
+def testEckertReferenceEnthalpyMatchesTheGeneralDynamicsCharts():
+    """Cf over its incompressible value read from FZA-381-II figure III.B.1-6 at no deflection, at 500 and 2500 R walls.
+    The chart gives no Reynolds number; these are 1 to 5 million."""
+    for mach, temp, pres, charts in ( ( 5.0, 216.65, 11600.0, ( 0.62, 0.36 ) ), ( 10.0, 216.65, 11600.0, ( 0.36, 0.27 ) ),
+                                      ( 15.0, 216.65, 11600.0, ( 0.24, 0.20 ) ) ):
+        for tw, chart in zip( ( 500.0 / 1.8, 2500.0 / 1.8 ), charts ):
+            cf, re, wall = flight_run( vsp.CF_COMP_ECKERT_ENTHALPY, mach, temp, pres, tw=tw, unit=vsp.LEN_CM )
+            assert 1.0e6 < re < 6.0e6
+            ratio = cf / schlichting( re )
+            assert abs( ratio / chart - 1.0 ) < 0.06, "Mach %g, wall %g K: %g, chart %g, Re %g" % ( mach, tw, ratio, chart, re )
+
+
+def testEckertReferenceEnthalpyIsTheReferenceTemperatureInCoolAir():
+    for mach, tw in ( ( 0.5, None ), ( 2.0, None ), ( 2.0, 200.0 ), ( 0.0, 350.0 ) ):
+        for perclam in ( 0.0, 100.0 ):
+            real = flight_run( vsp.CF_COMP_ECKERT_ENTHALPY, mach + 1e-3, 220.0, 1.0e4, tw=tw, perclam=perclam )
+            perfect = flight_run( vsp.CF_COMP_ECKERT, mach + 1e-3, 220.0, 1.0e4, tw=tw, perclam=perclam )
+            assert abs( real[0] / perfect[0] - 1.0 ) < 2e-3, ( mach, tw, perclam, real, perfect )
+            assert abs( real[2] / perfect[2] - 1.0 ) < 5e-3, ( mach, tw, real, perfect )
+
+    # Air this hot takes up energy without getting as hot, so its wall is cooler
+    assert flight_run( vsp.CF_COMP_ECKERT_ENTHALPY, 15.0, 220.0, 1.0e3 )[2] < 0.6 * flight_run( vsp.CF_COMP_ECKERT, 15.0, 220.0, 1.0e3 )[2]
+
+
+def testEckertReferenceEnthalpyIsFiniteAndSmooth():
+    """To Mach 40, at any pressure, with a freezing wall or a hot one, and in the Re/L mode."""
+    comp = vsp.CF_COMP_ECKERT_ENTHALPY
+    for pres in ( 1.0e-2, 1.0e2, 1.0e6 ):
+        for tw in ( None, 1.0, 5000.0 ):
+            for k in range( 4, 41, 4 ):
+                cf, re, wall = flight_run( comp, float( k ), 230.0, pres, tw=tw )
+                assert math.isfinite( wall ) and wall > 0.0, ( pres, tw, k, wall )
+                assert 0.0 < cf < 100.0 / math.sqrt( re ), ( pres, tw, k, cf, re )
+    vals = [ cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, 0.25 * k )[0] for k in range( 121 ) ]
+    for a, b in zip( vals, vals[ 1: ] ):
+        assert 0.9 * a < b < a * ( 1.0 + 1e-12 )
+    # No step where the viscosity changes law, at a T* of 1000 K
+    vals = [ cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, 5.4 + 0.004 * k )[0] for k in range( 60 ) ]
+    steps = [ b / a - 1.0 for a, b in zip( vals, vals[ 1: ] ) ]
+    assert max( steps ) < 0.0 and min( steps ) > 1.7 * max( steps ), steps
 
 
 def testNoCompressibilityCorrectionAtMachZeroOrByDefault():
@@ -1470,6 +1592,61 @@ def testCompressibleCfUsesTheFreestreamTemperature():
 def testCompressibleCfIsContinuousAsTheLaminarRunGrows():
     """No step where the laminar run starts to count, or where the turbulent equation's own, reduced, Reynolds number passes 1000."""
     for comp in CF_COMPS:
+        if comp == vsp.CF_COMP_ECKERT_ENTHALPY:
+            continue    # Real air
+        for mach, tw, re_l in ( ( 0.8, 1000.0, 1.0e4 ), ( 10.0, None, 1.0e4 ) ):
+            frx = comp_factors( comp, mach, 216.65, tw=tw )[1]
+            for eq in ( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, vsp.CF_TURB_EXPLICIT_FIT_SCHOENHERR ):
+                re = cf_run( eq, comp, mach, re_l=re_l, tw=tw )[1]
+                for perclam in ( 1.0e5 / re, 1.0e5 / ( re * frx ) ):
+                    if perclam < 99.0:
+                        a, b = ( cf_run( eq, comp, mach, re_l=re_l, tw=tw, perclam=f * perclam )[0] for f in ( 0.999, 1.001 ) )
+                        assert abs( b / a - 1.0 ) < 2e-3, ( comp, mach, eq, perclam, a, b )
+
+
+def testLowReynoldsNumbersHaveAFriction():
+    """Even where the reduced Reynolds number is one the turbulent equation has no value at."""
+    for eq in ( vsp.CF_TURB_EXPLICIT_FIT_SPALDING, vsp.CF_TURB_EXPLICIT_FIT_SCHOENHERR, vsp.CF_TURB_IMPLICIT_SCHOENHERR,
+                vsp.CF_TURB_IMPLICIT_KARMAN_SCHOENHERR, vsp.CF_TURB_SCHULTZ_GRUNOW_SCHOENHERR ):
+        for mach in ( 0.0, 5.0, 10.0, 20.0 ):
+            for re in ( 1.0e2, 1.0e3, 3.0e3, 1.0e4, 3.16e4 ):
+                cf = cf_run( eq, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=re / 10.0 )[0]
+                lam = cf_run( eq, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=re / 10.0, perclam=100.0 )[0]
+                assert lam <= cf < 2.5 * lam, ( eq, mach, re, cf, lam )
+
+
+def testCompressibilityChoiceIsSavedAndLeftAloneByTheAnalysis():
+    fresh()
+    vsp.AddGeom( "POD" )
+    pid = vsp.FindParm( vsp.FindContainer( "ParasiteDragSettings", 0 ), "CfCompType", "ParasiteDrag" )
+    vsp.SetParmVal( pid, vsp.CF_COMP_VAN_DRIEST_II )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    assert vsp.GetIntAnalysisInput( "ParasiteDrag", "CfCompChoice" )[0] == vsp.CF_COMP_VAN_DRIEST_II
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ vsp.CF_COMP_NONE ] )
+    vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    assert vsp.GetParmVal( pid ) == vsp.CF_COMP_VAN_DRIEST_II
+
+    # An export names the correction its friction was computed with
+    rid = vsp.ExportParasiteDragToCSV( os.path.join( tempfile.mkdtemp(), "exported.csv" ) )
+    assert vsp.GetStringResults( rid, "CfCompName" )[0] == "None"
+
+    fname = os.path.join( tempfile.mkdtemp(), "comp.vsp3" )
+    vsp.WriteVSPFile( fname )
+    vsp.VSPRenew()
+    pid = vsp.FindParm( vsp.FindContainer( "ParasiteDragSettings", 0 ), "CfCompType", "ParasiteDrag" )
+    assert vsp.GetParmVal( pid ) == vsp.CF_COMP_NONE
+    vsp.ReadVSPFile( fname )
+    pid = vsp.FindParm( vsp.FindContainer( "ParasiteDragSettings", 0 ), "CfCompType", "ParasiteDrag" )
+    assert vsp.GetParmVal( pid ) == vsp.CF_COMP_VAN_DRIEST_II
+    drop_errors()
+
+
+def testTheWallTemperatureEntersTheCorrectionsThatHaveIt():
+    for comp in CF_COMPS:
+        if comp == vsp.CF_COMP_ECKERT_ENTHALPY:
+            continue    # Real air
         for mach, tw in ( ( 0.8, 150.0 ), ( 3.0, 216.65 ), ( 3.0, 900.0 ), ( 6.0, 400.0 ) ):
             fc, frx, lam = comp_factors( comp, mach, 216.65, tw=tw )
             cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, tw=tw )
