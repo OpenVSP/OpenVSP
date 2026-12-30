@@ -48,32 +48,32 @@ WireScreen::WireScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Wireframe
     m_WireLayout.AddYGap();
     m_WireLayout.AddDividerBox( "Patch" );
 
-    m_IStartPatchTypeChoice.AddItem( "None" );
-    m_IStartPatchTypeChoice.AddItem( "Point" );
-    m_IStartPatchTypeChoice.AddItem( "Line" );
-    m_IStartPatchTypeChoice.AddItem( "Copy Opposite" );
-    m_IStartPatchTypeChoice.AddItem( "Halfway Opposite" );
+    m_IStartPatchTypeChoice.AddItem( "None", vsp::PATCH_NONE );
+    m_IStartPatchTypeChoice.AddItem( "Point", vsp::PATCH_POINT );
+    m_IStartPatchTypeChoice.AddItem( "Line", vsp::PATCH_LINE );
+    m_IStartPatchTypeChoice.AddItem( "Copy Opposite", vsp::PATCH_COPY );
+    m_IStartPatchTypeChoice.AddItem( "Halfway Opposite", vsp::PATCH_HALFWAY );
     m_WireLayout.AddChoice( m_IStartPatchTypeChoice, "I Start" );
 
-    m_IEndPatchTypeChoice.AddItem( "None" );
-    m_IEndPatchTypeChoice.AddItem( "Point" );
-    m_IEndPatchTypeChoice.AddItem( "Line" );
-    m_IEndPatchTypeChoice.AddItem( "Copy Opposite" );
-    m_IEndPatchTypeChoice.AddItem( "Halfway Opposite" );
+    m_IEndPatchTypeChoice.AddItem( "None", vsp::PATCH_NONE );
+    m_IEndPatchTypeChoice.AddItem( "Point", vsp::PATCH_POINT );
+    m_IEndPatchTypeChoice.AddItem( "Line", vsp::PATCH_LINE );
+    m_IEndPatchTypeChoice.AddItem( "Copy Opposite", vsp::PATCH_COPY );
+    m_IEndPatchTypeChoice.AddItem( "Halfway Opposite", vsp::PATCH_HALFWAY );
     m_WireLayout.AddChoice( m_IEndPatchTypeChoice, "I End" );
 
-    m_JStartPatchTypeChoice.AddItem( "None" );
-    m_JStartPatchTypeChoice.AddItem( "Point" );
-    m_JStartPatchTypeChoice.AddItem( "Line" );
-    m_JStartPatchTypeChoice.AddItem( "Copy Opposite" );
-    m_JStartPatchTypeChoice.AddItem( "Halfway Opposite" );
+    m_JStartPatchTypeChoice.AddItem( "None", vsp::PATCH_NONE );
+    m_JStartPatchTypeChoice.AddItem( "Point", vsp::PATCH_POINT );
+    m_JStartPatchTypeChoice.AddItem( "Line", vsp::PATCH_LINE );
+    m_JStartPatchTypeChoice.AddItem( "Copy Opposite", vsp::PATCH_COPY );
+    m_JStartPatchTypeChoice.AddItem( "Halfway Opposite", vsp::PATCH_HALFWAY );
     m_WireLayout.AddChoice( m_JStartPatchTypeChoice, "J Start" );
 
-    m_JEndPatchTypeChoice.AddItem( "None" );
-    m_JEndPatchTypeChoice.AddItem( "Point" );
-    m_JEndPatchTypeChoice.AddItem( "Line" );
-    m_JEndPatchTypeChoice.AddItem( "Copy Opposite" );
-    m_JEndPatchTypeChoice.AddItem( "Halfway Opposite" );
+    m_JEndPatchTypeChoice.AddItem( "None", vsp::PATCH_NONE );
+    m_JEndPatchTypeChoice.AddItem( "Point", vsp::PATCH_POINT );
+    m_JEndPatchTypeChoice.AddItem( "Line", vsp::PATCH_LINE );
+    m_JEndPatchTypeChoice.AddItem( "Copy Opposite", vsp::PATCH_COPY );
+    m_JEndPatchTypeChoice.AddItem( "Halfway Opposite", vsp::PATCH_HALFWAY );
     m_WireLayout.AddChoice( m_JEndPatchTypeChoice, "J End" );
 
     m_WireLayout.AddYGap();
