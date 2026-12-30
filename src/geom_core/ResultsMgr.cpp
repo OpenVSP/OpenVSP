@@ -1938,7 +1938,7 @@ void Results::WriteParasiteDragFile( const string & file_name )
         string LrefLabel = FindPtrWDefault("Lref_Label")->GetString(0);
         string fLabel = FindPtrWDefault("f_Label")->GetString(0);
 
-        fprintf(file_id, "Component Name,%s,%s,t/c or d/l,FF,FF Eqn Type,Re,%% Lam,Cf,Q (Interference Factor),%s,Cd,%% Total \n",
+        fprintf(file_id, "Component Name,%s,%s,t/c or l/d,FF,FF Eqn Type,Re,%% Lam,Cf,Q (Interference Factor),%s,Cd,%% Total \n",
             SwetLabel.c_str(), LrefLabel.c_str(), fLabel.c_str() );
 
         int num_comp = FindPtrWDefault("Num_Comp")->GetInt(0);
