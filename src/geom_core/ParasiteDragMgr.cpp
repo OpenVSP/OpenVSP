@@ -94,6 +94,12 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
     m_Temp.Init( "Temp", groupname, this, 288.15, -459.67, 1e12 );
     m_Temp.SetDescript( "Temperature" );
 
+    m_WallTempFlag.Init( "WallTempFlag", groupname, this, false, false, true );
+    m_WallTempFlag.SetDescript( "Flag to enter the wall temperature instead of using the adiabatic wall temperature" );
+
+    m_WallTemp.Init( "WallTemp", groupname, this, 59.0, -459.67, 1e12 );
+    m_WallTemp.SetDescript( "Wall Temperature" );
+
     m_Pres.Init( "Pres", groupname, this, 2116.221, 1e-4, 1e12 );
     m_Pres.SetDescript( "Pressure" );
 
@@ -1805,11 +1811,46 @@ double ParasiteDragMgrSingleton::GetCfCompPres()
     return ConvertPressure( m_Pres(), m_PresUnit(), vsp::PRES_UNIT_PA );
 }
 
+//==== Recovery factor of a turbulent compressibility correction ====//
+static double CfCompRecovery( int comp_type )
+{
+    return 0.89;
+}
+
+//==== Whether a compressibility correction depends on the wall temperature ====//
+// The others are factors for an adiabatic wall.
+bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
+{
+    switch ( comp_type )
+    {
+    default:
+        return false;
+    }
+}
+
+//==== Wall temperature of the correction in use, K ====//
+double ParasiteDragMgrSingleton::GetCfWallTemp()
+{
+    int comp_type = GetActiveCfCompType();
+    if ( m_WallTempFlag() && CfCompUsesWallTemp( comp_type ) )
+    {
+        return ConvertTemperature( m_WallTemp(), m_TempUnit(), vsp::TEMP_UNIT_K );
+    }
+
+    double m = 0.5 * ( m_SpecificHeatRatio() - 1.0 ) * m_Mach() * m_Mach();
+    return GetCfCompTemp() * ( 1.0 + CfCompRecovery( comp_type ) * m );
+}
+
 //==== The compressibility correction at the current conditions ====//
 CfCompFactors ParasiteDragMgrSingleton::GetCfCompFactors()
 {
     int comp_type = GetActiveCfCompType();
     double temp_w = -1.0;
+    if ( m_WallTempFlag() && CfCompUsesWallTemp( comp_type ) )
+    {
+        // Absolute zero is not a wall temperature the viscosity law can take
+        temp_w = std::max( GetCfWallTemp(), 1.0 );
+    }
     return CalcCfCompFactors( comp_type, m_Mach(), m_SpecificHeatRatio(), GetCfCompTemp(), GetCfCompPres(), temp_w );
 }
 
@@ -2674,6 +2715,11 @@ void ParasiteDragMgrSingleton::Update()
     UpdateTempLimits();
     UpdateAtmos();
 
+    if ( !m_WallTempFlag() )
+    {
+        m_WallTemp.Set( ConvertTemperature( GetCfWallTemp(), vsp::TEMP_UNIT_K, m_TempUnit() ) );
+    }
+
     UpdateParmActivity();
 
     UpdateExcres();
@@ -3048,9 +3094,12 @@ void ParasiteDragMgrSingleton::UpdateTemp( int newunit )
     //  For example, if m_Temp == 200 K, the conversion would set it to -73.15 F which would be below 
     //  the current limit
     m_Temp.SetLowerLimit( -500 );
+    m_WallTemp.SetLowerLimit( -500 );
 
     double new_temp = ConvertTemperature( m_Temp(), m_TempUnit(), newunit );
     m_Temp.Set( new_temp );
+
+    m_WallTemp.Set( ConvertTemperature( m_WallTemp(), m_TempUnit(), newunit ) );
 
     new_temp = ConvertTemperature( m_DeltaT(), m_TempUnit(), newunit ) - ConvertTemperature( 0.0, m_TempUnit(), newunit );
     m_DeltaT.Set( new_temp );
@@ -3065,18 +3114,22 @@ void ParasiteDragMgrSingleton::UpdateTempLimits()
     {
     case vsp::TEMP_UNIT_C:
         m_Temp.SetLowerLimit( -273.15 );
+        m_WallTemp.SetLowerLimit( -273.15 );
         break;
 
     case vsp::TEMP_UNIT_F:
         m_Temp.SetLowerLimit( -459.666 );
+        m_WallTemp.SetLowerLimit( -459.666 );
         break;
 
     case vsp::TEMP_UNIT_K:
         m_Temp.SetLowerLimit( 0.0 );
+        m_WallTemp.SetLowerLimit( 0.0 );
         break;
 
     case vsp::TEMP_UNIT_R:
         m_Temp.SetLowerLimit( 0.0 );
+        m_WallTemp.SetLowerLimit( 0.0 );
         break;
     }
 }
@@ -3186,6 +3239,15 @@ void ParasiteDragMgrSingleton::UpdateParmActivity()
         if ( m_CfCompType() != vsp::CF_COMP_NONE )
         {
             m_SpecificHeatRatio.Activate();
+        }
+    }
+
+    if ( CfCompUsesWallTemp( GetActiveCfCompType() ) )
+    {
+        m_WallTempFlag.Activate();
+        if ( m_WallTempFlag() )
+        {
+            m_WallTemp.Activate();
         }
     }
 }
@@ -3486,6 +3548,7 @@ string ParasiteDragMgrSingleton::ExportToCSV( const string & file_name )
     res->Add( new NameValData( "FC_Sref", m_Sref.Get(), "Reference area." ) );
     res->Add( new NameValData( "FC_dTemp", m_DeltaT.Get(), "Flow condition temperature deviation." ) );
     res->Add( new NameValData( "FC_Temp", m_Temp.Get(), "Flow condition temperature." ) );
+    res->Add( new NameValData( "FC_WallTemp", ConvertTemperature( GetCfWallTemp(), vsp::TEMP_UNIT_K, m_TempUnit() ), "Wall temperature of the compressibility correction." ) );
     res->Add( new NameValData( "FC_Pres", m_Pres.Get(), "Flow condition pressure." ) );
     res->Add( new NameValData( "FC_Rho", m_Rho.Get(), "Flow condition density." ) );
     res->Add( new NameValData( "FreestreamPropChoice", m_FreestreamType.Get(), "Freestream property input mode choice." ) );
@@ -3679,6 +3742,7 @@ xmlNodePtr ParasiteDragMgrSingleton::DecodeXml( xmlNodePtr & node )
     {
         // The limits are for the unit in use before this.  Degrees F has the lowest.
         m_Temp.SetLowerLimit( -459.666 );
+        m_WallTemp.SetLowerLimit( -459.666 );
         ParmContainer::DecodeXml( ParasiteDragnode );
         UpdateTempLimits();
         m_RefGeomID = IDMgr.RemapRefID( XmlUtil::FindString( ParasiteDragnode, "ReferenceGeomID", m_RefGeomID ) );
@@ -3994,6 +4058,8 @@ void ParasiteDragMgrSingleton::DeactivateParms()
     m_Hinf.Deactivate();
     m_Temp.Deactivate();
     m_DeltaT.Deactivate();
+    m_WallTempFlag.Deactivate();
+    m_WallTemp.Deactivate();
     m_Pres.Deactivate();
     m_Rho.Deactivate();
     m_SpecificHeatRatio.Deactivate();

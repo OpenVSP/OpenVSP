@@ -1922,14 +1922,15 @@ void Results::WriteParasiteDragFile( const string & file_name )
         string PresLabel = FindPtrWDefault("Pres_Label")->GetString(0);
         string RhoLabel = FindPtrWDefault("Rho_Label")->GetString(0);
         double temp = FindPtrWDefault("FC_Temp")->GetDouble(0);
+        double walltemp = FindPtrWDefault("FC_WallTemp")->GetDouble(0);
         double pres = FindPtrWDefault("FC_Pres")->GetDouble(0);
         double rho = FindPtrWDefault("FC_Rho")->GetDouble(0);
         string lamcfeqnname = FindPtrWDefault("LamCfEqnName")->GetString(0);
         string turbcfeqnname = FindPtrWDefault("TurbCfEqnName")->GetString(0);
         string cfcompname = FindPtrWDefault("CfCompName")->GetString(0);
 
-        fprintf(file_id, "%s, %s, %s \n", TempLabel.c_str(), PresLabel.c_str(), RhoLabel.c_str());
-        fprintf(file_id, "%f, %f, %f \n\n", temp, pres, rho);
+        fprintf(file_id, "%s, %s, %s, Wall %s \n", TempLabel.c_str(), PresLabel.c_str(), RhoLabel.c_str(), TempLabel.c_str());
+        fprintf(file_id, "%f, %f, %f, %f \n\n", temp, pres, rho, walltemp);
         fprintf(file_id, "Lam Cf Eqn, Turb Cf Eqn, Cf Compressibility \n");
         fprintf(file_id, "%s, %s, %s \n", lamcfeqnname.c_str(), turbcfeqnname.c_str(), cfcompname.c_str());
 

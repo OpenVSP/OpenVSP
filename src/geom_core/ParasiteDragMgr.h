@@ -136,6 +136,8 @@ public:
     int GetActiveCfCompType();
     double GetCfCompTemp();
     double GetCfCompPres();
+    static bool CfCompUsesWallTemp( int comp_type );
+    double GetCfWallTemp();
     CfCompFactors GetCfCompFactors();
     static CfCompFactors CalcCfCompFactors( int comp_type, double mach, double gamma, double temp_e, double pres_e, double temp_w );
     string AssignTurbCfEqnName( int cf_case );
@@ -319,6 +321,8 @@ public:
     IntParm m_FreestreamType;
     Parm m_Temp;
     Parm m_DeltaT;
+    BoolParm m_WallTempFlag;
+    Parm m_WallTemp;
     Parm m_Pres;
     Parm m_Rho;
     Parm m_DynaVisc;

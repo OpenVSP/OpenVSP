@@ -1267,6 +1267,56 @@ def testTheSchlichtingEquationIsIncompressible():
         assert abs( vsp.GetDoubleResults( rid, "Comp_Cf" )[0] - expect ) < 1e-12, mach
 
 
+def testTheWallTemperatureIsSavedAndLeftAloneByTheAnalysis():
+    """Below 0 F too, which is no temperature in the units of the analysis and of the model open before the file is read."""
+    def parm( name ):
+        return vsp.FindParm( vsp.FindContainer( "ParasiteDragSettings", 0 ), name, "ParasiteDrag" )
+
+    fresh()
+    vsp.AddGeom( "POD" )
+    assert vsp.GetParmVal( parm( "WallTempFlag" ) ) == 0
+    vsp.SetParmVal( parm( "WallTempFlag" ), 1 )
+    vsp.SetParmVal( parm( "WallTemp" ), -100.0 )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "WallTempFlag", [ 0 ] )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "TempUnit", [ vsp.TEMP_UNIT_K ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "WallTemp", [ 5.0 ] )
+    vsp.ExecAnalysis( "ParasiteDrag" )
+    assert ( vsp.GetParmVal( parm( "WallTempFlag" ) ), vsp.GetParmVal( parm( "WallTemp" ) ) ) == ( 1, -100.0 )
+    fname = os.path.join( tempfile.mkdtemp(), "wall.vsp3" )
+    vsp.WriteVSPFile( fname )
+    vsp.VSPRenew()
+    vsp.SetParmVal( parm( "TempUnit" ), vsp.TEMP_UNIT_K )
+    vsp.UpdateParasiteDrag()
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( fname )
+    drop_errors()
+    assert ( vsp.GetParmVal( parm( "WallTempFlag" ) ), vsp.GetParmVal( parm( "WallTemp" ) ) ) == ( 1, -100.0 )
+
+
+def testTheCsvFilesHeadingsAreOverTheirValues():
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.Update()
+    fname = os.path.join( tempfile.mkdtemp(), "drag.csv" )
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetStringAnalysisInput( "ParasiteDrag", "FileName", [ fname ] )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    lines = [ [ c.strip() for c in l.split( "," ) ] for l in open( fname ) ]
+
+    def under( heading ):
+        for k, l in enumerate( lines ):
+            for i, c in enumerate( l ):
+                if c.startswith( heading ):
+                    return lines[ k + 1 ][i]
+
+    assert under( "Cf Compressibility" ) == "None"
+    assert abs( float( under( "Wall Temp" ) ) - vsp.GetDoubleResults( rid, "FC_WallTemp" )[0] ) < 1e-5
+    assert abs( float( under( "t/c or l/d" ) ) - vsp.GetDoubleResults( rid, "Comp_FineRat" )[0] ) < 1e-4
+
+
 def testTheFileNameInputNamesTheFile():
     fresh()
     vsp.AddGeom( "POD" )

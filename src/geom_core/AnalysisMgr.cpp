@@ -1416,6 +1416,8 @@ void ParasiteDragFullAnalysis::SetDefaults()
         m_Inputs.Add( new NameValData( "Altitude",             ParasiteDragMgr.m_Hinf.Get(), "Altitude." ) );
         m_Inputs.Add( new NameValData( "DeltaTemp",            ParasiteDragMgr.m_DeltaT.Get(), "Temperature deviation." ) );
         m_Inputs.Add( new NameValData( "Temperature",          ParasiteDragMgr.m_Temp.Get(), "Temperature." ) );
+        m_Inputs.Add( new NameValData( "WallTempFlag",         ParasiteDragMgr.m_WallTempFlag(), "Flag to use WallTemp instead of an adiabatic wall in the compressibility correction." ) );
+        m_Inputs.Add( new NameValData( "WallTemp",             ParasiteDragMgr.m_WallTemp.Get(), "Wall temperature." ) );
         m_Inputs.Add( new NameValData( "Pressure",             ParasiteDragMgr.m_Pres.Get(), "Pressure." ) );
         m_Inputs.Add( new NameValData( "Density",              ParasiteDragMgr.m_Rho.Get(), "Density." ) );
         m_Inputs.Add( new NameValData( "DynaVisc",           ParasiteDragMgr.m_DynaVisc.Get(), "Dynamic viscosity" ) );
@@ -1506,6 +1508,7 @@ string ParasiteDragFullAnalysis::Execute()
         int presUnitOrig = ParasiteDragMgr.m_PresUnit.Get();
         // Before the temperature unit changes the limits
         double tempOrig = ParasiteDragMgr.m_Temp.Get();
+        double wallTempOrig = ParasiteDragMgr.m_WallTemp.Get();
         nvd = m_Inputs.FindPtr( "LengthUnit", 0 );
         if ( nvd )
         {
@@ -1546,6 +1549,7 @@ string ParasiteDragFullAnalysis::Execute()
         double vinfOrig = ParasiteDragMgr.m_Vinf.Get();
         double altOrig = ParasiteDragMgr.m_Hinf.Get();
         double deltaTempOrig = ParasiteDragMgr.m_DeltaT.Get();
+        bool wallTempFlagOrig = ParasiteDragMgr.m_WallTempFlag();
         double presOrig = ParasiteDragMgr.m_Pres.Get();
         double densOrig = ParasiteDragMgr.m_Rho.Get();
         double dynviscOrig = ParasiteDragMgr.m_DynaVisc.Get();
@@ -1577,6 +1581,16 @@ string ParasiteDragFullAnalysis::Execute()
         if ( nvd )
         {
             ParasiteDragMgr.m_Temp.Set( nvd->GetDouble( 0 ) );
+        }
+        nvd = m_Inputs.FindPtr( "WallTempFlag", 0 );
+        if ( nvd )
+        {
+            ParasiteDragMgr.m_WallTempFlag.Set( nvd->GetBool( 0 ) );
+        }
+        nvd = m_Inputs.FindPtr( "WallTemp", 0 );
+        if ( nvd )
+        {
+            ParasiteDragMgr.m_WallTemp.Set( nvd->GetDouble( 0 ) );
         }
         nvd = m_Inputs.FindPtr( "Pressure", 0 );
         if ( nvd )
@@ -1702,6 +1716,8 @@ string ParasiteDragFullAnalysis::Execute()
         ParasiteDragMgr.m_Hinf.Set( altOrig );
         ParasiteDragMgr.m_DeltaT.Set( deltaTempOrig );
         ParasiteDragMgr.m_Temp.Set( tempOrig );
+        ParasiteDragMgr.m_WallTempFlag.Set( wallTempFlagOrig );
+        ParasiteDragMgr.m_WallTemp.Set( wallTempOrig );
         ParasiteDragMgr.m_Pres.Set( presOrig );
         ParasiteDragMgr.m_Rho.Set( densOrig );
         ParasiteDragMgr.m_DynaVisc.Set( dynviscOrig );

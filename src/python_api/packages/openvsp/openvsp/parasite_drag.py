@@ -63,6 +63,7 @@ class ParasiteDragResults:
         self.SpecificHeatRatio = [r.SpecificHeatRatio[0] for r in results]
         self.Sref = [r.FC_Sref[0] for r in results]
         self.Temp = [r.FC_Temp[0] for r in results]
+        self.WallTemp = [r.FC_WallTemp[0] for r in results]
         self.Vinf = [r.FC_Vinf[0] for r in results]
         self.CfCompName = [r.CfCompName for r in results]
         self.Geom_CD_Total = [r.Geom_CD_Total for r in results]
