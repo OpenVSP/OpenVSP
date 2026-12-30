@@ -1497,6 +1497,8 @@ string ParasiteDragFullAnalysis::Execute()
         int tempUnitChoiceOrig = ParasiteDragMgr.m_TempUnit.Get();
         int altLengthUnitOrig = ParasiteDragMgr.m_AltLengthUnit.Get();
         int presUnitOrig = ParasiteDragMgr.m_PresUnit.Get();
+        // Before the temperature unit changes the limits
+        double tempOrig = ParasiteDragMgr.m_Temp.Get();
         nvd = m_Inputs.FindPtr( "LengthUnit", 0 );
         if ( nvd )
         {
@@ -1537,7 +1539,6 @@ string ParasiteDragFullAnalysis::Execute()
         double vinfOrig = ParasiteDragMgr.m_Vinf.Get();
         double altOrig = ParasiteDragMgr.m_Hinf.Get();
         double deltaTempOrig = ParasiteDragMgr.m_DeltaT.Get();
-        double tempOrig = ParasiteDragMgr.m_Temp.Get();
         double presOrig = ParasiteDragMgr.m_Pres.Get();
         double densOrig = ParasiteDragMgr.m_Rho.Get();
         double dynviscOrig = ParasiteDragMgr.m_DynaVisc.Get();

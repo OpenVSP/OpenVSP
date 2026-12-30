@@ -1361,6 +1361,32 @@ def testAReshapedWingChangesNothingUntilTheGeometryIsRecomputed():
     assert abs( again[0] - vsp.GetParmVal( w, "TotalArea", "WingGeom" ) ) < 1e-9
 
 
+def testATemperatureBelowZeroIsKeptInAnyUnit():
+    """An analysis in K, and a file read after a model in K, leave a temperature of -70 F."""
+    def parm( name ):
+        return vsp.FindParm( vsp.FindContainer( "ParasiteDragSettings", 0 ), name, "ParasiteDrag" )
+
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.SetParmVal( parm( "FreestreamType" ), vsp.ATMOS_TYPE_MANUAL_P_T )
+    vsp.SetParmVal( parm( "Temp" ), -70.0 )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "TempUnit", [ vsp.TEMP_UNIT_K ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Temperature", [ 217.0 ] )
+    vsp.ExecAnalysis( "ParasiteDrag" )
+    assert vsp.GetParmVal( parm( "Temp" ) ) == -70.0
+    fname = os.path.join( tempfile.mkdtemp(), "cold.vsp3" )
+    vsp.WriteVSPFile( fname )
+    vsp.VSPRenew()
+    vsp.SetParmVal( parm( "TempUnit" ), vsp.TEMP_UNIT_K )
+    vsp.UpdateParasiteDrag()
+    vsp.VSPRenew()
+    vsp.ReadVSPFile( fname )
+    drop_errors()
+    assert vsp.GetParmVal( parm( "Temp" ) ) == -70.0
+
+
 def testASecondMarginChangesNoOtherExcrescence():
     fresh()
     vsp.AddGeom( "POD" )

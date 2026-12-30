@@ -3581,7 +3581,10 @@ xmlNodePtr ParasiteDragMgrSingleton::DecodeXml( xmlNodePtr & node )
     int numExcres;
     if ( ParasiteDragnode )
     {
+        // The limits are for the unit in use before this.  Degrees F has the lowest.
+        m_Temp.SetLowerLimit( -459.666 );
         ParmContainer::DecodeXml( ParasiteDragnode );
+        UpdateTempLimits();
         m_RefGeomID = IDMgr.RemapRefID( XmlUtil::FindString( ParasiteDragnode, "ReferenceGeomID", m_RefGeomID ) );
         m_ModeID = IDMgr.RemapRefID( XmlUtil::FindString( ParasiteDragnode, "ModeID", m_ModeID ) );
 
