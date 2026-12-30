@@ -170,6 +170,9 @@ void ParasiteDragMgrSingleton::Renew()
 
     SetDegenGeomVec( vector < DegenGeom > () );
     m_TagWetAreaMap.clear();
+    ClearInputVectors();
+    ClearOutputVectors();
+    m_RowSize = 0;
 
     SetDefaultStruct();
 

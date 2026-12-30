@@ -1375,6 +1375,18 @@ def testASecondMarginChangesNoOtherExcrescence():
     assert list( vsp.GetDoubleResults( rid, "Excres_Input" ) ) == [ 10.0, 500.0 ]
 
 
+def testANewModelHasNoneOfTheLastOnesDrag():
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.Update()
+    build_up()
+    vsp.VSPRenew()
+    rid = vsp.ExportParasiteDragToCSV( os.path.join( tempfile.mkdtemp(), "new.csv" ) )
+    drop_errors()
+    assert vsp.GetIntResults( rid, "Num_Comp" )[0] == 0
+    assert vsp.GetDoubleResults( rid, "Total_CD_Total" )[0] == 0.0
+
+
 def testANegativeFormFactorIsAnError():
     """EDET Conventional's polynomial at a thickness ratio of 1; the wing's drag is not in the total."""
     fresh()
