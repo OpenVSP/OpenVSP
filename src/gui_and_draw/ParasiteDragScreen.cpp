@@ -49,7 +49,7 @@ using namespace std;
 
 ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             DRAG_TAB_WIDTH + DRAG_TABLE_WIDTH + DRAG_TABLE_PERSISTENT_WIDTH + 10, TOTAL_WINDOW_HEIGHT,
-            "Parasite Drag", "", EXECUTE_LAYOUT_HEIGHT + 5, DRAG_TABLE_WIDTH + DRAG_TABLE_PERSISTENT_WIDTH + 10 )
+            "Parasite Drag", "ParasiteDrag.html", EXECUTE_LAYOUT_HEIGHT + 5, DRAG_TABLE_WIDTH + DRAG_TABLE_PERSISTENT_WIDTH + 10 )
 {
     // Used for Unit Labels
     string deg( 1, (char) 176 );
@@ -563,8 +563,8 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TextBuffer->append( "Excres. Input \t : \t User Input Value for Excrescence of Described Type \n" );
     m_TextBuffer->append( "\n" );
     m_TextBuffer->append( "-- User Input Options -- \n" );
-    m_TextBuffer->append( "Lam. Cf Eqn \t : \t Chosen Laminar Equation from Documented List at Link Below \n" );
-    m_TextBuffer->append( "Turb. Cf Eqn \t : \t Chosen Turbulent Equation from Documented List at Link Below \n" );
+    m_TextBuffer->append( "Lam. Cf Eqn \t : \t Chosen Laminar Equation, Listed in the Help Page \n" );
+    m_TextBuffer->append( "Turb. Cf Eqn \t : \t Chosen Turbulent Equation, Listed in the Help Page \n" );
     m_TextBuffer->append( "Compressibility \t : \t Correction for Mach Number Applied to the Cf Equations \n" );
     m_TextBuffer->append( "Wall T \t : \t Wall Temperature of the Correction, Adiabatic Unless Turned On \n" );
     m_TextBuffer->append( "Atmosphere \t : \t Which Inputs Are to be Used to Determine Re/L and Mach \n" );
@@ -682,7 +682,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
 
     m_DocumentationLayout.AddYGap();
 
-    m_DocumentationLayout.AddButton( m_EqnDocumentation, "Link to Complete Wiki Parasite Drag Documentation" );
+    m_DocumentationLayout.AddButton( m_EqnDocumentation, "Open the Parasite Drag Help Page" );
 
     // A taller window shows more rows of the table, each its own height, and lengthens the excrescence list and the
     // documentation.  The options, the table's column labels and its totals keep their size.
@@ -1358,7 +1358,7 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_EqnDocumentation )
     {
-        m_ScreenMgr->LaunchSystemDefaultBrowser( "http://www.openvsp.org/wiki/doku.php?id=parasitedrag" );
+        m_ScreenMgr->HelpSystemDefaultBrowser( "ParasiteDrag.html" );
     }
     else if ( device == &m_FreestreamTypeChoice )
     {
