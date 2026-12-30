@@ -49,10 +49,11 @@ def enum_value( name ):
     raise KeyError( name )
 
 
-def dump( model, screen, keep = None ):
+def dump( model, screen, keep = None, script = None ):
     """Build the model (a function that builds it from an empty model), dump the screen named by its enum (a member
     of VSP_SCREEN_TYPE or GUI_GEOM_SCREEN) and return the folder of the PNGs.  keep names a folder to dump into;
-    otherwise a temporary one is used."""
+    otherwise a temporary one is used.  script is the text of a vspscript run on the model before the dump, such as one
+    that runs an analysis whose results the screen shows."""
     exe = os.environ.get( "VSP_SNAP_EXE" )
     if not exe:
         sys.exit( "set VSP_SNAP_EXE to a vsp program that has the -snap option" )
@@ -73,7 +74,12 @@ def dump( model, screen, keep = None ):
         flag = "-snap"
     else:
         flag = "-snapgeom"
-    r = subprocess.run( [ exe, flag, str( enum_value( screen ) ), "-snapscale", str( SCALE ), "model.vsp3" ],
+    args = [ exe, flag, str( enum_value( screen ) ), "-snapscale", str( SCALE ), "model.vsp3" ]
+    if script:
+        with open( os.path.join( folder, "model.vspscript" ), "w" ) as f:
+            f.write( script )
+        args[ 1:1 ] = [ "-script", "model.vspscript" ]
+    r = subprocess.run( args,
                         cwd = folder, env = env, capture_output = True, text = True )
     shutil.rmtree( home, ignore_errors = True )
     if r.returncode != 0:
@@ -91,16 +97,16 @@ def crop( folder, screen, box, name ):
     print( "wrote", out, b[ 2 ] - b[ 0 ], "x", b[ 3 ] - b[ 1 ] )
 
 
-def shots( model, screen, crops, name = None ):
+def shots( model, screen, crops, name = None, script = None ):
     """Dump one screen of the model and cut every crop, given as { image name: ( png, box ) }.  With SNAP_CACHE set,
     the dump is kept in SNAP_CACHE/<name> (name defaults to the first image's) and reused while it is there."""
     cache = os.environ.get( "SNAP_CACHE" )
     if cache:
         folder = os.path.join( cache, name or list( crops )[ 0 ] )
         if not os.path.isdir( folder ) or not [ f for f in os.listdir( folder ) if f.endswith( ".png" ) ]:
-            dump( model, screen, folder )
+            dump( model, screen, folder, script )
     else:
-        folder = dump( model, screen )
+        folder = dump( model, screen, script = script )
     for image, ( png, box ) in crops.items():
         crop( folder, png, box, image )
     if not cache:
