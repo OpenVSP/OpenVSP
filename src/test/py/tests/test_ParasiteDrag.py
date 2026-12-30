@@ -1271,11 +1271,13 @@ def testTheSchlichtingEquationIsIncompressible():
 
 CF_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
+    vsp.CF_COMP_SOMMER_SHORT,
 )
 
 # Those that take a wall temperature
 WALL_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
+    vsp.CF_COMP_SOMMER_SHORT,
 )
 
 
@@ -1331,6 +1333,9 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_VAN_DRIEST_II:
         fc = van_driest_fc( r * m, f )
         return 1.0 / fc, visc( te ) / visc( f * te ) / fc, lam
+    if comp == vsp.CF_COMP_SOMMER_SHORT:
+        t = 1.0 + 0.035 * mach * mach + 0.45 * ( f - 1.0 )
+        return 1.0 / t, visc( te ) / visc( t * te ) / t, lam
     raise ValueError( comp )
 
 

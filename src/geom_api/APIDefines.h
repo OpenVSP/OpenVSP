@@ -296,7 +296,8 @@ enum CFD_VIS_TYPE { TAG,    /*!< Color mesh by tag value (component, subsurface,
 */
 /*! Enum that identifies the Parasite Drag Tool compressibility correction, applied to the laminar and turbulent friction coefficient equations in use. CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION has a compressibility correction of its own, so none of these is applied with it. */
 enum CF_COMPRESSIBILITY { CF_COMP_NONE = 0,	/*!< Incompressible Cf at every Mach number */
-                          CF_COMP_VAN_DRIEST_II	/*!< Van Driest II transformation of the turbulent Cf equation, for any wall temperature */
+                          CF_COMP_VAN_DRIEST_II,	/*!< Van Driest II transformation of the turbulent Cf equation, for any wall temperature */
+                          CF_COMP_SOMMER_SHORT	/*!< Sommer and Short T' reference temperature method for the turbulent Cf equation, for any wall temperature */
 };
 
 /*!
