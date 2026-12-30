@@ -61,6 +61,15 @@ struct ExcrescenceTableRow
     double f;
 };
 
+// Factors that turn an incompressible Cf equation into a compressible one
+struct CfCompFactors
+{
+    double m_TurbCf = 1.0; // Multiplies the turbulent Cf
+    double m_TurbRe = 1.0; // Multiplies the Reynolds number the turbulent equation takes
+    double m_LamCf = 1.0;  // Multiplies the laminar Cf
+    double m_RoughCf = 1.0; // Multiplies the fully rough part of the turbulent Cf, besides m_TurbCf
+};
+
 //==== ParasiteDrag Manager ====//
 class ParasiteDragMgrSingleton : public ParmContainer
 {
@@ -122,10 +131,16 @@ public:
 
     // Switch Case Methods For Friction Coefficient Selections
     double CalcTurbCf( double ReyIn, double ref_leng, int cf_case, double roughness_h,
-                       double gamma );
+                       double gamma, double rough_factor = 1.0 );
     static double CalcLamCf( double ReyIn, int cf_case );
+    int GetActiveCfCompType();
+    double GetCfCompTemp();
+    double GetCfCompPres();
+    CfCompFactors GetCfCompFactors();
+    static CfCompFactors CalcCfCompFactors( int comp_type, double mach, double gamma, double temp_e, double pres_e, double temp_w );
     string AssignTurbCfEqnName( int cf_case );
     static string AssignLamCfEqnName( int cf_case );
+    static string AssignCfCompName( int comp_type );
 
     bool IsTurbBlacklisted( int cf_case );
     int FindAlternateTurb( int cf_case );
@@ -282,6 +297,7 @@ public:
     IntParm m_SortByFlag;
     IntParm m_LamCfEqnType;
     IntParm m_TurbCfEqnType;
+    IntParm m_CfCompType;
     IntParm m_VinfUnitType;
     IntParm m_AltLengthUnit;
     IntParm m_SetChoice;
@@ -325,6 +341,7 @@ public:
     string m_SrefLabel;
     string m_TurbCfEqnName;
     string m_LamCfEqnName;
+    string m_CfCompName;
 
     Atmosphere m_Atmos; // Atmosphere class contains all atmosphere related qualities
 

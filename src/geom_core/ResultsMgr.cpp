@@ -1926,11 +1926,12 @@ void Results::WriteParasiteDragFile( const string & file_name )
         double rho = FindPtrWDefault("FC_Rho")->GetDouble(0);
         string lamcfeqnname = FindPtrWDefault("LamCfEqnName")->GetString(0);
         string turbcfeqnname = FindPtrWDefault("TurbCfEqnName")->GetString(0);
+        string cfcompname = FindPtrWDefault("CfCompName")->GetString(0);
 
         fprintf(file_id, "%s, %s, %s \n", TempLabel.c_str(), PresLabel.c_str(), RhoLabel.c_str());
         fprintf(file_id, "%f, %f, %f \n\n", temp, pres, rho);
-        fprintf(file_id, "Lam Cf Eqn, Turb Cf Eqn \n");
-        fprintf(file_id, "%s, %s \n", lamcfeqnname.c_str(), turbcfeqnname.c_str());
+        fprintf(file_id, "Lam Cf Eqn, Turb Cf Eqn, Cf Compressibility \n");
+        fprintf(file_id, "%s, %s, %s \n", lamcfeqnname.c_str(), turbcfeqnname.c_str(), cfcompname.c_str());
 
         fprintf(file_id, "\n");
 

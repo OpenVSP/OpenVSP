@@ -294,6 +294,13 @@ enum CFD_VIS_TYPE { TAG,    /*!< Color mesh by tag value (component, subsurface,
 /*!
 	\ingroup Enumerations
 */
+/*! Enum that identifies the Parasite Drag Tool compressibility correction, applied to the laminar and turbulent friction coefficient equations in use. CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION has a compressibility correction of its own, so none of these is applied with it. */
+enum CF_COMPRESSIBILITY { CF_COMP_NONE = 0	/*!< Incompressible Cf at every Mach number */
+};
+
+/*!
+	\ingroup Enumerations
+*/
 /*! Enum that identifies the Parasite Drag Tool laminar friction coefficient equation choice. */
 enum CF_LAM_EQN { CF_LAM_BLASIUS = 0,	/*!< Blasius laminar Cf equation */
                   CF_LAM_BLASIUS_W_HEAT,	/*!< Blasius laminar Cf equation with heat (NOT IMPLEMENTED) */  // TODO: Remove or implement
@@ -322,7 +329,7 @@ enum CF_TURB_EQN { CF_TURB_EXPLICIT_FIT_SPALDING = 0,	/*!< Explicit Fit of Spald
                    CF_TURB_ROUGHNESS_SCHLICHTING_AVG,	/*!< Roughness Schlichting Avg turbulent Cf equation. */
                    DO_NOT_USE_CF_TURB_ROUGHNESS_SCHLICHTING_LOCAL,	/*!< Roughness Schlichting Local turbulent Cf equation (DO NOT USE) */
                    DO_NOT_USE_CF_TURB_ROUGHNESS_WHITE,	/*!< Roughness White turbulent Cf equation (DO NOT USE) */
-                   CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION,	/*!< Roughness Schlichting Avg Compressible turbulent Cf equation. */
+                   CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION,	/*!< Roughness Schlichting Avg turbulent Cf equation with a compressibility correction of its own; CF_COMPRESSIBILITY is not applied with it. */
                    DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH	/*!< Heat Transfer White-Christoph turbulent Cf equation (DO NOT USE) */
 };
 

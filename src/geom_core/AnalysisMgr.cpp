@@ -1398,6 +1398,7 @@ void ParasiteDragFullAnalysis::SetDefaults()
         // Friction Coefficient Eqn Choice
         m_Inputs.Add( new NameValData( "LamCfEqnChoice",    ParasiteDragMgr.m_LamCfEqnType.Get(), "Laminar skin friction coefficient equation enum." ) );
         m_Inputs.Add( new NameValData( "TurbCfEqnChoice",   ParasiteDragMgr.m_TurbCfEqnType.Get(), "Turbulent skin friction coefficient equation enum." ) );
+        m_Inputs.Add( new NameValData( "CfCompChoice",      ParasiteDragMgr.m_CfCompType.Get(), "Skin friction coefficient compressibility correction enum." ) );
 
         // Unit Choice
         m_Inputs.Add( new NameValData( "LengthUnit",        ParasiteDragMgr.m_LengthUnit.Get(), "Model length unit enum." ) );
@@ -1480,6 +1481,7 @@ string ParasiteDragFullAnalysis::Execute()
         // Friction Coefficient Eqn Choice
         int lamCfEqnChoiceOrig = ParasiteDragMgr.m_LamCfEqnType.Get();
         int turbCfEqnChoiceOrig = ParasiteDragMgr.m_TurbCfEqnType.Get();
+        int cfCompChoiceOrig = ParasiteDragMgr.m_CfCompType.Get();
         nvd = m_Inputs.FindPtr( "LamCfEqnChoice", 0 );
         if ( nvd )
         {
@@ -1489,6 +1491,11 @@ string ParasiteDragFullAnalysis::Execute()
         if ( nvd )
         {
             ParasiteDragMgr.m_TurbCfEqnType.Set( nvd->GetInt( 0 ) );
+        }
+        nvd = m_Inputs.FindPtr( "CfCompChoice", 0 );
+        if ( nvd )
+        {
+            ParasiteDragMgr.m_CfCompType.Set( nvd->GetInt( 0 ) );
         }
 
         // Unit Choice
@@ -1676,6 +1683,7 @@ string ParasiteDragFullAnalysis::Execute()
         // Friction Coefficient Equations
         ParasiteDragMgr.m_LamCfEqnType.Set( lamCfEqnChoiceOrig );
         ParasiteDragMgr.m_TurbCfEqnType.Set( turbCfEqnChoiceOrig );
+        ParasiteDragMgr.m_CfCompType.Set( cfCompChoiceOrig );
 
         // Unit Choices
         ParasiteDragMgr.m_LengthUnit.Set( lengthUnitChoiceOrig );

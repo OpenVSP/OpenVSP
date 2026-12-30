@@ -64,6 +64,7 @@ class ParasiteDragResults:
         self.Sref = [r.FC_Sref[0] for r in results]
         self.Temp = [r.FC_Temp[0] for r in results]
         self.Vinf = [r.FC_Vinf[0] for r in results]
+        self.CfCompName = [r.CfCompName for r in results]
         self.Geom_CD_Total = [r.Geom_CD_Total for r in results]
         self.Geom_Perc_Total = [r.Geom_Perc_Total for r in results]
         self.Geom_f_Total = [r.Geom_f_Total for r in results]

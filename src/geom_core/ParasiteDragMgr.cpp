@@ -42,6 +42,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
     string groupname = "ParasiteDrag";
     m_LamCfEqnName = "Blasius";
     m_TurbCfEqnName = "Blasius Power Law";
+    m_CfCompName = "None";
     m_RefGeomID = "";
     m_ModeID = "";
     m_CurrentExcresIndex = -1;
@@ -63,6 +64,9 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
     m_TurbCfEqnType.Init( "TurbCfEqnType", groupname, this, m_TurbTypeDefault, vsp::CF_TURB_EXPLICIT_FIT_SPALDING,
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
+
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE );
+    m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
     m_AltLengthUnit.SetDescript( "Altitude Units" );
@@ -178,6 +182,7 @@ void ParasiteDragMgrSingleton::Renew()
 
     m_LamCfEqnName = "Blasius";
     m_TurbCfEqnName = "Blasius Power Law";
+    m_CfCompName = "None";
     m_RefGeomID = "";
     m_ModeID = "";
 
@@ -916,9 +921,12 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
         // Prevent dividing by 0 in some equations
         double LamPerc = ( perclam / 100 );
 
-        // At low Re the turbulent fits fall below the laminar Cf, where they no longer hold
-        double CffullTurb = std::max( CalcTurbCf( re, lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio() ),
-                                 CalcLamCf( re, m_LamCfEqnType() ) );
+        const CfCompFactors comp = GetCfCompFactors();
+
+        // At low Re the turbulent fits fall below the laminar Cf, where they no longer hold.  Below 1000 some of them
+        // have a pole, or no solution.
+        double CffullTurb = std::max( CalcTurbCf( std::max( re * comp.m_TurbRe, 1.0e3 ), lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), comp.m_RoughCf ) * comp.m_TurbCf,
+                                 CalcLamCf( re, m_LamCfEqnType() ) * comp.m_LamCf );
 
         double LamPercRefLen = LamPerc * lref;
 
@@ -926,18 +934,19 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
 
         m_TurbCfEqnName = AssignTurbCfEqnName( m_TurbCfEqnType() );
         m_LamCfEqnName = AssignLamCfEqnName( m_LamCfEqnType() );
+        m_CfCompName = AssignCfCompName( GetActiveCfCompType() );
 
         cf = CffullTurb;
         if ( LamPerc >= 1.0 )
         {
-            cf = CalcLamCf( re, m_LamCfEqnType() );
+            cf = CalcLamCf( re, m_LamCfEqnType() ) * comp.m_LamCf;
         }
         else if ( ReLam >= 1.0e3 )
         {
             // Below this the turbulent fits fail; the laminar Cf is above them there, so the
             // laminar run's correction is zero either side
-            double CfpartLam = CalcLamCf( ReLam, m_LamCfEqnType() );
-            double CfpartTurb = std::max( CalcTurbCf( ReLam, LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio() ),
+            double CfpartLam = CalcLamCf( ReLam, m_LamCfEqnType() ) * comp.m_LamCf;
+            double CfpartTurb = std::max( CalcTurbCf( std::max( ReLam * comp.m_TurbRe, 1.0e3 ), LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), comp.m_RoughCf ) * comp.m_TurbCf,
                                      CfpartLam );
 
             cf = CffullTurb - ( CfpartTurb * LamPerc ) + ( CfpartLam * LamPerc );
@@ -1519,7 +1528,7 @@ struct Karman_Schoenherr_p_functor
 // ================================== //
 
 double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int cf_case,
-        double roughness_h = 0, double gamma = 1.4 )
+        double roughness_h = 0, double gamma = 1.4, double rough_factor )
 {
     double CfOut = 0;
     double CfGuess, heightRatio;
@@ -1682,7 +1691,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         if ( roughness_h > 0 )
         {
             heightRatio = ref_leng / roughness_h;
-            CfOut = pow( ( 1.89 + ( 1.62 * log10( heightRatio ) ) ), -2.5 );    // White 6-84b, Schlicting 21.38
+            CfOut = rough_factor * pow( ( 1.89 + ( 1.62 * log10( heightRatio ) ) ), -2.5 );    // White 6-84b, Schlicting 21.38
         }
 
         // Fully rough friction; a smoother plate has at least the smooth turbulent friction
@@ -1760,6 +1769,81 @@ double ParasiteDragMgrSingleton::CalcLamCf( double ReyIn, int cf_case )
     }
 
     return CfOut;
+}
+
+//==== The compressibility correction applied, never one on top of an equation's own ====//
+int ParasiteDragMgrSingleton::GetActiveCfCompType()
+{
+    if ( m_TurbCfEqnType() == vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION )
+    {
+        return vsp::CF_COMP_NONE;
+    }
+    return m_CfCompType();
+}
+
+//==== Freestream temperature, K, for the viscosity ratios of the compressibility corrections ====//
+double ParasiteDragMgrSingleton::GetCfCompTemp()
+{
+    if ( m_FreestreamType() == vsp::ATMOS_TYPE_MANUAL_RE_L )
+    {
+        // No temperature is entered in this mode.  This is the standard stratosphere's; from 200 to 310 K the
+        // corrections change by less than 1% at Mach 2.
+        return 216.65;
+    }
+    return ConvertTemperature( m_Temp(), m_TempUnit(), vsp::TEMP_UNIT_K );
+}
+
+//==== Freestream pressure, Pa, for the compressibility correction with real air ====//
+double ParasiteDragMgrSingleton::GetCfCompPres()
+{
+    if ( m_FreestreamType() == vsp::ATMOS_TYPE_MANUAL_RE_L )
+    {
+        // No pressure is entered in this mode.  This is the standard atmosphere's at 20 km, the top of the layer at
+        // GetCfCompTemp's temperature.
+        return 5474.9;
+    }
+    return ConvertPressure( m_Pres(), m_PresUnit(), vsp::PRES_UNIT_PA );
+}
+
+//==== The compressibility correction at the current conditions ====//
+CfCompFactors ParasiteDragMgrSingleton::GetCfCompFactors()
+{
+    int comp_type = GetActiveCfCompType();
+    double temp_w = -1.0;
+    return CalcCfCompFactors( comp_type, m_Mach(), m_SpecificHeatRatio(), GetCfCompTemp(), GetCfCompPres(), temp_w );
+}
+
+//==== Factors that make an incompressible Cf equation compressible ====//
+// The turbulent corrections are transformations,
+//     Cf( Re, M ) = Cf_i( Re * F_Rx ) / F_c
+// where Cf_i is any incompressible flat plate average equation.  temp_e is the freestream temperature, and temp_w the
+// wall's, K; a negative temp_w is an adiabatic wall.  pres_e is the freestream pressure, Pa.
+CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double mach, double gamma, double temp_e, double pres_e, double temp_w )
+{
+    CfCompFactors comp;
+
+    if ( comp_type == vsp::CF_COMP_NONE )
+    {
+        return comp;
+    }
+
+    return comp;
+}
+
+string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
+{
+    string comp_name;
+    switch ( comp_type )
+    {
+    case vsp::CF_COMP_NONE:
+        comp_name = "None";
+        break;
+
+    default:
+        comp_name = "ERROR";
+        break;
+    }
+    return comp_name;
 }
 
 string ParasiteDragMgrSingleton::AssignTurbCfEqnName( int cf_case )
@@ -3092,7 +3176,17 @@ void ParasiteDragMgrSingleton::UpdateParmActivity()
 
     if ( m_TurbCfEqnType() == vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION )
     {
+        // This equation has a compressibility correction of its own
+        m_CfCompType.Deactivate();
         m_SpecificHeatRatio.Activate();
+    }
+    else
+    {
+        m_CfCompType.Activate();
+        if ( m_CfCompType() != vsp::CF_COMP_NONE )
+        {
+            m_SpecificHeatRatio.Activate();
+        }
     }
 }
 
@@ -3380,6 +3474,7 @@ string ParasiteDragMgrSingleton::ExportToCSV( const string & file_name )
     res->Add( new NameValData( "Rho_Label", m_RhoLabel, "Density label including units." ) );
     res->Add( new NameValData( "LamCfEqnName", m_LamCfEqnName, "Laminar skin friction coefficient equation name." ) );
     res->Add( new NameValData( "TurbCfEqnName", m_TurbCfEqnName, "Turbulent skin friction coefficient equation name." ) );
+    res->Add( new NameValData( "CfCompName", m_CfCompName, "Name of the compressibility correction applied to the skin friction coefficient equations." ) );
     res->Add( new NameValData( "Swet_Label", m_SwetLabel, "Wetted area label including units." ) );
     res->Add( new NameValData( "Lref_Label", m_LrefLabel, "Reference length label including units." ) );
     res->Add( new NameValData( "f_Label", m_fLabel, "Drag area label including units." ) );
