@@ -1359,3 +1359,20 @@ def testAReshapedWingChangesNothingUntilTheGeometryIsRecomputed():
     for k in range( 3 ):
         assert again[k] > 1.5 * first[k]
     assert abs( again[0] - vsp.GetParmVal( w, "TotalArea", "WingGeom" ) ) < 1e-9
+
+
+def testANegativeFormFactorIsAnError():
+    """EDET Conventional's polynomial at a thickness ratio of 1; the wing's drag is not in the total."""
+    fresh()
+    w = vsp.AddGeom( "WING" )
+    xs = vsp.GetXSecSurf( w, 0 )
+    for i in range( vsp.GetNumXSec( xs ) ):
+        vsp.SetParmVal( vsp.GetXSecParm( vsp.GetXSec( xs, i ), "ThickChord" ), 1.0 )
+    vsp.SetParmVal( w, "FFWingEqnType", "ParasiteDragProps", vsp.FF_W_EDET_CONV )
+    vsp.Update()
+    drop_errors()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    assert len( pop_errors() ) == 1
+    assert vsp.GetDoubleResults( rid, "Comp_FFOut" )[0] < 0.0
+    assert vsp.GetDoubleResults( rid, "Total_CD_Total" )[0] == 0.0

@@ -1383,14 +1383,15 @@ string ParasiteDragMgrSingleton::ComputeBuildUp( const string & file_name )
     return "";
 }
 
-//==== Calculate_CD counts a component whose f is not finite as no drag; say so ====//
+//==== Calculate_CD counts a component whose f is not finite or is negative as no drag; say so ====//
 // Not from Calculate_ALL: the screen runs that on every update, and an error is a dialog there.
 void ParasiteDragMgrSingleton::ReportNoDragRows()
 {
     string invalid;
     for ( int i = 0; i < m_RowSize; i++ )
     {
-        if ( m_geo_masterRow[i] && IsNotZeroLineItem( i ) && !std::isfinite( m_geo_f[i] ) )
+        if ( m_geo_masterRow[i] && IsNotZeroLineItem( i ) &&
+             ( !std::isfinite( m_geo_f[i] ) || ( m_geo_swet[i] > 0 && m_geo_f[i] < 0 ) ) )
         {
             invalid += " " + m_geo_label[i];
         }
