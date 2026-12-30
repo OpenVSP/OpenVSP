@@ -395,6 +395,17 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_DeltaTempUnitLabel.GetFlButton()->labelcolor( FL_BLACK );
     m_OptionsLayout.ForceNewLine();
 
+    // Wall temperature of the compressibility correction; the adiabatic one while the toggle is off
+    m_OptionsLayout.AddButton( m_WallTempToggle, "Wall T" );
+    m_OptionsLayout.SetButtonWidth( 0 );
+    m_OptionsLayout.AddSlider( m_WallTempSlider, "", 100.0, "%7.1f" );
+    m_OptionsLayout.SetButtonWidth( button_width );
+    m_OptionsLayout.AddButton( m_WallTempUnitLabel, temp.c_str() );
+    m_WallTempUnitLabel.GetFlButton()->box( FL_THIN_UP_BOX );
+    m_WallTempUnitLabel.SetWidth( choice_list_width );
+    m_WallTempUnitLabel.GetFlButton()->labelcolor( FL_BLACK );
+    m_OptionsLayout.ForceNewLine();
+
     // Pressure Input and Units
     m_OptionsLayout.AddSlider( m_FlowParmPresSlider, "Pres", 100.0, "%7.3f" );
     m_OptionsLayout.AddChoice( m_PresUnitChoice, "" );
@@ -543,6 +554,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TextBuffer->append( "Lam. Cf Eqn \t : \t Chosen Laminar Equation from Documented List at Link Below \n" );
     m_TextBuffer->append( "Turb. Cf Eqn \t : \t Chosen Turbulent Equation from Documented List at Link Below \n" );
     m_TextBuffer->append( "Compressibility \t : \t Correction for Mach Number Applied to the Cf Equations \n" );
+    m_TextBuffer->append( "Wall T \t : \t Wall Temperature of the Correction, Adiabatic Unless Turned On \n" );
     m_TextBuffer->append( "Atmosphere \t : \t Which Inputs Are to be Used to Determine Re/L and Mach \n" );
     snprintf( str, sizeof( str ),  "Vinf \t\t : \t %s \n", ParasiteDragMgr.m_Vinf.GetDescript().c_str() );
     m_TextBuffer->append( str );
@@ -875,6 +887,8 @@ void ParasiteDragScreen::UpdateSliderDevices()
     m_FlowParmHinfSlider.Update( ParasiteDragMgr.m_Hinf.GetID() );
     m_FlowParmDeltaTempSlider.Update( ParasiteDragMgr.m_DeltaT.GetID() );
     m_FlowParmTempSlider.Update( ParasiteDragMgr.m_Temp.GetID() );
+    m_WallTempToggle.Update( ParasiteDragMgr.m_WallTempFlag.GetID() );
+    m_WallTempSlider.Update( ParasiteDragMgr.m_WallTemp.GetID() );
     m_FlowParmPresSlider.Update( ParasiteDragMgr.m_Pres.GetID() );
     m_FlowParmRhoSlider.Update( ParasiteDragMgr.m_Rho.GetID() );
     m_FlowParmSpecificHeatRatioSlider.Update( ParasiteDragMgr.m_SpecificHeatRatio.GetID() );
@@ -1194,6 +1208,7 @@ void ParasiteDragScreen::UpdateDependentUnitLabels()
     }
 
     m_DeltaTempUnitLabel.GetFlButton()->copy_label( temp.c_str() );
+    m_WallTempUnitLabel.GetFlButton()->copy_label( temp.c_str() );
 }
 
 void ParasiteDragScreen::Show()
