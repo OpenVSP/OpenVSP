@@ -44,8 +44,8 @@ MdcBodScreen::MdcBodScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_B
     m_PresetChoice.AddItem( "Generic Rocket", vsp::MDC_BOD_PRESET_GENERIC_ROCKET );
     m_PresetChoice.UpdateItems();
     m_DesignLayout.AddChoice( m_NamelistChoice, "NAMELIST" );
-    m_NamelistChoice.AddItem( "AXIBOD" );
-    m_NamelistChoice.AddItem( "ELLBOD" );
+    m_NamelistChoice.AddItem( "AXIBOD", MdcBodGeom::AXIBOD );
+    m_NamelistChoice.AddItem( "ELLBOD", MdcBodGeom::ELLBOD );
     m_NamelistChoice.UpdateItems();
     m_DesignLayout.AddSlider( m_XOSlider, "XO", 10, "%7.3f" );
 
@@ -53,11 +53,11 @@ MdcBodScreen::MdcBodScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_B
     m_DesignLayout.AddDividerBox( "Nose" );
     m_DesignLayout.AddSlider( m_NoseTessUSlider, "Num_U", 20, "%5.0f" );
     m_DesignLayout.AddChoice( m_TNoseChoice, "TNOSE" );
-    m_TNoseChoice.AddItem( "CONE" );
-    m_TNoseChoice.AddItem( "OGIVE" );
-    m_TNoseChoice.AddItem( "POWER" );
-    m_TNoseChoice.AddItem( "HAACK" );
-    m_TNoseChoice.AddItem( "KARMAN" );
+    m_TNoseChoice.AddItem( "CONE", MdcBodGeom::CONE );
+    m_TNoseChoice.AddItem( "OGIVE", MdcBodGeom::OGIVE );
+    m_TNoseChoice.AddItem( "POWER", MdcBodGeom::POWER );
+    m_TNoseChoice.AddItem( "HAACK", MdcBodGeom::HAACK );
+    m_TNoseChoice.AddItem( "KARMAN", MdcBodGeom::KARMAN );
     m_TNoseChoice.UpdateItems();
     m_DesignLayout.AddSlider( m_PowerSlider, "POWER", 10, "%7.3f" );
     m_DesignLayout.AddSlider( m_SlpNosSlider, "SLPNOS", 10, "%7.3f" );
@@ -89,8 +89,8 @@ MdcBodScreen::MdcBodScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "MDC_B
     m_DesignLayout.AddDividerBox( "Aft Body" );
     m_DesignLayout.AddSlider( m_AftTessUSlider, "Num_U", 20, "%5.0f" );
     m_DesignLayout.AddChoice( m_TAftChoice, "TAFT" );
-    m_TAftChoice.AddItem( "CONE" );
-    m_TAftChoice.AddItem( "OGIVE" );
+    m_TAftChoice.AddItem( "CONE", MdcBodGeom::CONE );
+    m_TAftChoice.AddItem( "OGIVE", MdcBodGeom::OGIVE );
     m_TAftChoice.UpdateItems();
     m_DesignLayout.AddSlider( m_SlpTalSlider, "SLPTAL", 10, "%7.3f" );
     m_DesignLayout.AddSlider( m_LAftSlider, "LAFT", 10, "%7.3f" );
