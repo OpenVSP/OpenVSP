@@ -136,6 +136,7 @@ protected:
     //---- Table Options ----//
     Choice m_LamCfEqnChoice;
     Choice m_TurbCfEqnChoice;
+    Choice m_CfCompChoice;
 
     //---- Reference Area ----//
     ToggleButton m_RefManualToggle;

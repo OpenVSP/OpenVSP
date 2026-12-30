@@ -41,7 +41,7 @@ using namespace std;
 #define DRAG_TAB_WIDTH 310          // width of the tab group
 #define DRAG_TABLE_WIDTH 470        // width of the drag build-up table
 #define DRAG_TABLE_PERSISTENT_WIDTH 180 // width of persistent sectino of drag table
-#define TOTAL_WINDOW_HEIGHT 600     // Entire Window Height
+#define TOTAL_WINDOW_HEIGHT 640     // Entire Window Height
 #define EXECUTE_LAYOUT_HEIGHT 65    // height needed for dividerbox and two buttons
 #define TYPICAL_INPUT_WIDTH 70      // input width for most table cells
 
@@ -63,7 +63,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     int excrescence_browser_height = TOTAL_WINDOW_HEIGHT - 285;
 
     // Inputs
-    int layoutHeight = 600;
+    int layoutHeight = TOTAL_WINDOW_HEIGHT;
 
     m_AddTableDevices = false;
 
@@ -284,6 +284,10 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TurbCfEqnChoice.AddItem( "Roughness Schlichting Avg Compressible", vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION );
     m_TurbCfEqnChoice.UpdateItems();
 
+    m_OptionsLayout.AddChoice( m_CfCompChoice, "Compressibility:" );
+    m_CfCompChoice.AddItem( "None", vsp::CF_COMP_NONE );
+    m_CfCompChoice.AddItem( "Van Driest II", vsp::CF_COMP_VAN_DRIEST_II );
+    m_CfCompChoice.UpdateItems();
 
     m_OptionsLayout.AddYGap();
 
@@ -538,6 +542,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TextBuffer->append( "-- User Input Options -- \n" );
     m_TextBuffer->append( "Lam. Cf Eqn \t : \t Chosen Laminar Equation from Documented List at Link Below \n" );
     m_TextBuffer->append( "Turb. Cf Eqn \t : \t Chosen Turbulent Equation from Documented List at Link Below \n" );
+    m_TextBuffer->append( "Compressibility \t : \t Correction for Mach Number Applied to the Cf Equations \n" );
     m_TextBuffer->append( "Atmosphere \t : \t Which Inputs Are to be Used to Determine Re/L and Mach \n" );
     snprintf( str, sizeof( str ),  "Vinf \t\t : \t %s \n", ParasiteDragMgr.m_Vinf.GetDescript().c_str() );
     m_TextBuffer->append( str );
@@ -843,6 +848,17 @@ void ParasiteDragScreen::UpdateChoiceDevices()
     ParasiteDragMgr.CorrectTurbEquation();
 
     m_TurbCfEqnChoice.SetVal( ParasiteDragMgr.m_TurbCfEqnType() );
+
+    // With an equation that has its own correction, the choice shows None, as is applied
+    m_CfCompChoice.SetVal( ParasiteDragMgr.GetActiveCfCompType() );
+    if ( ParasiteDragMgr.m_CfCompType.GetActiveFlag() )
+    {
+        m_CfCompChoice.Activate();
+    }
+    else
+    {
+        m_CfCompChoice.Deactivate();
+    }
 
     m_FreestreamTypeChoice.SetVal( ParasiteDragMgr.m_FreestreamType() );
     m_ModelLengthUnitChoice.SetVal( ParasiteDragMgr.m_LengthUnit() );
@@ -1308,6 +1324,10 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     else if ( device == &m_TurbCfEqnChoice )
     {
         ParasiteDragMgr.m_TurbCfEqnType.Set( m_TurbCfEqnChoice.GetVal() );
+    }
+    else if ( device == &m_CfCompChoice )
+    {
+        ParasiteDragMgr.m_CfCompType.Set( m_CfCompChoice.GetVal() );
     }
     else if ( device == &m_EqnDocumentation )
     {
