@@ -994,8 +994,8 @@ StructScreen::StructScreen( ScreenMgr* mgr ) : TabScreen( mgr, 550, 554 + STRUCT
 
     m_PropertyEditGroup.SetChoiceButtonWidth( buttonwidth );
 
-    m_FeaPropertyType.AddItem( "Shell Property" );
-    m_FeaPropertyType.AddItem( "Beam Property" );
+    m_FeaPropertyType.AddItem( "Shell Property", vsp::FEA_SHELL );
+    m_FeaPropertyType.AddItem( "Beam Property", vsp::FEA_BEAM );
 
     m_PropertyEditGroup.AddChoice( m_FeaPropertyType, "Type" );
 
@@ -1085,12 +1085,12 @@ StructScreen::StructScreen( ScreenMgr* mgr ) : TabScreen( mgr, 550, 554 + STRUCT
 
     m_FeaPropertyBeamGroup.SetSliderWidth( m_FeaPropertyBeamGroup.GetRemainX() / 3 );
 
-    m_FeaBeamXSecChoice.AddItem( "General" );
-    m_FeaBeamXSecChoice.AddItem( "Circle" );
-    m_FeaBeamXSecChoice.AddItem( "Pipe" );
-    m_FeaBeamXSecChoice.AddItem( "I" );
-    m_FeaBeamXSecChoice.AddItem( "Rectangle" );
-    m_FeaBeamXSecChoice.AddItem( "Box" );
+    m_FeaBeamXSecChoice.AddItem( "General", vsp::FEA_XSEC_GENERAL );
+    m_FeaBeamXSecChoice.AddItem( "Circle", vsp::FEA_XSEC_CIRC );
+    m_FeaBeamXSecChoice.AddItem( "Pipe", vsp::FEA_XSEC_PIPE );
+    m_FeaBeamXSecChoice.AddItem( "I", vsp::FEA_XSEC_I );
+    m_FeaBeamXSecChoice.AddItem( "Rectangle", vsp::FEA_XSEC_RECT );
+    m_FeaBeamXSecChoice.AddItem( "Box", vsp::FEA_XSEC_BOX );
     m_FeaPropertyBeamGroup.AddChoice( m_FeaBeamXSecChoice, "Cross Section Type" );
 
     m_FeaPropertyBeamGroup.AddButton( m_ShowFeaBeamXSecButton, "Show XSec" );
@@ -2035,10 +2035,10 @@ StructScreen::StructScreen( ScreenMgr* mgr ) : TabScreen( mgr, 550, 554 + STRUCT
     m_CadTabLayout.SetSliderWidth( m_CadTabLayout.GetRemainX() / 4 );
     m_CadTabLayout.SetChoiceButtonWidth( m_CadTabLayout.GetRemainX() / 4 );
 
-    m_LabelDelimChoice.AddItem( "Comma" );
-    m_LabelDelimChoice.AddItem( "Underscore" );
-    m_LabelDelimChoice.AddItem( "Space" );
-    m_LabelDelimChoice.AddItem( "None" );
+    m_LabelDelimChoice.AddItem( "Comma", vsp::DELIM_COMMA );
+    m_LabelDelimChoice.AddItem( "Underscore", vsp::DELIM_USCORE );
+    m_LabelDelimChoice.AddItem( "Space", vsp::DELIM_SPACE );
+    m_LabelDelimChoice.AddItem( "None", vsp::DELIM_NONE );
     m_CadTabLayout.AddChoice( m_LabelDelimChoice, "Delimiter" );
 
     m_CadTabLayout.ForceNewLine();

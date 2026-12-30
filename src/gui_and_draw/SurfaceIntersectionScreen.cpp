@@ -194,10 +194,10 @@ void SurfaceIntersectionScreen::CreateOutputTab()
     m_OutputTabLayout.SetSliderWidth( m_OutputTabLayout.GetRemainX() / 4 );
     m_OutputTabLayout.SetChoiceButtonWidth( m_OutputTabLayout.GetRemainX() / 4 );
 
-    m_LabelDelimChoice.AddItem( "Comma" );
-    m_LabelDelimChoice.AddItem( "Underscore" );
-    m_LabelDelimChoice.AddItem( "Space" );
-    m_LabelDelimChoice.AddItem( "None" );
+    m_LabelDelimChoice.AddItem( "Comma", vsp::DELIM_COMMA );
+    m_LabelDelimChoice.AddItem( "Underscore", vsp::DELIM_USCORE );
+    m_LabelDelimChoice.AddItem( "Space", vsp::DELIM_SPACE );
+    m_LabelDelimChoice.AddItem( "None", vsp::DELIM_NONE );
     m_OutputTabLayout.AddChoice( m_LabelDelimChoice, "Delimiter" );
 
     m_LenUnitChoice.AddItem( "MM", vsp::LEN_MM );

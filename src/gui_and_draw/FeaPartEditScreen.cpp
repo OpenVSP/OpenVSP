@@ -117,13 +117,13 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_SliceEditLayout.SetButtonWidth( m_SliceEditLayout.GetRemainX() / 3 );
     m_SliceEditLayout.SetChoiceButtonWidth( m_SliceEditLayout.GetRemainX() / 3 );
 
-    m_SliceOrientationChoice.AddItem( "XY_Body" );
-    m_SliceOrientationChoice.AddItem( "YZ_Body" );
-    m_SliceOrientationChoice.AddItem( "XZ_Body" );
-    m_SliceOrientationChoice.AddItem( "XY_Abs" );
-    m_SliceOrientationChoice.AddItem( "YZ_Abs" );
-    m_SliceOrientationChoice.AddItem( "XZ_Abs" );
-    m_SliceOrientationChoice.AddItem( "Spine_Normal" );
+    m_SliceOrientationChoice.AddItem( "XY_Body", vsp::XY_BODY );
+    m_SliceOrientationChoice.AddItem( "YZ_Body", vsp::YZ_BODY );
+    m_SliceOrientationChoice.AddItem( "XZ_Body", vsp::XZ_BODY );
+    m_SliceOrientationChoice.AddItem( "XY_Abs", vsp::XY_ABS );
+    m_SliceOrientationChoice.AddItem( "YZ_Abs", vsp::YZ_ABS );
+    m_SliceOrientationChoice.AddItem( "XZ_Abs", vsp::XZ_ABS );
+    m_SliceOrientationChoice.AddItem( "Spine_Normal", vsp::SPINE_NORMAL );
     m_SliceEditLayout.AddChoice( m_SliceOrientationChoice, "Orientation" );
 
     m_SliceEditLayout.SetSameLineFlag( true );
@@ -791,13 +791,13 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_SliceArrayEditLayout.SetButtonWidth( m_SliceArrayEditLayout.GetRemainX() / 3 );
     m_SliceArrayEditLayout.SetChoiceButtonWidth( m_SliceArrayEditLayout.GetRemainX() / 3 );
 
-    m_SliceArrayOrientationChoice.AddItem( "XY_Body" );
-    m_SliceArrayOrientationChoice.AddItem( "YZ_Body" );
-    m_SliceArrayOrientationChoice.AddItem( "XZ_Body" );
-    m_SliceArrayOrientationChoice.AddItem( "XY_Abs" );
-    m_SliceArrayOrientationChoice.AddItem( "YZ_Abs" );
-    m_SliceArrayOrientationChoice.AddItem( "XZ_Abs" );
-    m_SliceArrayOrientationChoice.AddItem( "Spine_Normal" );
+    m_SliceArrayOrientationChoice.AddItem( "XY_Body", vsp::XY_BODY );
+    m_SliceArrayOrientationChoice.AddItem( "YZ_Body", vsp::YZ_BODY );
+    m_SliceArrayOrientationChoice.AddItem( "XZ_Body", vsp::XZ_BODY );
+    m_SliceArrayOrientationChoice.AddItem( "XY_Abs", vsp::XY_ABS );
+    m_SliceArrayOrientationChoice.AddItem( "YZ_Abs", vsp::YZ_ABS );
+    m_SliceArrayOrientationChoice.AddItem( "XZ_Abs", vsp::XZ_ABS );
+    m_SliceArrayOrientationChoice.AddItem( "Spine_Normal", vsp::SPINE_NORMAL );
     m_SliceArrayEditLayout.AddChoice( m_SliceArrayOrientationChoice, "Orientation" );
 
     m_SliceArrayEditLayout.SetSameLineFlag( true );
@@ -1567,9 +1567,9 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
 
     m_FeaSSConGroup.SetChoiceButtonWidth( m_FeaSSConGroup.GetRemainX() / 3 );
 
-    m_FeaSSConSurfTypeChoice.AddItem( "Upper" );
-    m_FeaSSConSurfTypeChoice.AddItem( "Lower" );
-    m_FeaSSConSurfTypeChoice.AddItem( "Both" );
+    m_FeaSSConSurfTypeChoice.AddItem( "Upper", vsp::SS_CONTROL_UPPER_SURF );
+    m_FeaSSConSurfTypeChoice.AddItem( "Lower", vsp::SS_CONTROL_LOWER_SURF );
+    m_FeaSSConSurfTypeChoice.AddItem( "Both", vsp::SS_CONTROL_BOTH_SURF );
     m_FeaSSConGroup.AddChoice( m_FeaSSConSurfTypeChoice, "Upper/Lower", m_FeaSSConGroup.GetRemainX() / 3 );
 
     m_FeaSSConGroup.SetButtonWidth( m_FeaSSConGroup.GetRemainX() );

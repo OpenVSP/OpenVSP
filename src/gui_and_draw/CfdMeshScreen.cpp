@@ -583,11 +583,11 @@ void CfdMeshScreen::CreateSourcesTab()
     m_SourcesLeft.SetSameLineFlag( false );
 
     m_SourcesLeft.SetChoiceButtonWidth(50);
-    m_SourcesType.AddItem("Point");
-    m_SourcesType.AddItem("Line");
-    m_SourcesType.AddItem("Box");
-    m_SourcesType.AddItem("U Line");
-    m_SourcesType.AddItem("W Line");
+    m_SourcesType.AddItem("Point", vsp::POINT_SOURCE);
+    m_SourcesType.AddItem("Line", vsp::LINE_SOURCE);
+    m_SourcesType.AddItem("Box", vsp::BOX_SOURCE);
+    m_SourcesType.AddItem("U Line", vsp::ULINE_SOURCE);
+    m_SourcesType.AddItem("W Line", vsp::WLINE_SOURCE);
     m_SourcesLeft.AddChoice(m_SourcesType, "Type");
     m_SourcesLeft.AddYGap();
     m_SourcesLeft.AddButton(m_AddSource, "Add Source");

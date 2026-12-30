@@ -2042,9 +2042,9 @@ GeomScreen::GeomScreen( ScreenMgr* mgr, int w, int h, const string & title, cons
     m_SSConGroup.ForceNewLine();
     m_SSConGroup.SetChoiceButtonWidth( m_SSConGroup.GetButtonWidth() );
 
-    m_SSConSurfTypeChoice.AddItem("Upper");
-    m_SSConSurfTypeChoice.AddItem("Lower");
-    m_SSConSurfTypeChoice.AddItem("Both");
+    m_SSConSurfTypeChoice.AddItem("Upper", vsp::SS_CONTROL_UPPER_SURF);
+    m_SSConSurfTypeChoice.AddItem("Lower", vsp::SS_CONTROL_LOWER_SURF);
+    m_SSConSurfTypeChoice.AddItem("Both", vsp::SS_CONTROL_BOTH_SURF);
     m_SSConGroup.AddChoice(m_SSConSurfTypeChoice, "Upper/Lower", m_SSConGroup.GetButtonWidth() );
 
     m_SSConGroup.SetFitWidthFlag( false );
