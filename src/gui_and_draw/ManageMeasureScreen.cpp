@@ -37,13 +37,13 @@ ManageMeasureScreen::ManageMeasureScreen( ScreenMgr * mgr ) : TabScreen( mgr, 90
     m_RulerLayout.SetInputWidth( 100 );
     m_RulerLayout.SetButtonWidth( 75 );
 
-    m_RulerLengthUnitChoice.AddItem( "mm" );
-    m_RulerLengthUnitChoice.AddItem( "cm" );
-    m_RulerLengthUnitChoice.AddItem( "m" );
-    m_RulerLengthUnitChoice.AddItem( "in" );
-    m_RulerLengthUnitChoice.AddItem( "ft" );
-    m_RulerLengthUnitChoice.AddItem( "yd" );
-    m_RulerLengthUnitChoice.AddItem( "Unitless" );
+    m_RulerLengthUnitChoice.AddItem( "mm", vsp::LEN_MM );
+    m_RulerLengthUnitChoice.AddItem( "cm", vsp::LEN_CM );
+    m_RulerLengthUnitChoice.AddItem( "m", vsp::LEN_M );
+    m_RulerLengthUnitChoice.AddItem( "in", vsp::LEN_IN );
+    m_RulerLengthUnitChoice.AddItem( "ft", vsp::LEN_FT );
+    m_RulerLengthUnitChoice.AddItem( "yd", vsp::LEN_YD );
+    m_RulerLengthUnitChoice.AddItem( "Unitless", vsp::LEN_UNITLESS );
 
     m_RulerLayout.AddChoice( m_RulerLengthUnitChoice, "Length Unit" );
 
@@ -160,13 +160,13 @@ ManageMeasureScreen::ManageMeasureScreen( ScreenMgr * mgr ) : TabScreen( mgr, 90
     m_ProbeLayout.SetInputWidth( 100 );
     m_ProbeLayout.SetButtonWidth( 75 );
 
-    m_ProbeLengthUnitChoice.AddItem( "mm" );
-    m_ProbeLengthUnitChoice.AddItem( "cm" );
-    m_ProbeLengthUnitChoice.AddItem( "m" );
-    m_ProbeLengthUnitChoice.AddItem( "in" );
-    m_ProbeLengthUnitChoice.AddItem( "ft" );
-    m_ProbeLengthUnitChoice.AddItem( "yd" );
-    m_ProbeLengthUnitChoice.AddItem( "Unitless" );
+    m_ProbeLengthUnitChoice.AddItem( "mm", vsp::LEN_MM );
+    m_ProbeLengthUnitChoice.AddItem( "cm", vsp::LEN_CM );
+    m_ProbeLengthUnitChoice.AddItem( "m", vsp::LEN_M );
+    m_ProbeLengthUnitChoice.AddItem( "in", vsp::LEN_IN );
+    m_ProbeLengthUnitChoice.AddItem( "ft", vsp::LEN_FT );
+    m_ProbeLengthUnitChoice.AddItem( "yd", vsp::LEN_YD );
+    m_ProbeLengthUnitChoice.AddItem( "Unitless", vsp::LEN_UNITLESS );
 
     m_ProbeLayout.AddChoice( m_ProbeLengthUnitChoice, "Length Unit" );
 
@@ -271,13 +271,13 @@ ManageMeasureScreen::ManageMeasureScreen( ScreenMgr * mgr ) : TabScreen( mgr, 90
     m_RSTProbeLayout.SetInputWidth( 100 );
     m_RSTProbeLayout.SetButtonWidth( 75 );
 
-    m_RSTProbeLengthUnitChoice.AddItem( "mm" );
-    m_RSTProbeLengthUnitChoice.AddItem( "cm" );
-    m_RSTProbeLengthUnitChoice.AddItem( "m" );
-    m_RSTProbeLengthUnitChoice.AddItem( "in" );
-    m_RSTProbeLengthUnitChoice.AddItem( "ft" );
-    m_RSTProbeLengthUnitChoice.AddItem( "yd" );
-    m_RSTProbeLengthUnitChoice.AddItem( "Unitless" );
+    m_RSTProbeLengthUnitChoice.AddItem( "mm", vsp::LEN_MM );
+    m_RSTProbeLengthUnitChoice.AddItem( "cm", vsp::LEN_CM );
+    m_RSTProbeLengthUnitChoice.AddItem( "m", vsp::LEN_M );
+    m_RSTProbeLengthUnitChoice.AddItem( "in", vsp::LEN_IN );
+    m_RSTProbeLengthUnitChoice.AddItem( "ft", vsp::LEN_FT );
+    m_RSTProbeLengthUnitChoice.AddItem( "yd", vsp::LEN_YD );
+    m_RSTProbeLengthUnitChoice.AddItem( "Unitless", vsp::LEN_UNITLESS );
 
     m_RSTProbeLayout.AddChoice( m_RSTProbeLengthUnitChoice, "Length Unit" );
 

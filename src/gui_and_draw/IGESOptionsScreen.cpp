@@ -45,11 +45,11 @@ IGESOptionsScreen::IGESOptionsScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 250, 
 
     m_GenLayout.AddYGap();
 
-    m_LenUnitChoice.AddItem( "MM" );
-    m_LenUnitChoice.AddItem( "CM" );
-    m_LenUnitChoice.AddItem( "M" );
-    m_LenUnitChoice.AddItem( "IN" );
-    m_LenUnitChoice.AddItem( "FT" );
+    m_LenUnitChoice.AddItem( "MM", vsp::LEN_MM );
+    m_LenUnitChoice.AddItem( "CM", vsp::LEN_CM );
+    m_LenUnitChoice.AddItem( "M", vsp::LEN_M );
+    m_LenUnitChoice.AddItem( "IN", vsp::LEN_IN );
+    m_LenUnitChoice.AddItem( "FT", vsp::LEN_FT );
     m_GenLayout.AddChoice( m_LenUnitChoice, "Length Unit" );
     m_GenLayout.AddYGap();
 

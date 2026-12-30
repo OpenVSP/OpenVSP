@@ -31,20 +31,20 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
     m_AnthropoLayout.AddYGap();
     m_AnthropoLayout.AddDividerBox( "Units" );
 
-    m_LenUnitChoice.AddItem( "MM" );
-    m_LenUnitChoice.AddItem( "CM" );
-    m_LenUnitChoice.AddItem( "M" );
-    m_LenUnitChoice.AddItem( "IN" );
-    m_LenUnitChoice.AddItem( "FT" );
-    m_LenUnitChoice.AddItem( "YD" );
+    m_LenUnitChoice.AddItem( "MM", vsp::LEN_MM );
+    m_LenUnitChoice.AddItem( "CM", vsp::LEN_CM );
+    m_LenUnitChoice.AddItem( "M", vsp::LEN_M );
+    m_LenUnitChoice.AddItem( "IN", vsp::LEN_IN );
+    m_LenUnitChoice.AddItem( "FT", vsp::LEN_FT );
+    m_LenUnitChoice.AddItem( "YD", vsp::LEN_YD );
     m_AnthropoLayout.AddChoice( m_LenUnitChoice, "Length Unit" );
 
-    m_MassUnitChoice.AddItem( "G" );
-    m_MassUnitChoice.AddItem( "KG" );
-    m_MassUnitChoice.AddItem( "TONNE" );
-    m_MassUnitChoice.AddItem( "LBM" );
-    m_MassUnitChoice.AddItem( "SLUG" );
-    m_MassUnitChoice.AddItem( "LBFSEC2IN" );
+    m_MassUnitChoice.AddItem( "G", vsp::MASS_UNIT_G );
+    m_MassUnitChoice.AddItem( "KG", vsp::MASS_UNIT_KG );
+    m_MassUnitChoice.AddItem( "TONNE", vsp::MASS_UNIT_TONNE );
+    m_MassUnitChoice.AddItem( "LBM", vsp::MASS_UNIT_LBM );
+    m_MassUnitChoice.AddItem( "SLUG", vsp::MASS_UNIT_SLUG );
+    m_MassUnitChoice.AddItem( "LBFSEC2IN", vsp::MASS_LBFSEC2IN );
     m_AnthropoLayout.AddChoice( m_MassUnitChoice, "Mass Unit" );
 
     m_AnthropoLayout.AddYGap();
