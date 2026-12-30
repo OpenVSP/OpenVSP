@@ -24,8 +24,8 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
 
     m_AnthropoLayout.AddDividerBox( "Representation" );
 
-    m_RepresentationChoice.AddItem( "MESH" );
-    m_RepresentationChoice.AddItem( "SURFACE" );
+    m_RepresentationChoice.AddItem( "MESH", vsp::HUMAN_REP_MESH );
+    m_RepresentationChoice.AddItem( "SURFACE", vsp::HUMAN_REP_SURF );
     m_AnthropoLayout.AddChoice( m_RepresentationChoice, "Shape" );
 
     m_AnthropoLayout.AddYGap();
@@ -50,8 +50,8 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
     m_AnthropoLayout.AddYGap();
     m_AnthropoLayout.AddDividerBox( "Anthropometric" );
 
-    m_GenderChoice.AddItem( "MALE" );
-    m_GenderChoice.AddItem( "FEMALE" );
+    m_GenderChoice.AddItem( "MALE", vsp::MALE );
+    m_GenderChoice.AddItem( "FEMALE", vsp::FEMALE );
     m_AnthropoLayout.AddChoice( m_GenderChoice, "Gender" );
     m_AnthropoLayout.AddYGap();
 
@@ -94,23 +94,23 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
 
     m_PoseLayout.SetButtonWidth( m_PoseLayout.GetButtonWidth() + 25 );
 
-    m_PresetPoseChoice.AddItem( "STANDING" );
-    m_PresetPoseChoice.AddItem( "SITTING" );
-    m_PresetPoseChoice.AddItem( "SEATED ERECT" );
-    m_PresetPoseChoice.AddItem( "PASSENGER" );
-    m_PresetPoseChoice.AddItem( "DRIVER" );
-    m_PresetPoseChoice.AddItem( "PILOT" );
-    m_PresetPoseChoice.AddItem( "RECUMBENT" );
-    m_PresetPoseChoice.AddItem( "NBP SKYLAB" );
-    m_PresetPoseChoice.AddItem( "NBP ISS" );
-    m_PresetPoseChoice.AddItem( "KNEELING" );
-    m_PresetPoseChoice.AddItem( "KNEELING ONE KNEE" );
-    m_PresetPoseChoice.AddItem( "SQUATTING" );
-    m_PresetPoseChoice.AddItem( "CRAWLING" );
-    m_PresetPoseChoice.AddItem( "FORWARD REACH" );
-    m_PresetPoseChoice.AddItem( "OVERHEAD REACH" );
-    m_PresetPoseChoice.AddItem( "SPAN" );
-    m_PresetPoseChoice.AddItem( "WALKING" );
+    m_PresetPoseChoice.AddItem( "STANDING", vsp::HUMAN_PRESET_STANDING );
+    m_PresetPoseChoice.AddItem( "SITTING", vsp::HUMAN_PRESET_SITTING );
+    m_PresetPoseChoice.AddItem( "SEATED ERECT", vsp::HUMAN_PRESET_SEATED_ERECT );
+    m_PresetPoseChoice.AddItem( "PASSENGER", vsp::HUMAN_PRESET_PASSENGER );
+    m_PresetPoseChoice.AddItem( "DRIVER", vsp::HUMAN_PRESET_DRIVER );
+    m_PresetPoseChoice.AddItem( "PILOT", vsp::HUMAN_PRESET_PILOT );
+    m_PresetPoseChoice.AddItem( "RECUMBENT", vsp::HUMAN_PRESET_RECUMBENT );
+    m_PresetPoseChoice.AddItem( "NBP SKYLAB", vsp::HUMAN_PRESET_NBP_SKYLAB );
+    m_PresetPoseChoice.AddItem( "NBP ISS", vsp::HUMAN_PRESET_NBP_ISS );
+    m_PresetPoseChoice.AddItem( "KNEELING", vsp::HUMAN_PRESET_KNEELING );
+    m_PresetPoseChoice.AddItem( "KNEELING ONE KNEE", vsp::HUMAN_PRESET_KNEELING_ONE_KNEE );
+    m_PresetPoseChoice.AddItem( "SQUATTING", vsp::HUMAN_PRESET_SQUATTING );
+    m_PresetPoseChoice.AddItem( "CRAWLING", vsp::HUMAN_PRESET_CRAWLING );
+    m_PresetPoseChoice.AddItem( "FORWARD REACH", vsp::HUMAN_PRESET_FORWARD_REACH );
+    m_PresetPoseChoice.AddItem( "OVERHEAD REACH", vsp::HUMAN_PRESET_OVERHEAD_REACH );
+    m_PresetPoseChoice.AddItem( "SPAN", vsp::HUMAN_PRESET_SPAN );
+    m_PresetPoseChoice.AddItem( "WALKING", vsp::HUMAN_PRESET_WALKING );
 
     m_PoseLayout.SetChoiceButtonWidth( m_PoseLayout.GetButtonWidth() );
 
@@ -128,8 +128,8 @@ HumanGeomScreen::HumanGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 510, 800, 
     m_PoseLayout.AddYGap();
     m_PoseLayout.AddDividerBox( "Method" );
 
-    m_PoseMethodChoice.AddItem( "ARAP" );
-    m_PoseMethodChoice.AddItem( "FAST" );
+    m_PoseMethodChoice.AddItem( "ARAP", vsp::HUMAN_POSE_ARAP );
+    m_PoseMethodChoice.AddItem( "FAST", vsp::HUMAN_POSE_FAST );
     m_PoseLayout.AddChoice( m_PoseMethodChoice, "Method" );
 
     // Paired sliders share a row, each half the width, with short labels.
