@@ -1272,6 +1272,7 @@ def testTheSchlichtingEquationIsIncompressible():
 CF_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
     vsp.CF_COMP_SOMMER_SHORT,
+    vsp.CF_COMP_FRANKL_VOISHEL,
 )
 
 # Those that take a wall temperature
@@ -1336,6 +1337,8 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_SOMMER_SHORT:
         t = 1.0 + 0.035 * mach * mach + 0.45 * ( f - 1.0 )
         return 1.0 / t, visc( te ) / visc( t * te ) / t, lam
+    if comp == vsp.CF_COMP_FRANKL_VOISHEL:
+        return ( 1.0 + m ) ** -0.467, 1.0, lam
     raise ValueError( comp )
 
 
@@ -1393,6 +1396,12 @@ def testCompressibilityIsNeverAppliedTwice():
         rid = vsp.ExecAnalysis( "ParasiteDrag" )
         drop_errors()
         assert vsp.GetStringResults( rid, "CfCompName" )[0] == name
+
+
+def testFranklVoishelIsTheRoughnessEquationsOwnFactor():
+    own = cf_run( vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION, vsp.CF_COMP_NONE, 2.0, rough=0.001 )[0]
+    plain = cf_run( vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG, vsp.CF_COMP_FRANKL_VOISHEL, 2.0, rough=0.001 )[0]
+    assert abs( plain / own - 1.0 ) < 1e-12
 
 
 def testCompressibleCfUsesTheFreestreamTemperature():

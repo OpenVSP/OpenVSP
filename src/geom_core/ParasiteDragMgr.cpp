@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_SOMMER_SHORT );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_FRANKL_VOISHEL );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1712,7 +1712,8 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         }
         CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma ) );
 
-        // The compressibility correction applies to the smooth floor as well
+        // The compressibility correction applies to the smooth floor as well.  It is the CF_COMP_FRANKL_VOISHEL factor,
+        // so GetActiveCfCompType applies no other correction with this equation.
         CfOut /= pow( ( 1.0 + ( ( gamma - 1.0 ) / 2.0 ) * m_Mach() * m_Mach() ), 0.467 );
         break;
 
@@ -1932,6 +1933,11 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         break;
     }
 
+    case vsp::CF_COMP_FRANKL_VOISHEL:
+        // Rubesin, Maydew and Varga, NACA TN 2305, p 8
+        comp.m_TurbCf = pow( 1.0 + m, -0.467 );
+        break;
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -1956,6 +1962,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_SOMMER_SHORT:
         comp_name = "Sommer-Short T'";
+        break;
+
+    case vsp::CF_COMP_FRANKL_VOISHEL:
+        comp_name = "Frankl-Voishel";
         break;
 
     default:
