@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_FRANKL_VOISHEL );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_RAYMER );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1938,6 +1938,11 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         comp.m_TurbCf = pow( 1.0 + m, -0.467 );
         break;
 
+    case vsp::CF_COMP_RAYMER:
+        // Raymer, Aircraft Design, turbulent flat plate
+        comp.m_TurbCf = pow( 1.0 + 0.144 * mach * mach, -0.65 );
+        break;
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -1966,6 +1971,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_FRANKL_VOISHEL:
         comp_name = "Frankl-Voishel";
+        break;
+
+    case vsp::CF_COMP_RAYMER:
+        comp_name = "Raymer";
         break;
 
     default:
