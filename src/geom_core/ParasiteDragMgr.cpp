@@ -2395,6 +2395,8 @@ void ParasiteDragMgrSingleton::AddExcrescence()
 
     m_ExcresName.clear();
 
+    // The value may be from an excrescence of another type
+    SetExcresValueLimits( m_ExcresType() );
     tempStruct.Input = m_ExcresValue.Get();
 
     if ( m_ExcresType() == vsp::EXCRESCENCE_COUNT )

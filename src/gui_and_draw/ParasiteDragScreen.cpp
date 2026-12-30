@@ -932,37 +932,35 @@ void ParasiteDragScreen::UpdateSrefChoice()
 
 void ParasiteDragScreen::UpdateExcrescenceSliderLimits()
 {
+    ParasiteDragMgr.SetExcresValueLimits( ParasiteDragMgr.GetCurrentExcresType() );
+
+    // The slider's first range; a larger value can be typed in
     if ( ParasiteDragMgr.GetCurrentExcresType() == vsp::EXCRESCENCE_CD )
     {
-        ParasiteDragMgr.m_ExcresValue.SetLowerUpperLimits( 0.0, 0.2 );
         m_excresInput.SetMinBound( 0.0 );
         m_excresInput.SetMaxBound( 0.2 );
         m_excresInput.SetFormat( "%5.5f" );
     }
     else if ( ParasiteDragMgr.GetCurrentExcresType() == vsp::EXCRESCENCE_COUNT )
     {
-        ParasiteDragMgr.m_ExcresValue.SetLowerUpperLimits( 0.0, 2000.0 );
         m_excresInput.SetMinBound( 0.0 );
         m_excresInput.SetMaxBound( 2000.0 );
         m_excresInput.SetFormat( "%5.1f" );
     }
     else if ( ParasiteDragMgr.GetCurrentExcresType() == vsp::EXCRESCENCE_PERCENT_GEOM )
     {
-        ParasiteDragMgr.m_ExcresValue.SetLowerUpperLimits( 0.0, 100.0 );
         m_excresInput.SetMinBound( 0.0 );
         m_excresInput.SetMaxBound( 100.0 );
         m_excresInput.SetFormat( "%5.1f" );
     }
     else if ( ParasiteDragMgr.GetCurrentExcresType() == vsp::EXCRESCENCE_MARGIN )
     {
-        ParasiteDragMgr.m_ExcresValue.SetLowerUpperLimits( 0.0, 100.0 );
         m_excresInput.SetMinBound( 0.0 );
-        m_excresInput.SetMaxBound( 100.0 );
+        m_excresInput.SetMaxBound( 99.0 );
         m_excresInput.SetFormat( "%5.1f" );
     }
     else if ( ParasiteDragMgr.GetCurrentExcresType() == vsp::EXCRESCENCE_DRAGAREA )
     {
-        ParasiteDragMgr.m_ExcresValue.SetLowerUpperLimits( 0.0, 10.0 );
         m_excresInput.SetMinBound( 0.0 );
         m_excresInput.SetMaxBound( 10.0 );
         m_excresInput.SetFormat( "%5.3f" );
@@ -1359,6 +1357,12 @@ void ParasiteDragScreen::GuiDeviceCallBack( GuiDevice* device )
     //==== Excrescence Tab GUI Callback ====//
     else if ( device == &m_excresAdd )
     {
+        // A value of another type is not one of this type
+        if ( ParasiteDragMgr.m_ExcresType() != ParasiteDragMgr.GetCurrentExcresType() )
+        {
+            ParasiteDragMgr.m_ExcresValue.Set( 0.0 );
+        }
+
         // Add Excrescence to Table
         ParasiteDragMgr.AddExcrescence();
         // Add Excres Under With Default Name ( e.g. EXCRES_0 )
