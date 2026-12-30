@@ -70,7 +70,7 @@ def testShapesOffsetsRotationsAndSkinningCarryAcross():
     xparm( fid, 3, "Spin", 0.1 )
     for i in ( 1, 2, 3 ):
         xs = vsp.GetXSec( xss, i )
-        vsp.SetXSecContinuity( xs, 1 )
+        vsp.SetXSecContinuity( xs, vsp.SKIN_C1 )
         vsp.SetXSecTanAngles( xs, vsp.XSEC_BOTH_SIDES, 3.0 * i, -2.0, 5.0, 1.0 )
         vsp.SetXSecTanStrengths( xs, vsp.XSEC_LEFT_SIDE, 0.4, 0.6, 0.5, 0.7 )
         vsp.SetXSecTanStrengths( xs, vsp.XSEC_RIGHT_SIDE, 0.9, 0.3, 0.45, 0.35 )

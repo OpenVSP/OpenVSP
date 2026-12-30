@@ -977,7 +977,7 @@ void MdcFinGeom::UpdateSurf()
         {
             buried = StationSection( surf, 1, chord[0], sectyp );
             dynamic_cast< Airfoil* >( buried->GetXSecCurve() )->m_Invert.Set( !reflect );
-            buried->SetContinuity( 0 );
+            buried->SetContinuity( SKIN_C0 );
         }
 
         BareXSec* rootxs = nullptr;
@@ -994,7 +994,7 @@ void MdcFinGeom::UpdateSurf()
                 xs = AppendPointXSec( surf, vec3d() );
             }
             xs->SetLoc( vec3d( span[i], xle[i] + 0.5 * chord[i], 0.0 ) );
-            xs->SetContinuity( 0 );
+            xs->SetContinuity( SKIN_C0 );
             if ( i == 0 )
             {
                 rootxs = xs;
@@ -1013,7 +1013,7 @@ void MdcFinGeom::UpdateSurf()
                 int next = SetNextXSec( surf, 0 );
                 buried = StationSection( surf, 1, m_BuriedChord, sectyp );
                 dynamic_cast< Airfoil* >( buried->GetXSecCurve() )->m_Invert.Set( !reflect );
-                buried->SetContinuity( 0 );
+                buried->SetContinuity( SKIN_C0 );
                 SetNextXSec( surf, next );
             }
             buried->SetLoc( vec3d( span[0] - m_RootDepth, xb + 0.5 * m_BuriedChord, 0.0 ) );

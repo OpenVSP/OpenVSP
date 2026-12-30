@@ -312,7 +312,7 @@ The API sets a section's skinning by side, and its spines by ID:
 |:---------------------------------------------------------------------------------------------|:---------------------------------------------|
 | `InsertXSec`, `CutXSec`, `CopyXSec`, `PasteXSec`                                             | Insert, cut, copy and paste sections.        |
 | `CopyXSecCurve`, `PasteXSecCurve`                                                            | Copy Curve and Paste Curve; on a Wing, `CopyAirfoil` and `PasteAirfoil` too. |
-| `SetXSecContinuity`, `GetXSecContinuity`                                                     | The section's continuity, 0 to 2.            |
+| `SetXSecContinuity`, `GetXSecContinuity`                                                     | The section's continuity, `SKIN_C0`, `SKIN_C1` or `SKIN_C2`. |
 | `SetXSecTanAngles`, `SetXSecTanSlews`, `SetXSecTanStrengths`, `SetXSecCurvatures`            | Set the Top, Right, Bottom and Left values of one side of the section. |
 | `GetXSecTanAngles`, `GetXSecTanSlews`, `GetXSecTanStrengths`, `GetXSecCurvatures`            | Read them.                                   |
 | `ClearSkinning`                                                                              | Clear one section's skinning, or every section's, as the Clear Skinning buttons do. |

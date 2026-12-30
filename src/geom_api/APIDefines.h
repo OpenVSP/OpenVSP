@@ -1648,6 +1648,16 @@ enum SIX_SERIES_TYPE { SIX_SERIES_63,	/*!< 63 series */
 /*!
 	\ingroup Enumerations
 */
+/*! Enum for the continuity of a skinned surface through a cross section. */
+enum SKIN_CONTINUITY_TYPE { SKIN_C0,	/*!< The two sides need not agree (default) */
+                            SKIN_C1,	/*!< Continuous first derivative */
+                            SKIN_C2,	/*!< Continuous first and second derivatives */
+                            NUM_SKIN_CONTINUITY_TYPES	/*!< Number of skinning continuity types */
+};
+
+/*!
+	\ingroup Enumerations
+*/
 /*! Enum for the sides of a wing a control surface sub-surface covers. */
 enum SS_CONTROL_SURF_TYPE { SS_CONTROL_UPPER_SURF,	/*!< Upper surface */
                             SS_CONTROL_LOWER_SURF,	/*!< Lower surface */

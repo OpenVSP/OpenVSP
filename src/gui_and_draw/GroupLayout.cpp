@@ -1857,9 +1857,9 @@ void GroupLayout::AddSkinHeader( SkinHeader & skin_header, bool addcontchoice )
     if( addcontchoice )
     {
         cont_choice = new Choice();
-        cont_choice->AddItem( "C0" );
-        cont_choice->AddItem( "C1" );
-        cont_choice->AddItem( "C2" );
+        cont_choice->AddItem( "C0", vsp::SKIN_C0 );
+        cont_choice->AddItem( "C1", vsp::SKIN_C1 );
+        cont_choice->AddItem( "C2", vsp::SKIN_C2 );
         AddChoice( *cont_choice, "Enforce" );
     }
     else

@@ -84,7 +84,7 @@ check( abs( np.degrees( np.arctan2( d[2], d[0] ) ) - 30 ) < 0.1, "First section:
 g, s = stack()
 xs = vsp.GetXSec( s, 1 )
 side( xs, "Top", { "Angle": 10.0, "Strength": 1.0 }, { "Angle": -10.0, "Strength": 1.0 } )
-xf.sp( xs, "ContinuityTop", 1 )
+xf.sp( xs, "ContinuityTop", vsp.SKIN_C1 )
 vsp.Update()
 check( abs( xf.gp( xs, "TopRAngle" ) - 10.0 ) < 1e-9 and xf.gp( xs, "TopLRAngleEq" ) == 1.0, "C1: right Angle takes the left's" )
 check( xf.gp( xs, "ContinuityRight" ) == 1.0, "Continuity is one setting for the whole section" )
@@ -127,23 +127,23 @@ for d0, d2, what in ( ( 2.0, 3.0, "last section larger" ), ( 3.0, 2.0, "first se
     g, s = stack()
     xf.sp( vsp.GetXSec( s, 0 ), "Circle_Diameter", d0 )
     xf.sp( vsp.GetXSec( s, 2 ), "Circle_Diameter", d2 )
-    xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", 1 )
+    xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", vsp.SKIN_C1 )
     vsp.Update()
     check( degree( g, 0.0, 0.5 ) == 2 and degree( g, 0.5, 1.0 ) == 1,
            "C1, nothing set, %s: the span before bends, the span after stays straight" % what )
 g, s = stack()
 xf.sp( vsp.GetXSec( s, 2 ), "Circle_Diameter", 3.0 )
 side( vsp.GetXSec( s, 0 ), "Top", A0 )
-xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", 1 )
+xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", vsp.SKIN_C1 )
 vsp.Update()
 check( abs( pnt( g, 0.25, 0.75 )[2] - 1.0 ) < 1e-9 and degree( g, 0.5, 1.0 ) == 2,
        "C1, angle set at the first section only: the span after, with fewer conditions, bends" )
 g, s = stack()
 xf.sp( vsp.GetXSec( s, 2 ), "Circle_Diameter", 3.0 )
-xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", 1 )
+xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", vsp.SKIN_C1 )
 vsp.Update()
 check( pnt( g, 0.25, 0.75 )[2] < 1.0 - 0.05, "C1, nothing set: the span before sags below two equal sections" )
-xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", 2 )
+xf.sp( vsp.GetXSec( s, 1 ), "ContinuityTop", vsp.SKIN_C2 )
 vsp.Update()
 check( degree( g, 0.0, 0.5 ) > 1 and degree( g, 0.5, 1.0 ) > 1, "C2, nothing set: both spans bend" )
 
@@ -172,7 +172,7 @@ for kind in ( "FUSELAGE", "STACK" ):
     ok = True
     for i in range( n ):
         xs = vsp.GetXSec( s, i )
-        ok = ok and xf.gp( xs, "ContinuityTop" ) == 0 and xf.gp( xs, "TBSym" ) == 1 and xf.gp( xs, "RLSym" ) == 1
+        ok = ok and xf.gp( xs, "ContinuityTop" ) == vsp.SKIN_C0 and xf.gp( xs, "TBSym" ) == 1 and xf.gp( xs, "RLSym" ) == 1
         ok = ok and xf.gp( xs, "TopLCurveSet" ) == 0 and xf.gp( xs, "TopLAngleSet" ) == 1
         if 0 < i < n - 1:
             ok = ok and xf.gp( xs, "TopLAngle" ) == 0 and xf.gp( xs, "TopLRAngleEq" ) == 1

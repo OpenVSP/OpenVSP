@@ -306,7 +306,7 @@ BareXSec* XSecSurfGeom::AppendXSec( XSecSurf* xsec_surf, int type, const vec3d &
     if ( xs )
     {
         xs->SetLoc( loc );
-        xs->SetContinuity( 0 );
+        xs->SetContinuity( SKIN_C0 );
     }
     return xs;
 }

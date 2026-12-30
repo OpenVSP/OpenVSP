@@ -216,7 +216,7 @@ def continuity():
     """Nothing enforced; the middle section's continuity C0, C1, C2, with the last section larger."""
     fig = xf.new()
     c = xf.canvas( fig )
-    for k, cont in enumerate( ( 0, 1, 2 ) ):
+    for k, cont in enumerate( ( vsp.SKIN_C0, vsp.SKIN_C1, vsp.SKIN_C2 ) ):
         g, s = stack()
         x2 = vsp.GetXSec( s, 2 )
         xf.sp( x2, "Circle_Diameter", 3.0 )

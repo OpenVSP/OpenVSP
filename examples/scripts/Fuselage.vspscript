@@ -20,7 +20,7 @@ void main()
     for ( int i = 0 ; i < num_xsecs ; i++ )
     {
         string xsec = GetXSec( xsec_surf, i );
-        SetXSecContinuity( xsec, 1 );                       // Set Continuity At Cross Section
+        SetXSecContinuity( xsec, SKIN_C1 );                       // Set Continuity At Cross Section
         SetXSecTanAngles( xsec, XSEC_BOTH_SIDES, 0 );       // Set Tangent Angles At Cross Section
         SetXSecTanStrengths( xsec, XSEC_BOTH_SIDES, 0.5 );  // Set Tangent Strengths At Cross Section
     }

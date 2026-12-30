@@ -134,7 +134,7 @@ void UpdateXSecLocRot( string xsec, string spine_id, double fract  )
     vec3d tan = ComputeXSecTan( spine_id, fract );
     double ang = signed_angle( tan, vec3d( 1, 0, 0 ), vec3d( 0, -1, 0 ) );
 	SetCustomXSecRot( xsec, vec3d( 0, Rad2Deg(ang), 0) );
-    SetXSecContinuity( xsec, 2 );
+    SetXSecContinuity( xsec, SKIN_C2 );
 }
 
 //==== Optional Scale =====//

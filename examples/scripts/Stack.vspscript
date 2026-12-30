@@ -33,7 +33,7 @@ void main()
     SetDriverGroup( sid, 3, AREA_XSEC_DRIVER );
 
     string xsec = GetXSec( xsec_surf, 2 );              // Skin Parameters
-    SetXSecContinuity( xsec, 1 );
+    SetXSecContinuity( xsec, SKIN_C1 );
     SetXSecTanAngles( xsec, XSEC_BOTH_SIDES, 0 );
     SetXSecTanStrengths( xsec, XSEC_BOTH_SIDES, 0.5 );
     Update();

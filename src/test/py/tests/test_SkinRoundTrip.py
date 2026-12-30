@@ -83,7 +83,7 @@ def build_random( rng, geom_type ):
 
         for nm in [ "AllSym", "TBSym", "RLSym" ]:
             vsp.SetParmVal( vsp.GetXSecParm( xsec, nm ), float( rng.randint( 0, 1 ) ) )
-        vsp.SetParmVal( vsp.GetXSecParm( xsec, "ContinuityTop" ), float( rng.randint( 0, 2 ) ) )
+        vsp.SetParmVal( vsp.GetXSecParm( xsec, "ContinuityTop" ), float( rng.randint( vsp.SKIN_C0, vsp.SKIN_C2 ) ) )
 
         for side in SIDES:
             for nm in EQUALS:
@@ -198,7 +198,7 @@ def test_a_spine_with_equal_set_keeps_one_value():
     connection_data::set_right_fp overwrites the left curve, so only the right value reached
     the surface and editing the left did nothing whatever.
     """
-    for cont in [ 0.0, 1.0, 2.0 ]:
+    for cont in [ vsp.SKIN_C0, vsp.SKIN_C1, vsp.SKIN_C2 ]:
         vsp.VSPRenew()
         gid = vsp.AddGeom( "STACK" )
         xsurf = vsp.GetXSecSurf( gid, 0 )
@@ -432,7 +432,7 @@ def test_the_validator_settles_in_one_pass():
     def read( spine ):
         return tuple( vsp.GetParmVal( vsp.GetSkinSpineParm( spine, n ) ) for n in interacting + derived )
 
-    for cont in [ 0.0, 1.0, 2.0 ]:
+    for cont in [ vsp.SKIN_C0, vsp.SKIN_C1, vsp.SKIN_C2 ]:
         for bits in range( 1 << len( interacting ) ):
             spine = vsp.GetSkinSpineID( xsec, 0 )
             vsp.SetParmVal( vsp.GetXSecParm( xsec, "ContinuityTop" ), cont )

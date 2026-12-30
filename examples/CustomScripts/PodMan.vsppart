@@ -222,7 +222,7 @@ void BuildPod( string surf_id, double length, double width, double thickness, do
 	SetParmVal( GetXSecParm( xsec2, "Ellipse_Height" ), thickness );
 	SetParmVal( GetXSecParm( xsec2, "Ellipse_Width" ),  width );
 	SetCustomXSecLoc( xsec2, vec3d( length/2, 0, 0 ) );
-    SetXSecContinuity( xsec2, 1 );
+    SetXSecContinuity( xsec2, SKIN_C1 );
  	SetXSecTanAngles( xsec2, XSEC_BOTH_SIDES, 0 );
     SetXSecTanStrengths( xsec2, XSEC_BOTH_SIDES, length*0.5 );
 

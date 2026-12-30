@@ -700,7 +700,7 @@ SkinXSec::SkinXSec( XSecCurve *xsc ) : XSec( xsc)
     m_RLSymFlag.SetDescript( "Set left/right skinning parameters equal." );
 
     // Top spline parameters
-    m_TopCont.Init( "ContinuityTop", m_GroupName, this, 0, 0, 2 );
+    m_TopCont.Init( "ContinuityTop", m_GroupName, this, SKIN_C0, SKIN_C0, NUM_SKIN_CONTINUITY_TYPES - 1 );
     m_TopCont.SetDescript( "Skinning continuity enforced on top of curve" );
 
     m_TopLAngleSet.Init( "TopLAngleSet", m_GroupName, this, 0, 0, 1 );
@@ -729,7 +729,7 @@ SkinXSec::SkinXSec( XSecCurve *xsc ) : XSec( xsc)
     m_TopRCurve.Init( "TopRCurve", m_GroupName, this,  0.0, -1e12, 1e12 );
 
     // Right spline parameters
-    m_RightCont.Init( "ContinuityRight", m_GroupName, this, 0, 0, 2 );
+    m_RightCont.Init( "ContinuityRight", m_GroupName, this, SKIN_C0, SKIN_C0, NUM_SKIN_CONTINUITY_TYPES - 1 );
     m_RightCont.SetDescript( "Skinning continuity enforced on right of curve" );
 
     m_RightLAngleSet.Init( "RightLAngleSet", m_GroupName, this, 0, 0, 1 );
@@ -758,7 +758,7 @@ SkinXSec::SkinXSec( XSecCurve *xsc ) : XSec( xsc)
     m_RightRCurve.Init( "RightRCurve", m_GroupName, this,  0.0, -1e12, 1e12 );
 
     // Bottom spline parameters
-    m_BottomCont.Init( "ContinuityBottom", m_GroupName, this, 0, 0, 2 );
+    m_BottomCont.Init( "ContinuityBottom", m_GroupName, this, SKIN_C0, SKIN_C0, NUM_SKIN_CONTINUITY_TYPES - 1 );
     m_BottomCont.SetDescript( "Skinning continuity enforced on bottom of curve" );
 
     m_BottomLAngleSet.Init( "BottomLAngleSet", m_GroupName, this, 0, 0, 1 );
@@ -787,7 +787,7 @@ SkinXSec::SkinXSec( XSecCurve *xsc ) : XSec( xsc)
     m_BottomRCurve.Init( "BottomRCurve", m_GroupName, this,  0.0, -1e12, 1e12 );
 
     // Left spline parameters
-    m_LeftCont.Init( "ContinuityLeft", m_GroupName, this, 0, 0, 2 );
+    m_LeftCont.Init( "ContinuityLeft", m_GroupName, this, SKIN_C0, SKIN_C0, NUM_SKIN_CONTINUITY_TYPES - 1 );
     m_LeftCont.SetDescript( "Skinning continuity enforced on left of curve" );
 
     m_LeftLAngleSet.Init( "LeftLAngleSet", m_GroupName, this, 0, 0, 1 );
@@ -1135,7 +1135,7 @@ void SkinXSec::ValidateParms( IntParm &Cont,
     LSlewSet = LAngleSet();
     RSlewSet = RAngleSet();
 
-    if ( Cont() == 2 )
+    if ( Cont() == SKIN_C2 )
     {
         if ( LCurveSet() )
         {
@@ -1149,7 +1149,7 @@ void SkinXSec::ValidateParms( IntParm &Cont,
         }
     }
 
-    if ( Cont() >= 1 )
+    if ( Cont() >= SKIN_C1 )
     {
         if ( LAngleSet() )
         {
@@ -2291,10 +2291,10 @@ void SkinXSec::PrepRibs( bool first, bool last )
 {
     if( first || last )
     {
-        m_TopCont = 0;
-        m_RightCont = 0;
-        m_BottomCont = 0;
-        m_LeftCont = 0;
+        m_TopCont = SKIN_C0;
+        m_RightCont = SKIN_C0;
+        m_BottomCont = SKIN_C0;
+        m_LeftCont = SKIN_C0;
     }
 
     ValidateParms( );

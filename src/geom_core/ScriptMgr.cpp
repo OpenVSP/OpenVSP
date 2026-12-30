@@ -2800,6 +2800,18 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "SKIN_CONTINUITY_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SKIN_CONTINUITY_TYPE", "SKIN_C0", SKIN_C0 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SKIN_CONTINUITY_TYPE", "SKIN_C1", SKIN_C1 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SKIN_CONTINUITY_TYPE", "SKIN_C2", SKIN_C2 );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "SKIN_CONTINUITY_TYPE", "NUM_SKIN_CONTINUITY_TYPES", NUM_SKIN_CONTINUITY_TYPES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "SS_CONTROL_SURF_TYPE" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "SS_CONTROL_SURF_TYPE", "SS_CONTROL_UPPER_SURF", SS_CONTROL_UPPER_SURF );

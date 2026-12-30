@@ -6576,7 +6576,7 @@ bool SkinScreen::Update()
 
         // Continuity couples the two halves, so the right hand Set and the Equal toggle
         // stop being the user's to choose -- same rule the sides follow.
-        if ( xs->m_TopCont() >= 1 )
+        if ( xs->m_TopCont() >= vsp::SKIN_C1 )
         {
             m_SpineAngleSkinControl.DeactivateRSet();
             m_SpineAngleSkinControl.DeactivateEqual();
@@ -6585,7 +6585,7 @@ bool SkinScreen::Update()
             m_SpineStrengthSkinControl.DeactivateRSet();
             m_SpineStrengthSkinControl.DeactivateEqual();
         }
-        if ( xs->m_TopCont() >= 2 )
+        if ( xs->m_TopCont() >= vsp::SKIN_C2 )
         {
             m_SpineCurvatureSkinControl.DeactivateRSet();
             m_SpineCurvatureSkinControl.DeactivateEqual();
@@ -6722,7 +6722,7 @@ bool SkinScreen::Update()
         // Deactivate RSet and Equality control to match continuity settings.
         // The RBL versions of these are redundant given current Code-Eli limitations
         // However, they are coded up now so fewer changes will be required later.
-        if ( xs->m_TopCont() >= 1)
+        if ( xs->m_TopCont() >= vsp::SKIN_C1)
         {
             m_TopAngleSkinControl.DeactivateRSet();
             m_TopAngleSkinControl.DeactivateEqual();
@@ -6731,13 +6731,13 @@ bool SkinScreen::Update()
             m_TopStrengthSkinControl.DeactivateRSet();
             m_TopStrengthSkinControl.DeactivateEqual();
         }
-        if ( xs->m_TopCont() >= 2)
+        if ( xs->m_TopCont() >= vsp::SKIN_C2)
         {
             m_TopCurvatureSkinControl.DeactivateRSet();
             m_TopCurvatureSkinControl.DeactivateEqual();
         }
 
-        if ( xs->m_RightCont() >= 1)
+        if ( xs->m_RightCont() >= vsp::SKIN_C1)
         {
             m_RightAngleSkinControl.DeactivateRSet();
             m_RightAngleSkinControl.DeactivateEqual();
@@ -6746,13 +6746,13 @@ bool SkinScreen::Update()
             m_RightStrengthSkinControl.DeactivateRSet();
             m_RightStrengthSkinControl.DeactivateEqual();
         }
-        if ( xs->m_RightCont() >= 2)
+        if ( xs->m_RightCont() >= vsp::SKIN_C2)
         {
             m_RightCurvatureSkinControl.DeactivateRSet();
             m_RightCurvatureSkinControl.DeactivateEqual();
         }
 
-        if ( xs->m_BottomCont() >= 1)
+        if ( xs->m_BottomCont() >= vsp::SKIN_C1)
         {
             m_BottomAngleSkinControl.DeactivateRSet();
             m_BottomAngleSkinControl.DeactivateEqual();
@@ -6761,13 +6761,13 @@ bool SkinScreen::Update()
             m_BottomStrengthSkinControl.DeactivateRSet();
             m_BottomStrengthSkinControl.DeactivateEqual();
         }
-        if ( xs->m_BottomCont() >= 2)
+        if ( xs->m_BottomCont() >= vsp::SKIN_C2)
         {
             m_BottomCurvatureSkinControl.DeactivateRSet();
             m_BottomCurvatureSkinControl.DeactivateEqual();
         }
 
-        if ( xs->m_LeftCont() >= 1)
+        if ( xs->m_LeftCont() >= vsp::SKIN_C1)
         {
             m_LeftAngleSkinControl.DeactivateRSet();
             m_LeftAngleSkinControl.DeactivateEqual();
@@ -6776,7 +6776,7 @@ bool SkinScreen::Update()
             m_LeftStrengthSkinControl.DeactivateRSet();
             m_LeftStrengthSkinControl.DeactivateEqual();
         }
-        if ( xs->m_LeftCont() >= 2)
+        if ( xs->m_LeftCont() >= vsp::SKIN_C2)
         {
             m_LeftCurvatureSkinControl.DeactivateRSet();
             m_LeftCurvatureSkinControl.DeactivateEqual();

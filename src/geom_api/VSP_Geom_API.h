@@ -29112,7 +29112,7 @@ extern vec3d ComputeXSecTan( const std::string& xsec_id, double fract );
     string xsec = GetXSec( xsec_surf, 1 );
 
     SetXSecTanAngles( xsec, XSEC_BOTH_SIDES, 15.0 );      // Set Tangent Angles At Cross Section
-    SetXSecContinuity( xsec, 1 );                       // Set Continuity At Cross Section
+    SetXSecContinuity( xsec, SKIN_C1 );                       // Set Continuity At Cross Section
 
     if ( !closeTo( GetParmVal( GetXSecParm( xsec, "TopLAngle" ) ), 15.0, 1e-6 ) )
     {
@@ -29156,7 +29156,7 @@ extern vec3d ComputeXSecTan( const std::string& xsec_id, double fract );
     xsec = GetXSec( xsec_surf, 1 )
 
     SetXSecTanAngles( xsec, XSEC_BOTH_SIDES, 15.0, -1.0e12, -1.0e12, -1.0e12 )      # Set Tangent Angles At Cross Section
-    SetXSecContinuity( xsec, 1 )                       # Set Continuity At Cross Section
+    SetXSecContinuity( xsec, SKIN_C1 )                       # Set Continuity At Cross Section
 
     assert abs( GetParmVal( GetXSecParm( xsec, "TopLAngle" ) ) - 15.0 ) < 1e-6, "the skin Parms were never set"
 
@@ -29195,24 +29195,24 @@ extern void ResetXSecSkinParms( const std::string& xsec_id );
     {
         string xsec = GetXSec( xsec_surf, i );
 
-        SetXSecContinuity( xsec, 1 );                       // Set Continuity At Cross Section
+        SetXSecContinuity( xsec, SKIN_C1 );                       // Set Continuity At Cross Section
 
         // The setter is shorthand for the section's continuity Parm.
-        if ( !closeTo( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ), 1.0, 1e-12 ) )
+        if ( !closeTo( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ), SKIN_C1, 1e-12 ) )
         {
             Print( "ERROR: SetXSecContinuity did not set section " + i );
             __failure++;
         }
 
-        SetXSecContinuity( xsec, 0 );
+        SetXSecContinuity( xsec, SKIN_C0 );
 
-        if ( !closeTo( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ), 0.0, 1e-12 ) )
+        if ( !closeTo( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ), SKIN_C0, 1e-12 ) )
         {
             Print( "ERROR: SetXSecContinuity did not clear section " + i );
             __failure++;
         }
 
-        SetXSecContinuity( xsec, 1 );
+        SetXSecContinuity( xsec, SKIN_C1 );
     }
     \endcode
     \endforcpponly
@@ -29228,21 +29228,21 @@ extern void ResetXSecSkinParms( const std::string& xsec_id );
 
         xsec = GetXSec( xsec_surf, i )
 
-        SetXSecContinuity( xsec, 1 )                       # Set Continuity At Cross Section
+        SetXSecContinuity( xsec, SKIN_C1 )                       # Set Continuity At Cross Section
 
         # The setter is shorthand for the section's continuity Parm.
-        assert abs( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ) - 1.0 ) < 1e-12, "SetXSecContinuity did not set section " + str( i )
+        assert abs( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ) - SKIN_C1 ) < 1e-12, "SetXSecContinuity did not set section " + str( i )
 
-        SetXSecContinuity( xsec, 0 )
+        SetXSecContinuity( xsec, SKIN_C0 )
 
-        assert abs( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ) ) < 1e-12, "SetXSecContinuity did not clear section " + str( i )
+        assert abs( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ) - SKIN_C0 ) < 1e-12, "SetXSecContinuity did not clear section " + str( i )
 
-        SetXSecContinuity( xsec, 1 )
+        SetXSecContinuity( xsec, SKIN_C1 )
 
     \endcode
     \endPythonOnly
     \param [in] xsec_id string XSec ID
-    \param [in] cx int Continuity level (0, 1, or 2)
+    \param [in] cx int Continuity enum (i.e. SKIN_C1)
 */
 
 /*!
@@ -29258,17 +29258,17 @@ extern void ResetXSecSkinParms( const std::string& xsec_id );
 
     string xsec = GetXSec( xsec_surf, 1 );
 
-    SetXSecContinuity( xsec, 1 );
+    SetXSecContinuity( xsec, SKIN_C1 );
 
-    if ( GetXSecContinuity( xsec ) != 1 )
+    if ( GetXSecContinuity( xsec ) != SKIN_C1 )
     {
         Print( "ERROR: GetXSecContinuity did not report the level that was set" );
         __failure++;
     }
 
-    SetXSecContinuity( xsec, 0 );
+    SetXSecContinuity( xsec, SKIN_C0 );
 
-    if ( GetXSecContinuity( xsec ) != 0 )
+    if ( GetXSecContinuity( xsec ) != SKIN_C0 )
     {
         Print( "ERROR: GetXSecContinuity did not follow a second set" );
         __failure++;
@@ -29290,22 +29290,22 @@ extern void ResetXSecSkinParms( const std::string& xsec_id );
 
     xsec = GetXSec( xsec_surf, 1 )
 
-    SetXSecContinuity( xsec, 1 )
+    SetXSecContinuity( xsec, SKIN_C1 )
 
-    assert GetXSecContinuity( xsec ) == 1, "GetXSecContinuity did not report the level that was set"
+    assert GetXSecContinuity( xsec ) == SKIN_C1, "GetXSecContinuity did not report the level that was set"
 
-    SetXSecContinuity( xsec, 0 )
+    SetXSecContinuity( xsec, SKIN_C0 )
 
-    assert GetXSecContinuity( xsec ) == 0, "GetXSecContinuity did not follow a second set"
+    assert GetXSecContinuity( xsec ) == SKIN_C0, "GetXSecContinuity did not follow a second set"
 
     # The level is the section's continuity Parm, so the two have to agree.
     assert abs( GetParmVal( GetXSecParm( xsec, "ContinuityTop" ) ) - GetXSecContinuity( xsec ) ) < 1e-12, "the continuity level disagrees with its Parm"
 
     \endcode
     \endPythonOnly
-    \sa SetXSecContinuity
+    \sa SKIN_CONTINUITY_TYPE, SetXSecContinuity
     \param [in] xsec_id string XSec ID
-    \return int Continuity level (0, 1, or 2)
+    \return int Continuity enum (i.e. SKIN_C1)
 */
 
 extern int GetXSecContinuity( const std::string& xsec_id );
@@ -29324,9 +29324,9 @@ extern int GetXSecContinuity( const std::string& xsec_id );
 
     string xsec = GetXSec( xsec_surf, 1 );
 
-    SetXSecContinuity( xsec, 1 );
+    SetXSecContinuity( xsec, SKIN_C1 );
 
-    if ( GetXSecContinuity( xsec ) != 1 )                { Print( "ERROR: SetXSecContinuity" ); __failure++; }
+    if ( GetXSecContinuity( xsec ) != SKIN_C1 )                { Print( "ERROR: SetXSecContinuity" ); __failure++; }
     \endcode
     \endforcpponly
     \beginPythonOnly
@@ -29337,15 +29337,15 @@ extern int GetXSecContinuity( const std::string& xsec_id );
 
     xsec = GetXSec( xsec_surf, 1 )
 
-    SetXSecContinuity( xsec, 1 )
+    SetXSecContinuity( xsec, SKIN_C1 )
 
-    assert GetXSecContinuity( xsec ) == 1, "SetXSecContinuity did not take"
+    assert GetXSecContinuity( xsec ) == SKIN_C1, "SetXSecContinuity did not take"
 
     \endcode
     \endPythonOnly
-    \sa GetXSecContinuity
+    \sa SKIN_CONTINUITY_TYPE, GetXSecContinuity
     \param [in] xsec_id string XSec ID
-    \param [in] cx int Number of continuous derivatives, 0, 1 or 2
+    \param [in] cx int Continuity enum (i.e. SKIN_C1)
 */
 
 extern void SetXSecContinuity( const std::string& xsec_id, int cx );
