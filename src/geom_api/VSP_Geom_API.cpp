@@ -17583,7 +17583,7 @@ void WriteWingFFCSVFile(const std::string & file_name)
     sweep50.push_back(30.0 * M_PI / 180.0);
     ParasiteDragMgr.m_Atmos.SetMach(0.8);
     res->Add( new NameValData( "T_C", toc_array, "Thickness to chord ratios" ) );
-    for (size_t wing_ff_case = 0; wing_ff_case < vsp::FF_W_SCHEMENSKY_SUPERCRITICAL_AF; ++wing_ff_case )
+    for (size_t wing_ff_case = 0; wing_ff_case <= vsp::FF_W_JENKINSON_TAIL; ++wing_ff_case )
     {
         for (size_t j = 0; j < toc_array.size(); ++j )
         {

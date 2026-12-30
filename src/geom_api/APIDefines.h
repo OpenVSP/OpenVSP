@@ -847,7 +847,6 @@ enum FF_W_EQN { FF_W_MANUAL = 0,	/*!< Manual FF equation */
                 FF_W_SCHEMENSKY_4_SERIES_AF,	/*!< Schemensky 4 Series Airfoil FF equation */
                 FF_W_JENKINSON_WING,	/*!< Jenkinson Wing FF equation */
                 FF_W_JENKINSON_TAIL,	/*!< Jenkinson Tail FF equation */
-                FF_W_SCHEMENSKY_SUPERCRITICAL_AF,	/*!< Schemensky Supercritical Airfoil FF equation */
 };
 
 /*!

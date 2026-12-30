@@ -2383,23 +2383,6 @@ double ParasiteDragMgrSingleton::CalcFFWing( double toc, int ff_case,
         ff = 1.0 + ( 1.68 * toc ) + ( 3.0 * pow( toc, 2.0 ) );
         break;
 
-    //case vsp::FF_W_SCHEMENSKY_SUPERCRITICAL_AF :
-    //    m_geo_ffName.push_back("Schemensky Supercritical AF");
-    //    // Need Design Camber and Critical Mach #
-    //    double K1, deltaM;
-
-    //    deltaM = m_Mach() - Mcr;
-
-    //    if ( deltaM <= -0.2 )
-    //        K1 = 0.3;
-    //    else if ( deltaM > 0.2 && deltaM < 0.0 )
-    //        K1 = ( 6.7964 * pow( deltaM, 2 ) ) + ( 2.3605 * deltaM ) + 0.5059;
-    //    else if ( deltaM >= 0.0 )
-    //        K1 = 0.5;
-
-    //    ff =  1 + ( K1* C1d ) + ( 1.44 * toc ) + ( 2 * pow( toc, 2 ) ) );
-    //    break;
-
     case vsp::FF_W_JENKINSON_WING:
         double Fstar;
 
@@ -2527,10 +2510,6 @@ string ParasiteDragMgrSingleton::AssignFFWingEqnName( int ff_case )
     case vsp::FF_W_SCHEMENSKY_4_SERIES_AF:
         ff_name = "Schemensky 4 Series AF";
         break;
-
-    //case vsp::FF_W_SCHEMENSKY_SUPERCRITICAL_AF :
-    //    ff_name = "Schemensky Supercritical AF");
-    //    break;
 
     case vsp::FF_W_JENKINSON_WING:
         ff_name = "Jenkinson Wing";
