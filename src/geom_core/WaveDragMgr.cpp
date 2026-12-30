@@ -73,7 +73,7 @@ WaveDragSingleton::WaveDragSingleton() : ParmContainer()
     m_SlicingLoc.Init( "SlicingLoc", "WaveDrag", this, 0, -1e12, 1e12 );
     m_SlicingLoc.SetDescript( "View slice location" );
 
-    m_IdealBodyType.Init( "SelBodyIndex", "WaveDrag", this, 0, 0, 1.0e12 );
+    m_IdealBodyType.Init( "SelBodyIndex", "WaveDrag", this, vsp::IDEAL_BODY_NONE, vsp::IDEAL_BODY_NONE, vsp::NUM_IDEAL_BODY_TYPES - 1 );
     m_IdealBodyType.SetDescript( "Selected Body of Rev Index" );
 
     m_AreaPlotType.Init( "AreaPlotType", "WaveDrag", this, AREA_TOTAL, AREA_TOTAL, AREA_BUILDUP );

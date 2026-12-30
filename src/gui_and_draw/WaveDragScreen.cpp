@@ -187,10 +187,10 @@ WaveDragScreen::WaveDragScreen( ScreenMgr* mgr ) : TabScreen( mgr, 310 + 470, 45
     m_PlotLayout.AddYGap();
     m_PlotLayout.AddDividerBox( "Optimal Distribution" );
     m_PlotLayout.SetChoiceButtonWidth( 60 );
-    m_SelectedBodyRev.AddItem( "None" );
-    m_SelectedBodyRev.AddItem( "Sears-Haack Body (Len-Vol)" );
-    m_SelectedBodyRev.AddItem( "Von Karman Ogive (Len-Diam)" );
-    m_SelectedBodyRev.AddItem( "Lighthill Body (Len-Diam)" );
+    m_SelectedBodyRev.AddItem( "None", vsp::IDEAL_BODY_NONE );
+    m_SelectedBodyRev.AddItem( "Sears-Haack Body (Len-Vol)", vsp::IDEAL_BODY_SEARS_HAACK );
+    m_SelectedBodyRev.AddItem( "Von Karman Ogive (Len-Diam)", vsp::IDEAL_BODY_VON_KARMAN );
+    m_SelectedBodyRev.AddItem( "Lighthill Body (Len-Diam)", vsp::IDEAL_BODY_LIGHTHILL );
     m_PlotLayout.AddChoice( m_SelectedBodyRev, "Select:" );
 
     // Visualizer
@@ -1002,7 +1002,7 @@ void WaveDragScreen::RedrawPlot()
         last_prefix = labels.back() + ": ";
     }
 
-    if ( WaveDragMgr.m_IdealBodyType.Get() == 0 ) // None
+    if ( WaveDragMgr.m_IdealBodyType.Get() == vsp::IDEAL_BODY_NONE )
     {
         // Do nothing.
     }
@@ -1011,17 +1011,17 @@ void WaveDragScreen::RedrawPlot()
         vector<double> S_ideal;
         string body;
 
-        if ( WaveDragMgr.m_IdealBodyType.Get() == 1 ) // Sears-Haack curve
+        if ( WaveDragMgr.m_IdealBodyType.Get() == vsp::IDEAL_BODY_SEARS_HAACK )
         {
             WaveDragMgr.SearsHaack( last.m_XNormFit, S_ideal, last.m_Volume, last.m_Length );
             body = "Sears-Haack Body";
         }
-        else if ( WaveDragMgr.m_IdealBodyType.Get() == 2 ) // von Karman curve
+        else if ( WaveDragMgr.m_IdealBodyType.Get() == vsp::IDEAL_BODY_VON_KARMAN )
         {
             WaveDragMgr.vonKarman( last.m_XNormFit, S_ideal, last.m_MaxArea );
             body = "Von Karman Ogive";
         }
-        else if ( WaveDragMgr.m_IdealBodyType.Get() == 3 ) // Lighthill curve
+        else if ( WaveDragMgr.m_IdealBodyType.Get() == vsp::IDEAL_BODY_LIGHTHILL )
         {
             WaveDragMgr.Lighthill( last.m_XNormFit, S_ideal, last.m_MaxArea );
             body = "Lighthill Body";

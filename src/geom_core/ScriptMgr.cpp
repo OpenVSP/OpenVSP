@@ -2164,6 +2164,20 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "IDEAL_BODY_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "IDEAL_BODY_TYPE", "IDEAL_BODY_NONE", IDEAL_BODY_NONE );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "IDEAL_BODY_TYPE", "IDEAL_BODY_SEARS_HAACK", IDEAL_BODY_SEARS_HAACK );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "IDEAL_BODY_TYPE", "IDEAL_BODY_VON_KARMAN", IDEAL_BODY_VON_KARMAN );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "IDEAL_BODY_TYPE", "IDEAL_BODY_LIGHTHILL", IDEAL_BODY_LIGHTHILL );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "IDEAL_BODY_TYPE", "NUM_IDEAL_BODY_TYPES", NUM_IDEAL_BODY_TYPES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "INIT_EDIT_XSEC_TYPE" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "INIT_EDIT_XSEC_TYPE", "EDIT_XSEC_CIRCLE", EDIT_XSEC_CIRCLE );

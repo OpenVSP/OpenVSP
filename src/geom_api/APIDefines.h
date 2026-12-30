@@ -1172,6 +1172,17 @@ enum HINGE_PRIM_TYPE { HINGE_PRIM_VECTOR3D,	/*!< Along the direction vector (def
 /*!
 	\ingroup Enumerations
 */
+/*! Enum for the ideal body drawn on Wave Drag's area plot. */
+enum IDEAL_BODY_TYPE { IDEAL_BODY_NONE,	/*!< No ideal body (default) */
+                       IDEAL_BODY_SEARS_HAACK,	/*!< Sears-Haack body, from length and volume */
+                       IDEAL_BODY_VON_KARMAN,	/*!< Von Karman ogive, from length and diameter */
+                       IDEAL_BODY_LIGHTHILL,	/*!< Lighthill body, from length and diameter */
+                       NUM_IDEAL_BODY_TYPES	/*!< Number of ideal body choices */
+};
+
+/*!
+	\ingroup Enumerations
+*/
 /*! Initial shape enums for XS_EDIT_CURVE type XSecs. */
 enum INIT_EDIT_XSEC_TYPE { EDIT_XSEC_CIRCLE,	/*!< Circle initialized as cubic Bezier type */
                            EDIT_XSEC_ELLIPSE,	/*!< Ellipse initialized as PCHIP type */
