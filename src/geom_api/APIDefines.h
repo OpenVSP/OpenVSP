@@ -2052,6 +2052,15 @@ enum WING_DRIVERS { AR_WSECT_DRIVER,	/*!< Aspect ratio driver */
 /*!
 	\ingroup Enumerations
 */
+/*! Enum for how a wireframe is treated. */
+enum WIRE_TYPE { WIRE_LIFTING,	/*!< Lifting surface (default) */
+                 WIRE_NON_LIFTING,	/*!< Non-lifting body */
+                 NUM_WIRE_TYPES	/*!< Number of wireframe types */
+};
+
+/*!
+	\ingroup Enumerations
+*/
 /*! Enum that identifies the working XDDM type. */
 enum XDDM_QUANTITY_TYPE { XDDM_VAR,	/*!< Variable XDDM type */
                           XDDM_CONST,	/*!< Constant XDDM type */

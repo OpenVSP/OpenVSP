@@ -3310,6 +3310,16 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
 
 
+    r = se->RegisterEnum( "WIRE_TYPE" );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WIRE_TYPE", "WIRE_LIFTING", WIRE_LIFTING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WIRE_TYPE", "WIRE_NON_LIFTING", WIRE_NON_LIFTING );
+    assert( r >= 0 );
+    r = se->RegisterEnumValue( "WIRE_TYPE", "NUM_WIRE_TYPES", NUM_WIRE_TYPES );
+    assert( r >= 0 );
+
+
     r = se->RegisterEnum( "XDDM_QUANTITY_TYPE" );
     assert( r >= 0 );
     r = se->RegisterEnumValue( "XDDM_QUANTITY_TYPE", "XDDM_VAR", XDDM_VAR );

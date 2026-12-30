@@ -100,7 +100,7 @@ def testACloneOfAWireFrameCarriesItsTrianglesIntoAnAnalysis():
 
 def testACloneOfAWireFrameReportsTheKindOfSurfaceItIs():
     """Whether a wireframe Clone is lifting comes from the grid's type."""
-    for wire_type, expected in ( ( 0, "LIFTING_SURFACE" ), ( 1, "BODY" ) ):
+    for wire_type, expected in ( ( vsp.WIRE_LIFTING, "LIFTING_SURFACE" ), ( vsp.WIRE_NON_LIFTING, "BODY" ) ):
         vsp.VSPRenew()
         drop_errors()
         scratch_output()

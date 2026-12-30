@@ -27,8 +27,8 @@ WireScreen::WireScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Wireframe
 
     m_WireLayout.AddDividerBox( "Wireframe Characteristics" );
 
-    m_TypeChoice.AddItem( "Lifting" );
-    m_TypeChoice.AddItem( "Non-Lifting" );
+    m_TypeChoice.AddItem( "Lifting", vsp::WIRE_LIFTING );
+    m_TypeChoice.AddItem( "Non-Lifting", vsp::WIRE_NON_LIFTING );
     m_WireLayout.AddChoice( m_TypeChoice, "Type" );
 
     m_WireLayout.AddYGap();

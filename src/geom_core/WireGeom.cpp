@@ -47,7 +47,7 @@ WireGeom::WireGeom( Vehicle* vehicle_ptr ) : Geom( vehicle_ptr )
     m_ScaleMatrix.loadIdentity();
     m_ScaleFromOrig.Init( "Scale_From_Original", "XForm", this, 1, 1.0e-5, 1.0e12 );
 
-    m_WireType.Init( "WireType", "WireFrame", this, 0, 0, 1 );
+    m_WireType.Init( "WireType", "WireFrame", this, vsp::WIRE_LIFTING, vsp::WIRE_LIFTING, vsp::NUM_WIRE_TYPES - 1 );
 
     m_InvertFlag.Init( "InvertFlag", "Wireframe", this, false, false, true );
 

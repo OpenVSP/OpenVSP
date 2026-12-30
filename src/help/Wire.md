@@ -161,7 +161,7 @@ time it is opened, so any of them can be changed later.
 A wireframe has no functions of its own in the API: import it with `ImportFile` and `IMPORT_XSEC_WIRE` or
 `IMPORT_P3D_WIRE`, which returns the ID of the Blank holding the wireframes, and set the Parms in the table above.
 They are in the group `WireFrame`, except `FlipIJFlag`, `RevIFlag`, `RevJFlag` and `InvertFlag`, which are in the
-group `Wireframe`.  *Type* is `WireType`, 0 for lifting and 1 for non-lifting, and the patch types are `PATCH_NONE`,
+group `Wireframe`.  *Type* is `WireType`, `WIRE_LIFTING` or `WIRE_NON_LIFTING`, and the patch types are `PATCH_NONE`,
 `PATCH_POINT`, `PATCH_LINE`, `PATCH_COPY` and `PATCH_HALFWAY`.
 
 ```python

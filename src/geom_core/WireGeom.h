@@ -163,7 +163,7 @@ public:
     }
     virtual int GetWireDegenType() const override
     {
-        if ( m_WireType() == 1 )
+        if ( m_WireType() == vsp::WIRE_NON_LIFTING )
         {
             return DegenGeom::BODY_TYPE;
         }
