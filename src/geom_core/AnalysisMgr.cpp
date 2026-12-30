@@ -1643,16 +1643,12 @@ string ParasiteDragFullAnalysis::Execute()
         else if ( ParasiteDragMgr.m_RefFlag.Get() == vsp::COMPONENT_REF )
         {
             ParasiteDragMgr.Update();
-            printf( "Wing Reference Parms: \n" );
 
             nvd = m_Inputs.FindPtr( "Sref", 0 );
             if ( nvd )
             {
                 ParasiteDragMgr.m_Sref.Set( ParasiteDragMgr.m_Sref.Get() );
             }
-            printf( " Sref: %7.3f \n", ParasiteDragMgr.m_Sref.Get() );
-
-            printf( "\n" );
         }
 
         // Recompute flag
@@ -1662,6 +1658,13 @@ string ParasiteDragFullAnalysis::Execute()
 
         // Execute analysis
         res_id = ParasiteDragMgr.ComputeBuildUp( fileName );
+
+        if ( ParasiteDragMgr.m_RefFlag.Get() == vsp::COMPONENT_REF )
+        {
+            printf( "Wing Reference Parms: \n" );
+            printf( " Sref: %7.3f \n", ParasiteDragMgr.m_Sref.Get() );
+            printf( "\n" );
+        }
 
         // ==== Restore original values that were overwritten by analysis inputs ==== //
         // Geometry Set

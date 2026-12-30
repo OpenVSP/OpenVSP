@@ -339,6 +339,8 @@ private:
     vector <DegenGeom> m_DegenGeomVec;
     map < string, int > m_DegenIndexMap; // Geom ID to its first non-disk DegenGeom
     map < pair < string, int >, int > m_DegenSurfMap; // Geom ID and surface number to its DegenGeom
+    map < string, double > m_DegenMACMap; // Geom ID to its mean aerodynamic chord when the DegenGeoms were made
+    map < string, double > m_WingAreaMap; // Wing ID to its total area when the DegenGeoms were made
     map < string, double > m_TagWetAreaMap; // CompGeom wetted area by tag, copied when computed
 
     // Miscellaneous Variables

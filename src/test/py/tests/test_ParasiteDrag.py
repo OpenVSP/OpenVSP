@@ -1335,3 +1335,27 @@ def testAManualFormFactorIsEverySurfaces():
     for r in rows:
         assert abs( r["Comp_f"] - r["Comp_Swet"] * r["Comp_Cf"] * 1.7 ) < 1e-12
     assert abs( rows[0]["Comp_f"] / sum( r["Comp_f"] for r in rows[ 1: ] ) - 1.0 ) < 1e-12
+
+
+def testAReshapedWingChangesNothingUntilTheGeometryIsRecomputed():
+    fresh()
+    w = vsp.AddGeom( "WING" )
+    vsp.Update()
+
+    def run( recompute ):
+        vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "RefFlag", [ vsp.COMPONENT_REF ] )
+        vsp.SetStringAnalysisInput( "ParasiteDrag", "WingID", [ w ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "RecomputeGeom", [ recompute ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        drop_errors()
+        return [ vsp.GetDoubleResults( rid, n )[0] for n in ( "FC_Sref", "Comp_Swet", "Comp_Lref", "Comp_CD" ) ]
+
+    first = run( 1 )
+    vsp.SetParmVal( w, "TotalChord", "WingGeom", 2.0 * vsp.GetParmVal( w, "TotalChord", "WingGeom" ) )
+    vsp.Update()
+    assert run( 0 ) == first
+    again = run( 1 )
+    for k in range( 3 ):
+        assert again[k] > 1.5 * first[k]
+    assert abs( again[0] - vsp.GetParmVal( w, "TotalArea", "WingGeom" ) ) < 1e-9

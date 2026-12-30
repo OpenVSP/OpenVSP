@@ -776,15 +776,11 @@ double ParasiteDragMgrSingleton::CalcReferenceBodyLength( int index )
 // Use weighted average to approximate reference chord
 double ParasiteDragMgrSingleton::CalcReferenceChord( int index, const string & geom_id )
 {
-    // A wing-like Geom computes its own mean aerodynamic chord
-    Geom* geom = VehicleMgr.GetVehicle()->FindGeom( geom_id );
-    if ( geom )
+    // A wing-like Geom computed its own mean aerodynamic chord, along with its DegenGeom
+    map < string, double >::const_iterator it = m_DegenMACMap.find( geom_id );
+    if ( it != m_DegenMACMap.end() && it->second > 0 )
     {
-        double mac = geom->ComputeMAC();
-        if ( mac > 0 )
-        {
-            return mac;
-        }
+        return it->second;
     }
 
     // Otherwise integral( c^2 ) / integral( c ) along the span, with the chord linear across
@@ -2761,7 +2757,16 @@ void ParasiteDragMgrSingleton::UpdateRefWing()
             WingRole* wing = Geom::CastTo< WingRole >( refgeom );
             if ( wing )
             {
-                m_Sref.Set( wing->GetWingTotalArea() );
+                // The build up's area goes with its wetted areas until it is calculated again
+                map < string, double >::const_iterator it = m_WingAreaMap.find( m_RefGeomID );
+                if ( it != m_WingAreaMap.end() )
+                {
+                    m_Sref.Set( it->second );
+                }
+                else
+                {
+                    m_Sref.Set( wing->GetWingTotalArea() );
+                }
                 m_Sref.Deactivate();
             }
         }
@@ -4079,6 +4084,22 @@ void ParasiteDragMgrSingleton::SetDegenGeomVec( const vector < DegenGeom > & deg
     // Keyed by ID now, while the parent pointers are still good
     m_DegenIndexMap.clear();
     m_DegenSurfMap.clear();
+    m_DegenMACMap.clear();
+    m_WingAreaMap.clear();
+    Vehicle* veh = VehicleMgr.GetVehicle();
+    if ( veh && !m_DegenGeomVec.empty() )
+    {
+        // Of every wing, as the reference wing need not be in the set
+        vector < string > geom_ids = veh->GetGeomVec();
+        for ( int i = 0; i < ( int )geom_ids.size(); i++ )
+        {
+            WingRole* wing = Geom::CastTo< WingRole >( veh->FindGeom( geom_ids[i] ) );
+            if ( wing )
+            {
+                m_WingAreaMap[ geom_ids[i] ] = wing->GetWingTotalArea();
+            }
+        }
+    }
     for ( int i = 0; i < ( int )m_DegenGeomVec.size(); i++ )
     {
         Geom* parent = m_DegenGeomVec[i].getParentGeom();
@@ -4088,6 +4109,7 @@ void ParasiteDragMgrSingleton::SetDegenGeomVec( const vector < DegenGeom > & deg
             if ( m_DegenIndexMap.find( parent->GetID() ) == m_DegenIndexMap.end() )
             {
                 m_DegenIndexMap[ parent->GetID() ] = i;
+                m_DegenMACMap[ parent->GetID() ] = parent->ComputeMAC();
             }
             m_DegenSurfMap[ make_pair( parent->GetID(), m_DegenGeomVec[i].getSurfNum() ) ] = i;
         }
