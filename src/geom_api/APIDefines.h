@@ -299,7 +299,8 @@ enum CF_COMPRESSIBILITY { CF_COMP_NONE = 0,	/*!< Incompressible Cf at every Mach
                           CF_COMP_VAN_DRIEST_II,	/*!< Van Driest II transformation of the turbulent Cf equation, for any wall temperature */
                           CF_COMP_SOMMER_SHORT,	/*!< Sommer and Short T' reference temperature method for the turbulent Cf equation, for any wall temperature */
                           CF_COMP_FRANKL_VOISHEL,	/*!< Extended Frankl and Voishel factor on the turbulent Cf equation, ( 1 + ( gamma - 1 ) / 2 M^2 )^-0.467, for an adiabatic wall */
-                          CF_COMP_RAYMER	/*!< Raymer factor on the turbulent Cf equation, ( 1 + 0.144 M^2 )^-0.65, for an adiabatic wall */
+                          CF_COMP_RAYMER,	/*!< Raymer factor on the turbulent Cf equation, ( 1 + 0.144 M^2 )^-0.65, for an adiabatic wall */
+                          CF_COMP_GD_HYPERSONIC	/*!< General Dynamics Aerospace Handbook hypersonic factor on the turbulent Cf equation, ( 1 + 0.1296 M^2 )^-0.648, for an adiabatic wall */
 };
 
 /*!

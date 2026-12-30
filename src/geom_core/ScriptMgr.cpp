@@ -887,6 +887,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CF_COMPRESSIBILITY", "CF_COMP_RAYMER", CF_COMP_RAYMER );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CF_COMPRESSIBILITY", "CF_COMP_GD_HYPERSONIC", CF_COMP_GD_HYPERSONIC );
+    assert( r >= 0 );
 
 
     r = se->RegisterEnum( "CF_LAM_EQN" );

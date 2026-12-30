@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_RAYMER );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_GD_HYPERSONIC );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1943,6 +1943,11 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         comp.m_TurbCf = pow( 1.0 + 0.144 * mach * mach, -0.65 );
         break;
 
+    case vsp::CF_COMP_GD_HYPERSONIC:
+        // General Dynamics Aerospace Handbook, FZA-381-II, III.B.1
+        comp.m_TurbCf = pow( 1.0 + 0.1296 * mach * mach, -0.648 );
+        break;
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -1975,6 +1980,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_RAYMER:
         comp_name = "Raymer";
+        break;
+
+    case vsp::CF_COMP_GD_HYPERSONIC:
+        comp_name = "General Dynamics Hypersonic";
         break;
 
     default:
