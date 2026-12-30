@@ -1,0 +1,2151 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.15" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Parasite Drag</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode, :not(pre) > code.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <link rel="stylesheet" href="github-pandoc.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Parasite Drag</h1>
+</header>
+<p><a href="index.html">Contents</a></p>
+<p>The Parasite Drag tool estimates the zero-lift friction, form and
+interference drag of a model by a component buildup. Each component's
+wetted area is multiplied by the friction coefficient of a flat plate of
+the component's length, by a form factor for its shape, and by an
+interference factor for its surroundings. Allowances for excrescences
+such as antennas, leaks and gaps are added on top. The result is a drag
+area and a drag coefficient for each component and for the whole model.
+Wave drag is not included; the <a href="WaveDrag.html">Wave Drag</a>
+tool estimates it. Figure 1 shows the screen.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Topic</th>
+<th style="text-align: left;">Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><a href="#quick-start">Quick
+Start</a></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#how-the-drag-is-built-up">How
+the Drag Is Built Up</a></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#overview-tab">Overview
+Tab</a></td>
+<td style="text-align: left;">Overview tab</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#component-table">Component
+Table</a></td>
+<td style="text-align: left;">Component table</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#grouping">Grouping</a></td>
+<td style="text-align: left;">Group column</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a
+href="#sub-surfaces">Sub-Surfaces</a></td>
+<td style="text-align: left;">Component table, expanded</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a
+href="#excrescences">Excrescences</a></td>
+<td style="text-align: left;">Excrescence tab</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#running-and-exporting">Running
+and Exporting</a></td>
+<td style="text-align: left;">Execute area</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#choosing-settings">Choosing
+Settings</a></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#skin-friction-equations">Skin
+Friction Equations</a></td>
+<td style="text-align: left;">Turb. Cf Eqn, Lam. Cf Eqn</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a
+href="#compressibility-corrections">Compressibility Corrections</a></td>
+<td style="text-align: left;">Compressibility</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#form-factor-equations">Form
+Factor Equations</a></td>
+<td style="text-align: left;">FF Equation column</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#atmosphere-models">Atmosphere
+Models</a></td>
+<td style="text-align: left;">Atmosphere</td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#scripting">Scripting</a></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><a href="#references">References</a></td>
+<td style="text-align: left;"></td>
+</tr>
+</tbody>
+</table>
+<p><img src="images/ParasiteDrag_screen.png"
+title="Figure 1. Parasite Drag screen" style="max-width: none"
+width="970" alt="Figure 1. Parasite Drag screen" /></p>
+<p><em>Figure 1. The Parasite Drag screen after a run on a fuselage, a
+wing, a pod and a tail.</em></p>
+<h2 id="quick-start">Quick Start</h2>
+<ol type="1">
+<li>Choose the Geometry Set to analyze and the Model Length Unit the
+model is drawn in.</li>
+<li>Under Reference Area, choose From Model and pick the reference wing,
+or choose Manual and enter Sref.</li>
+<li>Under Flow Condition, enter the speed and altitude.</li>
+<li>Leave the friction equations at their defaults. Above about Mach
+0.4, set Compressibility to Van Driest II.</li>
+<li>Press Calculate CD0.</li>
+<li>In the component table, choose each component's form factor
+equation, percent laminar flow and interference factor. The results
+follow as you type.</li>
+<li>Add excrescences on the Excrescence tab.</li>
+<li>Press Export to *.csv to save the table.</li>
+</ol>
+<h2 id="how-the-drag-is-built-up">How the Drag Is Built Up</h2>
+<h3 id="drag-area-and-drag-coefficient">Drag area and drag
+coefficient</h3>
+<p>A component's drag area
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>f</mi><annotation encoding="application/x-tex">f</annotation></semantics></math>
+is the drag divided by the dynamic pressure. It is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>f</mi><mo>=</mo><msub><mi>S</mi><mrow><mi>w</mi><mi>e</mi><mi>t</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mi>C</mi><mi>f</mi></msub><mspace width="0.167em"></mspace><mi>F</mi><mi>F</mi><mspace width="0.167em"></mspace><mi>Q</mi></mrow><annotation encoding="application/x-tex">
+f = S_{wet}\,C_f\,FF\,Q
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>w</mi><mi>e</mi><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">S_{wet}</annotation></semantics></math>
+is the wetted area,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math>
+the friction coefficient,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>F</mi><mi>F</mi></mrow><annotation encoding="application/x-tex">FF</annotation></semantics></math>
+the form factor and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+the interference factor. With
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">S_{ref}</annotation></semantics></math>
+the reference area, the drag coefficient is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>D</mi></msub><mo>=</mo><mfrac><mi>f</mi><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mfrac></mrow><annotation encoding="application/x-tex">
+C_D = \frac{f}{S_{ref}}
+</annotation></semantics></math></p>
+<p>The total is the sum over the components and the excrescences.</p>
+<h3 id="wetted-area">Wetted area</h3>
+<p>The wetted areas are the trimmed areas computed by CompGeom for the
+chosen set: area buried inside another component does not count. A
+propeller disk or a ground plane has no wetted area and no drag. A
+negative volume has the area of the walls it cuts.</p>
+<h3 id="reference-length">Reference length</h3>
+<p>The Reynolds number and the form factor of a component use its
+reference length,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>L</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">L_{ref}</annotation></semantics></math>.</p>
+<ul>
+<li>For a wing, a propeller blade, a Body of Revolution, or another
+component of the wing type, it is the mean aerodynamic chord.</li>
+<li>For a body it is the straight-line distance between the centers of
+its first and last cross sections, without the end caps.</li>
+</ul>
+<p>A component with no length of its own kind uses the other, and one
+with neither uses 1.</p>
+<p>Each surface of a component has its own reference length, Reynolds
+number, friction coefficient and form factor, and the component's drag
+is the sum of its surfaces'. The component's own row shows the length,
+Reynolds number and thickness or fineness ratio of its first surface,
+and the Cf and FF its surfaces average to, so that
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>S</mi><mrow><mi>w</mi><mi>e</mi><mi>t</mi></mrow></msub><mspace width="0.167em"></mspace><msub><mi>C</mi><mi>f</mi></msub><mspace width="0.167em"></mspace><mi>F</mi><mi>F</mi><mspace width="0.167em"></mspace><mi>Q</mi></mrow><annotation encoding="application/x-tex">S_{wet}\,C_f\,FF\,Q</annotation></semantics></math>
+is still its drag area. A Manual form factor on the component's row is
+used for all of its surfaces.</p>
+<h3 id="thickness-ratio-and-fineness-ratio">Thickness ratio and fineness
+ratio</h3>
+<p>A wing's form factor depends on its thickness ratio,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>t</mi><mi>/</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">t/c</annotation></semantics></math>.
+This is the average of the thickness ratios of its sections, weighted by
+planform area, so a thick root that covers little area has little
+effect.</p>
+<p>A body's form factor depends on its fineness ratio,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>l</mi><mi>/</mi><mi>d</mi></mrow><annotation encoding="application/x-tex">l/d</annotation></semantics></math>,
+where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>l</mi><annotation encoding="application/x-tex">l</annotation></semantics></math>
+is the reference length. The diameter
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>
+is that of the circle with the body's largest cross section area,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>A</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">A_{max}</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>d</mi><mo>=</mo><mn>2</mn><msqrt><mfrac><msub><mi>A</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mi>π</mi></mfrac></msqrt></mrow><annotation encoding="application/x-tex">
+d = 2\sqrt{\frac{A_{max}}{\pi}}
+</annotation></semantics></math></p>
+<p>The area is that of the tessellated cross section. With few points
+around the body it is low, and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>l</mi><mi>/</mi><mi>d</mi></mrow><annotation encoding="application/x-tex">l/d</annotation></semantics></math>
+reads a few percent high; raise Num_W on the component's Gen tab to
+reduce this.</p>
+<h3 id="reynolds-number-and-laminar-flow">Reynolds number and laminar
+flow</h3>
+<p>With
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>
+the speed and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>ν</mi><annotation encoding="application/x-tex">\nu</annotation></semantics></math>
+the kinematic viscosity, the Reynolds number of a component is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>R</mi><mi>e</mi><mo>=</mo><mfrac><mrow><mi>V</mi><mspace width="0.167em"></mspace><msub><mi>L</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mrow><mi>ν</mi></mfrac></mrow><annotation encoding="application/x-tex">
+Re = \frac{V\,L_{ref}}{\nu}
+</annotation></semantics></math></p>
+<p>A component with no laminar flow has the friction of a plate that is
+turbulent from its leading edge. When a fraction
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
+of the length is laminar, the turbulent friction of that first part is
+taken out and its laminar friction put in:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>t</mi><mi>u</mi><mi>r</mi><mi>b</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>R</mi><mi>e</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mi>x</mi><mspace width="0.167em"></mspace><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>t</mi><mi>u</mi><mi>r</mi><mi>b</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mspace width="0.167em"></mspace><mi>R</mi><mi>e</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mi>x</mi><mspace width="0.167em"></mspace><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>l</mi><mi>a</mi><mi>m</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mspace width="0.167em"></mspace><mi>R</mi><mi>e</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">
+C_f = C_{f,turb}(Re) - x\,C_{f,turb}(x\,Re) + x\,C_{f,lam}(x\,Re)
+</annotation></semantics></math></p>
+<p>Figure 2 shows the result. At very low Reynolds number the turbulent
+equations fall below the laminar one, so the turbulent friction is never
+taken to be less than the laminar friction. A laminar run whose own
+Reynolds number is below 1000 is ignored. At 100% the whole plate is
+laminar, whatever its Reynolds number.</p>
+<p><img src="images/ParasiteDrag_laminar.png"
+title="Figure 2. Laminar flow" alt="Figure 2. Laminar flow" /></p>
+<p><em>Figure 2. Friction coefficient of a plate with part of its length
+laminar, from the Blasius and Schlichting equations.</em></p>
+<h2 id="overview-tab">Overview Tab</h2>
+<h3 id="geometry">Geometry</h3>
+<p>Geometry Set or Mode chooses the components. A Mode applies its
+settings to the model when Calculate CD0 is pressed, then uses the
+Mode's normal set; the model stays in that Mode. Model Length Unit is
+the unit the model is drawn in. It sets the unit of every length and
+area in the tool, and with it the Reynolds number, so choose it before
+reading any result. With Unitless, choose Re/L + Mach Control and enter
+the Reynolds number per model length unit; the other choices take the
+unit to be the meter.</p>
+<h3 id="equation-selection">Equation selection</h3>
+<p>Lam. Cf Eqn and Turb. Cf Eqn choose the friction equations, described
+under <a href="#skin-friction-equations">Skin Friction Equations</a>.
+Compressibility chooses the correction for Mach number, described under
+<a href="#compressibility-corrections">Compressibility
+Corrections</a>.</p>
+<h3 id="reference-area">Reference area</h3>
+<p>Manual uses the Sref entered. From Model uses the total area of the
+Ref. Wing chosen, and takes a change to the wing when Calculate CD0 is
+pressed. The reference area affects the drag coefficients only, not the
+drag areas.</p>
+<h3 id="flow-condition">Flow condition</h3>
+<p>Atmosphere chooses which quantities are entered. The others are
+computed from them and are grayed.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Atmosphere</th>
+<th style="text-align: left;">Entered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">US Standard Atmosphere 1976</td>
+<td style="text-align: left;">Vinf, Alt, dTemp</td>
+</tr>
+<tr>
+<td style="text-align: left;">USAF 1966</td>
+<td style="text-align: left;">Vinf, Alt, dTemp</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pres + Density Control</td>
+<td style="text-align: left;">Vinf, Pres, Density</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pres + Temp Control</td>
+<td style="text-align: left;">Vinf, Pres, Temp</td>
+</tr>
+<tr>
+<td style="text-align: left;">Density + Temp Control</td>
+<td style="text-align: left;">Vinf, Density, Temp</td>
+</tr>
+<tr>
+<td style="text-align: left;">Re/L + Mach Control</td>
+<td style="text-align: left;">Re/L, Mach</td>
+</tr>
+</tbody>
+</table>
+<p>dTemp is added to the atmosphere's temperature. Wall T is the
+temperature of the airplane's skin, for the <a
+href="#wall-temperature">compressibility corrections</a> that use one.
+Turn it on to enter a temperature; while it is off the box shows the
+adiabatic wall temperature. Gamma, the ratio of specific heats, is
+entered too, except with the two atmosphere models when the friction has
+no correction for Mach number. Vinf can be entered in ft/s, m/s, mph,
+km/hr, KEAS, KTAS or Mach. The four choices that do not use an altitude
+leave Alt as it was, and the three that enter pressure, density or
+temperature set dTemp to zero. Density is in slugs per cubic foot when
+the altitude is in feet, and in kilograms per cubic meter when it is in
+meters.</p>
+<p>Re/L + Mach Control computes no speed, altitude, temperature,
+pressure or density. Their boxes, and their values in the exported file
+and the results, are left from before and do not describe the flow.</p>
+<h2 id="component-table">Component Table</h2>
+<p>Each component has a row. Click its name, marked (+), to show a row
+for each of its surfaces and sub-surfaces. The inputs are on the
+component's row; the surface rows are grayed. A <a
+href="Custom.html">Custom</a> or DATCOM component is marked [B] if it is
+treated as a body or [W] if as a wing, and sub-surfaces are marked [ss].
+Components without surfaces, such as a <a href="Blank.html">Blank</a>,
+and the <a href="Human.html">Human</a> are left out.</p>
+<p>The toggles in the column headings sort the table: Component in the
+model's order, Swet and % Total from largest to smallest. The table
+scrolls sideways to show all of its columns.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Column</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Swet</td>
+<td style="text-align: left;">Wetted area</td>
+</tr>
+<tr>
+<td style="text-align: left;">Group</td>
+<td style="text-align: left;">Component whose row this one is added to;
+see <a href="#grouping">Grouping</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">FF Equation</td>
+<td style="text-align: left;"><a href="#form-factor-equations">Form
+factor equation</a>, or Manual</td>
+</tr>
+<tr>
+<td style="text-align: left;">FF</td>
+<td style="text-align: left;">Form factor; entered when FF Equation is
+Manual</td>
+</tr>
+<tr>
+<td style="text-align: left;">Lref</td>
+<td style="text-align: left;">Reference length</td>
+</tr>
+<tr>
+<td style="text-align: left;">t/c or l/d</td>
+<td style="text-align: left;">Thickness ratio of a wing, or fineness
+ratio of a body</td>
+</tr>
+<tr>
+<td style="text-align: left;">Re</td>
+<td style="text-align: left;">Reynolds number, divided by the power of
+ten in the heading</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rough. Ht.</td>
+<td style="text-align: left;"><a href="#rough-turbulent">Roughness
+height</a>, in the model length unit; shown with the roughness
+equations</td>
+</tr>
+<tr>
+<td style="text-align: left;">% Lam</td>
+<td style="text-align: left;">Percent of the length that is laminar, 0
+by default</td>
+</tr>
+<tr>
+<td style="text-align: left;">Cf (1e-3)</td>
+<td style="text-align: left;">Friction coefficient, in thousandths</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q</td>
+<td style="text-align: left;">Interference factor, 0 to 3, 1 by
+default</td>
+</tr>
+<tr>
+<td style="text-align: left;">f</td>
+<td style="text-align: left;">Drag area</td>
+</tr>
+<tr>
+<td style="text-align: left;">CD</td>
+<td style="text-align: left;">Drag coefficient</td>
+</tr>
+<tr>
+<td style="text-align: left;">% Total</td>
+<td style="text-align: left;">Share of the total drag, excrescences
+included</td>
+</tr>
+</tbody>
+</table>
+<p>The inputs in the table belong to the component and are saved with
+it. A <a href="Clone.html">Clone</a> uses its original's, shown grayed,
+unless its Parasite Drag option is off. Its Group is always its own.</p>
+<h2 id="grouping">Grouping</h2>
+<p>Group adds a component's wetted area to the row of one of its
+ancestors in the Geom Browser. The area then has the ancestor's
+reference length, form factor, laminar flow, interference factor and
+friction coefficient. Use it when one part of the airplane is modeled as
+several components: a gear pod blended into a fuselage then has the
+friction coefficient of the fuselage's length in place of its own.</p>
+<p>Ancestors of the other type, wing or body, are grayed. If the
+ancestor is itself grouped, the area goes on to the ancestor's own
+group. If it is not in the set being analyzed, the component keeps its
+own drag. SELF, the default, keeps the component on its own.</p>
+<h2 id="sub-surfaces">Sub-Surfaces</h2>
+<p>A <a href="SubTab.html">sub-surface</a> marks a region of a
+component. Expand the component's row to choose how the region
+counts.</p>
+<ul>
+<li>Same as Parent, the default, leaves the region part of its
+component.</li>
+<li>Separate Treatment gives the region a row of its own, with its own
+form factor equation, percent laminar flow, interference factor and
+roughness height. Its reference length, Reynolds number and thickness or
+fineness ratio stay those of the surface it is on. A roughness height of
+-1, the default, uses the component's.</li>
+<li>Zero Drag removes the region's area. Use it for an inlet or exhaust
+face, or a face where two parts of the airplane join.</li>
+</ul>
+<p>Area inside several sub-surfaces is counted once. It has no drag if
+any of them is Zero Drag. Otherwise it goes to the first with Separate
+Treatment, or stays with the component if there is none.</p>
+<h2 id="excrescences">Excrescences</h2>
+<p>An excrescence is drag added to the buildup that does not come from a
+component's wetted area. On the Excrescence tab choose a Type and press
+Add Excrescence, then set its Name and Value. Click an excrescence in
+the list to edit it; Delete Excrescence removes the selected ones. They
+are also listed below the components in the table.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Type</th>
+<th style="text-align: left;">Value is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Drag Counts</td>
+<td style="text-align: left;">Drag coefficient in counts; one count is
+0.0001</td>
+</tr>
+<tr>
+<td style="text-align: left;">CD</td>
+<td style="text-align: left;">Drag coefficient</td>
+</tr>
+<tr>
+<td style="text-align: left;">% of CD_Geom</td>
+<td style="text-align: left;">Percent of the components' drag</td>
+</tr>
+<tr>
+<td style="text-align: left;">% Margin</td>
+<td style="text-align: left;">Percent of the total drag, the margin
+itself included</td>
+</tr>
+<tr>
+<td style="text-align: left;">Drag Area, D/q</td>
+<td style="text-align: left;">Drag area, in the square of the model
+length unit</td>
+</tr>
+</tbody>
+</table>
+<p>A margin of
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
+percent is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mrow><mi>D</mi><mo>,</mo><mi>m</mi><mi>a</mi><mi>r</mi><mi>g</mi><mi>i</mi><mi>n</mi></mrow></msub><mo>=</mo><mfrac><msub><mi>C</mi><mrow><mi>D</mi><mo>,</mo><mi>s</mi><mi>u</mi><mi>b</mi></mrow></msub><mrow><mn>1</mn><mo>−</mo><mi>p</mi><mi>/</mi><mn>100</mn></mrow></mfrac><mo>−</mo><msub><mi>C</mi><mrow><mi>D</mi><mo>,</mo><mi>s</mi><mi>u</mi><mi>b</mi></mrow></msub></mrow><annotation encoding="application/x-tex">
+C_{D,margin} = \frac{C_{D,sub}}{1 - p/100} - C_{D,sub}
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><mi>D</mi><mo>,</mo><mi>s</mi><mi>u</mi><mi>b</mi></mrow></msub><annotation encoding="application/x-tex">C_{D,sub}</annotation></semantics></math>
+is the drag coefficient of the components and all other excrescences. A
+20% margin therefore adds 25% to the drag below it. A model can have
+only one margin.</p>
+<h2 id="running-and-exporting">Running and Exporting</h2>
+<p>Calculate CD0 recomputes the geometry and the drag. After that, the
+results follow every change to the flow condition, the equations, the
+table's inputs and the excrescences.</p>
+<p>Press Calculate CD0 again after any change to the model. Adding,
+removing or renaming a component, changing its number of surfaces or
+sub-surfaces, or choosing another set clears the results. Reshaping a
+component does not: the table, and a reference area taken from the
+model, stay those of the old shape until then. The settings are saved
+with the model, but the results are not, so press it after opening a
+file as well.</p>
+<p>Export to *.csv writes the main flow quantities, the table, the
+excrescences and the totals to a file. Sub-surfaces with Separate
+Treatment have rows of their own. Turn on Export Sub-Components to add a
+row for every surface and sub-surface below each component's; the
+component's row is already their total.</p>
+<h2 id="choosing-settings">Choosing Settings</h2>
+<h3 id="friction-equation">Friction equation</h3>
+<p>Schlichting, the default, is a good choice for any airplane. It
+agrees with the implicit equations and with the fits of Spalding-Chi and
+Schoenherr within about 5% from
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>R</mi><mi>e</mi><mo>=</mo><msup><mn>10</mn><mn>5</mn></msup></mrow><annotation encoding="application/x-tex">Re = 10^5</annotation></semantics></math>
+to
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>10</mn><mn>10</mn></msup><annotation encoding="application/x-tex">10^{10}</annotation></semantics></math>
+(Figure 3, and Figure 4 in more detail). The four power laws hold over
+limited ranges; three of them are 10% or more low by
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>R</mi><mi>e</mi><mo>=</mo><msup><mn>10</mn><mn>8</mn></msup></mrow><annotation encoding="application/x-tex">Re = 10^8</annotation></semantics></math>.
+Use them only to match an earlier estimate.</p>
+<p>To include the effect of the surface finish, use Roughness
+Schlichting Avg and enter each component's roughness height. <a
+href="#rough-turbulent">Rough turbulent</a> lists typical heights.</p>
+<h3 id="compressibility">Compressibility</h3>
+<p>Use Van Driest II above about Mach 0.4 with the smooth equations. It
+is the best general choice:</p>
+<ul>
+<li>It agrees best with the measurements on smooth surfaces under <a
+href="#comparison-with-measurements">Comparison with measurements</a>.
+Without heat transfer it is within 9% of every one from Mach 0.4 to 4.5,
+and within 7% of each set on average.</li>
+<li>White and Christoph [2] compared it with a larger collection of
+measurements on plates. Without heat transfer its error is about 8%, the
+same as that of Spalding-Chi and White-Christoph, and less than that of
+Sommer-Short T' and Eckert T*. On cooled plates it is 14%, next to 13%
+for Spalding-Chi. Some of those measurements are also used here.</li>
+<li>It takes a wall temperature, and comes closest overall to the
+measurements on cooled plates and walls from Mach 5.6 to 7.4. Those
+disagree: it is within about 7% of one source on average, and 12% above
+the other.</li>
+</ul>
+<p>Spalding-Chi is the main alternative on cooled walls at hypersonic
+speed. Cary and Bertram [34] found it better than Van Driest II against
+a larger collection of measurements from Mach 4 to 10.</p>
+<p>With Roughness Schlichting Avg, use Hoerner in place of Van Driest
+II. It agrees best with the measurements under <a
+href="#rough-surfaces-at-high-speed">Rough surfaces at high
+speed</a>.</p>
+<p>The measurements here end at Mach 7.4. Eckert h* is the only choice
+that does not treat the air as a perfect gas (Figure 8). Near Mach 7 it
+is 18% to 24% below one source of measurements and 3% above the other,
+so compare it with Van Driest II. The tool uses the freestream
+conditions for every surface, whatever its angle to the flow.</p>
+<p>The other choices are for comparison, or for matching an estimate
+made with them. Without heat transfer all of them are within 10% of each
+set of measurements on average up to Mach 3.6, and all but
+White-Christoph are 9% to 23% low at Mach 4.5. Winter-Gaudet,
+Frankl-Voishel, Hoerner, Hoerner Subsonic, Raymer and General Dynamics
+Hypersonic are factors for an adiabatic wall.</p>
+<p>The correction lowers turbulent friction by about 2% at Mach 0.5, 5%
+at Mach 0.8 and 20% at Mach 2. The choices agree within about 8% up to
+Mach 2. By Mach 7 they range from 25% to 33% of the low-speed friction,
+so try more than one at hypersonic speed.</p>
+<p>None is the default, and gives low-speed friction at every Mach
+number. That is more than the friction measured at high speed (Figure
+9), so change Compressibility before using the tool at supersonic speed.
+Keep the same choice when comparing designs.</p>
+<p>Leave Wall T off unless the skin temperature is known. A lower wall
+temperature gives more friction, and a higher one less (Figure 7).</p>
+<h3 id="form-factor">Form factor</h3>
+<p>Use an equation that was made for the kind of part. EDET Advanced is
+for supercritical airfoils; the Schemensky equations are for 6 series
+and 4 digit airfoils; the Jenkinson nacelle factors are for a nacelle on
+a wing or on the aft fuselage. Shevell, Kroo and DATCOM include sweep
+and Mach number.</p>
+<p>Most of the body equations rise steeply as
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>l</mi><mi>/</mi><mi>d</mi></mrow><annotation encoding="application/x-tex">l/d</annotation></semantics></math>
+gets small (Figure 13). Check the FF column for any short body. A part
+inside the airplane, such as the Seat <a href="Custom.html">Custom</a>
+component, can show a very large FF, but it adds no drag: CompGeom trims
+away all of its area as long as the component around it is in the set
+too.</p>
+<h3 id="laminar-flow">Laminar flow</h3>
+<p>According to Raymer [18], most airplanes have 10% to 20% laminar flow
+over the wing and tail, and almost none over the fuselage. The Piaggio
+GP180 can have up to 50% on the wing and tail and 20% to 35% on the
+fuselage.</p>
+<h3 id="interference-factor">Interference factor</h3>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+is 1 for a part with no interference, and larger for one close to
+another, such as a nacelle under a wing. Take it from a drag buildup
+reference such as Raymer [18]. Jenkinson Tail sets
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+to 1.2, which is part of that method.</p>
+<h2 id="skin-friction-equations">Skin Friction Equations</h2>
+<p>The friction coefficient here is always the average over the plate,
+not the local value at a point. References name the two differently, and
+some swap the symbols.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Reference</th>
+<th style="text-align: left;">Local</th>
+<th style="text-align: left;">Average</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">This page</td>
+<td style="text-align: left;"></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">White [3]</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Hoerner [1]</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>τ</mi></msub><annotation encoding="application/x-tex">C_\tau</annotation></semantics></math></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Schlichting [6]</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msubsup><mi>c</mi><mi>f</mi><mo>′</mo></msubsup><annotation encoding="application/x-tex">c_f&#39;</annotation></semantics></math></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>c</mi><mi>f</mi></msub><annotation encoding="application/x-tex">c_f</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">Anderson [5]</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>c</mi><mi>f</mi></msub><annotation encoding="application/x-tex">c_f</annotation></semantics></math></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">White and Christoph [2]</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>f</mi></msub><annotation encoding="application/x-tex">C_f</annotation></semantics></math></td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mi>D</mi></msub><annotation encoding="application/x-tex">C_D</annotation></semantics></math></td>
+</tr>
+</tbody>
+</table>
+<p>In the equations,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">log</mi><annotation encoding="application/x-tex">\log</annotation></semantics></math>
+is the logarithm to base 10 and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">ln</mi><annotation encoding="application/x-tex">\ln</annotation></semantics></math>
+is the natural logarithm.</p>
+<h3 id="laminar">Laminar</h3>
+<p>Blasius [19]:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mfrac><mn>1.32824</mn><msqrt><mrow><mi>R</mi><mi>e</mi></mrow></msqrt></mfrac></mrow><annotation encoding="application/x-tex">
+C_f = \frac{1.32824}{\sqrt{Re}}
+</annotation></semantics></math></p>
+<h3 id="smooth-turbulent">Smooth turbulent</h3>
+<p>These equations are for low speed. None of them has a Mach
+number.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Turb. Cf Eqn</th>
+<th style="text-align: left;">Equation</th>
+<th style="text-align: left;">Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Explicit Fit of Spalding</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.523</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><mo stretchy="false" form="prefix">(</mo><mn>0.06</mn><mspace width="0.167em"></mspace><mi>R</mi><mi>e</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">C_f = 0.523\,/\,\ln^2(0.06\,Re)</annotation></semantics></math></td>
+<td style="text-align: left;">[3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Explicit Fit of Spalding-Chi</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.430</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>R</mi><mi>e</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2.56</mn></msup></mrow><annotation encoding="application/x-tex">C_f = 0.430\,/\,(\log Re)^{2.56}</annotation></semantics></math></td>
+<td style="text-align: left;">[2]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Explicit Fit of Schoenherr</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>3.46</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>R</mi><mi>e</mi><mo>−</mo><mn>5.6</mn><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>−</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = (3.46\,\log Re - 5.6)^{-2}</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Implicit Schoenherr</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msqrt><msub><mi>C</mi><mi>f</mi></msub></msqrt><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>R</mi><mi>e</mi><mspace width="0.167em"></mspace><msub><mi>C</mi><mi>f</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>0.242</mn></mrow><annotation encoding="application/x-tex">\sqrt{C_f}\,\log(Re\,C_f) = 0.242</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Implicit Karman-Schoenherr</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>4.13</mn><mspace width="0.167em"></mspace><msqrt><msub><mi>C</mi><mi>f</mi></msub></msqrt><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>R</mi><mi>e</mi><mspace width="0.167em"></mspace><msub><mi>C</mi><mi>f</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">4.13\,\sqrt{C_f}\,\log(Re\,C_f) = 1</annotation></semantics></math></td>
+<td style="text-align: left;">[3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Power Law Blasius</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.072</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>R</mi><msup><mi>e</mi><mrow><mn>1</mn><mi>/</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.072\,/\,Re^{1/5}</annotation></semantics></math></td>
+<td style="text-align: left;">[6]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Power Law Prandtl Low Re</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.074</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>R</mi><msup><mi>e</mi><mrow><mn>1</mn><mi>/</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.074\,/\,Re^{1/5}</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Power Law Prandtl Medium Re</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.0315</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>R</mi><msup><mi>e</mi><mrow><mn>1</mn><mi>/</mi><mn>7</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.0315\,/\,Re^{1/7}</annotation></semantics></math></td>
+<td style="text-align: left;">[3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Power Law Prandtl High Re</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.0725</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mi>R</mi><msup><mi>e</mi><mrow><mn>1</mn><mi>/</mi><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">C_f = 0.0725\,/\,Re^{1/5}</annotation></semantics></math></td>
+<td style="text-align: left;">[3]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schlichting</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.455</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>R</mi><mi>e</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2.58</mn></msup></mrow><annotation encoding="application/x-tex">C_f = 0.455\,/\,(\log Re)^{2.58}</annotation></semantics></math></td>
+<td style="text-align: left;">[6]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schultz-Grunow Estimate of Schoenherr</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mn>0.427</mn><mspace width="0.167em"></mspace><mi>/</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">log</mi><mo>&#8289;</mo></mrow><mi>R</mi><mi>e</mi><mo>−</mo><mn>0.407</mn><msup><mo stretchy="false" form="postfix">)</mo><mn>2.64</mn></msup></mrow><annotation encoding="application/x-tex">C_f = 0.427\,/\,(\log Re - 0.407)^{2.64}</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+</tbody>
+</table>
+<p><img src="images/ParasiteDrag_turbulent.png"
+title="Figure 3. Turbulent friction equations"
+alt="Figure 3. Turbulent friction equations" /></p>
+<p><em>Figure 3. Friction coefficient of each smooth turbulent
+equation.</em></p>
+<p><img src="images/ParasiteDrag_difference.png"
+title="Figure 4. Difference between the equations"
+alt="Figure 4. Difference between the equations" /></p>
+<p><em>Figure 4. The same equations, as their difference from Implicit
+Karman-Schoenherr.</em></p>
+<h3 id="rough-turbulent">Rough turbulent</h3>
+<p>Hoerner [1] describes the effect of roughness this way. A turbulent
+boundary layer has a thin laminar sublayer next to the surface. A
+surface whose grains are submerged in the sublayer has the friction of a
+smooth one. The sublayer gets thinner as the Reynolds number rises, and
+above a certain Reynolds number the grains begin to emerge from it. The
+friction coefficient then becomes constant.</p>
+<p>The roughness height,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>,
+is the grain size of the sand that gives the same drag as the surface.
+To use it, set Turb. Cf Eqn to Roughness Schlichting Avg, and enter
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+for each component in the Rough. Ht. column, in the model length unit.
+Hoerner gives these approximate grain sizes:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Surface</th>
+<th style="text-align: right;">Micrometers</th>
+<th style="text-align: right;">Inches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Finished and polished surface</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">0.00002</td>
+</tr>
+<tr>
+<td style="text-align: left;">Aircraft-type sheet metal</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.0001</td>
+</tr>
+<tr>
+<td style="text-align: left;">Optimum sprayed paint</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0.0002</td>
+</tr>
+<tr>
+<td style="text-align: left;">Paint in aircraft mass production</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">0.001</td>
+</tr>
+<tr>
+<td style="text-align: left;">Incorrectly sprayed aircraft paint</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">0.008</td>
+</tr>
+</tbody>
+</table>
+<p>Schlichting's equation [6] for the friction of a fully rough surface
+is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1.89</mn><mo>+</mo><mn>1.62</mn><mspace width="0.167em"></mspace><mi mathvariant="normal">log</mi><mfrac><mi>L</mi><mi>k</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi>−</mi><mn>2.5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+C_f = \left( 1.89 + 1.62\,\log\frac{L}{k} \right)^{-2.5}
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>
+is
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>L</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><annotation encoding="application/x-tex">L_{ref}</annotation></semantics></math>,
+or the length of the laminar run when that part of the friction is taken
+out. The program computes both this and the smooth Schlichting equation,
+and uses the larger. A small enough height, or zero, therefore gives the
+smooth friction.</p>
+<p>For example, take a wing with a chord of 4 m at a Reynolds number of
+20 million. With the heights above, the sheet metal and the optimum
+paint give the smooth friction, 0.0027. The mass production paint gives
+4% more, and the incorrectly sprayed paint 59% more.</p>
+<p>The top of Figure 5 shows this at low speed. Each line follows the
+smooth one up to some Reynolds number, and is level from there on. The
+bottom shows Mach 2, where there are two ways to account for the Mach
+number:</p>
+<ul>
+<li>Roughness Schlichting Avg, with Compressibility set to Hoerner. This
+is the one to use.</li>
+<li>Roughness Schlichting Avg Compressible [7], which has a factor for
+Mach number built in.</li>
+</ul>
+<p>The second is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mfrac><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mfrac><mrow><mi>γ</mi><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.467</mn></msup></mfrac></mrow><annotation encoding="application/x-tex">
+C_f = \frac{C_{f,rough}}{\left( 1 + \frac{\gamma - 1}{2}\,M^2 \right)^{0.467}}
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub><annotation encoding="application/x-tex">C_{f,rough}</annotation></semantics></math>
+is the friction from Roughness Schlichting Avg,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math>
+the Mach number and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>γ</mi><annotation encoding="application/x-tex">\gamma</annotation></semantics></math>
+the ratio of specific heats. Compressibility shows None and is grayed
+with this equation, so the friction is not corrected twice. Its friction
+is higher than that measured on rough surfaces, as <a
+href="#rough-surfaces-at-high-speed">Rough surfaces at high speed</a>
+shows.</p>
+<p><img src="images/ParasiteDrag_roughness.png"
+title="Figure 5. Roughness" alt="Figure 5. Roughness" /></p>
+<p><em>Figure 5. Friction coefficient for four roughness heights: at low
+speed from Roughness Schlichting Avg (top), and at Mach 2 from Roughness
+Schlichting Avg with Hoerner and from Roughness Schlichting Avg
+Compressible (bottom).</em></p>
+<h2 id="compressibility-corrections">Compressibility Corrections</h2>
+<p>The measured friction coefficient falls as the Mach number rises
+(Figures 9 to 11). Each correction finds it from the low-speed equation
+chosen, evaluated at a changed Reynolds number, which is taken to be at
+least 1000:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>R</mi><mi>e</mi><mo>,</mo><mi>M</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mn>1</mn><msub><mi>F</mi><mi>c</mi></msub></mfrac><mspace width="0.167em"></mspace><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>i</mi></mrow></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mspace width="0.167em"></mspace><mi>R</mi><mi>e</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+C_f(Re, M) = \frac{1}{F_c}\,C_{f,i}\left( F_{Rx}\,Re \right)
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><mi>f</mi><mo>,</mo><mi>i</mi></mrow></msub><annotation encoding="application/x-tex">C_{f,i}</annotation></semantics></math>
+is the low-speed equation, and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mi>c</mi></msub><annotation encoding="application/x-tex">F_c</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">F_{Rx}</annotation></semantics></math>
+depend on the Mach number, the air temperature and the wall temperature.
+Every turbulent equation can be corrected, except Roughness Schlichting
+Avg Compressible, which has its own factor. Figure 6 compares the
+corrections.</p>
+<p><img src="images/ParasiteDrag_compressibility.png"
+title="Figure 6. Compressibility corrections"
+alt="Figure 6. Compressibility corrections" /></p>
+<p><em>Figure 6. Friction coefficient with each correction as a fraction
+of its low-speed value, at a Reynolds number of 10 million, for an
+adiabatic wall in air at 216.65 K. The turbulent equation is
+Schlichting. Those from Winter-Gaudet to General Dynamics Hypersonic in
+the legend are only for an adiabatic wall. Hoerner Subsonic ends at Mach
+1. Eckert h* lies on Eckert T* up to about Mach 4. Laminar is the <a
+href="#laminar-flow-at-high-speed">laminar friction</a> of every
+correction but Eckert h* and Hoerner's.</em></p>
+<h3 id="wall-temperature">Wall temperature</h3>
+<p>An adiabatic wall is one with no heat transfer. Its temperature is
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><annotation encoding="application/x-tex">T_{aw}</annotation></semantics></math>.
+With
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mi>e</mi></msub><annotation encoding="application/x-tex">T_e</annotation></semantics></math>
+the air temperature,</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo>=</mo><mn>1</mn><mo>+</mo><mi>r</mi><mspace width="0.167em"></mspace><mfrac><mrow><mi>γ</mi><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+\frac{T_{aw}}{T_e} = 1 + r\,\frac{\gamma - 1}{2}\,M^2
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+is the recovery factor. The wall temperature
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mi>w</mi></msub><annotation encoding="application/x-tex">T_w</annotation></semantics></math>
+is
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><annotation encoding="application/x-tex">T_{aw}</annotation></semantics></math>
+unless Wall T is turned on. Then it is the temperature entered, for Van
+Driest II, White-Christoph, Spalding-Chi, Sommer-Short T', Eckert T* and
+Eckert h*, and for the laminar friction that goes with them. With these
+a hot or cold wall changes the friction at any speed, even Mach 0
+(Figure 7). The other corrections are for an adiabatic wall, and Wall T
+is grayed with them and with None.</p>
+<p><img src="images/ParasiteDrag_wall.png"
+title="Figure 7. Wall temperature"
+alt="Figure 7. Wall temperature" /></p>
+<p><em>Figure 7. Friction coefficient from Van Driest II as a fraction
+of its low-speed value, at a Reynolds number of 10 million and 216.65 K.
+The circles are at the adiabatic wall temperature.</em></p>
+<p>Re/L + Mach Control has no air temperature, so 216.65 K, that of the
+lower stratosphere, is used. With an adiabatic wall, another flight
+temperature changes the friction by less than 1% at Mach 2. With a wall
+temperature entered, it is the ratio
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>T</mi><mi>w</mi></msub><mi>/</mi><msub><mi>T</mi><mi>e</mi></msub></mrow><annotation encoding="application/x-tex">T_w/T_e</annotation></semantics></math>
+that matters, so enter the wall temperature that gives the right ratio
+to 216.65 K.</p>
+<p>Below,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\mu(T)</annotation></semantics></math>
+is the viscosity of air at temperature
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>,
+given under <a href="#viscosity">Viscosity</a>.</p>
+<h3 id="van-driest-ii">Van Driest II</h3>
+<p>Van Driest's second method [20], as given by Hopkins [21], with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.88</mn></mrow><annotation encoding="application/x-tex">r = 0.88</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><mi>/</mi><msub><mi>T</mi><mi>e</mi></msub><mo>−</mo><mn>1</mn></mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi mathvariant="normal">arcsin</mi><mfrac><mrow><mn>2</mn><msup><mi>A</mi><mn>2</mn></msup><mo>−</mo><mi>B</mi></mrow><msqrt><mrow><mn>4</mn><msup><mi>A</mi><mn>2</mn></msup><mo>+</mo><msup><mi>B</mi><mn>2</mn></msup></mrow></msqrt></mfrac><mo>+</mo><mi mathvariant="normal">arcsin</mi><mfrac><mi>B</mi><msqrt><mrow><mn>4</mn><msup><mi>A</mi><mn>2</mn></msup><mo>+</mo><msup><mi>B</mi><mn>2</mn></msup></mrow></msqrt></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>F</mi><mi>c</mi></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>e</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>w</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+F_c = \frac{T_{aw}/T_e - 1}{\left( \arcsin\frac{2A^2 - B}{\sqrt{4A^2 + B^2}} +
+\arcsin\frac{B}{\sqrt{4A^2 + B^2}} \right)^2}
+\qquad
+F_{Rx} = \frac{1}{F_c}\,\frac{\mu(T_e)}{\mu(T_w)}
+</annotation></semantics></math></p>
+<p>where</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>A</mi><mn>2</mn></msup><mo>=</mo><mfrac><mrow><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><mo>−</mo><msub><mi>T</mi><mi>e</mi></msub></mrow><msub><mi>T</mi><mi>w</mi></msub></mfrac><mspace width="2.0em"></mspace><mi>B</mi><mo>=</mo><mfrac><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><msub><mi>T</mi><mi>w</mi></msub></mfrac><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+A^2 = \frac{T_{aw} - T_e}{T_w}
+\qquad
+B = \frac{T_{aw}}{T_w} - 1
+</annotation></semantics></math></p>
+<h3 id="white-christoph">White-Christoph</h3>
+<p>White and Christoph [2] fit their own analysis of the boundary layer,
+with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.89</mn></mrow><annotation encoding="application/x-tex">r = 0.89</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><mfrac><mn>1</mn><msup><mi>f</mi><mn>2</mn></msup></mfrac><mspace width="0.167em"></mspace><mfrac><msub><mi>T</mi><mi>w</mi></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mi>f</mi><mspace width="0.167em"></mspace><mfrac><msub><mi>T</mi><mi>e</mi></msub><msub><mi>T</mi><mi>w</mi></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>e</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>w</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></mfrac><mspace width="2.0em"></mspace><mi>f</mi><mo>=</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mn>0.22</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mfrac><mrow><mi>γ</mi><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mspace width="0.167em"></mspace><mfrac><msub><mi>T</mi><mi>e</mi></msub><msub><mi>T</mi><mi>w</mi></msub></mfrac></mrow><mrow><mn>1</mn><mo>+</mo><mn>0.3</mn><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><msub><mi>T</mi><mi>w</mi></msub></mfrac><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+F_c = \frac{1}{f^2}\,\frac{T_w}{T_e}
+\qquad
+F_{Rx} = f\,\frac{T_e}{T_w}\,\frac{\mu(T_e)}{\mu(T_w)}
+\qquad
+f = \frac{1 + 0.22\,r\,\frac{\gamma - 1}{2}\,M^2\,\frac{T_e}{T_w}}{1 + 0.3\left( \frac{T_{aw}}{T_w} - 1 \right)}
+</annotation></semantics></math></p>
+<h3 id="spalding-chi">Spalding-Chi</h3>
+<p>Spalding and Chi [25] use Van Driest's
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mi>c</mi></msub><annotation encoding="application/x-tex">F_c</annotation></semantics></math>,
+and fitted
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">F_{Rx}</annotation></semantics></math>
+to measurements. As given by Cary and Bertram [34], with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.89</mn></mrow><annotation encoding="application/x-tex">r = 0.89</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>F</mi><mi>c</mi></msub></mfrac><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>T</mi><mrow><mi>a</mi><mi>w</mi></mrow></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.772</mn></msup><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>T</mi><mi>w</mi></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi>−</mi><mn>1.474</mn></mrow></msup></mrow><annotation encoding="application/x-tex">
+F_{Rx} = \frac{1}{F_c}\left( \frac{T_{aw}}{T_e} \right)^{0.772}\left( \frac{T_w}{T_e} \right)^{-1.474}
+</annotation></semantics></math></p>
+<p>It is separate from the Explicit Fit of Spalding-Chi, which is a
+low-speed equation. Either can be used without the other.</p>
+<h3 id="sommer-short-t">Sommer-Short T'</h3>
+<p>Sommer and Short [22] evaluate the low-speed equation with the air's
+properties at a reference temperature
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mi>T</mi><mo>′</mo></msup><annotation encoding="application/x-tex">T&#39;</annotation></semantics></math>
+between those of the air and the wall, with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.89</mn></mrow><annotation encoding="application/x-tex">r = 0.89</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><msup><mi>T</mi><mo>′</mo></msup><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo>=</mo><mn>1</mn><mo>+</mo><mn>0.035</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo>+</mo><mn>0.45</mn><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>T</mi><mi>w</mi></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="2.0em"></mspace><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><mfrac><msup><mi>T</mi><mo>′</mo></msup><msub><mi>T</mi><mi>e</mi></msub></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><msub><mi>T</mi><mi>e</mi></msub><msup><mi>T</mi><mo>′</mo></msup></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>e</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>T</mi><mo>′</mo></msup><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\frac{T&#39;}{T_e} = 1 + 0.035\,M^2 + 0.45\left( \frac{T_w}{T_e} - 1 \right)
+\qquad
+F_c = \frac{T&#39;}{T_e}
+\qquad
+F_{Rx} = \frac{T_e}{T&#39;}\,\frac{\mu(T_e)}{\mu(T&#39;)}
+</annotation></semantics></math></p>
+<p>The 0.035 was found with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>γ</mi><mo>=</mo><mn>1.4</mn></mrow><annotation encoding="application/x-tex">\gamma = 1.4</annotation></semantics></math>,
+and does not follow Gamma.</p>
+<h3 id="eckert-t">Eckert T*</h3>
+<p>Eckert's reference temperature method in White and Christoph's
+summary [2], with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.89</mn></mrow><annotation encoding="application/x-tex">r = 0.89</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><msup><mi>T</mi><mo>*</mo></msup><msub><mi>T</mi><mi>e</mi></msub></mfrac><mo>=</mo><mn>0.5</mn><mo>+</mo><mn>0.039</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo>+</mo><mn>0.5</mn><mspace width="0.167em"></mspace><mfrac><msub><mi>T</mi><mi>w</mi></msub><msub><mi>T</mi><mi>e</mi></msub></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><mfrac><msup><mi>T</mi><mo>*</mo></msup><msub><mi>T</mi><mi>e</mi></msub></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><msub><mi>T</mi><mi>e</mi></msub><msup><mi>T</mi><mo>*</mo></msup></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>e</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>T</mi><mo>*</mo></msup><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\frac{T^*}{T_e} = 0.5 + 0.039\,M^2 + 0.5\,\frac{T_w}{T_e}
+\qquad
+F_c = \frac{T^*}{T_e}
+\qquad
+F_{Rx} = \frac{T_e}{T^*}\,\frac{\mu(T_e)}{\mu(T^*)}
+</annotation></semantics></math></p>
+<p>The 0.039 is for
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>γ</mi><mo>=</mo><mn>1.4</mn></mrow><annotation encoding="application/x-tex">\gamma = 1.4</annotation></semantics></math>,
+and does not follow Gamma.</p>
+<h3 id="eckert-h">Eckert h*</h3>
+<p>The same method with enthalpies in place of temperatures, and air
+that is not a perfect gas. With
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>h</mi><mi>e</mi></msub><annotation encoding="application/x-tex">h_e</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>h</mi><mi>w</mi></msub><annotation encoding="application/x-tex">h_w</annotation></semantics></math>
+the enthalpies of the air at
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mi>e</mi></msub><annotation encoding="application/x-tex">T_e</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>T</mi><mi>w</mi></msub><annotation encoding="application/x-tex">T_w</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math>
+its speed and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0.89</mn></mrow><annotation encoding="application/x-tex">r = 0.89</annotation></semantics></math>,
+the reference enthalpy is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>h</mi><mo>*</mo></msup><mo>=</mo><mfrac><mrow><msub><mi>h</mi><mi>e</mi></msub><mo>+</mo><msub><mi>h</mi><mi>w</mi></msub></mrow><mn>2</mn></mfrac><mo>+</mo><mn>0.22</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mfrac><msup><mi>u</mi><mn>2</mn></msup><mn>2</mn></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><mfrac><msub><mi>ρ</mi><mi>e</mi></msub><msup><mi>ρ</mi><mo>*</mo></msup></mfrac><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><msup><mi>ρ</mi><mo>*</mo></msup><msub><mi>ρ</mi><mi>e</mi></msub></mfrac><mspace width="0.167em"></mspace><mfrac><msub><mi>μ</mi><mi>e</mi></msub><msup><mi>μ</mi><mo>*</mo></msup></mfrac></mrow><annotation encoding="application/x-tex">
+h^* = \frac{h_e + h_w}{2} + 0.22\,r\,\frac{u^2}{2}
+\qquad
+F_c = \frac{\rho_e}{\rho^*}
+\qquad
+F_{Rx} = \frac{\rho^*}{\rho_e}\,\frac{\mu_e}{\mu^*}
+</annotation></semantics></math></p>
+<p>where
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mi>ρ</mi><mo>*</mo></msup><annotation encoding="application/x-tex">\rho^*</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mi>μ</mi><mo>*</mo></msup><annotation encoding="application/x-tex">\mu^*</annotation></semantics></math>
+are the density and viscosity of air with that enthalpy, at the pressure
+of the freestream. An adiabatic wall has the enthalpy
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>h</mi><mi>e</mi></msub><mo>+</mo><mi>r</mi><mspace width="0.167em"></mspace><msup><mi>u</mi><mn>2</mn></msup><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">h_e + r\,u^2/2</annotation></semantics></math>,
+and is cooler than a perfect gas would make it: about 2800 K in place of
+4100 K at Mach 10.</p>
+<p>The air is a mixture of N2, O2, NO, N and O in chemical equilibrium.
+Above 1000 K its viscosity comes from the values Gupta and others [27]
+give for each gas. Its enthalpy, density and viscosity agree with the
+tables of Thompson and others [28] within about 10% up to 6000 K. Ions
+are left out. Gamma has no effect but to set the speed from the Mach
+number.</p>
+<p>Up to Mach 4 this is within 2% of Eckert T*. At Mach 10 it gives
+about 17% more friction on an adiabatic wall, and 3% more on a wall at
+300 K. Re/L + Mach Control has no pressure, so that of 20 km in the
+standard atmosphere, 5475 Pa, is used. Any pressure from 100 to 22,600
+Pa gives the same friction within 0.5% up to Mach 8, and 7% up to Mach
+20.</p>
+<p><img src="images/ParasiteDrag_enthalpy.png"
+title="Figure 8. Eckert h* and T*"
+alt="Figure 8. Eckert h* and T*" /></p>
+<p><em>Figure 8. Friction coefficient from the two Eckert methods as a
+fraction of its low-speed value, at a Reynolds number of 10 million,
+216.65 K and 5475 Pa. The dashed lines are for a wall at 300 K.</em></p>
+<h3 id="winter-gaudet">Winter-Gaudet</h3>
+<p>Winter and Gaudet [26] fitted both factors to the friction and
+velocity they measured on the wall of a wind tunnel from Mach 0.2 to
+2.8, with no heat transfer:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.2</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mn>0.056</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup></mrow><msub><mi>F</mi><mi>c</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">
+F_c = \left( 1 + 0.2\,M^2 \right)^{1/2}
+\qquad
+F_{Rx} = \frac{1 + 0.056\,M^2}{F_c}
+</annotation></semantics></math></p>
+<p>They expected the method to hold below about Mach 5.</p>
+<h3 id="frankl-voishel">Frankl-Voishel</h3>
+<p>A factor on the friction alone, fitted by Rubesin, Maydew and Varga
+[23] to an extension of the analysis of Frankl and Voishel:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mfrac><mrow><mi>γ</mi><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.467</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+F_c = \left( 1 + \frac{\gamma - 1}{2}\,M^2 \right)^{0.467}
+\qquad
+F_{Rx} = 1
+</annotation></semantics></math></p>
+<p>This is the factor in Roughness Schlichting Avg Compressible.</p>
+<h3 id="hoerner">Hoerner</h3>
+<p>Hoerner [1] fitted a factor for smooth turbulent friction to
+measurements up to about Mach 9 without heat transfer. For rough
+surfaces he suggests doubling the exponent:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.15</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.58</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>c</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.15</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>1.16</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+F_c = \left( 1 + 0.15\,M^2 \right)^{0.58}
+\qquad
+F_{c,rough} = \left( 1 + 0.15\,M^2 \right)^{1.16}
+\qquad
+F_{Rx} = 1
+</annotation></semantics></math></p>
+<h3 id="hoerner-subsonic">Hoerner Subsonic</h3>
+<p>Hoerner's interpolations for subsonic speed [1]:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mn>1</mn><msub><mi>F</mi><mi>c</mi></msub></mfrac><mo>=</mo><mn>1</mn><mo>−</mo><mn>0.09</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mspace width="2.0em"></mspace><mfrac><mn>1</mn><msub><mi>F</mi><mrow><mi>c</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub></mfrac><mo>=</mo><mn>1</mn><mo>−</mo><mn>0.12</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+\frac{1}{F_c} = 1 - 0.09\,M^2
+\qquad
+\frac{1}{F_{c,rough}} = 1 - 0.12\,M^2
+\qquad
+F_{Rx} = 1
+</annotation></semantics></math></p>
+<p>They are for speeds up to Mach 1. Above it they are an error, and the
+components have no drag.</p>
+<h3 id="raymer">Raymer</h3>
+<p>The factor in Raymer's friction equation [18], where it multiplies
+the Schlichting equation:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.144</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.65</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+F_c = \left( 1 + 0.144\,M^2 \right)^{0.65}
+\qquad
+F_{Rx} = 1
+</annotation></semantics></math></p>
+<h3 id="general-dynamics-hypersonic">General Dynamics Hypersonic</h3>
+<p>The factor the General Dynamics <em>Aerospace Handbook</em> [24]
+gives for hypersonic speed, derived from Eckert's method with the
+Schlichting equation:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>F</mi><mi>c</mi></msub><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.1296</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>0.648</mn></msup><mspace width="2.0em"></mspace><msub><mi>F</mi><mrow><mi>R</mi><mi>x</mi></mrow></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+F_c = \left( 1 + 0.1296\,M^2 \right)^{0.648}
+\qquad
+F_{Rx} = 1
+</annotation></semantics></math></p>
+<h3 id="comparison-with-measurements">Comparison with measurements</h3>
+<p>Figures 9 and 10 compare the corrections, drawn as lines, with
+measurements on smooth surfaces, drawn as symbols. The turbulent
+equation is Implicit Karman-Schoenherr, and the lines are in air as cold
+as that of a tunnel whose reservoir is at 300 K. Measurements on rough
+surfaces are under <a href="#rough-surfaces-at-high-speed">Rough
+surfaces at high speed</a>.</p>
+<p>Figure 9 is average friction, which is what the tool computes.
+Chapman and Kester [29] measured it on cylinders with a force balance,
+at Reynolds numbers of 6 to 16 million. Their points at Mach 0.51 and
+0.81 set the low-speed friction the others are divided by, so are little
+test of a correction. Coles [30] found it from the boundary layer on a
+flat plate, at 3 to 10 million.</p>
+<p><img src="images/ParasiteDrag_measured.png"
+title="Figure 9. Measured average friction"
+alt="Figure 9. Measured average friction" /></p>
+<p><em>Figure 9. Average friction coefficient as a fraction of its
+low-speed value, measured (symbols) and from each correction at a
+Reynolds number of 10 million (lines), on a smooth adiabatic wall.
+Eckert h* lies on Eckert T*.</em></p>
+<p>Figure 10 is the local friction at one place, which a small balance
+in the surface measures directly. The tool's local friction is the slope
+of its average friction times the Reynolds number. Measured and computed
+friction are compared at the same Reynolds number of momentum thickness.
+Winter and Gaudet [26] measured the wall of a tunnel, at Reynolds
+numbers far higher than the others: 12,000 to 210,000 in place of 1600
+to 10,000 for Hakkinen [31] and Coles [30]. The tool's low-speed
+friction is within 2% of theirs at Mach 0.2.</p>
+<p><img src="images/ParasiteDrag_measured_local.png"
+title="Figure 10. Measured local friction"
+alt="Figure 10. Measured local friction" /></p>
+<p><em>Figure 10. Local friction coefficient as a fraction of its
+low-speed value, measured (symbols) and from each correction at a
+momentum thickness Reynolds number of 10,000 (lines), on a smooth
+adiabatic wall. Eckert h* lies on Eckert T*.</em></p>
+<p>This table gives how far the friction from each correction is above
+or below each set of measurements, on average, at the Mach and Reynolds
+numbers of each measurement. The columns for Coles have both his average
+and his local friction.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Correction</th>
+<th style="text-align: left;">Winter and Gaudet, Mach 0.4 to 0.8</th>
+<th style="text-align: left;">Winter and Gaudet, Mach 1.4 to 2.8</th>
+<th style="text-align: left;">Hakkinen, Mach 1.5 to 1.75</th>
+<th style="text-align: left;">Chapman and Kester, Mach 2 to 3.6</th>
+<th style="text-align: left;">Coles, Mach 2.6</th>
+<th style="text-align: left;">Coles, Mach 3.7</th>
+<th style="text-align: left;">Coles, Mach 4.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Van Driest II</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">2%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">7%</td>
+<td style="text-align: left;">4%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">0%</td>
+</tr>
+<tr>
+<td style="text-align: left;">White-Christoph</td>
+<td style="text-align: left;">1%</td>
+<td style="text-align: left;">4%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">7%</td>
+<td style="text-align: left;">5%</td>
+<td style="text-align: left;">-2%</td>
+<td style="text-align: left;">-5%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Spalding-Chi</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">1%</td>
+<td style="text-align: left;">-4%</td>
+<td style="text-align: left;">4%</td>
+<td style="text-align: left;">1%</td>
+<td style="text-align: left;">-6%</td>
+<td style="text-align: left;">-9%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sommer-Short T'</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-5%</td>
+<td style="text-align: left;">1%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-10%</td>
+<td style="text-align: left;">-13%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Eckert T*</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-4%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-5%</td>
+<td style="text-align: left;">-14%</td>
+<td style="text-align: left;">-18%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Eckert h*</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-4%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-5%</td>
+<td style="text-align: left;">-14%</td>
+<td style="text-align: left;">-18%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Winter-Gaudet</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-12%</td>
+<td style="text-align: left;">-15%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Frankl-Voishel</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-2%</td>
+<td style="text-align: left;">-9%</td>
+<td style="text-align: left;">-11%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hoerner</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-12%</td>
+<td style="text-align: left;">-16%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hoerner Subsonic</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-</td>
+<td style="text-align: left;">-</td>
+<td style="text-align: left;">-</td>
+<td style="text-align: left;">-</td>
+<td style="text-align: left;">-</td>
+<td style="text-align: left;">-</td>
+</tr>
+<tr>
+<td style="text-align: left;">Raymer</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-9%</td>
+<td style="text-align: left;">-5%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-18%</td>
+<td style="text-align: left;">-23%</td>
+</tr>
+<tr>
+<td style="text-align: left;">General Dynamics Hypersonic</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">-7%</td>
+<td style="text-align: left;">-1%</td>
+<td style="text-align: left;">-3%</td>
+<td style="text-align: left;">-14%</td>
+<td style="text-align: left;">-18%</td>
+</tr>
+</tbody>
+</table>
+<p>Winter-Gaudet was fitted to Winter and Gaudet's measurements, so its
+agreement with them is no test of it. Hakkinen thought his friction at
+Mach 1.75 might be high, from transition close ahead of the balance.
+Chapman and Kester put the uncertainty of their friction force at 2% to
+4%, and that of the low-speed friction of a flat plate, which matters
+most to Coles' ratios, at about 5%. At Mach 4, Van Driest II gives about
+6% less friction in flight than in a cold tunnel at the same Mach and
+Reynolds numbers.</p>
+<p>Only the first six corrections take a wall temperature. This table
+compares them with friction on walls far colder than adiabatic. Sommer
+and Short [22] measured the average friction of models fired from a gun.
+Hopkins and others [32] give local friction on plates and on the wall of
+a tunnel, at 0.3 to 0.5 of the adiabatic wall temperature.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Correction</th>
+<th style="text-align: left;">Sommer and Short, Mach 2.8 to 3.8</th>
+<th style="text-align: left;">Sommer and Short, Mach 5.6 to 7</th>
+<th style="text-align: left;">Hopkins, plates, Mach 6.5 to 7.4</th>
+<th style="text-align: left;">Hopkins, tunnel wall, Mach 7.4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Van Driest II</td>
+<td style="text-align: left;">3%</td>
+<td style="text-align: left;">12%</td>
+<td style="text-align: left;">-2%</td>
+<td style="text-align: left;">-7%</td>
+</tr>
+<tr>
+<td style="text-align: left;">White-Christoph</td>
+<td style="text-align: left;">7%</td>
+<td style="text-align: left;">27%</td>
+<td style="text-align: left;">-4%</td>
+<td style="text-align: left;">-10%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Spalding-Chi</td>
+<td style="text-align: left;">-11%</td>
+<td style="text-align: left;">-11%</td>
+<td style="text-align: left;">-21%</td>
+<td style="text-align: left;">-23%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sommer-Short T'</td>
+<td style="text-align: left;">2%</td>
+<td style="text-align: left;">8%</td>
+<td style="text-align: left;">-12%</td>
+<td style="text-align: left;">-18%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Eckert T*</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">3%</td>
+<td style="text-align: left;">-18%</td>
+<td style="text-align: left;">-24%</td>
+</tr>
+<tr>
+<td style="text-align: left;">Eckert h*</td>
+<td style="text-align: left;">0%</td>
+<td style="text-align: left;">3%</td>
+<td style="text-align: left;">-18%</td>
+<td style="text-align: left;">-24%</td>
+</tr>
+</tbody>
+</table>
+<p>Sommer-Short T' was fitted to Sommer and Short's measurements. The
+measurements on cold walls disagree with each other more than those
+without heat transfer do: near Mach 7 every correction is lower against
+Hopkins' than against Sommer and Short's, by 10 to 37 points.</p>
+<h3 id="laminar-flow-at-high-speed">Laminar flow at high speed</h3>
+<p>With any choice but None and Hoerner's, the laminar friction is
+corrected as well, by evaluating the Blasius equation with the air's
+properties at the reference temperature
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mi>T</mi><mo>*</mo></msup><annotation encoding="application/x-tex">T^*</annotation></semantics></math>
+given under <a href="#eckert-t">Eckert T*</a> [3], with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><msqrt><mn>0.72</mn></msqrt></mrow><annotation encoding="application/x-tex">r =
+\sqrt{0.72}</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><mi>f</mi></msub><mo>=</mo><mfrac><mn>1.32824</mn><msqrt><mrow><mi>R</mi><mi>e</mi></mrow></msqrt></mfrac><mspace width="0.167em"></mspace><msqrt><mrow><mfrac><msub><mi>T</mi><mi>e</mi></msub><msup><mi>T</mi><mo>*</mo></msup></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>T</mi><mo>*</mo></msup><mo stretchy="false" form="postfix">)</mo></mrow><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><msub><mi>T</mi><mi>e</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow></msqrt></mrow><annotation encoding="application/x-tex">
+C_f = \frac{1.32824}{\sqrt{Re}}\,\sqrt{\frac{T_e}{T^*}\,\frac{\mu(T^*)}{\mu(T_e)}}
+</annotation></semantics></math></p>
+<p>With Eckert h* the density and viscosity ratios are those at the
+reference enthalpy, with the same
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>.
+Hoerner [1] divides the Blasius equation by
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.045</mn><mspace width="0.167em"></mspace><msup><mi>M</mi><mn>2</mn></msup><msup><mo stretchy="false" form="postfix">)</mo><mrow><mn>1</mn><mi>/</mi><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(1 + 0.045\,M^2)^{1/4}</annotation></semantics></math>,
+up to about Mach 5. Hoerner Subsonic leaves it unchanged.</p>
+<h3 id="rough-surfaces-at-high-speed">Rough surfaces at high speed</h3>
+<p>The measured friction of a rough surface falls faster with Mach
+number than that of a smooth one. At Mach 2 it was about 57% of its
+low-speed value on Goddard's cylinders covered in sandpaper [33], and
+76% on the smooth cylinders of Chapman and Kester [29]. It was 29% to
+31% on the rough ones at Mach 3.7, and 55% on the smooth ones at Mach
+3.6.</p>
+<p>Hoerner and Hoerner Subsonic have a separate factor for rough
+friction,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mrow><mi>c</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub><annotation encoding="application/x-tex">F_{c,rough}</annotation></semantics></math>.
+With Roughness Schlichting Avg the program divides the rough friction by
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mrow><mi>c</mi><mo>,</mo><mi>r</mi><mi>o</mi><mi>u</mi><mi>g</mi><mi>h</mi></mrow></msub><annotation encoding="application/x-tex">F_{c,rough}</annotation></semantics></math>
+and the smooth friction by
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mi>c</mi></msub><annotation encoding="application/x-tex">F_c</annotation></semantics></math>,
+and uses the larger. The other corrections have no such factor, and the
+program divides the rough friction by their
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>F</mi><mi>c</mi></msub><annotation encoding="application/x-tex">F_c</annotation></semantics></math>.</p>
+<p>Figure 11 compares the methods with Goddard's measurements. Above
+Mach 1, Roughness Schlichting Avg with Hoerner is within about 11% of
+them. Roughness Schlichting Avg Compressible, whose factor is that of <a
+href="#frankl-voishel">Frankl-Voishel</a>, is 33% to 112% above them.
+Roughness Schlichting Avg with any of the remaining corrections is at
+least 14% above them.</p>
+<p><img src="images/ParasiteDrag_measured_rough.png"
+title="Figure 11. Measured rough friction"
+alt="Figure 11. Measured rough friction" /></p>
+<p><em>Figure 11. Average friction coefficient of a fully rough surface
+as a fraction of its low-speed value, measured (symbols), from Roughness
+Schlichting Avg with Hoerner and with Hoerner Subsonic, and from
+Roughness Schlichting Avg Compressible (lines), for
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>L</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><mi>/</mi><mi>k</mi><mo>=</mo><mn>500</mn></mrow><annotation encoding="application/x-tex">L_{ref}/k = 500</annotation></semantics></math>
+on an adiabatic wall at a Reynolds number of 8 million. Hoerner Subsonic
+ends at Mach 1.</em></p>
+<h2 id="form-factor-equations">Form Factor Equations</h2>
+<p>The form factor multiplies the friction of a flat plate to give the
+drag of a shape with thickness. For a wing section, Hoerner [1]
+attributes the increase to a higher average velocity and to pressure
+drag. Manual uses the value entered in the FF column.</p>
+<h3 id="wings">Wings</h3>
+<p>In these equations
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+stands for the thickness ratio
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>t</mi><mi>/</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">t/c</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub><annotation encoding="application/x-tex">\Lambda_{c/4}</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>2</mn></mrow></msub><annotation encoding="application/x-tex">\Lambda_{c/2}</annotation></semantics></math>
+for the sweep of the quarter chord and half chord lines averaged over
+the wing by area, and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math>
+for the Mach number. Figure 12 compares the equations.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">FF Equation</th>
+<th style="text-align: left;">Form factor</th>
+<th style="text-align: left;">Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">EDET Conventional</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2.94206</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>7.16974</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>2</mn></msup><mo>+</mo><mn>48.8876</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>3</mn></msup><mo>−</mo><mn>1403.02</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup><mo>+</mo><mn>8598.76</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>5</mn></msup><mo>−</mo><mn>15834.3</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">1 + 2.94206\,t + 7.16974\,t^2 + 48.8876\,t^3 - 1403.02\,t^4 + 8598.76\,t^5 - 15834.3\,t^6</annotation></semantics></math></td>
+<td style="text-align: left;">[10]</td>
+</tr>
+<tr>
+<td style="text-align: left;">EDET Advanced</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>4.275</mn><mspace width="0.167em"></mspace><mi>t</mi></mrow><annotation encoding="application/x-tex">1 + 4.275\,t</annotation></semantics></math></td>
+<td style="text-align: left;">[10]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hoerner (default)</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>60</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">1 + 2\,t + 60\,t^4</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Covert</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>1.8</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>50</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">1 + 1.8\,t + 50\,t^4</annotation></semantics></math></td>
+<td style="text-align: left;">[4]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Shevell</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mi>Z</mi><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>100</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">1 + Z\,t + 100\,t^4</annotation></semantics></math></td>
+<td style="text-align: left;">[12], [15]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kroo</td>
+<td style="text-align: left;">See below</td>
+<td style="text-align: left;">[13]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Torenbeek</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2.7</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>100</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">1 + 2.7\,t + 100\,t^4</annotation></semantics></math></td>
+<td style="text-align: left;">[14]</td>
+</tr>
+<tr>
+<td style="text-align: left;">DATCOM</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mi>L</mi><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>100</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>4</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>S</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\left( 1 + L\,t + 100\,t^4 \right) R_{LS}</annotation></semantics></math></td>
+<td style="text-align: left;">[11]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schemensky 6 Series AF</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>1.44</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>2</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">1 + 1.44\,t + 2\,t^2</annotation></semantics></math></td>
+<td style="text-align: left;">[9]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schemensky 4 Series AF</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>1.68</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mn>3</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">1 + 1.68\,t + 3\,t^2</annotation></semantics></math></td>
+<td style="text-align: left;">[9]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Jenkinson Wing</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>3.3</mn><mspace width="0.167em"></mspace><mi>t</mi><mo>−</mo><mn>0.008</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>2</mn></msup><mo>+</mo><mn>27</mn><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>3</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>2</mn></mrow></msub></mrow><annotation encoding="application/x-tex">1 + \left( 3.3\,t - 0.008\,t^2 + 27\,t^3 \right) \cos^2\Lambda_{c/2}</annotation></semantics></math></td>
+<td style="text-align: left;">[8]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Jenkinson Tail</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>3.52</mn><mspace width="0.167em"></mspace><mi>t</mi><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>2</mn></mrow></msub></mrow><annotation encoding="application/x-tex">1 + 3.52\,t\,\cos^2\Lambda_{c/2}</annotation></semantics></math>,
+with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Q</mi><mo>=</mo><mn>1.2</mn></mrow><annotation encoding="application/x-tex">Q = 1.2</annotation></semantics></math></td>
+<td style="text-align: left;">[8]</td>
+</tr>
+</tbody>
+</table>
+<p><img src="images/ParasiteDrag_wing_ff.png"
+title="Figure 12. Wing form factors"
+alt="Figure 12. Wing form factors" /></p>
+<p><em>Figure 12. Wing form factor equations at Mach 0.8 with 30 degrees
+of sweep, for an airfoil thickest ahead of 30% chord.</em></p>
+<p>In the Shevell equation,</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>Z</mi><mo>=</mo><mfrac><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo>−</mo><msup><mi>M</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow><msqrt><mrow><mn>1</mn><mo>−</mo><msup><mi>M</mi><mn>2</mn></msup><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow></msqrt></mfrac></mrow><annotation encoding="application/x-tex">
+Z = \frac{\left( 2 - M^2 \right)\cos\Lambda_{c/4}}{\sqrt{1 - M^2\cos^2\Lambda_{c/4}}}
+</annotation></semantics></math></p>
+<p>It has no value once
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>M</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow><annotation encoding="application/x-tex">M\cos\Lambda_{c/4}</annotation></semantics></math>
+reaches 1. The table then shows N/A for the component's FF, f, CD and %
+Total, and the component adds nothing to the total drag. A script also
+gets an error, and values of FF and f that are not numbers.</p>
+<p>Kroo's equation is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>F</mi><mi>F</mi><mo>=</mo><mn>1</mn><mo>+</mo><mfrac><mrow><mn>2.2</mn><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow><msqrt><mrow><mn>1</mn><mo>−</mo><msup><mi>M</mi><mn>2</mn></msup><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow></msqrt></mfrac><mspace width="0.167em"></mspace><mi>t</mi><mo>+</mo><mfrac><mrow><mn>1.21</mn><mspace width="0.167em"></mspace><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>5</mn><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow><mrow><mn>2</mn><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><msup><mi>M</mi><mn>2</mn></msup><msup><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mn>2</mn></msup><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow></mfrac><mspace width="0.167em"></mspace><msup><mi>t</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">
+FF = 1 + \frac{2.2\,\cos^2\Lambda_{c/4}}{\sqrt{1 - M^2\cos^2\Lambda_{c/4}}}\,t +
+\frac{1.21\,\cos^2\Lambda_{c/4}\left( 1 + 5\cos^2\Lambda_{c/4} \right)}{2\left( 1 - M^2\cos^2\Lambda_{c/4} \right)}\,t^2
+</annotation></semantics></math></p>
+<p>and is 1 once
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>M</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow><annotation encoding="application/x-tex">M\cos\Lambda_{c/4}</annotation></semantics></math>
+reaches 1.</p>
+<p>In the DATCOM equation,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>
+depends on where the airfoil is thickest: 2.0 if that is ahead of 30%
+chord, 1.2 if it is at 30% or aft. A NACA 4 digit airfoil is thickest
+just ahead of 30%, so it has 2.0. The lifting surface factor
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>R</mi><mrow><mi>L</mi><mi>S</mi></mrow></msub><annotation encoding="application/x-tex">R_{LS}</annotation></semantics></math>
+is a fit to the DATCOM's chart. With
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>c</mi><mo>=</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mrow><mi>c</mi><mi>/</mi><mn>4</mn></mrow></msub></mrow><annotation encoding="application/x-tex">c = \cos\Lambda_{c/4}</annotation></semantics></math>
+it is</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>R</mi><mrow><mi>L</mi><mi>S</mi></mrow></msub><mo>=</mo><msub><mi>a</mi><mn>3</mn></msub><mspace width="0.167em"></mspace><msup><mi>c</mi><mn>3</mn></msup><mo>+</mo><msub><mi>a</mi><mn>2</mn></msub><mspace width="0.167em"></mspace><msup><mi>c</mi><mn>2</mn></msup><mo>+</mo><msub><mi>a</mi><mn>1</mn></msub><mspace width="0.167em"></mspace><mi>c</mi><mo>+</mo><msub><mi>a</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">
+R_{LS} = a_3\,c^3 + a_2\,c^2 + a_1\,c + a_0
+</annotation></semantics></math></p>
+<p>with these coefficients. Between the Mach numbers listed
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>R</mi><mrow><mi>L</mi><mi>S</mi></mrow></msub><annotation encoding="application/x-tex">R_{LS}</annotation></semantics></math>
+is interpolated linearly, and beyond them it stays at the nearest
+one.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Mach number</th>
+<th
+style="text-align: right;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>a</mi><mn>3</mn></msub><annotation encoding="application/x-tex">a_3</annotation></semantics></math></th>
+<th
+style="text-align: right;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>a</mi><mn>2</mn></msub><annotation encoding="application/x-tex">a_2</annotation></semantics></math></th>
+<th
+style="text-align: right;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>a</mi><mn>1</mn></msub><annotation encoding="application/x-tex">a_1</annotation></semantics></math></th>
+<th
+style="text-align: right;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>a</mi><mn>0</mn></msub><annotation encoding="application/x-tex">a_0</annotation></semantics></math></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">0.25</td>
+<td style="text-align: right;">-2.0292</td>
+<td style="text-align: right;">3.6345</td>
+<td style="text-align: right;">-1.3910</td>
+<td style="text-align: right;">0.8521</td>
+</tr>
+<tr>
+<td style="text-align: left;">0.60</td>
+<td style="text-align: right;">-1.9735</td>
+<td style="text-align: right;">3.4504</td>
+<td style="text-align: right;">-1.1860</td>
+<td style="text-align: right;">0.8580</td>
+</tr>
+<tr>
+<td style="text-align: left;">0.80</td>
+<td style="text-align: right;">-1.6538</td>
+<td style="text-align: right;">2.8650</td>
+<td style="text-align: right;">-0.8860</td>
+<td style="text-align: right;">0.9340</td>
+</tr>
+<tr>
+<td style="text-align: left;">0.90</td>
+<td style="text-align: right;">-1.8316</td>
+<td style="text-align: right;">3.3944</td>
+<td style="text-align: right;">-1.3596</td>
+<td style="text-align: right;">1.1567</td>
+</tr>
+</tbody>
+</table>
+<p>The DATCOM method takes the friction coefficient at the flight Mach
+number, so use it with a compressibility correction.</p>
+<h3 id="bodies">Bodies</h3>
+<p>In these equations
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>
+stands for the fineness ratio
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>l</mi><mi>/</mi><mi>d</mi></mrow><annotation encoding="application/x-tex">l/d</annotation></semantics></math>,
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math>
+for the Mach number. Figure 13 compares them.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">FF Equation</th>
+<th style="text-align: left;">Form factor</th>
+<th style="text-align: left;">Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Schemensky DATCOM RAND Fuselage</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>60</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup><mo>+</mo><mn>0.0025</mn><mspace width="0.167em"></mspace><mi>R</mi></mrow><annotation encoding="application/x-tex">1 + 60\,R^{-3} + 0.0025\,R</annotation></semantics></math></td>
+<td style="text-align: left;">[9]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Schemensky DATCOM RAND Nacelle</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>0.35</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1 + 0.35\,R^{-1}</annotation></semantics></math></td>
+<td style="text-align: left;">[9]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hoerner Streamlined Body (default)</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1.5</mn></mrow></msup><mo>+</mo><mn>7</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1 + 1.5\,R^{-1.5} + 7\,R^{-3}</annotation></semantics></math></td>
+<td style="text-align: left;">[1]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Torenbeek</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2.2</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1.5</mn></mrow></msup><mo>+</mo><mn>3.8</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1 + 2.2\,R^{-1.5} + 3.8\,R^{-3}</annotation></semantics></math></td>
+<td style="text-align: left;">[14]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Shevell</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2.8</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1.5</mn></mrow></msup><mo>+</mo><mn>3.8</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1 + 2.8\,R^{-1.5} + 3.8\,R^{-3}</annotation></semantics></math></td>
+<td style="text-align: left;">[15]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Covert</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1.02</mn><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>1.5</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1.5</mn></mrow></msup><mo>+</mo><mn>7</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><msup><mi>M</mi><mn>3</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi>−</mi><mn>0.6</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">1.02\left( 1 + 1.5\,R^{-1.5} + 7\,R^{-3} \left( 1 - M^3 \right)^{-0.6} \right)</annotation></semantics></math></td>
+<td style="text-align: left;">[4]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Jenkinson Fuselage</td>
+<td
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mo>+</mo><mn>2.2</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>1.5</mn></mrow></msup><mo>−</mo><mn>0.9</mn><mspace width="0.167em"></mspace><msup><mi>R</mi><mrow><mi>−</mi><mn>3</mn></mrow></msup></mrow><annotation encoding="application/x-tex">1 + 2.2\,R^{-1.5} - 0.9\,R^{-3}</annotation></semantics></math></td>
+<td style="text-align: left;">[8]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Jenkinson Wing Mounted Nacelle</td>
+<td style="text-align: left;">1.25</td>
+<td style="text-align: left;">[8]</td>
+</tr>
+<tr>
+<td style="text-align: left;">Jenkinson Aft Fuse Mounted Nacelle</td>
+<td style="text-align: left;">1.5</td>
+<td style="text-align: left;">[8]</td>
+</tr>
+</tbody>
+</table>
+<p><img src="images/ParasiteDrag_body_ff.png"
+title="Figure 13. Body form factors"
+alt="Figure 13. Body form factors" /></p>
+<p><em>Figure 13. Body form factor equations at Mach 0.</em></p>
+<p>Covert's equation has no value at Mach 1 and above. As with Shevell's
+wing equation, the table then shows N/A and the component adds nothing
+to the total drag.</p>
+<h2 id="atmosphere-models">Atmosphere Models</h2>
+<p>US Standard Atmosphere 1976 [16] covers altitudes up to 84,852 m, and
+holds its values constant above that. USAF 1966 [17] is a simpler model
+with a constant temperature above the tropopause, and covers altitudes
+up to 82,021 ft; above that its values stay constant. The two agree up
+to about 65,000 ft (Figure 14). Use US Standard Atmosphere 1976 unless
+you are matching data reduced with the other.</p>
+<p><img src="images/ParasiteDrag_atmosphere.png"
+title="Figure 14. Atmosphere models"
+alt="Figure 14. Atmosphere models" /></p>
+<p><em>Figure 14. Temperature of the two atmosphere models.</em></p>
+<h3 id="viscosity">Viscosity</h3>
+<p>The dynamic viscosity of air at temperature
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+follows Sutherland's law [16]:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>μ</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mrow><mi>β</mi><mspace width="0.167em"></mspace><msup><mi>T</mi><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><mrow><mi>T</mi><mo>+</mo><mi>S</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+\mu(T) = \frac{\beta\,T^{3/2}}{T + S}
+</annotation></semantics></math></p>
+<p>with
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>β</mi><mo>=</mo><mn>1.458</mn><mo>×</mo><msup><mn>10</mn><mrow><mi>−</mi><mn>6</mn></mrow></msup><mspace width="0.222em"></mspace><mrow><mi mathvariant="normal">k</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">/</mi><mo stretchy="false" form="prefix" mathvariant="normal">(</mo><mi mathvariant="normal">s</mi><mspace width="0.167em"></mspace><mi mathvariant="normal">m</mi><mspace width="0.167em"></mspace><msup><mi mathvariant="normal">K</mi><mrow><mn mathvariant="normal">1</mn><mi mathvariant="normal">/</mi><mn mathvariant="normal">2</mn></mrow></msup><mo stretchy="false" form="postfix" mathvariant="normal">)</mo></mrow></mrow><annotation encoding="application/x-tex">\beta = 1.458 \times 10^{-6}\ \mathrm{kg/(s\,m\,K^{1/2})}</annotation></semantics></math>
+and
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>S</mi><mo>=</mo><mn>110.4</mn><mspace width="0.222em"></mspace><mi mathvariant="normal">K</mi></mrow><annotation encoding="application/x-tex">S = 110.4\ \mathrm{K}</annotation></semantics></math>.</p>
+<h2 id="scripting">Scripting</h2>
+<p>The tool runs as the analysis "ParasiteDrag". Its inputs default to
+the screen's settings.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Input</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">GeomSet</td>
+<td style="text-align: left;">Geometry Set to analyze</td>
+</tr>
+<tr>
+<td style="text-align: left;">UseModeFlag, ModeID</td>
+<td style="text-align: left;">Analyze a Mode instead of a set, and the
+Mode</td>
+</tr>
+<tr>
+<td style="text-align: left;">LengthUnit</td>
+<td style="text-align: left;">Model length unit, a LEN_UNITS value</td>
+</tr>
+<tr>
+<td style="text-align: left;">LamCfEqnChoice</td>
+<td style="text-align: left;">Laminar equation, a CF_LAM_EQN value</td>
+</tr>
+<tr>
+<td style="text-align: left;">TurbCfEqnChoice</td>
+<td style="text-align: left;">Turbulent equation, a CF_TURB_EQN
+value</td>
+</tr>
+<tr>
+<td style="text-align: left;">CfCompChoice</td>
+<td style="text-align: left;">Compressibility correction, a
+CF_COMPRESSIBILITY value</td>
+</tr>
+<tr>
+<td style="text-align: left;">RefFlag</td>
+<td style="text-align: left;">MANUAL_REF or COMPONENT_REF</td>
+</tr>
+<tr>
+<td style="text-align: left;">Sref, WingID</td>
+<td style="text-align: left;">Reference area, and the ID of the
+reference wing</td>
+</tr>
+<tr>
+<td style="text-align: left;">FreestreamPropChoice</td>
+<td style="text-align: left;">Atmosphere, an ATMOS_TYPE value</td>
+</tr>
+<tr>
+<td style="text-align: left;">Vinf, VelocityUnit</td>
+<td style="text-align: left;">Speed and its unit, a VEL_UNITS value</td>
+</tr>
+<tr>
+<td style="text-align: left;">Altitude, AltLengthUnit</td>
+<td style="text-align: left;">Altitude and its unit, PD_UNITS_IMPERIAL
+or PD_UNITS_METRIC</td>
+</tr>
+<tr>
+<td style="text-align: left;">DeltaTemp, Temperature, TempUnit</td>
+<td style="text-align: left;">Temperature offset, temperature, and their
+unit, a TEMP_UNITS value</td>
+</tr>
+<tr>
+<td style="text-align: left;">WallTempFlag, WallTemp</td>
+<td style="text-align: left;">Whether the wall has a temperature of its
+own, and that temperature, in TempUnit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pressure, PresUnit</td>
+<td style="text-align: left;">Pressure and its unit, a PRES_UNITS
+value</td>
+</tr>
+<tr>
+<td style="text-align: left;">Density</td>
+<td style="text-align: left;">Density, in slug/ft^3 or kg/m^3 as
+AltLengthUnit is imperial or metric</td>
+</tr>
+<tr>
+<td style="text-align: left;">SpecificHeatRatio</td>
+<td style="text-align: left;">Ratio of specific heats</td>
+</tr>
+<tr>
+<td style="text-align: left;">DynaVisc, KineVisc</td>
+<td style="text-align: left;">No effect; the viscosity is computed from
+the temperature</td>
+</tr>
+<tr>
+<td style="text-align: left;">Re_L, Mach</td>
+<td style="text-align: left;">Reynolds number per unit length, and Mach
+number</td>
+</tr>
+<tr>
+<td style="text-align: left;">RecomputeGeom</td>
+<td style="text-align: left;">Recompute the geometry; turn it off to
+change only the flow or the equations</td>
+</tr>
+<tr>
+<td style="text-align: left;">ExportSubCompFlag</td>
+<td style="text-align: left;">Rows for every surface and sub-surface, as
+Export Sub-Components</td>
+</tr>
+<tr>
+<td style="text-align: left;">FileName</td>
+<td style="text-align: left;">Name of the csv file; empty, the default,
+for the one named for the model</td>
+</tr>
+</tbody>
+</table>
+<p>Every run writes the table to a file. Without a FileName it is named
+for the model, such as <code>model_ParasiteBuildUp.csv</code>, or has
+the name set by SetComputationFileName with DRAG_BUILD_CSV_TYPE.</p>
+<p>CF_TURB_SCHLICHTING_COMPRESSIBLE is the Schlichting equation. The
+word COMPRESSIBLE in its name is misleading: it has no Mach number, and
+is corrected with CfCompChoice like the others.</p>
+<p>A component's inputs are Parms in its ParasiteDragProps group.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Parm</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">FFBodyEqnType, FFWingEqnType</td>
+<td style="text-align: left;">Form factor equation, an FF_B_EQN or
+FF_W_EQN value</td>
+</tr>
+<tr>
+<td style="text-align: left;">FFUser</td>
+<td style="text-align: left;">Form factor when the equation is
+Manual</td>
+</tr>
+<tr>
+<td style="text-align: left;">PercLam</td>
+<td style="text-align: left;">Percent laminar</td>
+</tr>
+<tr>
+<td style="text-align: left;">Q</td>
+<td style="text-align: left;">Interference factor</td>
+</tr>
+<tr>
+<td style="text-align: left;">Roughness</td>
+<td style="text-align: left;">Roughness height</td>
+</tr>
+<tr>
+<td style="text-align: left;">IncorporatedGen</td>
+<td style="text-align: left;">Group, as the number of generations up to
+the ancestor; 0 is SELF</td>
+</tr>
+</tbody>
+</table>
+<p>SetGeomIncorporatedAncestorID sets the group from the ancestor's ID.
+A sub-surface has the same Parms in a group of the same name, except
+IncorporatedGen, and its treatment is the IncludeFlag Parm in its
+SubSurface group. AddExcrescence, DeleteExcrescence and
+DeleteAllExcrescences edit the excrescences, and
+SetParasiteDragRefWingID sets the reference wing.</p>
+<p>The results are a "Parasite_Drag" Result.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Result</th>
+<th style="text-align: left;">Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Num_Comp, Comp_ID, Comp_Label</td>
+<td style="text-align: left;">Number of components, their IDs and
+labels</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_SurfNum</td>
+<td style="text-align: left;">Number of the surface a row is for</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_Swet, Comp_Lref, Comp_Re</td>
+<td style="text-align: left;">Wetted area, reference length and Reynolds
+number</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_PercLam, Comp_Cf, Comp_Roughness</td>
+<td style="text-align: left;">Percent laminar, friction coefficient and
+roughness height</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_FineRat</td>
+<td style="text-align: left;">Thickness ratio or fineness ratio</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_FFEqn, Comp_FFEqnName</td>
+<td style="text-align: left;">Form factor equation and its name</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_FFOut, Comp_FFIn</td>
+<td style="text-align: left;">Form factor of the equation, and the one
+entered, used instead when the equation is Manual</td>
+</tr>
+<tr>
+<td style="text-align: left;">Comp_Q, Comp_f, Comp_CD,
+Comp_PercTotalCD</td>
+<td style="text-align: left;">Interference factor, drag area, drag
+coefficient and fraction of the total, 0 to 1</td>
+</tr>
+<tr>
+<td style="text-align: left;">Num_Excres, Excres_Label, Excres_Type,
+Excres_Input</td>
+<td style="text-align: left;">Number of excrescences, and each one's
+name, type and value</td>
+</tr>
+<tr>
+<td style="text-align: left;">Excres_f, Excres_Amount,
+Excres_PercTotalCD</td>
+<td style="text-align: left;">Drag area, drag coefficient and fraction
+of the total, 0 to 1</td>
+</tr>
+<tr>
+<td style="text-align: left;">Geom_f_Total, Geom_CD_Total,
+Geom_Perc_Total</td>
+<td style="text-align: left;">Totals of the components</td>
+</tr>
+<tr>
+<td style="text-align: left;">Excres_f_Total, Excres_CD_Total,
+Excres_Perc_Total</td>
+<td style="text-align: left;">Totals of the excrescences</td>
+</tr>
+<tr>
+<td style="text-align: left;">Total_f_Total, Total_CD_Total,
+Total_Perc_Total</td>
+<td style="text-align: left;">Total drag area, drag coefficient and
+fraction, 1</td>
+</tr>
+<tr>
+<td style="text-align: left;">LamCfEqnName, TurbCfEqnName,
+CfCompName</td>
+<td style="text-align: left;">Names of the friction equations and the
+correction applied</td>
+</tr>
+<tr>
+<td style="text-align: left;">FC_WallTemp</td>
+<td style="text-align: left;">Wall temperature entered; the adiabatic
+one if none is, or if the correction takes none</td>
+</tr>
+<tr>
+<td style="text-align: left;">FC_Mach, FC_Alt, FC_Vinf, FC_Temp,
+FC_Pres, FC_Rho, FC_dTemp, FC_Sref, Re_L</td>
+<td style="text-align: left;">Flow condition and reference area</td>
+</tr>
+<tr>
+<td style="text-align: left;">Alt_Label, Vinf_Label, Temp_Label,
+Pres_Label, Rho_Label, Sref_Label, Swet_Label, Lref_Label, f_Label</td>
+<td style="text-align: left;">Quantity names with their units</td>
+</tr>
+</tbody>
+</table>
+<p>For example, this compares a wing's friction with and without the
+correction at Mach 0.8.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> openvsp <span class="im">as</span> vsp</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>wing_id <span class="op">=</span> vsp.AddGeom( <span class="st">&quot;WING&quot;</span> )</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>vsp.SetParmVal( wing_id, <span class="st">&quot;PercLam&quot;</span>, <span class="st">&quot;ParasiteDragProps&quot;</span>, <span class="fl">10.0</span> )</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>vsp.Update()</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>analysis <span class="op">=</span> <span class="st">&quot;ParasiteDrag&quot;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>vsp.SetAnalysisInputDefaults( analysis )</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>vsp.SetIntAnalysisInput( analysis, <span class="st">&quot;RefFlag&quot;</span>, [ vsp.COMPONENT_REF ] )</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>vsp.SetStringAnalysisInput( analysis, <span class="st">&quot;WingID&quot;</span>, [ wing_id ] )</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>vsp.SetIntAnalysisInput( analysis, <span class="st">&quot;VelocityUnit&quot;</span>, [ vsp.V_UNIT_MACH ] )</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>vsp.SetDoubleAnalysisInput( analysis, <span class="st">&quot;Vinf&quot;</span>, [ <span class="fl">0.8</span> ] )</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>vsp.SetDoubleAnalysisInput( analysis, <span class="st">&quot;Altitude&quot;</span>, [ <span class="fl">35000.0</span> ] )</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> comp <span class="kw">in</span> [ vsp.CF_COMP_NONE, vsp.CF_COMP_VAN_DRIEST_II ]:</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    vsp.SetIntAnalysisInput( analysis, <span class="st">&quot;CfCompChoice&quot;</span>, [ comp ] )</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    rid <span class="op">=</span> vsp.ExecAnalysis( analysis )</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>( vsp.GetStringResults( rid, <span class="st">&quot;CfCompName&quot;</span> )[<span class="dv">0</span>], vsp.GetDoubleResults( rid, <span class="st">&quot;Total_CD_Total&quot;</span> )[<span class="dv">0</span>] )</span></code></pre></div>
+<p>These functions write tables for checking the equations and
+atmosphere models.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Function</th>
+<th style="text-align: left;">Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">WriteCfEqnCSVFile</td>
+<td style="text-align: left;">Friction coefficient of every equation
+against Reynolds number</td>
+</tr>
+<tr>
+<td style="text-align: left;">WritePartialCfMethodCSVFile</td>
+<td style="text-align: left;">Friction coefficient with part of the
+length laminar</td>
+</tr>
+<tr>
+<td style="text-align: left;">WriteBodyFFCSVFile</td>
+<td style="text-align: left;">Body form factors against
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>d</mi><mi>/</mi><mi>l</mi></mrow><annotation encoding="application/x-tex">d/l</annotation></semantics></math></td>
+</tr>
+<tr>
+<td style="text-align: left;">WriteWingFFCSVFile</td>
+<td style="text-align: left;">Wing form factors against
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>t</mi><mi>/</mi><mi>c</mi></mrow><annotation encoding="application/x-tex">t/c</annotation></semantics></math>,
+at Mach 0.8 with 30 degrees of sweep</td>
+</tr>
+<tr>
+<td style="text-align: left;">WriteAtmosphereCSVFile</td>
+<td style="text-align: left;">An atmosphere model against altitude</td>
+</tr>
+</tbody>
+</table>
+<h2 id="references">References</h2>
+<ol type="1">
+<li>Hoerner, S. F., <em>Fluid-Dynamic Drag</em>, Hoerner Fluid Dynamics,
+Brick Town, NJ, 1965.</li>
+<li>White, F. M., and Christoph, G. H., "A Simple New Analysis of
+Compressible Turbulent Two-Dimensional Skin Friction Under Arbitrary
+Conditions," AFFDL-TR-70-133, Air Force Flight Dynamics Laboratory,
+1971.</li>
+<li>White, F. M., <em>Viscous Fluid Flow</em>, McGraw-Hill, New York,
+2006.</li>
+<li>Covert, E. E. (ed.), <em>Thrust and Drag: Its Prediction and
+Verification</em>, AIAA, New York, 1985.</li>
+<li>Anderson, J. D., Jr., <em>Fundamentals of Aerodynamics</em>,
+McGraw-Hill, New York, 1991.</li>
+<li>Schlichting, H., <em>Boundary Layer Theory</em>, McGraw-Hill, New
+York, 1987.</li>
+<li>Gollos, W. W., "Boundary Layer Drag for Non-Smooth Surfaces,"
+RM-1129, USAF Project RAND, 1953.</li>
+<li>Jenkinson, L., Simpkin, P., and Rhodes, D., <em>Civil Jet Aircraft
+Design</em>, AIAA, Reston, VA, 1999.</li>
+<li>Schemensky, R. T., "Development of an Empirically Based Computer
+Program to Predict the Aerodynamic Characteristics of Aircraft," Air
+Force Flight Dynamics Laboratory, 1973.</li>
+<li>Feagin, R. C., et al., "Delta Method, An Empirical Drag Buildup
+Technique," NASA CR-151971, 1978.</li>
+<li>McDonnell Douglas Astronautics Company, <em>The USAF Stability and
+Control Digital DATCOM</em>, St. Louis, 1979.</li>
+<li>Williams, M. H., AAE 251 class notes, Purdue University, <a
+href="https://web.archive.org/web/20100623104005/http://aae.www.ecn.purdue.edu/~aae251/Lectures_Fall02/class13.pdf">archived
+copy</a>.</li>
+<li>Kroo, I., AA241 class notes, Stanford University.</li>
+<li>Torenbeek, E., <em>Synthesis of Subsonic Airplane Design</em>, Delft
+University Press, 1982.</li>
+<li>Shevell, R. S., <em>Fundamentals of Flight</em>, Pearson, 1988.</li>
+<li><em>U.S. Standard Atmosphere, 1976</em>, National Aeronautics and
+Space Administration, Washington, D.C., 1976.</li>
+<li><em>Flight Test Engineering Handbook</em>, United States Air Force,
+Edwards Air Force Base, 1966.</li>
+<li>Raymer, D. P., <em>Aircraft Design: A Conceptual Approach</em>, AIAA
+Education Series, Washington, D.C., 1992.</li>
+<li>White, F. M., <em>Fluid Mechanics</em>, 5th ed., McGraw-Hill, New
+York, 2003.</li>
+<li>Van Driest, E. R., "The Problem of Aerodynamic Heating,"
+<em>Aeronautical Engineering Review</em>, Vol. 15, No. 10, 1956, pp.
+26-41.</li>
+<li>Hopkins, E. J., "Charts for Predicting Turbulent Skin Friction From
+the Van Driest Method (II)," NASA TN D-6945, 1972.</li>
+<li>Sommer, S. C., and Short, B. J., "Free-Flight Measurements of
+Turbulent-Boundary-Layer Skin Friction in the Presence of Severe
+Aerodynamic Heating at Mach Numbers From 2.8 to 7.0," NACA TN 3391,
+1955.</li>
+<li>Rubesin, M. W., Maydew, R. C., and Varga, S. A., "An Analytical and
+Experimental Investigation of the Skin Friction of the Turbulent
+Boundary Layer on a Flat Plate at Supersonic Speeds," NACA TN 2305,
+1951.</li>
+<li><em>Aerospace Handbook</em>, 2nd ed., FZA-381-II, General Dynamics,
+Convair Aerospace Division, 1972.</li>
+<li>Spalding, D. B., and Chi, S. W., "The Drag of a Compressible
+Turbulent Boundary Layer on a Smooth Flat Plate With and Without Heat
+Transfer," <em>Journal of Fluid Mechanics</em>, Vol. 18, Pt. 1, 1964,
+pp. 117-143.</li>
+<li>Winter, K. G., and Gaudet, L., "Turbulent Boundary-Layer Studies at
+High Reynolds Numbers at Mach Numbers Between 0.2 and 2.8," Royal
+Aircraft Establishment TR 70251, 1970; also Aeronautical Research
+Council R&amp;M 3712.</li>
+<li>Gupta, R. N., Yos, J. M., Thompson, R. A., and Lee, K.-P., "A Review
+of Reaction Rates and Thermodynamic and Transport Properties for an
+11-Species Air Model for Chemical and Thermal Nonequilibrium
+Calculations to 30 000 K," NASA RP-1232, 1990.</li>
+<li>Thompson, R. A., Lee, K.-P., and Gupta, R. N., "Computer Codes for
+the Evaluation of Thermodynamic and Transport Properties for Equilibrium
+Air to 30000 K," NASA TM-104107, 1991.</li>
+<li>Chapman, D. R., and Kester, R. H., "Turbulent Boundary-Layer and
+Skin-Friction Measurements in Axial Flow Along Cylinders at Mach Numbers
+Between 0.5 and 3.6," NACA TN 3097, 1954.</li>
+<li>Coles, D., "Measurements in the Boundary Layer on a Smooth Flat
+Plate in Supersonic Flow," Ph.D. thesis, California Institute of
+Technology, 1953.</li>
+<li>Hakkinen, R. J., "Measurements of Turbulent Skin Friction on a Flat
+Plate at Transonic Speeds," NACA TN 3486, 1955.</li>
+<li>Hopkins, E. J., Rubesin, M. W., Inouye, M., Keener, E. R., Mateer,
+G. C., and Polek, T. E., "Summary and Correlation of Skin-Friction and
+Heat-Transfer Data for a Hypersonic Turbulent Boundary Layer on Simple
+Shapes," NASA TN D-5089, 1969.</li>
+<li>Goddard, F. E., Jr., "The Effect of Uniformly Distributed Roughness
+on Turbulent Skin Friction Drag at Supersonic Speeds," Ph.D. thesis,
+California Institute of Technology, 1957.</li>
+<li>Cary, A. M., Jr., and Bertram, M. H., "Engineering Prediction of
+Turbulent Skin Friction and Heat Transfer in High-Speed Flow," NASA TN
+D-7507, 1974.</li>
+</ol>
+</body>
+</html>

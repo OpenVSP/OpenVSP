@@ -21,6 +21,7 @@ opportunity for users to contribute.
 - [CFD Mesh](CFDMesh.md)
 - [OpenVSP for POGS](POGS.md)
 - [Geometry Analysis](GeometryAnalysis.md)
+- [Parasite Drag](ParasiteDrag.md)
 - [Results Viewer](ResultsViewer.md)
 - [Set Editor](SetEdit.md)
 - [VSPAERO Results](VSPAEROResults.md)
