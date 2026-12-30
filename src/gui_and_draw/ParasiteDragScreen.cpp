@@ -1979,6 +1979,15 @@ void ParasiteDragScreen::AddGeomsToTable()
     {
         m_GeomOrderInTableVec.push_back( rowVec[i].GeomID );
 
+        // A component whose form factor has no value adds no drag; show that it has none, not zero
+        double cd = rowVec[i].CD;
+        double percCD = rowVec[i].PercTotalCD;
+        if ( !std::isfinite( rowVec[i].f ) )
+        {
+            cd = rowVec[i].f;
+            percCD = rowVec[i].f;
+        }
+
         GetTableFlags( i, lastID, lastIncorporatedID, lastShape,
                        OUT skipFlag, OUT subsurfFlag, OUT grayFlag );
 
@@ -2017,8 +2026,8 @@ void ParasiteDragScreen::AddGeomsToTable()
                 SetupCf( i, rowVec[i].Cf );
                 SetupQ( i, rowVec[i].Q, rowVec[i].GeomShapeType, rowVec[i].FFEqnChoice );
                 Setupf( i, rowVec[i].f );
-                SetupCD( i, rowVec[i].CD );
-                SetupPercCD( i, rowVec[i].PercTotalCD );
+                SetupCD( i, cd );
+                SetupPercCD( i, percCD );
 
                 if ( m_AddTableDevices )
                 {
@@ -2071,8 +2080,8 @@ void ParasiteDragScreen::AddGeomsToTable()
                         SetupQ( i, rowVec[i].Q, rowVec[i].GeomShapeType, rowVec[i].FFEqnChoice );
                     }
                     Setupf( i, rowVec[i].f );
-                    SetupCD( i, rowVec[i].CD );
-                    SetupPercCD( i, rowVec[i].PercTotalCD );
+                    SetupCD( i, cd );
+                    SetupPercCD( i, percCD );
 
                     if ( m_AddTableDevices )
                     {
@@ -2447,7 +2456,11 @@ void ParasiteDragScreen::SetupExcresInput( int index, double input )
 void ParasiteDragScreen::UpdateTableValue( StringOutput &output, double val, int precision )
 {
     ostringstream strs;
-    if ( val != -1 )
+    if ( !std::isfinite( val ) )
+    {
+        strs << "N/A";
+    }
+    else if ( val != -1 )
     {
         strs << setprecision( precision ) << fixed << val;
     }
@@ -2457,7 +2470,11 @@ void ParasiteDragScreen::UpdateTableValue( StringOutput &output, double val, int
 void ParasiteDragScreen::UpdateTableValue( StringInput &input, double val, int precision )
 {
     ostringstream strs;
-    if ( val != -1 )
+    if ( !std::isfinite( val ) )
+    {
+        strs << "N/A";
+    }
+    else if ( val != -1 )
     {
         strs << setprecision( precision ) << fixed << val;
     }
