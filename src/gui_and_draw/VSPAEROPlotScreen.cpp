@@ -512,9 +512,9 @@ VSPAEROPlotScreen::VSPAEROPlotScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO
 
     for ( size_t i = 0; i < m_CpSlicePosTypeChoiceVec.size(); i++ )
     {
-        m_CpSlicePosTypeChoiceVec[i]->AddItem( "X" );
-        m_CpSlicePosTypeChoiceVec[i]->AddItem( "Y" );
-        m_CpSlicePosTypeChoiceVec[i]->AddItem( "Z" );
+        m_CpSlicePosTypeChoiceVec[i]->AddItem( "X", vsp::X_DIR );
+        m_CpSlicePosTypeChoiceVec[i]->AddItem( "Y", vsp::Y_DIR );
+        m_CpSlicePosTypeChoiceVec[i]->AddItem( "Z", vsp::Z_DIR );
     }
 
     CutPosChoiceLayout.AddChoice( m_XCpSlicePosTypeChoice, "X Cut Position Axis" );

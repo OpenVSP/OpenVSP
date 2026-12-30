@@ -656,9 +656,9 @@ VSPAEROScreen::VSPAEROScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO_SCREEN_
     m_CpSlicerSubLayout.SetFitWidthFlag( true );
     m_CpSlicerSubLayout.SetInputWidth( input_width );
 
-    m_CpSliceTypeChoice.AddItem( "X" );
-    m_CpSliceTypeChoice.AddItem( "Y" );
-    m_CpSliceTypeChoice.AddItem( "Z" );
+    m_CpSliceTypeChoice.AddItem( "X", vsp::X_DIR );
+    m_CpSliceTypeChoice.AddItem( "Y", vsp::Y_DIR );
+    m_CpSliceTypeChoice.AddItem( "Z", vsp::Z_DIR );
     m_CpSlicerSubLayout.AddChoice( m_CpSliceTypeChoice, "Slice Type" );
     m_CpSliceTypeChoice.UpdateItems();
 
@@ -914,14 +914,14 @@ VSPAEROScreen::VSPAEROScreen( ScreenMgr* mgr ) : TabScreen( mgr, VSPAERO_SCREEN_
     //
     // m_UnsteadyGroupLeftLayout.SetChoiceButtonWidth( m_UnsteadyGroupLeftLayout.GetRemainX() / 2 );
     // m_UnsteadyGroupLeftLayout.AddChoice( m_NoiseCalcChoice, "Noise Type" );
-    // m_NoiseCalcChoice.AddItem( "Flyby" );
-    // m_NoiseCalcChoice.AddItem( "Footprint" );
-    // m_NoiseCalcChoice.AddItem( "Steady" );
+    // m_NoiseCalcChoice.AddItem( "Flyby", vsp::NOISE_FLYBY );
+    // m_NoiseCalcChoice.AddItem( "Footprint", vsp::NOISE_FOOTPRINT );
+    // m_NoiseCalcChoice.AddItem( "Steady", vsp::NOISE_STEADY );
     // m_NoiseCalcChoice.UpdateItems();
     //
     // m_UnsteadyGroupLeftLayout.AddChoice( m_NoiseUnitChoice, "Model Length Unit" );
-    // m_NoiseUnitChoice.AddItem( "SI" );
-    // m_NoiseUnitChoice.AddItem( "English" );
+    // m_NoiseUnitChoice.AddItem( "SI", vsp::NOISE_SI );
+    // m_NoiseUnitChoice.AddItem( "English", vsp::NOISE_ENGLISH );
     // m_NoiseUnitChoice.UpdateItems();
     //
     // m_UnsteadyGroupLeftLayout.ForceNewLine();
