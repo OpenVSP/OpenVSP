@@ -1275,12 +1275,14 @@ CF_COMPS = (
     vsp.CF_COMP_FRANKL_VOISHEL,
     vsp.CF_COMP_RAYMER,
     vsp.CF_COMP_GD_HYPERSONIC,
+    vsp.CF_COMP_SPALDING_CHI,
 )
 
 # Those that take a wall temperature
 WALL_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
     vsp.CF_COMP_SOMMER_SHORT,
+    vsp.CF_COMP_SPALDING_CHI,
 )
 
 
@@ -1345,6 +1347,9 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
         return ( 1.0 + 0.144 * mach * mach ) ** -0.65, 1.0, lam
     if comp == vsp.CF_COMP_GD_HYPERSONIC:
         return ( 1.0 + 0.1296 * mach * mach ) ** -0.648, 1.0, lam
+    if comp == vsp.CF_COMP_SPALDING_CHI:
+        fc = van_driest_fc( r * m, f )
+        return 1.0 / fc, ( 1.0 + r * m ) ** 0.772 * f ** -1.474 / fc, lam
     raise ValueError( comp )
 
 

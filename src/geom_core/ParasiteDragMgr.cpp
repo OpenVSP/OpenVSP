@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_GD_HYPERSONIC );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_SPALDING_CHI );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1837,6 +1837,7 @@ bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
     {
     case vsp::CF_COMP_VAN_DRIEST_II:
     case vsp::CF_COMP_SOMMER_SHORT:
+    case vsp::CF_COMP_SPALDING_CHI:
         return true;
 
     default:
@@ -1948,6 +1949,16 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         comp.m_TurbCf = pow( 1.0 + 0.1296 * mach * mach, -0.648 );
         break;
 
+    case vsp::CF_COMP_SPALDING_CHI:
+    {
+        // Cary and Bertram, NASA TN D-7507, eq 24 and 25, with F_c as van Driest's
+        double fc = VanDriestFc( r * m, tw_te );
+        double ftheta = pow( taw_te, 0.772 ) * pow( tw_te, -1.474 );
+        comp.m_TurbCf = 1.0 / fc;
+        comp.m_TurbRe = ftheta / fc;
+        break;
+    }
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -1984,6 +1995,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_GD_HYPERSONIC:
         comp_name = "General Dynamics Hypersonic";
+        break;
+
+    case vsp::CF_COMP_SPALDING_CHI:
+        comp_name = "Spalding-Chi";
         break;
 
     default:
