@@ -1361,6 +1361,20 @@ def testAReshapedWingChangesNothingUntilTheGeometryIsRecomputed():
     assert abs( again[0] - vsp.GetParmVal( w, "TotalArea", "WingGeom" ) ) < 1e-9
 
 
+def testASecondMarginChangesNoOtherExcrescence():
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.Update()
+    vsp.DeleteAllExcrescences()
+    vsp.AddExcrescence( "margin", vsp.EXCRESCENCE_MARGIN, 10.0 )
+    vsp.AddExcrescence( "counts", vsp.EXCRESCENCE_COUNT, 500.0 )
+    vsp.AddExcrescence( "margin 2", vsp.EXCRESCENCE_MARGIN, 20.0 )
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    assert list( vsp.GetDoubleResults( rid, "Excres_Input" ) ) == [ 10.0, 500.0 ]
+
+
 def testANegativeFormFactorIsAnError():
     """EDET Conventional's polynomial at a thickness ratio of 1; the wing's drag is not in the total."""
     fresh()

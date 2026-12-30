@@ -214,6 +214,7 @@ public:
     // Excresence Related Functions
     void AddExcrescence();
     void AddExcrescence( const std::string &excresName, int excresType, double excresVal );
+    bool HasMargin();
     void DeleteExcrescence();
     void DeleteExcrescence( int index );
     double CalcPercentageGeomCD( double val );

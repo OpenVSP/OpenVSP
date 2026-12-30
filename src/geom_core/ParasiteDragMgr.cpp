@@ -2367,20 +2367,26 @@ int ParasiteDragMgrSingleton::GetCurrentExcresType()
     return 0;
 }
 
+bool ParasiteDragMgrSingleton::HasMargin()
+{
+    for ( size_t i = 0; i < m_ExcresRowVec.size(); ++i )
+    {
+        if ( m_ExcresRowVec[i].Type == vsp::EXCRESCENCE_MARGIN )
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void ParasiteDragMgrSingleton::AddExcrescence()
 {
     ExcrescenceTableRow tempStruct;
     char str[256];
 
-    if ( m_ExcresRowVec.size() > 0 )
+    if ( m_ExcresType() == vsp::EXCRESCENCE_MARGIN && HasMargin() )
     {
-        for ( size_t i = 0; i < m_ExcresRowVec.size(); ++i )
-        {
-            if ( m_ExcresRowVec[i].Type == vsp::EXCRESCENCE_MARGIN && m_ExcresType() == vsp::EXCRESCENCE_MARGIN )
-            {
-                return;
-            }
-        }
+        return;
     }
 
     if ( m_ExcresName.empty() )
@@ -2438,6 +2444,12 @@ void ParasiteDragMgrSingleton::AddExcrescence()
 
 void ParasiteDragMgrSingleton::AddExcrescence( const std::string & excresName, int excresType, double excresVal )
 {
+    // Before the value is set, which is the current excrescence's until a new one is added
+    if ( excresType == vsp::EXCRESCENCE_MARGIN && HasMargin() )
+    {
+        return;
+    }
+
     m_ExcresType.Set( excresType );
     SetExcresValueLimits( m_ExcresType() );
     m_ExcresValue.Set( excresVal );
