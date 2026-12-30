@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_VAN_DRIEST_II );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1811,9 +1811,20 @@ double ParasiteDragMgrSingleton::GetCfCompPres()
     return ConvertPressure( m_Pres(), m_PresUnit(), vsp::PRES_UNIT_PA );
 }
 
+//==== Ratio of the viscosity at a temperature to that at another, K, by Sutherland's law ====//
+static double ViscosityRatio( double temp, double temp_ref )
+{
+    const double S = 110.4;
+    return pow( temp / temp_ref, 1.5 ) * ( temp_ref + S ) / ( temp + S );
+}
+
 //==== Recovery factor of a turbulent compressibility correction ====//
 static double CfCompRecovery( int comp_type )
 {
+    if ( comp_type == vsp::CF_COMP_VAN_DRIEST_II )
+    {
+        return 0.88;
+    }
     return 0.89;
 }
 
@@ -1823,6 +1834,9 @@ bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
 {
     switch ( comp_type )
     {
+    case vsp::CF_COMP_VAN_DRIEST_II:
+        return true;
+
     default:
         return false;
     }
@@ -1854,6 +1868,21 @@ CfCompFactors ParasiteDragMgrSingleton::GetCfCompFactors()
     return CalcCfCompFactors( comp_type, m_Mach(), m_SpecificHeatRatio(), GetCfCompTemp(), GetCfCompPres(), temp_w );
 }
 
+//==== Van Driest's F_c, 1 / ( integral of sqrt( rho / rho_e ) over u / u_e )^2 ====//
+// The integral with the Crocco temperature profile, written as one arctangent.  It is Hopkins' pair of arcsines, NASA TN
+// D-6945, without their difference of nearly equal terms when rm is small.  rm is r * ( gamma - 1 ) / 2 * M^2.
+static double VanDriestFc( double rm, double tw_te )
+{
+    double s = 0.5 * ( 1.0 + sqrt( tw_te ) );
+    double x = 0.5 * sqrt( rm ) / s;
+    double ratio = 1.0;
+    if ( x > 1.0e-6 )
+    {
+        ratio = x / atan( x );
+    }
+    return s * s * ratio * ratio;
+}
+
 //==== Factors that make an incompressible Cf equation compressible ====//
 // The turbulent corrections are transformations,
 //     Cf( Re, M ) = Cf_i( Re * F_Rx ) / F_c
@@ -1868,6 +1897,37 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         return comp;
     }
 
+    double m = 0.5 * ( gamma - 1.0 ) * mach * mach;
+    double r = CfCompRecovery( comp_type );
+    double taw_te = 1.0 + r * m;
+
+    // Laminar flow has a recovery factor sqrt( Pr )
+    double tw_te = taw_te;
+    double tw_te_lam = 1.0 + sqrt( 0.72 ) * m;
+    if ( temp_w >= 0.0 )
+    {
+        tw_te = temp_w / temp_e;
+        tw_te_lam = tw_te;
+    }
+
+    switch ( comp_type )
+    {
+    case vsp::CF_COMP_VAN_DRIEST_II:
+    {
+        // Hopkins, NASA TN D-6945
+        double fc = VanDriestFc( r * m, tw_te );
+        double ftheta = 1.0 / ViscosityRatio( tw_te * temp_e, temp_e );
+        comp.m_TurbCf = 1.0 / fc;
+        comp.m_TurbRe = ftheta / fc;
+        break;
+    }
+
+    }
+
+    // Laminar: Eckert's reference temperature, White
+    double ts_te = 0.5 + 0.039 * mach * mach + 0.5 * tw_te_lam;
+    comp.m_LamCf = sqrt( ViscosityRatio( ts_te * temp_e, temp_e ) / ts_te );
+
     return comp;
 }
 
@@ -1878,6 +1938,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
     {
     case vsp::CF_COMP_NONE:
         comp_name = "None";
+        break;
+
+    case vsp::CF_COMP_VAN_DRIEST_II:
+        comp_name = "Van Driest II";
         break;
 
     default:

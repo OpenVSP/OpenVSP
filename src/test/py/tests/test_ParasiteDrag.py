@@ -1267,6 +1267,201 @@ def testTheSchlichtingEquationIsIncompressible():
         assert abs( vsp.GetDoubleResults( rid, "Comp_Cf" )[0] - expect ) < 1e-12, mach
 
 
+# Compressibility corrections of Cf
+
+CF_COMPS = (
+    vsp.CF_COMP_VAN_DRIEST_II,
+)
+
+# Those that take a wall temperature
+WALL_COMPS = (
+    vsp.CF_COMP_VAN_DRIEST_II,
+)
+
+
+def cf_run( eq, comp, mach, re_l=3.0e5, perclam=0.0, rough=0.0, gamma=1.4, tw=None ):
+    """Cf, Re and reference length of a pod in the Re/L and Mach mode; tw is the wall temperature in K."""
+    fresh()
+    p = vsp.AddGeom( "POD" )
+    vsp.SetParmVal( p, "PercLam", "ParasiteDragProps", perclam )
+    vsp.SetParmVal( p, "Roughness", "ParasiteDragProps", rough )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "TurbCfEqnChoice", [ eq ] )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ comp ] )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "FreestreamPropChoice", [ vsp.ATMOS_TYPE_MANUAL_RE_L ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Re_L", [ re_l ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Mach", [ mach ] )
+    vsp.SetDoubleAnalysisInput( "ParasiteDrag", "SpecificHeatRatio", [ gamma ] )
+    if tw is not None:
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "TempUnit", [ vsp.TEMP_UNIT_K ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "WallTempFlag", [ 1 ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "WallTemp", [ tw ] )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    return tuple( vsp.GetDoubleResults( rid, n )[0] for n in ( "Comp_Cf", "Comp_Re", "Comp_Lref" ) )
+
+
+def visc( t ):
+    return t ** 1.5 / ( t + 110.4 )
+
+
+def schlichting( re ):
+    return 0.455 / math.log10( re ) ** 2.58
+
+
+def van_driest_fc( rm, f ):
+    """F_c for rm, the recovery factor times ( gamma - 1 ) / 2 M^2, and f, Tw / Te: Hopkins, NASA TN D-6945, with his A, B, alpha and beta."""
+    a = math.sqrt( rm / f )
+    b = ( 1.0 + rm - f ) / f
+    d = math.sqrt( 4.0 * a * a + b * b )
+    return rm / ( math.asin( ( 2.0 * a * a - b ) / d ) + math.asin( b / d ) ) ** 2
+
+
+def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
+    """1 / F_c, F_Rx and the laminar factor from the published formulas; the wall is adiabatic without a tw."""
+    m = 0.5 * ( gamma - 1.0 ) * mach * mach
+    r = { vsp.CF_COMP_VAN_DRIEST_II: 0.88 }.get( comp, 0.89 )
+    f = 1.0 + r * m
+    flam = 1.0 + math.sqrt( 0.72 ) * m
+    if tw is not None and comp in WALL_COMPS:
+        f = flam = tw / te
+    t = 0.5 + 0.039 * mach * mach + 0.5 * flam
+    lam = math.sqrt( visc( t * te ) / visc( te ) / t )
+    if comp == vsp.CF_COMP_VAN_DRIEST_II:
+        fc = van_driest_fc( r * m, f )
+        return 1.0 / fc, visc( te ) / visc( f * te ) / fc, lam
+    raise ValueError( comp )
+
+
+def testCompressibilityCorrectionsMatchThePublishedFormulas():
+    for comp in CF_COMPS:
+        for mach, gamma in ( ( 0.8, 1.4 ), ( 2.0, 1.4 ), ( 3.0, 1.3 ) ):
+            fc, frx, lam = comp_factors( comp, mach, 216.65, gamma )
+            cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, gamma=gamma )
+            assert abs( cf / ( fc * schlichting( re * frx ) ) - 1.0 ) < 1e-10, "%d at Mach %g" % ( comp, mach )
+            cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, perclam=100.0, gamma=gamma )
+            assert abs( cf / ( lam * 1.32824 / math.sqrt( re ) ) - 1.0 ) < 1e-10, "%d at Mach %g, laminar" % ( comp, mach )
+
+            # Both turbulent terms of a partly laminar plate are corrected, and the laminar one
+            x = 0.3
+            cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, perclam=100.0 * x, gamma=gamma )
+            expect = fc * ( schlichting( re * frx ) - x * schlichting( x * re * frx ) ) + x * lam * 1.32824 / math.sqrt( x * re )
+            assert abs( cf / expect - 1.0 ) < 1e-10, "%d at Mach %g, partly laminar" % ( comp, mach )
+
+
+def testVanDriestIIMatchesHopkinsCharts():
+    """Average Cf read from NASA TN D-6945 for an adiabatic wall, with the Karman-Schoenherr equation."""
+    for mach, re, chart in ( ( 1.0, 1.0e7, 0.00274 ), ( 2.0, 1.0e7, 0.00232 ), ( 3.0, 1.0e7, 0.00190 ) ):
+        cf, r, lref = cf_run( vsp.CF_TURB_IMPLICIT_KARMAN_SCHOENHERR, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=1.0e6 )
+        cf, r, lref = cf_run( vsp.CF_TURB_IMPLICIT_KARMAN_SCHOENHERR, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=re / lref )
+        assert abs( cf / chart - 1.0 ) < 0.02, "Mach %g: %g, chart %g" % ( mach, cf, chart )
+
+
+def testNoCompressibilityCorrectionAtMachZeroOrByDefault():
+    vsp.VSPRenew()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    assert vsp.GetIntAnalysisInput( "ParasiteDrag", "CfCompChoice" )[0] == vsp.CF_COMP_NONE
+    for perclam in ( 0.0, 40.0, 100.0 ):
+        plain = cf_run( vsp.CF_TURB_EXPLICIT_FIT_SPALDING, vsp.CF_COMP_NONE, 0.0, perclam=perclam )[0]
+        assert cf_run( vsp.CF_TURB_EXPLICIT_FIT_SPALDING, vsp.CF_COMP_NONE, 2.0, perclam=perclam )[0] == plain
+        for comp in CF_COMPS:
+            assert abs( cf_run( vsp.CF_TURB_EXPLICIT_FIT_SPALDING, comp, 0.0, perclam=perclam )[0] / plain - 1.0 ) < 1e-12
+            assert abs( cf_run( vsp.CF_TURB_EXPLICIT_FIT_SPALDING, comp, 1.0e-4, perclam=perclam )[0] / plain - 1.0 ) < 1e-7
+
+
+def testCompressibilityIsNeverAppliedTwice():
+    """The roughness equation with a flow correction of its own takes no other; the plain one takes one."""
+    own = vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION
+    for perclam in ( 0.0, 30.0, 100.0 ):
+        for rough in ( 0.0, 0.001 ):
+            alone = cf_run( own, vsp.CF_COMP_NONE, 2.0, perclam=perclam, rough=rough )[0]
+            for comp in CF_COMPS:
+                assert cf_run( own, comp, 2.0, perclam=perclam, rough=rough )[0] == alone, ( comp, perclam, rough )
+
+    fresh()
+    vsp.AddGeom( "POD" )
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ vsp.CF_COMP_VAN_DRIEST_II ] )
+    for eq, name in ( ( own, "None" ), ( vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG, "Van Driest II" ) ):
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "TurbCfEqnChoice", [ eq ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        drop_errors()
+        assert vsp.GetStringResults( rid, "CfCompName" )[0] == name
+
+
+def testCompressibleCfUsesTheFreestreamTemperature():
+    """Cf from the atmosphere's temperature is the same in every temperature unit."""
+    cfs = []
+    for unit in ( vsp.TEMP_UNIT_K, vsp.TEMP_UNIT_C, vsp.TEMP_UNIT_F, vsp.TEMP_UNIT_R ):
+        fresh()
+        vsp.AddGeom( "POD" )
+        vsp.Update()
+        vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ vsp.CF_COMP_VAN_DRIEST_II ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "TempUnit", [ unit ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "VelocityUnit", [ vsp.V_UNIT_MACH ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Vinf", [ 2.0 ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Altitude", [ 0.0 ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        drop_errors()
+        cfs.append( vsp.GetDoubleResults( rid, "Comp_Cf" )[0] )
+        re = vsp.GetDoubleResults( rid, "Comp_Re" )[0]
+    fc, frx, lam = comp_factors( vsp.CF_COMP_VAN_DRIEST_II, 2.0, 288.15 )
+    for cf in cfs:
+        assert abs( cf / ( fc * schlichting( re * frx ) ) - 1.0 ) < 1e-6, cfs
+
+
+def testCompressibleCfIsContinuousAsTheLaminarRunGrows():
+    """No step where the laminar run starts to count, or where the turbulent equation's own, reduced, Reynolds number passes 1000."""
+    for comp in CF_COMPS:
+        for mach, tw in ( ( 0.8, 150.0 ), ( 3.0, 216.65 ), ( 3.0, 900.0 ), ( 6.0, 400.0 ) ):
+            fc, frx, lam = comp_factors( comp, mach, 216.65, tw=tw )
+            cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, tw=tw )
+            assert abs( cf / ( fc * schlichting( re * frx ) ) - 1.0 ) < 1e-6, "%d at Mach %g, %g K" % ( comp, mach, tw )
+            cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, perclam=100.0, tw=tw )
+            assert abs( cf / ( lam * 1.32824 / math.sqrt( re ) ) - 1.0 ) < 1e-6, "%d at Mach %g, %g K, laminar" % ( comp, mach, tw )
+
+    # Cooling raises Cf and heating lowers it, with no jump at Mach 0
+    for comp in WALL_COMPS:
+        cold, same, hot = ( cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, 0.0, tw=t )[0] for t in ( 150.0, 216.65, 400.0 ) )
+        assert cold > same > hot
+        assert abs( cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, 1.0e-3, tw=400.0 )[0] / hot - 1.0 ) < 1e-5
+
+    # No correction, no wall temperature
+    plain = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, vsp.CF_COMP_NONE, 2.0 )[0]
+    assert cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, vsp.CF_COMP_NONE, 2.0, tw=900.0 )[0] == plain
+
+
+def testTheWallTemperatureIsInTheTemperatureUnit():
+    """The wall at the freestream temperature, and the adiabatic wall reported when none is given."""
+    for unit, te in ( ( vsp.TEMP_UNIT_K, 288.15 ), ( vsp.TEMP_UNIT_C, 15.0 ), ( vsp.TEMP_UNIT_F, 59.0 ), ( vsp.TEMP_UNIT_R, 518.67 ) ):
+        fresh()
+        vsp.AddGeom( "POD" )
+        vsp.Update()
+        vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ vsp.CF_COMP_VAN_DRIEST_II ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "TempUnit", [ unit ] )
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "VelocityUnit", [ vsp.V_UNIT_MACH ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Vinf", [ 2.0 ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Altitude", [ 0.0 ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        taw = vsp.GetDoubleResults( rid, "FC_WallTemp" )[0]
+        per_k = 1.0
+        if unit in ( vsp.TEMP_UNIT_F, vsp.TEMP_UNIT_R ):
+            per_k = 1.8
+        assert abs( ( taw - te ) / per_k - 288.15 * 0.88 * 0.8 ) < 0.01, ( unit, taw )
+
+        vsp.SetIntAnalysisInput( "ParasiteDrag", "WallTempFlag", [ 1 ] )
+        vsp.SetDoubleAnalysisInput( "ParasiteDrag", "WallTemp", [ te ] )
+        rid = vsp.ExecAnalysis( "ParasiteDrag" )
+        drop_errors()
+        assert abs( vsp.GetDoubleResults( rid, "FC_WallTemp" )[0] - te ) < 1e-6
+        fc, frx, lam = comp_factors( vsp.CF_COMP_VAN_DRIEST_II, 2.0, 288.15, tw=288.15 )
+        cf, re = ( vsp.GetDoubleResults( rid, n )[0] for n in ( "Comp_Cf", "Comp_Re" ) )
+        assert abs( cf / ( fc * schlichting( re * frx ) ) - 1.0 ) < 1e-5, unit
+
+
 def testTheWallTemperatureIsSavedAndLeftAloneByTheAnalysis():
     """Below 0 F too, which is no temperature in the units of the analysis and of the model open before the file is read."""
     def parm( name ):
