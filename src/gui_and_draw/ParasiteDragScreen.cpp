@@ -250,20 +250,20 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
 
 
     m_OptionsLayout.AddChoice( m_ModelLengthUnitChoice, "Model Length Unit" );
-    m_ModelLengthUnitChoice.AddItem( "mm" );
-    m_ModelLengthUnitChoice.AddItem( "cm" );
-    m_ModelLengthUnitChoice.AddItem( "m" );
-    m_ModelLengthUnitChoice.AddItem( "in" );
-    m_ModelLengthUnitChoice.AddItem( "ft" );
-    m_ModelLengthUnitChoice.AddItem( "yd" );
-    m_ModelLengthUnitChoice.AddItem( "Unitless" );
+    m_ModelLengthUnitChoice.AddItem( "mm", vsp::LEN_MM );
+    m_ModelLengthUnitChoice.AddItem( "cm", vsp::LEN_CM );
+    m_ModelLengthUnitChoice.AddItem( "m", vsp::LEN_M );
+    m_ModelLengthUnitChoice.AddItem( "in", vsp::LEN_IN );
+    m_ModelLengthUnitChoice.AddItem( "ft", vsp::LEN_FT );
+    m_ModelLengthUnitChoice.AddItem( "yd", vsp::LEN_YD );
+    m_ModelLengthUnitChoice.AddItem( "Unitless", vsp::LEN_UNITLESS );
     m_ModelLengthUnitChoice.UpdateItems();
     m_OptionsLayout.AddYGap();
 
     //---- Table Options ----//
     m_OptionsLayout.AddDividerBox( "Equation Selection" );
     m_OptionsLayout.AddChoice( m_LamCfEqnChoice, "Lam. Cf Eqn:" );
-    m_LamCfEqnChoice.AddItem( "Blasius" );
+    m_LamCfEqnChoice.AddItem( "Blasius", vsp::CF_LAM_BLASIUS );
     m_LamCfEqnChoice.UpdateItems();
 
     m_OptionsLayout.AddChoice( m_TurbCfEqnChoice, "Turb. Cf Eqn:" );
@@ -328,12 +328,12 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_OptionsLayout.SetChoiceButtonWidth( choice_button_width );
     m_OptionsLayout.AddDividerBox( "Flow Condition" );
     m_OptionsLayout.AddChoice( m_FreestreamTypeChoice, "Atmosphere" );
-    m_FreestreamTypeChoice.AddItem( "US Standard Atmosphere 1976" );
-    m_FreestreamTypeChoice.AddItem( "USAF 1966" );
-    m_FreestreamTypeChoice.AddItem( "Pres + Density Control" );
-    m_FreestreamTypeChoice.AddItem( "Pres + Temp Control" );
-    m_FreestreamTypeChoice.AddItem( "Density + Temp Control" );
-    m_FreestreamTypeChoice.AddItem( "Re/L + Mach Control" );
+    m_FreestreamTypeChoice.AddItem( "US Standard Atmosphere 1976", vsp::ATMOS_TYPE_US_STANDARD_1976 );
+    m_FreestreamTypeChoice.AddItem( "USAF 1966", vsp::ATMOS_TYPE_HERRINGTON_1966 );
+    m_FreestreamTypeChoice.AddItem( "Pres + Density Control", vsp::ATMOS_TYPE_MANUAL_P_R );
+    m_FreestreamTypeChoice.AddItem( "Pres + Temp Control", vsp::ATMOS_TYPE_MANUAL_P_T );
+    m_FreestreamTypeChoice.AddItem( "Density + Temp Control", vsp::ATMOS_TYPE_MANUAL_R_T );
+    m_FreestreamTypeChoice.AddItem( "Re/L + Mach Control", vsp::ATMOS_TYPE_MANUAL_RE_L );
     // TODO: Add Total Control of All Parameters
     m_FreestreamTypeChoice.UpdateItems();
     m_OptionsLayout.AddYGap();
@@ -350,13 +350,13 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     // Velocity Input and Units
     m_OptionsLayout.AddSlider( m_FlowParmVinfSlider, "Vinf", 200.0, "%7.2f" );
     m_OptionsLayout.AddChoice( m_VinfUnitChoice, "" );
-    m_VinfUnitChoice.AddItem( "ft/s" );
-    m_VinfUnitChoice.AddItem( "m/s" );
-    m_VinfUnitChoice.AddItem( "mph" );
-    m_VinfUnitChoice.AddItem( "km/hr" );
-    m_VinfUnitChoice.AddItem( "KEAS" );
-    m_VinfUnitChoice.AddItem( "KTAS" );
-    m_VinfUnitChoice.AddItem( "Mach" );
+    m_VinfUnitChoice.AddItem( "ft/s", vsp::V_UNIT_FT_S );
+    m_VinfUnitChoice.AddItem( "m/s", vsp::V_UNIT_M_S );
+    m_VinfUnitChoice.AddItem( "mph", vsp::V_UNIT_MPH );
+    m_VinfUnitChoice.AddItem( "km/hr", vsp::V_UNIT_KM_HR );
+    m_VinfUnitChoice.AddItem( "KEAS", vsp::V_UNIT_KEAS );
+    m_VinfUnitChoice.AddItem( "KTAS", vsp::V_UNIT_KTAS );
+    m_VinfUnitChoice.AddItem( "Mach", vsp::V_UNIT_MACH );
     m_VinfUnitChoice.UpdateItems();
     m_VinfUnitChoice.SetWidth( choice_list_width );
     m_OptionsLayout.ForceNewLine();
@@ -364,8 +364,8 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     // Altitude Input and Units
     m_OptionsLayout.AddSlider( m_FlowParmHinfSlider, "Alt", 10000.0, "%7.1f" );
     m_OptionsLayout.AddChoice( m_AltUnitChoice, "" );
-    m_AltUnitChoice.AddItem( "ft" );
-    m_AltUnitChoice.AddItem( "m" );
+    m_AltUnitChoice.AddItem( "ft", vsp::PD_UNITS_IMPERIAL );
+    m_AltUnitChoice.AddItem( "m", vsp::PD_UNITS_METRIC );
     m_AltUnitChoice.UpdateItems();
     m_AltUnitChoice.SetWidth( choice_list_width );
     m_OptionsLayout.ForceNewLine();
@@ -373,13 +373,13 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     // Temperature Input and Units
     m_OptionsLayout.AddSlider( m_FlowParmTempSlider, "Temp", 100.0, "%7.1f" );
     m_OptionsLayout.AddChoice( m_TempUnitChoice, "" );
-    m_TempUnitChoice.AddItem( "K" );
+    m_TempUnitChoice.AddItem( "K", vsp::TEMP_UNIT_K );
     temp = deg + "C";
-    m_TempUnitChoice.AddItem( temp );
+    m_TempUnitChoice.AddItem( temp, vsp::TEMP_UNIT_C );
     temp = deg + "F";
-    m_TempUnitChoice.AddItem( temp );
+    m_TempUnitChoice.AddItem( temp, vsp::TEMP_UNIT_F );
     temp = deg + "R";
-    m_TempUnitChoice.AddItem( temp );
+    m_TempUnitChoice.AddItem( temp, vsp::TEMP_UNIT_R );
     m_TempUnitChoice.UpdateItems();
     m_TempUnitChoice.SetWidth( choice_list_width );
     m_OptionsLayout.ForceNewLine();
@@ -395,17 +395,17 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_OptionsLayout.AddSlider( m_FlowParmPresSlider, "Pres", 100.0, "%7.3f" );
     m_OptionsLayout.AddChoice( m_PresUnitChoice, "" );
     temp = "lbf/ft" + squared;
-    m_PresUnitChoice.AddItem( temp );
+    m_PresUnitChoice.AddItem( temp, vsp::PRES_UNIT_PSF );
     temp = "lbf/in" + squared;
-    m_PresUnitChoice.AddItem( temp );
-    m_PresUnitChoice.AddItem( "Ba" );
-    m_PresUnitChoice.AddItem( "Pa" );
-    m_PresUnitChoice.AddItem( "kPa" );
-    m_PresUnitChoice.AddItem( "MPa" );
-    m_PresUnitChoice.AddItem( "inchHg" );
-    m_PresUnitChoice.AddItem( "mmHg" );
-    m_PresUnitChoice.AddItem( "mmH20" );
-    m_PresUnitChoice.AddItem( "mB" );
+    m_PresUnitChoice.AddItem( temp, vsp::PRES_UNIT_PSI );
+    m_PresUnitChoice.AddItem( "Ba", vsp::PRES_UNIT_BA );
+    m_PresUnitChoice.AddItem( "Pa", vsp::PRES_UNIT_PA );
+    m_PresUnitChoice.AddItem( "kPa", vsp::PRES_UNIT_KPA );
+    m_PresUnitChoice.AddItem( "MPa", vsp::PRES_UNIT_MPA );
+    m_PresUnitChoice.AddItem( "inchHg", vsp::PRES_UNIT_INCHHG );
+    m_PresUnitChoice.AddItem( "mmHg", vsp::PRES_UNIT_MMHG );
+    m_PresUnitChoice.AddItem( "mmH20", vsp::PRES_UNIT_MMH20 );
+    m_PresUnitChoice.AddItem( "mB", vsp::PRES_UNIT_MB );
     m_PresUnitChoice.UpdateItems();
     m_PresUnitChoice.SetWidth( choice_list_width );
     m_OptionsLayout.ForceNewLine();
@@ -2414,9 +2414,9 @@ void ParasiteDragScreen::SetupSubSurfInclude( int index, const string &geomid, c
         m_TableLayout.AddChoice( m_subsurfinclude[index], "" );
         m_subsurfinclude[index].ClearItems();
 
-        m_subsurfinclude[index].AddItem( "Same as Parent" );
-        m_subsurfinclude[index].AddItem( "Separate Treatment" );
-        m_subsurfinclude[index].AddItem( "Zero Drag" );
+        m_subsurfinclude[index].AddItem( "Same as Parent", vsp::SS_INC_TREAT_AS_PARENT );
+        m_subsurfinclude[index].AddItem( "Separate Treatment", vsp::SS_INC_SEPARATE_TREATMENT );
+        m_subsurfinclude[index].AddItem( "Zero Drag", vsp::SS_INC_ZERO_DRAG );
         m_subsurfinclude[index].UpdateItems();
     }
     m_subsurfinclude[index].SetVal( veh->FindGeom( geomid )->GetSubSurf( subsurfid )->m_IncludeType() );
