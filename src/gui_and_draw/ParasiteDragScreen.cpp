@@ -2271,7 +2271,7 @@ void ParasiteDragScreen::SetupFFType( int index, int shapetype, int eqnchoice )
             m_ffType[index].AddItem( "EDET Advanced" );
             m_ffType[index].AddItem( "Hoerner" );
             m_ffType[index].AddItem( "Covert" );
-            m_ffType[index].AddItem( "Williams" );
+            m_ffType[index].AddItem( "Shevell" );
             m_ffType[index].AddItem( "Kroo" );
             m_ffType[index].AddItem( "Torenbeek" );
             m_ffType[index].AddItem( "DATCOM" );
