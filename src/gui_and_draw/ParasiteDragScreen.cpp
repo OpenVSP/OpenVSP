@@ -2253,32 +2253,32 @@ void ParasiteDragScreen::SetupFFType( int index, int shapetype, int eqnchoice )
         m_ffType[index].ClearItems();
         if ( shapetype == vsp::NORMAL_SURF )
         {
-            m_ffType[index].AddItem( "Manual" );
-            m_ffType[index].AddItem( "Schemensky DATCOM RAND Fuselage" );
-            m_ffType[index].AddItem( "Schemensky DATCOM RAND Nacelle" );
-            m_ffType[index].AddItem( "Hoerner Streamlined Body" );
-            m_ffType[index].AddItem( "Torenbeek" );
-            m_ffType[index].AddItem( "Shevell" );
-            m_ffType[index].AddItem( "Covert" );
-            m_ffType[index].AddItem( "Jenkinson Fuselage" );
-            m_ffType[index].AddItem( "Jenkinson Wing Mounted Nacelle" );
-            m_ffType[index].AddItem( "Jenkinson Aft Fuse Mounted Nacelle" );
+            m_ffType[index].AddItem( "Manual", vsp::FF_B_MANUAL );
+            m_ffType[index].AddItem( "Schemensky DATCOM RAND Fuselage", vsp::FF_B_SCHEMENSKY_FUSE );
+            m_ffType[index].AddItem( "Schemensky DATCOM RAND Nacelle", vsp::FF_B_SCHEMENSKY_NACELLE );
+            m_ffType[index].AddItem( "Hoerner Streamlined Body", vsp::FF_B_HOERNER_STREAMBODY );
+            m_ffType[index].AddItem( "Torenbeek", vsp::FF_B_TORENBEEK );
+            m_ffType[index].AddItem( "Shevell", vsp::FF_B_SHEVELL );
+            m_ffType[index].AddItem( "Covert", vsp::FF_B_COVERT );
+            m_ffType[index].AddItem( "Jenkinson Fuselage", vsp::FF_B_JENKINSON_FUSE );
+            m_ffType[index].AddItem( "Jenkinson Wing Mounted Nacelle", vsp::FF_B_JENKINSON_WING_NACELLE );
+            m_ffType[index].AddItem( "Jenkinson Aft Fuse Mounted Nacelle", vsp::FF_B_JENKINSON_AFT_FUSE_NACELLE );
         }
         else
         {
-            m_ffType[index].AddItem( "Manual" );
-            m_ffType[index].AddItem( "EDET Conventional" );
-            m_ffType[index].AddItem( "EDET Advanced" );
-            m_ffType[index].AddItem( "Hoerner" );
-            m_ffType[index].AddItem( "Covert" );
-            m_ffType[index].AddItem( "Shevell" );
-            m_ffType[index].AddItem( "Kroo" );
-            m_ffType[index].AddItem( "Torenbeek" );
-            m_ffType[index].AddItem( "DATCOM" );
-            m_ffType[index].AddItem( "Schemensky 6 Series AF" );
-            m_ffType[index].AddItem( "Schemensky 4 Series AF" );
-            m_ffType[index].AddItem( "Jenkinson Wing" );
-            m_ffType[index].AddItem( "Jenkinson Tail" );
+            m_ffType[index].AddItem( "Manual", vsp::FF_W_MANUAL );
+            m_ffType[index].AddItem( "EDET Conventional", vsp::FF_W_EDET_CONV );
+            m_ffType[index].AddItem( "EDET Advanced", vsp::FF_W_EDET_ADV );
+            m_ffType[index].AddItem( "Hoerner", vsp::FF_W_HOERNER );
+            m_ffType[index].AddItem( "Covert", vsp::FF_W_COVERT );
+            m_ffType[index].AddItem( "Shevell", vsp::FF_W_SHEVELL );
+            m_ffType[index].AddItem( "Kroo", vsp::FF_W_KROO );
+            m_ffType[index].AddItem( "Torenbeek", vsp::FF_W_TORENBEEK );
+            m_ffType[index].AddItem( "DATCOM", vsp::FF_W_DATCOM );
+            m_ffType[index].AddItem( "Schemensky 6 Series AF", vsp::FF_W_SCHEMENSKY_6_SERIES_AF );
+            m_ffType[index].AddItem( "Schemensky 4 Series AF", vsp::FF_W_SCHEMENSKY_4_SERIES_AF );
+            m_ffType[index].AddItem( "Jenkinson Wing", vsp::FF_W_JENKINSON_WING );
+            m_ffType[index].AddItem( "Jenkinson Tail", vsp::FF_W_JENKINSON_TAIL );
         }
         m_ffType[index].UpdateItems();
     }
