@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_WHITE_CHRISTOPH );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_ECKERT );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1839,6 +1839,7 @@ bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
     case vsp::CF_COMP_SOMMER_SHORT:
     case vsp::CF_COMP_SPALDING_CHI:
     case vsp::CF_COMP_WHITE_CHRISTOPH:
+    case vsp::CF_COMP_ECKERT:
         return true;
 
     default:
@@ -1969,6 +1970,15 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         break;
     }
 
+    case vsp::CF_COMP_ECKERT:
+    {
+        // Eckert's reference temperature: White and Christoph, AFFDL-TR-70-133, Table 1
+        double ts_te = 0.5 + 0.039 * mach * mach + 0.5 * tw_te;
+        comp.m_TurbCf = 1.0 / ts_te;
+        comp.m_TurbRe = 1.0 / ( ts_te * ViscosityRatio( ts_te * temp_e, temp_e ) );
+        break;
+    }
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -2013,6 +2023,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_WHITE_CHRISTOPH:
         comp_name = "White-Christoph";
+        break;
+
+    case vsp::CF_COMP_ECKERT:
+        comp_name = "Eckert T*";
         break;
 
     default:

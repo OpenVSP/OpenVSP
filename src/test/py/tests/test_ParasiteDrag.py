@@ -1277,6 +1277,7 @@ CF_COMPS = (
     vsp.CF_COMP_GD_HYPERSONIC,
     vsp.CF_COMP_SPALDING_CHI,
     vsp.CF_COMP_WHITE_CHRISTOPH,
+    vsp.CF_COMP_ECKERT,
 )
 
 # Those that take a wall temperature
@@ -1285,6 +1286,7 @@ WALL_COMPS = (
     vsp.CF_COMP_SOMMER_SHORT,
     vsp.CF_COMP_SPALDING_CHI,
     vsp.CF_COMP_WHITE_CHRISTOPH,
+    vsp.CF_COMP_ECKERT,
 )
 
 
@@ -1355,6 +1357,9 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_WHITE_CHRISTOPH:
         g = ( 1.0 + 0.22 * r * m / f ) / ( 1.0 + 0.3 * ( ( 1.0 + r * m ) / f - 1.0 ) )
         return g * g / f, g / f * visc( te ) / visc( f * te ), lam
+    if comp == vsp.CF_COMP_ECKERT:
+        t = 0.5 + 0.039 * mach * mach + 0.5 * f
+        return 1.0 / t, visc( te ) / visc( t * te ) / t, lam
     raise ValueError( comp )
 
 
