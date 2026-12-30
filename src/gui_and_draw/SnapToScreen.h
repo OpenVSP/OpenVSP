@@ -37,6 +37,8 @@ public:
     bool ShowSnapToScreen();
 
 protected:
+    enum { SNAP_MESH, SNAP_SURFACE };
+
     vector < string > m_ModeIDs;
 
     GroupLayout m_GenLayout;

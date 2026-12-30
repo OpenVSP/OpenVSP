@@ -180,8 +180,8 @@ bool SnapToScreen::Update()
     }
 
     m_MethodChoice.ClearItems();
-    m_MethodChoice.AddItem( "Mesh - Faster" );
-//    m_MethodChoice.AddItem( "Surface - More Accurate" );
+    m_MethodChoice.AddItem( "Mesh - Faster", SNAP_MESH );
+//    m_MethodChoice.AddItem( "Surface - More Accurate", SNAP_SURFACE );
     m_MethodChoice.UpdateItems();
 
     m_TargetMinDistSlider.Update( snap->m_CollisionTargetDist.GetID() );
