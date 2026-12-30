@@ -1269,6 +1269,7 @@ def testTheSchlichtingEquationIsIncompressible():
 
 # Compressibility corrections of Cf
 
+# Hoerner Subsonic, an error above Mach 1, has tests of its own
 CF_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
     vsp.CF_COMP_SOMMER_SHORT,
@@ -1412,6 +1413,31 @@ def testHoernersCorrectionForSmoothAndRoughFriction():
         smooth = ( 1.0 + 0.15 * mach * mach ) ** -0.58
         rough_rules += check_hoerner( vsp.CF_COMP_HOERNER, mach, smooth, smooth * smooth, ( 1.0 + 0.045 * mach * mach ) ** -0.25 )
     assert 0 < rough_rules < 9
+
+
+def testHoernersSubsonicCorrectionForSmoothAndRoughFriction():
+    """Fluid-Dynamic Drag, 15-9 and 15-10."""
+    for mach in ( 0.5, 1.0 ):
+        assert 0 < check_hoerner( vsp.CF_COMP_HOERNER_SUBSONIC, mach, 1.0 - 0.09 * mach * mach, 1.0 - 0.12 * mach * mach, 1.0 ) < 3
+
+
+def testHoernersSubsonicCorrectionIsAnErrorAboveMach1():
+    for perclam in ( 0.0, 30.0, 100.0 ):
+        fresh()
+        p = vsp.AddGeom( "POD" )
+        vsp.SetParmVal( p, "PercLam", "ParasiteDragProps", perclam )
+        vsp.Update()
+        for mach, errors in ( ( 1.0, 0 ), ( 1.01, 1 ) ):
+            vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+            vsp.SetIntAnalysisInput( "ParasiteDrag", "CfCompChoice", [ vsp.CF_COMP_HOERNER_SUBSONIC ] )
+            vsp.SetIntAnalysisInput( "ParasiteDrag", "FreestreamPropChoice", [ vsp.ATMOS_TYPE_MANUAL_RE_L ] )
+            vsp.SetDoubleAnalysisInput( "ParasiteDrag", "Mach", [ mach ] )
+            drop_errors()
+            rid = vsp.ExecAnalysis( "ParasiteDrag" )
+            assert len( pop_errors() ) == errors, ( perclam, mach )
+            total = vsp.GetDoubleResults( rid, "Total_CD_Total" )[0]
+            assert math.isfinite( total ) and ( total == 0.0 ) == ( errors > 0 ), ( perclam, mach, total )
+            assert math.isfinite( vsp.GetDoubleResults( rid, "Comp_FFOut" )[0] )
 
 
 def testVanDriestIIMatchesHopkinsCharts():

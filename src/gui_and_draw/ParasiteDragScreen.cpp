@@ -296,6 +296,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_CfCompChoice.AddItem( "Winter-Gaudet", vsp::CF_COMP_WINTER_GAUDET );
     m_CfCompChoice.AddItem( "Frankl-Voishel", vsp::CF_COMP_FRANKL_VOISHEL );
     m_CfCompChoice.AddItem( "Hoerner", vsp::CF_COMP_HOERNER );
+    m_CfCompChoice.AddItem( "Hoerner Subsonic", vsp::CF_COMP_HOERNER_SUBSONIC );
     m_CfCompChoice.AddItem( "Raymer", vsp::CF_COMP_RAYMER );
     m_CfCompChoice.AddItem( "General Dynamics Hypersonic", vsp::CF_COMP_GD_HYPERSONIC );
     m_CfCompChoice.UpdateItems();

@@ -901,6 +901,8 @@ void ScriptMgrSingleton::RegisterEnums( asIScriptEngine* se )
     assert( r >= 0 );
     r = se->RegisterEnumValue( "CF_COMPRESSIBILITY", "CF_COMP_HOERNER", CF_COMP_HOERNER );
     assert( r >= 0 );
+    r = se->RegisterEnumValue( "CF_COMPRESSIBILITY", "CF_COMP_HOERNER_SUBSONIC", CF_COMP_HOERNER_SUBSONIC );
+    assert( r >= 0 );
 
 
     r = se->RegisterEnum( "CF_LAM_EQN" );

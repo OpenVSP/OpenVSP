@@ -27,6 +27,7 @@
 #include "VspUtil.h"
 #include "XmlUtil.h"
 
+#include <limits>
 #include <numeric>
 #include <algorithm>
 #include <cstdio>
@@ -66,7 +67,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_HOERNER );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_HOERNER_SUBSONIC );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -2047,6 +2048,17 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         comp.m_LamCf = pow( 1.0 + 0.045 * mach * mach, -0.25 );
         return comp;
 
+    case vsp::CF_COMP_HOERNER_SUBSONIC:
+        // Hoerner, 15-9 eq 14 and 15-10 eq 15; laminar friction is taken as constant
+        comp.m_TurbCf = 1.0 - 0.09 * mach * mach;
+        comp.m_RoughCf = ( 1.0 - 0.12 * mach * mach ) / comp.m_TurbCf;
+        if ( mach > 1.0 )
+        {
+            comp.m_TurbCf = std::numeric_limits< double >::infinity();
+            comp.m_RoughCf = 1.0;
+            comp.m_LamCf = std::numeric_limits< double >::infinity();
+        }
+        return comp;
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -2107,6 +2119,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_HOERNER:
         comp_name = "Hoerner";
+        break;
+
+    case vsp::CF_COMP_HOERNER_SUBSONIC:
+        comp_name = "Hoerner Subsonic";
         break;
 
     default:
