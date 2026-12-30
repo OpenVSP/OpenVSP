@@ -406,6 +406,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_PresUnitChoice.AddItem( "mmHg", vsp::PRES_UNIT_MMHG );
     m_PresUnitChoice.AddItem( "mmH20", vsp::PRES_UNIT_MMH20 );
     m_PresUnitChoice.AddItem( "mB", vsp::PRES_UNIT_MB );
+    m_PresUnitChoice.AddItem( "atm", vsp::PRES_UNIT_ATM );
     m_PresUnitChoice.UpdateItems();
     m_PresUnitChoice.SetWidth( choice_list_width );
     m_OptionsLayout.ForceNewLine();
