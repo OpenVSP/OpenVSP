@@ -1280,6 +1280,7 @@ CF_COMPS = (
     vsp.CF_COMP_ECKERT,
     vsp.CF_COMP_WINTER_GAUDET,
     vsp.CF_COMP_ECKERT_ENTHALPY,
+    vsp.CF_COMP_HOERNER,
 )
 
 # Those that take a wall temperature
@@ -1366,6 +1367,8 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_WINTER_GAUDET:
         t = math.sqrt( 1.0 + 0.2 * mach * mach )
         return 1.0 / t, ( 1.0 + 0.056 * mach * mach ) / t, lam
+    if comp == vsp.CF_COMP_HOERNER:
+        return ( 1.0 + 0.15 * mach * mach ) ** -0.58, 1.0, ( 1.0 + 0.045 * mach * mach ) ** -0.25
     raise ValueError( comp )
 
 
@@ -1385,6 +1388,30 @@ def testCompressibilityCorrectionsMatchThePublishedFormulas():
             cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, perclam=100.0 * x, gamma=gamma )
             expect = fc * ( schlichting( re * frx ) - x * schlichting( x * re * frx ) ) + x * lam * 1.32824 / math.sqrt( x * re )
             assert abs( cf / expect - 1.0 ) < 1e-10, "%d at Mach %g, partly laminar" % ( comp, mach )
+
+
+def check_hoerner( comp, mach, smooth, rough, lam ):
+    """Friction with Hoerner's factors on it; the rough is never below the smooth.  Returns how often the rough was the larger."""
+    cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach )
+    assert abs( cf / ( smooth * schlichting( re ) ) - 1.0 ) < 1e-10, mach
+    cf, re, lref = cf_run( vsp.CF_TURB_SCHLICHTING_COMPRESSIBLE, comp, mach, perclam=100.0 )
+    assert abs( cf / ( lam * 1.32824 / math.sqrt( re ) ) - 1.0 ) < 1e-10, mach
+    rough_rules = 0
+    for k in ( 1.0e-6, 1.0e-3, 1.0e-2 ):
+        cf, re, lref = cf_run( vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG, comp, mach, rough=k )
+        full = rough * ( 1.89 + 1.62 * math.log10( lref / k ) ) ** -2.5
+        rough_rules += full > smooth * schlichting( re )
+        assert abs( cf / max( full, smooth * schlichting( re ) ) - 1.0 ) < 1e-10, ( mach, k )
+    return rough_rules
+
+
+def testHoernersCorrectionForSmoothAndRoughFriction():
+    """Fluid-Dynamic Drag, 17-4 and 17-7."""
+    rough_rules = 0
+    for mach in ( 0.5, 2.0, 5.0 ):
+        smooth = ( 1.0 + 0.15 * mach * mach ) ** -0.58
+        rough_rules += check_hoerner( vsp.CF_COMP_HOERNER, mach, smooth, smooth * smooth, ( 1.0 + 0.045 * mach * mach ) ** -0.25 )
+    assert 0 < rough_rules < 9
 
 
 def testVanDriestIIMatchesHopkinsCharts():
@@ -1429,6 +1456,14 @@ def flight_run( comp, mach, temp, pres, tw=None, perclam=0.0, unit=vsp.LEN_FT ):
     rid = vsp.ExecAnalysis( "ParasiteDrag" )
     drop_errors()
     return tuple( vsp.GetDoubleResults( rid, n )[0] for n in ( "Comp_Cf", "Comp_Re", "FC_WallTemp" ) )
+
+
+def testHoernersRoughFrictionAgreesWithGoddardsMeasurements():
+    """Average friction measured on sandpaper without heat transfer over its low-speed value: Goddard, thesis, Caltech 1957, Figure 26."""
+    eq = vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG
+    low = cf_run( eq, vsp.CF_COMP_NONE, 0.0, re_l=8.0e6, rough=0.02 )[0]
+    for mach, ratio in ( ( 0.70, 0.89 ), ( 1.98, 0.575 ), ( 2.56, 0.458 ), ( 3.07, 0.383 ), ( 3.70, 0.299 ), ( 4.54, 0.220 ) ):
+        assert abs( cf_run( eq, vsp.CF_COMP_HOERNER, mach, re_l=8.0e6, rough=0.02 )[0] / low / ratio - 1.0 ) < 0.12, mach
 
 
 def nasa_air( t ):

@@ -66,7 +66,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_ECKERT_ENTHALPY );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_HOERNER );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -2040,6 +2040,13 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         break;
     }
 
+    case vsp::CF_COMP_HOERNER:
+        // Hoerner, 17-4 eq 12 and 15; 17-7 doubles the exponent for a rough surface
+        comp.m_TurbCf = pow( 1.0 + 0.15 * mach * mach, -0.58 );
+        comp.m_RoughCf = comp.m_TurbCf;
+        comp.m_LamCf = pow( 1.0 + 0.045 * mach * mach, -0.25 );
+        return comp;
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -2096,6 +2103,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_ECKERT_ENTHALPY:
         comp_name = "Eckert h*";
+        break;
+
+    case vsp::CF_COMP_HOERNER:
+        comp_name = "Hoerner";
         break;
 
     default:

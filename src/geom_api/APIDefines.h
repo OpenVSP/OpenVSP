@@ -305,7 +305,8 @@ enum CF_COMPRESSIBILITY { CF_COMP_NONE = 0,	/*!< Incompressible Cf at every Mach
                           CF_COMP_WHITE_CHRISTOPH,	/*!< White and Christoph transformation of the turbulent Cf equation, for any wall temperature */
                           CF_COMP_ECKERT,	/*!< Eckert T* reference temperature method for the turbulent Cf equation, for any wall temperature */
                           CF_COMP_WINTER_GAUDET,	/*!< Winter and Gaudet transformation of the turbulent Cf equation, fitted to measurements up to Mach 2.8, for an adiabatic wall */
-                          CF_COMP_ECKERT_ENTHALPY	/*!< Eckert h* reference enthalpy method for the turbulent Cf equation, with air in chemical equilibrium, for any wall temperature */
+                          CF_COMP_ECKERT_ENTHALPY,	/*!< Eckert h* reference enthalpy method for the turbulent Cf equation, with air in chemical equilibrium, for any wall temperature */
+                          CF_COMP_HOERNER	/*!< Hoerner factors for supersonic speed, for an adiabatic wall: ( 1 + 0.15 M^2 )^-0.58 on smooth turbulent Cf, its square on rough turbulent Cf, and ( 1 + 0.045 M^2 )^-0.25 on laminar Cf */
 };
 
 /*!
