@@ -99,8 +99,8 @@ DesignVarScreen::DesignVarScreen( ScreenMgr* mgr ) : TabScreen( mgr, 450, 463 + 
 
     m_PickLayout.AddDividerBox( "Design File" );
 
-    m_FileTypeChoice.AddItem( "Design file *.des" );
-    m_FileTypeChoice.AddItem( "Cart3D XDDM file *.xddm" );
+    m_FileTypeChoice.AddItem( "Design file *.des", DES_FILE );
+    m_FileTypeChoice.AddItem( "Cart3D XDDM file *.xddm", XDDM_FILE );
     m_PickLayout.AddChoice( m_FileTypeChoice, "File Type:" );
 
     m_PickLayout.SetFitWidthFlag( false );
@@ -319,7 +319,7 @@ void DesignVarScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_SaveButton )
     {
-        if ( m_FileTypeChoice.GetVal() == 0 )
+        if ( m_FileTypeChoice.GetVal() == DES_FILE )
         {
             string newfile = m_ScreenMgr->FileChooser( "Design File", "*.des", vsp::SAVE );
             if ( newfile.size() != 0 && newfile[ newfile.size() - 1] != '/' )
@@ -338,7 +338,7 @@ void DesignVarScreen::GuiDeviceCallBack( GuiDevice* device )
     }
     else if ( device == &m_LoadButton )
     {
-        if ( m_FileTypeChoice.GetVal() == 0 )
+        if ( m_FileTypeChoice.GetVal() == DES_FILE )
         {
             string newfile = m_ScreenMgr->FileChooser( "Design File", "*.des" );
             if ( newfile.size() != 0 && newfile[ newfile.size() - 1] != '/' )

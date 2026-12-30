@@ -40,6 +40,8 @@ public:
 
 protected:
 
+    enum { DES_FILE, XDDM_FILE };
+
     int m_NVarLast;
 
     GroupLayout m_PickLayout;
