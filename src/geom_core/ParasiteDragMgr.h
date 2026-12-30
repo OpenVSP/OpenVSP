@@ -106,6 +106,9 @@ public:
     void Calculate_FF();
     double CalculateFormFactor( int isurf, int irow );
     int FindDegenIndex( const string & geom_id );
+    int RowDegenIndex( int irow );
+    double RowQFF( int irow );
+    void AverageSurfaceValues();
     void Calculate_AvgSweep( const vector <DegenStick> &degenSticks );
     void Calculate_f();
     void Calculate_CD();
@@ -335,6 +338,7 @@ private:
     vector <string> m_PDGeomIDVec;
     vector <DegenGeom> m_DegenGeomVec;
     map < string, int > m_DegenIndexMap; // Geom ID to its first non-disk DegenGeom
+    map < pair < string, int >, int > m_DegenSurfMap; // Geom ID and surface number to its DegenGeom
     map < string, double > m_TagWetAreaMap; // CompGeom wetted area by tag, copied when computed
 
     // Miscellaneous Variables
@@ -348,7 +352,6 @@ private:
 
     // Main Build Up Table Variables
     vector <bool> m_geo_masterRow;
-    vector <int> m_geo_sourceRow; // The master row whose properties a row uses
     vector <bool> m_geo_noArea; // A disk or CFD transparent surface
     vector <int> m_geo_groupRow; // The master row a grouped Geom's drag goes to, or -1
     vector <string> m_geo_geomID;

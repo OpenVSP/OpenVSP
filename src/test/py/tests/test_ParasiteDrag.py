@@ -1288,3 +1288,50 @@ def testABodysLengthIsBetweenItsSectionCenters():
     length = vsp.GetParmVal( f, "Length", "Design" )
     row = list( build_up().values() )[0]
     assert abs( row["Comp_Lref"] / length - 1.0 ) < 1e-9
+
+
+def surface_rows( rid ):
+    names = ( "Comp_Swet", "Comp_Lref", "Comp_Re", "Comp_Cf", "Comp_FineRat", "Comp_FFIn", "Comp_FFOut", "Comp_Q", "Comp_f" )
+    vals = [ vsp.GetDoubleResults( rid, n ) for n in names ]
+    return [ dict( zip( names, v ), num=k ) for k, v in enumerate( zip( *vals ) ) ]
+
+
+def custom_with_different_surfaces( body_ff=None ):
+    """A Seat: its cushion and its back are surfaces of different shapes."""
+    fresh()
+    g = vsp.AddGeom( "Seat" )
+    if body_ff is not None:
+        vsp.SetParmVal( g, "FFBodyEqnType", "ParasiteDragProps", body_ff )
+        vsp.SetParmVal( g, "FFUser", "ParasiteDragProps", 1.7 )
+    vsp.Update()
+    vsp.SetAnalysisInputDefaults( "ParasiteDrag" )
+    vsp.SetIntAnalysisInput( "ParasiteDrag", "ExportSubCompFlag", [ 1 ] )
+    rid = vsp.ExecAnalysis( "ParasiteDrag" )
+    drop_errors()
+    return g, surface_rows( rid )
+
+
+def testEachSurfaceOfAComponentUsesItsOwnShape():
+    g, rows = custom_with_different_surfaces()
+    comp, surfs = rows[0], rows[ 1: ]
+    assert len( surfs ) == vsp.GetTotalNumSurfs( g ) and len( surfs ) > 1
+    assert len( set( round( r["Comp_Lref"], 6 ) for r in surfs ) ) > 1
+    assert len( set( round( r["Comp_FineRat"], 6 ) for r in surfs ) ) > 1
+
+    # Every surface's Reynolds number and Cf follow its own length, and its form factor, Hoerner's, its own fineness ratio
+    for r in surfs:
+        assert abs( r["Comp_Cf"] / ( 0.455 / math.log10( r["Comp_Re"] ) ** 2.58 ) - 1.0 ) < 1e-12
+        assert abs( r["Comp_FFOut"] / ( 1.0 + 1.5 * r["Comp_FineRat"] ** -1.5 + 7.0 * r["Comp_FineRat"] ** -3 ) - 1.0 ) < 1e-12
+        assert abs( r["Comp_Re"] / r["Comp_Lref"] / ( comp["Comp_Re"] / comp["Comp_Lref"] ) - 1.0 ) < 1e-12
+        assert abs( r["Comp_f"] - r["Comp_Swet"] * r["Comp_Cf"] * r["Comp_Q"] * r["Comp_FFOut"] ) < 1e-12
+
+    # The component is their sum, and its own row still multiplies out
+    assert abs( comp["Comp_f"] / sum( r["Comp_f"] for r in surfs ) - 1.0 ) < 1e-12
+    assert abs( comp["Comp_f"] / ( comp["Comp_Swet"] * comp["Comp_Cf"] * comp["Comp_Q"] * comp["Comp_FFOut"] ) - 1.0 ) < 1e-12
+
+
+def testAManualFormFactorIsEverySurfaces():
+    g, rows = custom_with_different_surfaces( vsp.FF_B_MANUAL )
+    for r in rows:
+        assert abs( r["Comp_f"] - r["Comp_Swet"] * r["Comp_Cf"] * 1.7 ) < 1e-12
+    assert abs( rows[0]["Comp_f"] / sum( r["Comp_f"] for r in rows[ 1: ] ) - 1.0 ) < 1e-12

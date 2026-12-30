@@ -256,6 +256,20 @@ static int FirstAreaSurf( Geom* geom )
     return 0;
 }
 
+//==== Form factor equation of a component's surface; a manual one is every surface's ====//
+static int SurfFFType( int comp_type, int shape, int body_type, int wing_type )
+{
+    if ( comp_type == vsp::FF_B_MANUAL )
+    {
+        return comp_type;
+    }
+    if ( shape == vsp::NORMAL_SURF )
+    {
+        return body_type;
+    }
+    return wing_type;
+}
+
 void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
 {
     Geom* geom;
@@ -284,7 +298,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                 // Create Master Geom Row, typed by the surface its DegenGeom comes from
                 int iref = FirstAreaSurf( geom );
                 igeom = m_geo_masterRow.size();
-                m_geo_sourceRow.push_back( igeom );
                 m_geo_masterRow.push_back( true );
                 m_geo_name.push_back( geom->GetName() );
                 m_geo_groupedAncestorGen.push_back( geom->m_GroupedAncestorGen() );
@@ -338,7 +351,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                     // Custom Geom Check: if surf type is the same, apply same qualities
                     if ( j > 0 && geom->GetSurfType(j) == geom->GetSurfType(j - 1) )
                     {
-                        m_geo_sourceRow.push_back( igeom );
                         m_geo_masterRow.push_back( false );
                         m_geo_name.push_back( geom->GetName() );
                         m_geo_groupedAncestorGen.push_back( geom->m_GroupedAncestorGen() );
@@ -369,7 +381,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                             snprintf( str, sizeof( str ),  "%s_%i", geom->GetName().c_str(), j );
                             m_geo_surfNum.push_back( j );
                         }
-                        m_geo_sourceRow.push_back( igeom );
                         m_geo_masterRow.push_back( false );
                         m_geo_name.push_back( geom->GetName() );
                         m_geo_groupedAncestorGen.push_back( geom->m_GroupedAncestorGen() );
@@ -382,15 +393,7 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
 
                     m_geo_shapeType.push_back( geom->GetSurfType(j) ); // Form Factor Shape Type
                     m_geo_noArea.push_back( NoWettedArea( geom, j ) );
-
-                    if ( geom->GetSurfType(j) == vsp::NORMAL_SURF )
-                    {
-                        m_geo_ffType.push_back( dragGeom->m_FFBodyEqnType() );
-                    }
-                    else
-                    {
-                        m_geo_ffType.push_back( dragGeom->m_FFWingEqnType() );
-                    }
+                    m_geo_ffType.push_back( SurfFFType( m_geo_ffType[igeom], geom->GetSurfType(j), dragGeom->m_FFBodyEqnType(), dragGeom->m_FFWingEqnType() ) );
                     m_geo_geomID.push_back( geom->GetID() );
                     m_geo_subsurfID.push_back( "" );
 
@@ -407,7 +410,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                         if ( surf->m_IncludeType() == vsp::SS_INC_SEPARATE_TREATMENT && lastSSID.compare( surf->GetID() ) != 0 )
                         {
                             issmaster = m_geo_masterRow.size();
-                            m_geo_sourceRow.push_back( issmaster );
                             m_geo_masterRow.push_back( true );
                             m_geo_name.push_back( surf->GetName() );
                             m_geo_percLam.push_back( surf->m_PercLam() );
@@ -440,7 +442,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                             {
                                 isrc = issmaster;
                             }
-                            m_geo_sourceRow.push_back( isrc );
                             m_geo_masterRow.push_back( false );
                             m_geo_name.push_back( surf->GetName() );
                             m_geo_percLam.push_back( m_geo_percLam[isrc] );
@@ -450,15 +451,11 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
 
                             if ( isrc == igeom )
                             {
-                                m_geo_ffType.push_back( m_geo_ffType[igeom] );
-                            }
-                            else if ( geom->GetSurfType(k) == vsp::NORMAL_SURF )
-                            {
-                                m_geo_ffType.push_back( surf->m_FFBodyEqnType() );
+                                m_geo_ffType.push_back( SurfFFType( m_geo_ffType[igeom], geom->GetSurfType(k), dragGeom->m_FFBodyEqnType(), dragGeom->m_FFWingEqnType() ) );
                             }
                             else
                             {
-                                m_geo_ffType.push_back( surf->m_FFWingEqnType() );
+                                m_geo_ffType.push_back( SurfFFType( m_geo_ffType[issmaster], geom->GetSurfType(k), surf->m_FFBodyEqnType(), surf->m_FFWingEqnType() ) );
                             }
                         }
 
@@ -720,17 +717,10 @@ void ParasiteDragMgrSingleton::Calculate_Lref()
     for ( int i = 0; i < m_RowSize; ++i )
     {
         double lref = -1;
-        if ( m_geo_masterRow[i] )
+        int idegen = RowDegenIndex( i );
+        if ( idegen >= 0 )
         {
-            int idegen = FindDegenIndex( m_geo_geomID[i] );
-            if ( idegen >= 0 )
-            {
-                lref = CalcReferenceLength( idegen, m_geo_geomID[i] );
-            }
-        }
-        else if ( !m_geo_lref.empty() )
-        {
-            lref = m_geo_lref.back();
+            lref = CalcReferenceLength( idegen, m_geo_geomID[i] );
         }
         m_geo_lref.push_back( lref );
     }
@@ -834,15 +824,7 @@ void ParasiteDragMgrSingleton::Calculate_Re()
         if ( !m_DegenGeomVec.empty() )
         {
             // If DegenGeom Exists Calculate Re
-            if ( m_geo_subsurfID[i].compare( "" ) == 0 )
-            {
-                ReynoldsNumCalc( i );
-            }
-            else
-            {
-                m_geo_Re.push_back( m_geo_Re[m_geo_Re.size() - 1] );
-            }
-
+            ReynoldsNumCalc( i );
         }
         else
         {
@@ -915,18 +897,8 @@ void ParasiteDragMgrSingleton::Calculate_Cf()
         if ( !m_DegenGeomVec.empty() )
         {
             // If DegenGeom Exists Calculate Cf
-            if ( m_geo_subsurfID[i].compare( "" ) == 0 ||
-                    VehicleMgr.GetVehicle()->FindGeom( m_geo_geomID[i] )->GetSubSurf( m_geo_subsurfID[i] )->m_IncludeType() == vsp::SS_INC_SEPARATE_TREATMENT )
-            {
-                // Will calculate full turbulence
-                m_geo_cf.push_back( CalcPartialTurbulence( m_geo_percLam[i], m_geo_Re[i], m_geo_lref[i], m_ReqL(),
-                   m_geo_Roughness[i] ) );
-
-            }
-            else
-            {
-                m_geo_cf.push_back( m_geo_cf[ m_geo_sourceRow[i] ] );
-            }
+            m_geo_cf.push_back( CalcPartialTurbulence( m_geo_percLam[i], m_geo_Re[i], m_geo_lref[i], m_ReqL(),
+               m_geo_Roughness[i] ) );
         }
         else
         {
@@ -980,17 +952,10 @@ void ParasiteDragMgrSingleton::Calculate_fineRat_and_toc()
     for ( int i = 0; i < m_RowSize; ++i )
     {
         double finerat = -1;
-        if ( m_geo_masterRow[i] )
+        int idegen = RowDegenIndex( i );
+        if ( idegen >= 0 )
         {
-            int idegen = FindDegenIndex( m_geo_geomID[i] );
-            if ( idegen >= 0 )
-            {
-                finerat = CalculateFinessRatioAndTOC( idegen, i );
-            }
-        }
-        else if ( !m_geo_fineRat_or_toc.empty() )
-        {
-            finerat = m_geo_fineRat_or_toc.back();
+            finerat = CalculateFinessRatioAndTOC( idegen, i );
         }
         m_geo_fineRat_or_toc.push_back( finerat );
     }
@@ -1057,36 +1022,19 @@ void ParasiteDragMgrSingleton::Calculate_FF()
 {
     for ( int i = 0; i < m_RowSize; ++i )
     {
-        if ( m_geo_masterRow[i] )
+        int idegen = RowDegenIndex( i );
+        if ( idegen >= 0 )
         {
-            int idegen = FindDegenIndex( m_geo_geomID[i] );
-            if ( idegen >= 0 )
-            {
-                m_geo_ffOut.push_back( CalculateFormFactor( idegen, i ) );
+            m_geo_ffOut.push_back( CalculateFormFactor( idegen, i ) );
 
-                if ( m_DegenGeomVec[idegen].getType() == DegenGeom::SURFACE_TYPE )
-                {
-                    m_geo_ffName.push_back( AssignFFWingEqnName( m_geo_ffType[i] ) );
-                }
-                else
-                {
-                    m_geo_ffName.push_back( AssignFFBodyEqnName( m_geo_ffType[i] ) );
-                }
+            if ( m_DegenGeomVec[idegen].getType() == DegenGeom::SURFACE_TYPE )
+            {
+                m_geo_ffName.push_back( AssignFFWingEqnName( m_geo_ffType[i] ) );
             }
             else
             {
-                m_geo_ffOut.push_back( -1 );
-                m_geo_ffName.push_back( "" );
+                m_geo_ffName.push_back( AssignFFBodyEqnName( m_geo_ffType[i] ) );
             }
-        }
-        else if ( !m_geo_ffOut.empty() )
-        {
-            m_geo_ffOut.push_back( m_geo_ffOut[ m_geo_sourceRow[i] ] );
-            if ( m_geo_ffType[i] == vsp::FF_W_JENKINSON_TAIL )
-            {
-                m_geo_Q[i] = 1.2;
-            }
-            m_geo_ffName.push_back( m_geo_ffName[ m_geo_sourceRow[i] ] );
         }
         else
         {
@@ -1187,39 +1135,83 @@ void ParasiteDragMgrSingleton::Calculate_AvgSweep( const vector<DegenStick> &deg
     m_Sweep50 = weighted50Sum / totalArea * M_PI / 180.0; // Into Radians
 }
 
-void ParasiteDragMgrSingleton::Calculate_f()
+//==== Interference factor times form factor of a row ====//
+double ParasiteDragMgrSingleton::RowQFF( int irow )
 {
-    // Initialize Variables
-    double Q, ff;
+    // If no value input as Q, use 1
+    double Q = 1;
+    if ( m_geo_Q[irow] != -1 )
+    {
+        Q = m_geo_Q[irow];
+    }
+
+    // If no value input as FF, use calculated
+    if ( m_geo_ffType[irow] == vsp::FF_B_MANUAL || m_geo_ffType[irow] == vsp::FF_W_MANUAL )
+    {
+        return Q * m_geo_ffIn[irow];
+    }
+    return Q * m_geo_ffOut[irow];
+}
+
+//==== Give a component the Cf and form factor its surfaces average to ====//
+// Weighted so that the component's f, from its total area, is the sum of its surfaces' own.
+void ParasiteDragMgrSingleton::AverageSurfaceValues()
+{
+    if ( m_DegenGeomVec.empty() )
+    {
+        return;
+    }
 
     for ( int i = 0; i < m_RowSize; ++i )
     {
-        // If no value input as Q, use 1
-        if ( m_geo_Q[i] != -1 )
+        if ( !m_geo_masterRow[i] )
         {
-            Q = m_geo_Q[i];
-        }
-        else
-        {
-            Q = 1;
+            continue;
         }
 
-        // If no value input as FF, use calculated
-        if ( m_geo_ffType[i] == vsp::FF_B_MANUAL || m_geo_ffType[i] == vsp::FF_W_MANUAL )
+        double area = 0;
+        double area_cf = 0;
+        double f = 0;
+        for ( int j = 0; j < m_RowSize; ++j )
         {
-            ff = m_geo_ffIn[i];
-        }
-        else
-        {
-            ff = m_geo_ffOut[i];
+            if ( !m_geo_masterRow[j] && m_geo_geomID[i].compare( m_geo_geomID[j] ) == 0 && m_geo_swet[j] > 0 &&
+                 ( ShouldAddGeomToMasterGeom( i, j ) || ShouldAddSubSurfToMasterGeom( i, j ) ) )
+            {
+                area += m_geo_swet[j];
+                area_cf += m_geo_swet[j] * m_geo_cf[j];
+                f += m_geo_swet[j] * m_geo_cf[j] * RowQFF( j );
+            }
         }
 
+        if ( area_cf <= 0 )
+        {
+            continue;
+        }
+        m_geo_cf[i] = area_cf / area;
+
+        // A manual form factor is every surface's
+        if ( std::isfinite( area_cf ) && m_geo_ffType[i] != vsp::FF_B_MANUAL && m_geo_ffType[i] != vsp::FF_W_MANUAL && m_geo_Q[i] != 0 )
+        {
+            double Q = 1;
+            if ( m_geo_Q[i] != -1 )
+            {
+                Q = m_geo_Q[i];
+            }
+            m_geo_ffOut[i] = f / ( area_cf * Q );
+        }
+    }
+}
+
+void ParasiteDragMgrSingleton::Calculate_f()
+{
+    for ( int i = 0; i < m_RowSize; ++i )
+    {
         if ( IsNotZeroLineItem( i ) )
         {
             if ( !m_DegenGeomVec.empty() )
             {
                 // If DegenGeom Exists Calculate f
-                m_geo_f.push_back( m_geo_swet[i] * Q * m_geo_cf[i] * ff );
+                m_geo_f.push_back( m_geo_swet[i] * m_geo_cf[i] * RowQFF( i ) );
             }
             else
             {
@@ -1300,6 +1292,7 @@ void ParasiteDragMgrSingleton::Calculate_ALL()
     Calculate_Cf();
     Calculate_fineRat_and_toc();
     Calculate_FF();
+    AverageSurfaceValues();
     OverwritePropertiesFromAncestorGeom();
     Calculate_f();
     Calculate_CD();
@@ -3500,7 +3493,6 @@ void ParasiteDragMgrSingleton::ClearInputVectors()
 {
     m_geo_masterRow.clear();
     m_geo_noArea.clear();
-    m_geo_sourceRow.clear();
     m_geo_groupRow.clear();
     m_geo_geomID.clear();
     m_geo_subsurfID.clear();
@@ -4086,16 +4078,34 @@ void ParasiteDragMgrSingleton::SetDegenGeomVec( const vector < DegenGeom > & deg
 
     // Keyed by ID now, while the parent pointers are still good
     m_DegenIndexMap.clear();
+    m_DegenSurfMap.clear();
     for ( int i = 0; i < ( int )m_DegenGeomVec.size(); i++ )
     {
         Geom* parent = m_DegenGeomVec[i].getParentGeom();
         if ( parent && m_DegenGeomVec[i].getType() != DegenGeom::DISK_TYPE &&
-             m_DegenGeomVec[i].getCfdSurfType() != vsp::CFD_TRANSPARENT &&
-             m_DegenIndexMap.find( parent->GetID() ) == m_DegenIndexMap.end() )
+             m_DegenGeomVec[i].getCfdSurfType() != vsp::CFD_TRANSPARENT )
         {
-            m_DegenIndexMap[ parent->GetID() ] = i;
+            if ( m_DegenIndexMap.find( parent->GetID() ) == m_DegenIndexMap.end() )
+            {
+                m_DegenIndexMap[ parent->GetID() ] = i;
+            }
+            m_DegenSurfMap[ make_pair( parent->GetID(), m_DegenGeomVec[i].getSurfNum() ) ] = i;
         }
     }
+}
+
+//==== DegenGeom of a row: its surface's, or for a component the first one its Geom has ====//
+int ParasiteDragMgrSingleton::RowDegenIndex( int irow )
+{
+    if ( !m_geo_masterRow[irow] )
+    {
+        map < pair < string, int >, int >::const_iterator it = m_DegenSurfMap.find( make_pair( m_geo_geomID[irow], m_geo_surfNum[irow] ) );
+        if ( it != m_DegenSurfMap.end() && !m_DegenGeomVec[ it->second ].getDegenSticks().empty() )
+        {
+            return it->second;
+        }
+    }
+    return FindDegenIndex( m_geo_geomID[irow] );
 }
 
 int ParasiteDragMgrSingleton::FindDegenIndex( const string & geom_id )
