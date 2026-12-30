@@ -35,9 +35,9 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
 
     m_DesignLayout.SetButtonWidth( 80 );
 
-    m_ModeChoice.AddItem( "Flowthrough" );
-    m_ModeChoice.AddItem( "Upper" );
-    m_ModeChoice.AddItem( "Lower" );
+    m_ModeChoice.AddItem( "Flowthrough", vsp::BOR_FLOWTHROUGH );
+    m_ModeChoice.AddItem( "Upper", vsp::BOR_UPPER );
+    m_ModeChoice.AddItem( "Lower", vsp::BOR_LOWER );
     m_DesignLayout.AddChoice( m_ModeChoice, "Mode" );
 
     m_DesignLayout.AddYGap();

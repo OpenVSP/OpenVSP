@@ -60,8 +60,8 @@ UserParmScreen::UserParmScreen( ScreenMgr* mgr ) : TabScreen( mgr, 570, 580, "Us
     m_CreateGroup.SetGroupAndScreen( create_group, this );
 
     m_CreateGroup.AddDividerBox( "Create Parm" );
-    m_ParmTypeChoice.AddItem( "    Double" );
-    m_ParmTypeChoice.AddItem( "    Int" );
+    m_ParmTypeChoice.AddItem( "    Double", vsp::PARM_DOUBLE_TYPE );
+    m_ParmTypeChoice.AddItem( "    Int", vsp::PARM_INT_TYPE );
     m_CreateGroup.AddChoice( m_ParmTypeChoice, "Type:" );
     m_CreateGroup.AddYGap();
     m_CreateGroup.AddButton( m_CreateParm, "Create" );

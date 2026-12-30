@@ -87,9 +87,9 @@ CurveEditScreen::CurveEditScreen( ScreenMgr* mgr ) : TabScreen( mgr, 750, 615+17
 
     m_XSecLayout.ForceNewLine();
 
-    m_ConvertChoice.AddItem( "Linear" );
-    m_ConvertChoice.AddItem( "Spline (PCHIP)" );
-    m_ConvertChoice.AddItem( "Cubic Bezier" );
+    m_ConvertChoice.AddItem( "Linear", vsp::LINEAR );
+    m_ConvertChoice.AddItem( "Spline (PCHIP)", vsp::PCHIP );
+    m_ConvertChoice.AddItem( "Cubic Bezier", vsp::CEDIT );
 
     m_XSecLayout.AddChoice( m_ConvertChoice, "Convert to:" );
 

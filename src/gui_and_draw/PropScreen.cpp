@@ -61,9 +61,9 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
     m_DesignLayout.AddYGap();
 
     m_DesignLayout.AddDividerBox( "Modeling" );
-    m_PropModeChoice.AddItem( "Blades" );
-    m_PropModeChoice.AddItem( "Both" );
-    m_PropModeChoice.AddItem( "Disk" );
+    m_PropModeChoice.AddItem( "Blades", vsp::PROP_BLADES );
+    m_PropModeChoice.AddItem( "Both", vsp::PROP_BOTH );
+    m_PropModeChoice.AddItem( "Disk", vsp::PROP_DISK );
     m_DesignLayout.AddChoice( m_PropModeChoice, "Prop Mode" );
     m_DesignLayout.AddYGap();
 
@@ -181,15 +181,15 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
 
     m_BladeLayout.AddDividerBox( "Curve Editor" );
 
-    m_CurveChoice.AddItem( "Chord" );
-    m_CurveChoice.AddItem( "Twist" );
-    m_CurveChoice.AddItem( "Rake" );
-    m_CurveChoice.AddItem( "Skew" );
-    m_CurveChoice.AddItem( "Sweep" );
-    m_CurveChoice.AddItem( "Axial" );
-    m_CurveChoice.AddItem( "Tangential" );
-    m_CurveChoice.AddItem( "Thick" );
-    m_CurveChoice.AddItem( "CLi" );
+    m_CurveChoice.AddItem( "Chord", CHORD );
+    m_CurveChoice.AddItem( "Twist", TWIST );
+    m_CurveChoice.AddItem( "Rake", RAKE );
+    m_CurveChoice.AddItem( "Skew", SKEW );
+    m_CurveChoice.AddItem( "Sweep", SWEEP );
+    m_CurveChoice.AddItem( "Axial", AXIAL );
+    m_CurveChoice.AddItem( "Tangential", TANGENTIAL );
+    m_CurveChoice.AddItem( "Thick", THICK );
+    m_CurveChoice.AddItem( "CLi", CLI );
 
     m_EditCurve = CHORD;
 

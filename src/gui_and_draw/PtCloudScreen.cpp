@@ -42,9 +42,9 @@ PtCloudScreen::PtCloudScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "Poi
 
     m_ProjectLayout.AddChoice( m_DirChoice, "Direction" );
 
-    m_DirChoice.AddItem( "X" );
-    m_DirChoice.AddItem( "Y" );
-    m_DirChoice.AddItem( "Z" );
+    m_DirChoice.AddItem( "X", vsp::X_DIR );
+    m_DirChoice.AddItem( "Y", vsp::Y_DIR );
+    m_DirChoice.AddItem( "Z", vsp::Z_DIR );
     m_DirChoice.UpdateItems();
 
     m_ProjectLayout.AddYGap();

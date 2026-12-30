@@ -1957,10 +1957,10 @@ void GroupLayout::AddPCurveEditor( PCurveEditor& curve_editor )
     AddX( m_ButtonWidth );
 
 
-    curve_editor.m_ConvertChoice.AddItem( "Linear" );
-    curve_editor.m_ConvertChoice.AddItem( "Spline (PCHIP)" );
-    curve_editor.m_ConvertChoice.AddItem( "Cubic Bezier" );
-    curve_editor.m_ConvertChoice.AddItem( "Approximate Cubic Bezier" );
+    curve_editor.m_ConvertChoice.AddItem( "Linear", vsp::LINEAR );
+    curve_editor.m_ConvertChoice.AddItem( "Spline (PCHIP)", vsp::PCHIP );
+    curve_editor.m_ConvertChoice.AddItem( "Cubic Bezier", vsp::CEDIT );
+    curve_editor.m_ConvertChoice.AddItem( "Approximate Cubic Bezier", vsp::APPROX_CEDIT );
 
     m_ChoiceButtonWidth = 0;
     AddChoice( curve_editor.m_ConvertChoice, "Convert to:", GetW() / 2 + m_ButtonWidth );

@@ -66,8 +66,8 @@ StackScreen::StackScreen( ScreenMgr* mgr ) : ChevronScreen( mgr, 510, 800, "Stac
 
     m_DesignLayout.AddYGap();
     m_DesignLayout.AddDividerBox( "Design Policy" );
-    m_DesignPolicyChoice.AddItem( "FREE" );
-    m_DesignPolicyChoice.AddItem( "LOOP" );
+    m_DesignPolicyChoice.AddItem( "FREE", vsp::STACK_FREE );
+    m_DesignPolicyChoice.AddItem( "LOOP", vsp::STACK_LOOP );
     m_DesignLayout.AddChoice( m_DesignPolicyChoice, "XSec Order: " );
 
     m_DesignLayout.AddYGap();

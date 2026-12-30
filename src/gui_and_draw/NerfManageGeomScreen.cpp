@@ -497,10 +497,10 @@ void NerfManageGeomScreen::LoadDisplayChoice()
     vector<string> geom_id_vec = GetActiveGeoms();
     vector< Geom* > geom_vec = m_VehiclePtr->FindGeomVec( geom_id_vec );
 
-    m_DisplayChoice.AddItem( "Normal" );
-    m_DisplayChoice.AddItem( "Surface Degen" );
-    m_DisplayChoice.AddItem( "Plate Degen" );
-    m_DisplayChoice.AddItem( "Camber Degen" );
+    m_DisplayChoice.AddItem( "Normal", vsp::DISPLAY_BEZIER );
+    m_DisplayChoice.AddItem( "Surface Degen", vsp::DISPLAY_DEGEN_SURF );
+    m_DisplayChoice.AddItem( "Plate Degen", vsp::DISPLAY_DEGEN_PLATE );
+    m_DisplayChoice.AddItem( "Camber Degen", vsp::DISPLAY_DEGEN_CAMBER );
 
     bool mult_display_types = false;
 
@@ -509,7 +509,7 @@ void NerfManageGeomScreen::LoadDisplayChoice()
     {
         if ( geom_vec[i]->m_GuiDraw.GetDisplayType() != geom_vec[0]->m_GuiDraw.GetDisplayType() )
         {
-            m_DisplayChoice.AddItem( "Multiple" );
+            m_DisplayChoice.AddItem( "Multiple", 4 );
             mult_display_types = true;
             break;
         }

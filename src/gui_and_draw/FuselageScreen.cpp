@@ -41,9 +41,9 @@ FuselageScreen::FuselageScreen( ScreenMgr* mgr ) : ChevronScreen( mgr, 510, 800,
 
     m_DesignLayout.AddYGap();
     m_DesignLayout.AddDividerBox( "Design Policy" );
-    m_DesignPolicyChoice.AddItem( "MONOTONIC" );
-    m_DesignPolicyChoice.AddItem( "LOOP" );
-    m_DesignPolicyChoice.AddItem( "FREE" );
+    m_DesignPolicyChoice.AddItem( "MONOTONIC", vsp::FUSE_MONOTONIC );
+    m_DesignPolicyChoice.AddItem( "LOOP", vsp::FUSE_LOOP );
+    m_DesignPolicyChoice.AddItem( "FREE", vsp::FUSE_FREE );
     m_DesignLayout.AddChoice( m_DesignPolicyChoice, "XSec Order: " );
 
     m_DesignLayout.AddYGap();
