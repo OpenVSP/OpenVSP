@@ -53,6 +53,7 @@ XSecSurfGeom.cpp
 DegenGeom.cpp
 DesignVarMgr.cpp
 EllipsoidGeom.cpp
+EquilibriumAir.cpp
 FeaStructure.cpp
 FitModelMgr.cpp
 FuselageGeom.cpp
@@ -150,6 +151,7 @@ XSecSurfGeom.h
 DegenGeom.h
 DesignVarMgr.h
 EllipsoidGeom.h
+EquilibriumAir.h
 FeaStructure.h
 FemaleGeomDataReduced.h
 FitModelMgr.h
