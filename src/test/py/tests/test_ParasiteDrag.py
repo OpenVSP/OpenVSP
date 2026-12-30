@@ -1276,6 +1276,7 @@ CF_COMPS = (
     vsp.CF_COMP_RAYMER,
     vsp.CF_COMP_GD_HYPERSONIC,
     vsp.CF_COMP_SPALDING_CHI,
+    vsp.CF_COMP_WHITE_CHRISTOPH,
 )
 
 # Those that take a wall temperature
@@ -1283,6 +1284,7 @@ WALL_COMPS = (
     vsp.CF_COMP_VAN_DRIEST_II,
     vsp.CF_COMP_SOMMER_SHORT,
     vsp.CF_COMP_SPALDING_CHI,
+    vsp.CF_COMP_WHITE_CHRISTOPH,
 )
 
 
@@ -1350,6 +1352,9 @@ def comp_factors( comp, mach, te, gamma=1.4, tw=None ):
     if comp == vsp.CF_COMP_SPALDING_CHI:
         fc = van_driest_fc( r * m, f )
         return 1.0 / fc, ( 1.0 + r * m ) ** 0.772 * f ** -1.474 / fc, lam
+    if comp == vsp.CF_COMP_WHITE_CHRISTOPH:
+        g = ( 1.0 + 0.22 * r * m / f ) / ( 1.0 + 0.3 * ( ( 1.0 + r * m ) / f - 1.0 ) )
+        return g * g / f, g / f * visc( te ) / visc( f * te ), lam
     raise ValueError( comp )
 
 
@@ -1375,6 +1380,22 @@ def testVanDriestIIMatchesHopkinsCharts():
         cf, r, lref = cf_run( vsp.CF_TURB_IMPLICIT_KARMAN_SCHOENHERR, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=1.0e6 )
         cf, r, lref = cf_run( vsp.CF_TURB_IMPLICIT_KARMAN_SCHOENHERR, vsp.CF_COMP_VAN_DRIEST_II, mach, re_l=re / lref )
         assert abs( cf / chart - 1.0 ) < 0.02, "Mach %g: %g, chart %g" % ( mach, cf, chart )
+
+
+def testWhiteChristophMatchesPublishedCharts():
+    """With Spalding-Chi's equation, as the charts have."""
+    # Average Cf read from the General Dynamics Aerospace Handbook, FZA-381-II, figure III.B.1-3a, for an adiabatic wall
+    eq = vsp.CF_TURB_EXPLICIT_FIT_SPALDING_CHI
+    lref = cf_run( eq, vsp.CF_COMP_WHITE_CHRISTOPH, 1.0 )[2]
+    for mach, chart in ( ( 0.0, 0.00296 ), ( 1.0, 0.00278 ), ( 2.0, 0.00232 ), ( 3.0, 0.00187 ), ( 4.0, 0.00149 ), ( 5.0, 0.00121 ), ( 6.0, 0.00099 ) ):
+        cf = cf_run( eq, vsp.CF_COMP_WHITE_CHRISTOPH, mach, re_l=1.0e7 / lref )[0]
+        assert abs( cf / chart - 1.0 ) < 0.025, "Mach %g: %g, chart %g" % ( mach, cf, chart )
+
+    # Ratio to the incompressible Cf at Mach 0 read from AFFDL-TR-70-133, figure 6, by Tw / Te
+    plain = cf_run( eq, vsp.CF_COMP_NONE, 0.0, re_l=1.0e7 / lref )[0]
+    for ratio, chart in ( ( 2.0, 0.81 ), ( 5.0, 0.515 ), ( 10.0, 0.345 ), ( 20.0, 0.225 ) ):
+        cf = cf_run( eq, vsp.CF_COMP_WHITE_CHRISTOPH, 0.0, re_l=1.0e7 / lref, tw=ratio * 216.65 )[0]
+        assert abs( cf / plain / chart - 1.0 ) < 0.04, "Tw / Te %g: %g, chart %g" % ( ratio, cf / plain, chart )
 
 
 def testNoCompressibilityCorrectionAtMachZeroOrByDefault():

@@ -65,7 +65,7 @@ ParasiteDragMgrSingleton::ParasiteDragMgrSingleton() : ParmContainer()
                           vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH );
     m_TurbCfEqnType.SetDescript( "Turbulent Cf Equation Choice" );
 
-    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_SPALDING_CHI );
+    m_CfCompType.Init( "CfCompType", groupname, this, vsp::CF_COMP_NONE, vsp::CF_COMP_NONE, vsp::CF_COMP_WHITE_CHRISTOPH );
     m_CfCompType.SetDescript( "Compressibility Correction Applied to the Cf Equations" );
 
     m_AltLengthUnit.Init( "AltLengthUnit", groupname, this, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_IMPERIAL, vsp::PD_UNITS_METRIC );
@@ -1838,6 +1838,7 @@ bool ParasiteDragMgrSingleton::CfCompUsesWallTemp( int comp_type )
     case vsp::CF_COMP_VAN_DRIEST_II:
     case vsp::CF_COMP_SOMMER_SHORT:
     case vsp::CF_COMP_SPALDING_CHI:
+    case vsp::CF_COMP_WHITE_CHRISTOPH:
         return true;
 
     default:
@@ -1959,6 +1960,15 @@ CfCompFactors ParasiteDragMgrSingleton::CalcCfCompFactors( int comp_type, double
         break;
     }
 
+    case vsp::CF_COMP_WHITE_CHRISTOPH:
+    {
+        // White and Christoph, AFFDL-TR-70-133, eq 49 and 54, with the viscosity ratio in place of its power law
+        double f = ( 1.0 + 0.22 * r * m / tw_te ) / ( 1.0 + 0.3 * ( taw_te / tw_te - 1.0 ) );
+        comp.m_TurbCf = f * f / tw_te;
+        comp.m_TurbRe = f / ( tw_te * ViscosityRatio( tw_te * temp_e, temp_e ) );
+        break;
+    }
+
     }
 
     // Laminar: Eckert's reference temperature, White
@@ -1999,6 +2009,10 @@ string ParasiteDragMgrSingleton::AssignCfCompName( int comp_type )
 
     case vsp::CF_COMP_SPALDING_CHI:
         comp_name = "Spalding-Chi";
+        break;
+
+    case vsp::CF_COMP_WHITE_CHRISTOPH:
+        comp_name = "White-Christoph";
         break;
 
     default:

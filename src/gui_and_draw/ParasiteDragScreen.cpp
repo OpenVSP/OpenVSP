@@ -287,6 +287,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_OptionsLayout.AddChoice( m_CfCompChoice, "Compressibility:" );
     m_CfCompChoice.AddItem( "None", vsp::CF_COMP_NONE );
     m_CfCompChoice.AddItem( "Van Driest II", vsp::CF_COMP_VAN_DRIEST_II );
+    m_CfCompChoice.AddItem( "White-Christoph", vsp::CF_COMP_WHITE_CHRISTOPH );
     m_CfCompChoice.AddItem( "Spalding-Chi", vsp::CF_COMP_SPALDING_CHI );
     m_CfCompChoice.AddItem( "Sommer-Short T'", vsp::CF_COMP_SOMMER_SHORT );
     m_CfCompChoice.AddItem( "Frankl-Voishel", vsp::CF_COMP_FRANKL_VOISHEL );
