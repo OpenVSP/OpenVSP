@@ -1484,6 +1484,24 @@ def flight_run( comp, mach, temp, pres, tw=None, perclam=0.0, unit=vsp.LEN_FT ):
     return tuple( vsp.GetDoubleResults( rid, n )[0] for n in ( "Comp_Cf", "Comp_Re", "FC_WallTemp" ) )
 
 
+def testCorrectionsAgreeWithChapmanAndKestersMeasurements():
+    """Average friction measured on cylinders without heat transfer over its low-speed value: NACA TN 3097, Table III(b)."""
+    measured = ( ( 1.99, 0.757 ), ( 2.49, 0.672 ), ( 2.95, 0.630 ), ( 3.36, 0.571 ), ( 3.60, 0.552 ) )
+    limits = { vsp.CF_COMP_FRANKL_VOISHEL: 0.03, vsp.CF_COMP_WINTER_GAUDET: 0.04, vsp.CF_COMP_HOERNER: 0.04, vsp.CF_COMP_SOMMER_SHORT: 0.04,
+               vsp.CF_COMP_ECKERT: 0.06, vsp.CF_COMP_ECKERT_ENTHALPY: 0.06, vsp.CF_COMP_SPALDING_CHI: 0.06,
+               vsp.CF_COMP_VAN_DRIEST_II: 0.10, vsp.CF_COMP_WHITE_CHRISTOPH: 0.10, vsp.CF_COMP_RAYMER: 0.10,
+               vsp.CF_COMP_GD_HYPERSONIC: 0.10 }
+    assert set( limits ) == set( CF_COMPS )
+    for mach, ratio in measured:
+        te = 300.0 / ( 1.0 + 0.2 * mach * mach )
+        pres = 1.0e4 * 1.0e7 / flight_run( vsp.CF_COMP_NONE, mach, te, 1.0e4 )[1]
+        cfi, re, _ = flight_run( vsp.CF_COMP_NONE, mach, te, pres )
+        assert abs( re / 1.0e7 - 1.0 ) < 1e-6
+        for comp, tol in limits.items():
+            cf = flight_run( comp, mach, te, pres )[0]
+            assert abs( cf / cfi / ratio - 1.0 ) < tol, ( comp, mach, cf / cfi, ratio )
+
+
 def testHoernersRoughFrictionAgreesWithGoddardsMeasurements():
     """Average friction measured on sandpaper without heat transfer over its low-speed value: Goddard, thesis, Caltech 1957, Figure 26."""
     eq = vsp.CF_TURB_ROUGHNESS_SCHLICHTING_AVG
