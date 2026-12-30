@@ -1697,14 +1697,14 @@ GeomScreen::GeomScreen( ScreenMgr* mgr, int w, int h, const string & title, cons
     m_SSXSCSixSeriesGroup.AddOutput( m_SSXSCSixNameOutput, "Name" );
     m_SSXSCSixSeriesGroup.AddYGap();
 
-    m_SSXSCSixSeriesChoice.AddItem( "63-" );
-    m_SSXSCSixSeriesChoice.AddItem( "64-" );
-    m_SSXSCSixSeriesChoice.AddItem( "65-" );
-    m_SSXSCSixSeriesChoice.AddItem( "66-" );
-    m_SSXSCSixSeriesChoice.AddItem( "67-" );
-    m_SSXSCSixSeriesChoice.AddItem( "63A" );
-    m_SSXSCSixSeriesChoice.AddItem( "64A" );
-    m_SSXSCSixSeriesChoice.AddItem( "65A" );
+    m_SSXSCSixSeriesChoice.AddItem( "63-", vsp::SIX_SERIES_63 );
+    m_SSXSCSixSeriesChoice.AddItem( "64-", vsp::SIX_SERIES_64 );
+    m_SSXSCSixSeriesChoice.AddItem( "65-", vsp::SIX_SERIES_65 );
+    m_SSXSCSixSeriesChoice.AddItem( "66-", vsp::SIX_SERIES_66 );
+    m_SSXSCSixSeriesChoice.AddItem( "67-", vsp::SIX_SERIES_67 );
+    m_SSXSCSixSeriesChoice.AddItem( "63A", vsp::SIX_SERIES_63A );
+    m_SSXSCSixSeriesChoice.AddItem( "64A", vsp::SIX_SERIES_64A );
+    m_SSXSCSixSeriesChoice.AddItem( "65A", vsp::SIX_SERIES_65A );
     m_SSXSCSixSeriesGroup.AddChoice( m_SSXSCSixSeriesChoice, "Series" );
 
     m_SSXSCSixSeriesGroup.AddYGap();
@@ -4973,14 +4973,14 @@ void XSecScreen::AddXSecLayout(bool include_point_type)
     m_SixSeriesGroup.AddOutput( m_SixNameOutput, "Name" );
     m_SixSeriesGroup.AddYGap();
 
-    m_SixSeriesChoice.AddItem( "63-" );
-    m_SixSeriesChoice.AddItem( "64-" );
-    m_SixSeriesChoice.AddItem( "65-" );
-    m_SixSeriesChoice.AddItem( "66-" );
-    m_SixSeriesChoice.AddItem( "67-" );
-    m_SixSeriesChoice.AddItem( "63A" );
-    m_SixSeriesChoice.AddItem( "64A" );
-    m_SixSeriesChoice.AddItem( "65A" );
+    m_SixSeriesChoice.AddItem( "63-", vsp::SIX_SERIES_63 );
+    m_SixSeriesChoice.AddItem( "64-", vsp::SIX_SERIES_64 );
+    m_SixSeriesChoice.AddItem( "65-", vsp::SIX_SERIES_65 );
+    m_SixSeriesChoice.AddItem( "66-", vsp::SIX_SERIES_66 );
+    m_SixSeriesChoice.AddItem( "67-", vsp::SIX_SERIES_67 );
+    m_SixSeriesChoice.AddItem( "63A", vsp::SIX_SERIES_63A );
+    m_SixSeriesChoice.AddItem( "64A", vsp::SIX_SERIES_64A );
+    m_SixSeriesChoice.AddItem( "65A", vsp::SIX_SERIES_65A );
     m_SixSeriesGroup.AddChoice( m_SixSeriesChoice, "Series" );
 
     m_SixSeriesGroup.AddYGap();

@@ -1243,14 +1243,14 @@ FeaPartEditScreen::FeaPartEditScreen( ScreenMgr* mgr ) : BasicScreen( mgr, 400, 
     m_FeaSSXSCSixSeriesGroup.AddOutput( m_FeaSSXSCSixNameOutput, "Name" );
     m_FeaSSXSCSixSeriesGroup.AddYGap();
 
-    m_FeaSSXSCSixSeriesChoice.AddItem( "63-" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "64-" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "65-" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "66-" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "67-" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "63A" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "64A" );
-    m_FeaSSXSCSixSeriesChoice.AddItem( "65A" );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "63-", vsp::SIX_SERIES_63 );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "64-", vsp::SIX_SERIES_64 );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "65-", vsp::SIX_SERIES_65 );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "66-", vsp::SIX_SERIES_66 );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "67-", vsp::SIX_SERIES_67 );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "63A", vsp::SIX_SERIES_63A );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "64A", vsp::SIX_SERIES_64A );
+    m_FeaSSXSCSixSeriesChoice.AddItem( "65A", vsp::SIX_SERIES_65A );
     m_FeaSSXSCSixSeriesGroup.AddChoice( m_FeaSSXSCSixSeriesChoice, "Series" );
 
     m_FeaSSXSCSixSeriesGroup.AddYGap();

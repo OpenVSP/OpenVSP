@@ -583,14 +583,14 @@ AuxiliaryGeomScreen::AuxiliaryGeomScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 40
     m_SixSeriesGroup.AddOutput( m_SixNameOutput, "Name" );
     m_SixSeriesGroup.AddYGap();
 
-    m_SixSeriesChoice.AddItem( "63-" );
-    m_SixSeriesChoice.AddItem( "64-" );
-    m_SixSeriesChoice.AddItem( "65-" );
-    m_SixSeriesChoice.AddItem( "66-" );
-    m_SixSeriesChoice.AddItem( "67-" );
-    m_SixSeriesChoice.AddItem( "63A" );
-    m_SixSeriesChoice.AddItem( "64A" );
-    m_SixSeriesChoice.AddItem( "65A" );
+    m_SixSeriesChoice.AddItem( "63-", vsp::SIX_SERIES_63 );
+    m_SixSeriesChoice.AddItem( "64-", vsp::SIX_SERIES_64 );
+    m_SixSeriesChoice.AddItem( "65-", vsp::SIX_SERIES_65 );
+    m_SixSeriesChoice.AddItem( "66-", vsp::SIX_SERIES_66 );
+    m_SixSeriesChoice.AddItem( "67-", vsp::SIX_SERIES_67 );
+    m_SixSeriesChoice.AddItem( "63A", vsp::SIX_SERIES_63A );
+    m_SixSeriesChoice.AddItem( "64A", vsp::SIX_SERIES_64A );
+    m_SixSeriesChoice.AddItem( "65A", vsp::SIX_SERIES_65A );
     m_SixSeriesGroup.AddChoice( m_SixSeriesChoice, "Series" );
 
     m_SixSeriesGroup.AddYGap();

@@ -288,10 +288,10 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
     m_ModifyLayout.AddSlider( m_LECapOffsetSlider, "Offset", 10.0, "%6.5f" );
     m_ModifyLayout.AddSlider( m_LECapStrengthSlider, "Strength", 10.0, "%6.5f" );
 
-    m_LECloseChoice.AddItem( "NONE" );
-    m_LECloseChoice.AddItem( "SKEW LOWER" );
-    m_LECloseChoice.AddItem( "SKEW UPPER" );
-    m_LECloseChoice.AddItem( "SKEW BOTH" );
+    m_LECloseChoice.AddItem( "NONE", vsp::CLOSE_NONE );
+    m_LECloseChoice.AddItem( "SKEW LOWER", vsp::CLOSE_SKEWLOW );
+    m_LECloseChoice.AddItem( "SKEW UPPER", vsp::CLOSE_SKEWUP );
+    m_LECloseChoice.AddItem( "SKEW BOTH", vsp::CLOSE_SKEWBOTH );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -322,9 +322,9 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
 
     m_ModifyLayout.AddYGap();
 
-    m_LETrimChoice.AddItem( "NONE" );
-    m_LETrimChoice.AddItem( "X" );
-    m_LETrimChoice.AddItem( "THICK" );
+    m_LETrimChoice.AddItem( "NONE", vsp::TRIM_NONE );
+    m_LETrimChoice.AddItem( "X", vsp::TRIM_X );
+    m_LETrimChoice.AddItem( "THICK", vsp::TRIM_THICK );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -366,11 +366,11 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
     m_ModifyLayout.AddSlider( m_TECapOffsetSlider, "Offset", 10.0, "%6.5f" );
     m_ModifyLayout.AddSlider( m_TECapStrengthSlider, "Strength", 10.0, "%6.5f" );
 
-    m_TECloseChoice.AddItem( "NONE" );
-    m_TECloseChoice.AddItem( "SKEW LOWER" );
-    m_TECloseChoice.AddItem( "SKEW UPPER" );
-    m_TECloseChoice.AddItem( "SKEW BOTH" );
-    m_TECloseChoice.AddItem( "EXTRAPOLATE" );
+    m_TECloseChoice.AddItem( "NONE", vsp::CLOSE_NONE );
+    m_TECloseChoice.AddItem( "SKEW LOWER", vsp::CLOSE_SKEWLOW );
+    m_TECloseChoice.AddItem( "SKEW UPPER", vsp::CLOSE_SKEWUP );
+    m_TECloseChoice.AddItem( "SKEW BOTH", vsp::CLOSE_SKEWBOTH );
+    m_TECloseChoice.AddItem( "EXTRAPOLATE", vsp::CLOSE_EXTRAP );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -398,9 +398,9 @@ PropScreen::PropScreen( ScreenMgr* mgr ) : XSecScreen( mgr, 510, 800, "Propeller
 
     m_ModifyLayout.AddYGap();
 
-    m_TETrimChoice.AddItem( "NONE" );
-    m_TETrimChoice.AddItem( "X" );
-    m_TETrimChoice.AddItem( "THICK" );
+    m_TETrimChoice.AddItem( "NONE", vsp::TRIM_NONE );
+    m_TETrimChoice.AddItem( "X", vsp::TRIM_X );
+    m_TETrimChoice.AddItem( "THICK", vsp::TRIM_THICK );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );

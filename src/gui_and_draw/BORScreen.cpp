@@ -237,14 +237,14 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
     m_SixSeriesGroup.AddOutput( m_SixNameOutput, "Name" );
     m_SixSeriesGroup.AddYGap();
 
-    m_SixSeriesChoice.AddItem( "63-" );
-    m_SixSeriesChoice.AddItem( "64-" );
-    m_SixSeriesChoice.AddItem( "65-" );
-    m_SixSeriesChoice.AddItem( "66-" );
-    m_SixSeriesChoice.AddItem( "67-" );
-    m_SixSeriesChoice.AddItem( "63A" );
-    m_SixSeriesChoice.AddItem( "64A" );
-    m_SixSeriesChoice.AddItem( "65A" );
+    m_SixSeriesChoice.AddItem( "63-", vsp::SIX_SERIES_63 );
+    m_SixSeriesChoice.AddItem( "64-", vsp::SIX_SERIES_64 );
+    m_SixSeriesChoice.AddItem( "65-", vsp::SIX_SERIES_65 );
+    m_SixSeriesChoice.AddItem( "66-", vsp::SIX_SERIES_66 );
+    m_SixSeriesChoice.AddItem( "67-", vsp::SIX_SERIES_67 );
+    m_SixSeriesChoice.AddItem( "63A", vsp::SIX_SERIES_63A );
+    m_SixSeriesChoice.AddItem( "64A", vsp::SIX_SERIES_64A );
+    m_SixSeriesChoice.AddItem( "65A", vsp::SIX_SERIES_65A );
     m_SixSeriesGroup.AddChoice( m_SixSeriesChoice, "Series" );
 
     m_SixSeriesGroup.AddYGap();
@@ -596,10 +596,10 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
     m_ModifyLayout.AddSlider( m_LECapOffsetSlider, "Offset", 10.0, "%6.5f" );
     m_ModifyLayout.AddSlider( m_LECapStrengthSlider, "Strength", 10.0, "%6.5f" );
 
-    m_LECloseChoice.AddItem( "NONE" );
-    m_LECloseChoice.AddItem( "SKEW LOWER" );
-    m_LECloseChoice.AddItem( "SKEW UPPER" );
-    m_LECloseChoice.AddItem( "SKEW BOTH" );
+    m_LECloseChoice.AddItem( "NONE", vsp::CLOSE_NONE );
+    m_LECloseChoice.AddItem( "SKEW LOWER", vsp::CLOSE_SKEWLOW );
+    m_LECloseChoice.AddItem( "SKEW UPPER", vsp::CLOSE_SKEWUP );
+    m_LECloseChoice.AddItem( "SKEW BOTH", vsp::CLOSE_SKEWBOTH );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -630,9 +630,9 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
 
     m_ModifyLayout.AddYGap();
 
-    m_LETrimChoice.AddItem( "NONE" );
-    m_LETrimChoice.AddItem( "X" );
-    m_LETrimChoice.AddItem( "THICK" );
+    m_LETrimChoice.AddItem( "NONE", vsp::TRIM_NONE );
+    m_LETrimChoice.AddItem( "X", vsp::TRIM_X );
+    m_LETrimChoice.AddItem( "THICK", vsp::TRIM_THICK );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -674,11 +674,11 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
     m_ModifyLayout.AddSlider( m_TECapOffsetSlider, "Offset", 10.0, "%6.5f" );
     m_ModifyLayout.AddSlider( m_TECapStrengthSlider, "Strength", 10.0, "%6.5f" );
 
-    m_TECloseChoice.AddItem( "NONE" );
-    m_TECloseChoice.AddItem( "SKEW LOWER" );
-    m_TECloseChoice.AddItem( "SKEW UPPER" );
-    m_TECloseChoice.AddItem( "SKEW BOTH" );
-    m_TECloseChoice.AddItem( "EXTRAPOLATE" );
+    m_TECloseChoice.AddItem( "NONE", vsp::CLOSE_NONE );
+    m_TECloseChoice.AddItem( "SKEW LOWER", vsp::CLOSE_SKEWLOW );
+    m_TECloseChoice.AddItem( "SKEW UPPER", vsp::CLOSE_SKEWUP );
+    m_TECloseChoice.AddItem( "SKEW BOTH", vsp::CLOSE_SKEWBOTH );
+    m_TECloseChoice.AddItem( "EXTRAPOLATE", vsp::CLOSE_EXTRAP );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
@@ -706,9 +706,9 @@ BORScreen::BORScreen( ScreenMgr* mgr ) : GeomScreen( mgr, 400, 800, "BOR", "BOR.
 
     m_ModifyLayout.AddYGap();
 
-    m_TETrimChoice.AddItem( "NONE" );
-    m_TETrimChoice.AddItem( "X" );
-    m_TETrimChoice.AddItem( "THICK" );
+    m_TETrimChoice.AddItem( "NONE", vsp::TRIM_NONE );
+    m_TETrimChoice.AddItem( "X", vsp::TRIM_X );
+    m_TETrimChoice.AddItem( "THICK", vsp::TRIM_THICK );
 
     m_ModifyLayout.SetFitWidthFlag( true );
     m_ModifyLayout.SetSameLineFlag( true );
