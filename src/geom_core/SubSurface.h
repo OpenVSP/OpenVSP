@@ -182,8 +182,6 @@ public:
     Parm m_FFUser;
     Parm m_Q;
     Parm m_Roughness;
-    Parm m_TeTwRatio;
-    Parm m_TawTwRatio;
 
     IntParm m_IncludedElements; // Deprecated
     BoolParm m_CreateBeamElements;

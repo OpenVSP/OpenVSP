@@ -776,8 +776,6 @@ void CloneGeom::CopyParasiteDragParms( Geom* from, Geom* to )
     to->m_FFUser.Set( from->m_FFUser() );
     to->m_Q.Set( from->m_Q() );
     to->m_Roughness.Set( from->m_Roughness() );
-    to->m_TeTwRatio.Set( from->m_TeTwRatio() );
-    to->m_TawTwRatio.Set( from->m_TawTwRatio() );
 }
 
 void CloneGeom::CopyEndCapParms( Geom* from, Geom* to )
@@ -1097,7 +1095,7 @@ void CloneGeom::UpdateCopySurfParms()
 
     // Parasite Drag reads the original's settings, so this Geom's own are not used
     vector < Parm* > drag_parms = { &m_PercLam, &m_FFBodyEqnType, &m_FFWingEqnType, &m_FFUser, &m_Q,
-                                    &m_Roughness, &m_TeTwRatio, &m_TawTwRatio };
+                                    &m_Roughness };
     for ( size_t i = 0; i < drag_parms.size(); i++ )
     {
         if ( m_CloneParasiteDrag() )

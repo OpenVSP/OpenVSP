@@ -75,12 +75,6 @@ SubSurface::SubSurface( const string& compID, int type )
     m_Roughness.Init("Roughness", "ParasiteDragProps", this, -1, -1, 10 );
     m_Roughness.SetDescript( "Roughness Height" );
 
-    m_TeTwRatio.Init("TeTwRatio", "ParasiteDragProps", this, -1, -1, 1e6 );
-    m_TeTwRatio.SetDescript("Temperature Ratio of Freestream to Wall" );
-
-    m_TawTwRatio.Init("TawTwRatio", "ParasiteDragProps", this, -1, -1, 1e6 );
-    m_TawTwRatio.SetDescript("Temperature Ratio of Ambient Wall to Wall" );
-
     m_IncludedElements.Init( "IncludedElements", "SubSurface", this, vsp::FEA_DEPRECATED, vsp::FEA_DEPRECATED, vsp::FEA_SHELL_AND_BEAM );
     m_IncludedElements.SetDescript( "DEPRECATED: Indicates the FeaElements to be Included for the SubSurface" );
 

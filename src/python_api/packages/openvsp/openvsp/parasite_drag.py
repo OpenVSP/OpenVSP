@@ -45,8 +45,6 @@ class ParasiteDragResults:
         self.Comp_Roughness = [r.Comp_Roughness for r in results]
         self.Comp_SurfNum = [r.Comp_SurfNum for r in results]
         self.Comp_Swet = [r.Comp_Swet for r in results]
-        self.Comp_TawTwRatio = [r.Comp_TawTwRatio for r in results]
-        self.Comp_TeTwRatio = [r.Comp_TeTwRatio for r in results]
         self.Comp_f = [r.Comp_f for r in results]
         self.Excres_Amount = [r.Excres_Amount for r in results]
         self.Excres_CD_Total = [r.Excres_CD_Total[0] for r in results]

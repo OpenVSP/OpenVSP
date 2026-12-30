@@ -17603,11 +17603,9 @@ void WriteCfEqnCSVFile(const std::string & file_name)
     char str[256];
     std::vector < double > lam_cf_vec, turb_cf_vec, ref_leng;
     std::vector < double > ReyIn_array = logspace( 3, 10, 500 );
-    std::vector < double > roughness, gamma, taw_tw_ratio, te_tw_ratio;
+    std::vector < double > roughness, gamma;
     roughness.push_back(0.01);
     gamma.push_back(1.4);
-    taw_tw_ratio.push_back(1.0);
-    te_tw_ratio.push_back(1.0);
     ref_leng.push_back(1.0);
 
     for (size_t cf_case = 0; cf_case <= vsp::DO_NOT_USE_CF_TURB_HEATTRANSFER_WHITE_CHRISTOPH; ++cf_case )
@@ -17615,7 +17613,7 @@ void WriteCfEqnCSVFile(const std::string & file_name)
         if ( !ParasiteDragMgr.IsTurbBlacklisted(cf_case ) ) {
             for ( size_t j = 0; j < ReyIn_array.size(); ++j )
             {
-                turb_cf_vec.push_back( ParasiteDragMgr.CalcTurbCf( ReyIn_array[j], ref_leng[0], cf_case, roughness[0], gamma[0], taw_tw_ratio[0], te_tw_ratio[0]) );
+                turb_cf_vec.push_back( ParasiteDragMgr.CalcTurbCf( ReyIn_array[j], ref_leng[0], cf_case, roughness[0], gamma[0] ) );
             }
             snprintf( str, sizeof( str ), "%s", ParasiteDragMgr.AssignTurbCfEqnName( cf_case ).c_str() );
             res->Add( new NameValData( str, turb_cf_vec, "Turbulent skin friction coefficient." ) );
@@ -17648,16 +17646,14 @@ void WritePartialCfMethodCSVFile(const std::string & file_name)
     std::vector < double > ReyIn_array, reql_array;
     ReyIn_array.push_back( 1.0e7 );
     reql_array.push_back( 1.0e7 );
-    std::vector < double > roughness, taw_tw_ratio, te_tw_ratio;
+    std::vector < double > roughness;
     roughness.push_back(0.0);
-    taw_tw_ratio.push_back(1.0);
-    te_tw_ratio.push_back(1.0);
     ref_leng.push_back(1.0);
 
     for (size_t i = 0; i < lam_perc_array.size(); ++i )
     {
         cf_vec.push_back( ParasiteDragMgr.CalcPartialTurbulence( lam_perc_array[i], ReyIn_array[0], ref_leng[0], reql_array[0],
-            roughness[0], taw_tw_ratio[0], te_tw_ratio[0]) );
+            roughness[0] ) );
     }
 
     res->Add( new NameValData( "LamPerc", lam_perc_array, "Percent laminar flow." ) );
@@ -17666,8 +17662,6 @@ void WritePartialCfMethodCSVFile(const std::string & file_name)
     res->Add( new NameValData( "Ref_Leng", ref_leng, "Reference length." ) );
     res->Add( new NameValData( "Re/L", reql_array, "Reynolds number per length." ) );
     res->Add( new NameValData( "Roughness", roughness, "Surface roughness." ) );
-    res->Add( new NameValData( "Taw/Tw", taw_tw_ratio, "Taw/Tw temperature ratio." ) );
-    res->Add( new NameValData( "Te/Tw", te_tw_ratio, "Te/Tw temperature ratio." ) );
     res->WriteCSVFile( file_name );
     ErrorMgr.NoError();
 }

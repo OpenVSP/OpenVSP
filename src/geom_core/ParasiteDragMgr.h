@@ -33,8 +33,6 @@ struct ParasiteDragTableRow
     double Lref;
     double Re;
     double Roughness;
-    double TeTwRatio;
-    double TawTwRatio;
     double PercLam;
     double Cf;
     double fineRatorToC;
@@ -102,7 +100,7 @@ public:
     void ReynoldsNumCalc( int index );
     void Calculate_Cf();
     double CalcPartialTurbulence( double perclam, double re, double lref, double reqL,
-        double roughness, double tawtwrat, double tetwrat );
+        double roughness );
     void Calculate_fineRat_and_toc();
     double CalculateFinessRatioAndTOC( int isurf, int irow );
     void Calculate_FF();
@@ -121,7 +119,7 @@ public:
 
     // Switch Case Methods For Friction Coefficient Selections
     double CalcTurbCf( double ReyIn, double ref_leng, int cf_case, double roughness_h,
-                       double gamma, double taw_tw_ratio, double te_tw_ratio );
+                       double gamma );
     static double CalcLamCf( double ReyIn, int cf_case );
     string AssignTurbCfEqnName( int cf_case );
     static string AssignLamCfEqnName( int cf_case );
@@ -368,8 +366,6 @@ private:
     vector <double> m_geo_lref;
     vector <double> m_geo_Re;
     vector <double> m_geo_Roughness;
-    vector <double> m_geo_TeTwRatio;
-    vector <double> m_geo_TawTwRatio;
     vector <double> m_geo_percLam;
     vector <double> m_geo_cf;
     vector <double> m_geo_fineRat_or_toc;

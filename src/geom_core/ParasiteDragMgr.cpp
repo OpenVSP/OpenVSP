@@ -193,8 +193,6 @@ void ParasiteDragMgrSingleton::SetDefaultStruct()
     m_DefaultStruct.Lref = -1;
     m_DefaultStruct.Re = -1;
     m_DefaultStruct.Roughness = 0.0;
-    m_DefaultStruct.TeTwRatio = 1;
-    m_DefaultStruct.TawTwRatio = 1;
     m_DefaultStruct.PercLam = 0.0;
     m_DefaultStruct.Cf = -1;
     m_DefaultStruct.fineRatorToC = -1;
@@ -296,8 +294,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                 m_geo_ffIn.push_back( dragGeom->m_FFUser() );
                 m_geo_Q.push_back( dragGeom->m_Q() );
                 m_geo_Roughness.push_back( dragGeom->m_Roughness() );
-                m_geo_TeTwRatio.push_back( dragGeom->m_TeTwRatio() );
-                m_geo_TawTwRatio.push_back( dragGeom->m_TawTwRatio() );
                 m_geo_surfNum.push_back( 0 );
                 m_geo_expandedList.push_back( geom->m_ExpandedListFlag() );
 
@@ -352,8 +348,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                         m_geo_ffIn.push_back( m_geo_ffIn[m_geo_ffIn.size() - 1] );
                         m_geo_Q.push_back( m_geo_Q[m_geo_Q.size() - 1] );
                         m_geo_Roughness.push_back( m_geo_Roughness[m_geo_Roughness.size() - 1] );
-                        m_geo_TeTwRatio.push_back( m_geo_TeTwRatio[m_geo_TeTwRatio.size() - 1] );
-                        m_geo_TawTwRatio.push_back( m_geo_TawTwRatio[m_geo_TawTwRatio.size() - 1] );
                         m_geo_surfNum.push_back( j );
                         m_geo_expandedList.push_back( false );
                         snprintf( str, sizeof( str ),  "%s_%d", geom->GetName().c_str(), j );
@@ -385,8 +379,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                         m_geo_ffIn.push_back( m_geo_ffIn[m_geo_ffIn.size() - 1] );
                         m_geo_Q.push_back( m_geo_Q[m_geo_Q.size() - 1] );
                         m_geo_Roughness.push_back( m_geo_Roughness[m_geo_Roughness.size() - 1] );
-                        m_geo_TeTwRatio.push_back( m_geo_TeTwRatio[m_geo_TeTwRatio.size() - 1] );
-                        m_geo_TawTwRatio.push_back( m_geo_TawTwRatio[m_geo_TawTwRatio.size() - 1] );
                         m_geo_expandedList.push_back( false );
                     }
 
@@ -433,8 +425,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                             {
                                 m_geo_Roughness.push_back( surf->m_Roughness() );
                             }
-                            m_geo_TeTwRatio.push_back( surf->m_TeTwRatio() );
-                            m_geo_TawTwRatio.push_back( surf->m_TawTwRatio() );
                             if ( geom->GetSurfType(k) == vsp::NORMAL_SURF )
                             {
                                 m_geo_ffType.push_back( surf->m_FFBodyEqnType() );
@@ -459,8 +449,6 @@ void ParasiteDragMgrSingleton::LoadMainTableUserInputs()
                             m_geo_ffIn.push_back( m_geo_ffIn[isrc] );
                             m_geo_Q.push_back( m_geo_Q[isrc] );
                             m_geo_Roughness.push_back( m_geo_Roughness[isrc] );
-                            m_geo_TeTwRatio.push_back( m_geo_TeTwRatio[isrc] );
-                            m_geo_TawTwRatio.push_back( m_geo_TawTwRatio[isrc] );
 
                             if ( isrc == igeom )
                             {
@@ -937,7 +925,7 @@ void ParasiteDragMgrSingleton::Calculate_Cf()
             {
                 // Will calculate full turbulence
                 m_geo_cf.push_back( CalcPartialTurbulence( m_geo_percLam[i], m_geo_Re[i], m_geo_lref[i], m_ReqL(),
-                   m_geo_Roughness[i], m_geo_TawTwRatio[i], m_geo_TeTwRatio[i] ) );
+                   m_geo_Roughness[i] ) );
 
             }
             else
@@ -954,7 +942,7 @@ void ParasiteDragMgrSingleton::Calculate_Cf()
 }
 
 double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double re, double lref, double reqL,
-    double roughness, double tawtwrat, double tetwrat )
+    double roughness )
 {
     double cf = 0;
     if ( re > 0 )
@@ -963,7 +951,7 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
         double LamPerc = ( perclam / 100 );
 
         // At low Re the turbulent fits fall below the laminar Cf, where they no longer hold
-        double CffullTurb = std::max( CalcTurbCf( re, lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
+        double CffullTurb = std::max( CalcTurbCf( re, lref, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio() ),
                                  CalcLamCf( re, m_LamCfEqnType() ) );
 
         double LamPercRefLen = LamPerc * lref;
@@ -983,7 +971,7 @@ double ParasiteDragMgrSingleton::CalcPartialTurbulence( double perclam, double r
             // Below this the turbulent fits fail; the laminar Cf is above them there, so the
             // laminar run's correction is zero either side
             double CfpartLam = CalcLamCf( ReLam, m_LamCfEqnType() );
-            double CfpartTurb = std::max( CalcTurbCf( ReLam, LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio(), tawtwrat, tetwrat ),
+            double CfpartTurb = std::max( CalcTurbCf( ReLam, LamPercRefLen, m_TurbCfEqnType(), roughness, m_SpecificHeatRatio() ),
                                      CfpartLam );
 
             cf = CffullTurb - ( CfpartTurb * LamPerc ) + ( CfpartLam * LamPerc );
@@ -1343,8 +1331,6 @@ void ParasiteDragMgrSingleton::Calculate_ALL()
         tempStruct.fineRatorToC = m_geo_fineRat_or_toc[i];
         tempStruct.FFEqnChoice = m_geo_ffType[i];
         tempStruct.Roughness = m_geo_Roughness[i];
-        tempStruct.TeTwRatio = m_geo_TeTwRatio[i];
-        tempStruct.TawTwRatio = m_geo_TawTwRatio[i];
         tempStruct.GeomShapeType = m_geo_shapeType[i];
         tempStruct.SurfNum = m_geo_surfNum[i];
         if ( m_geo_ffType[i] == vsp::FF_B_MANUAL || m_geo_ffType[i] == vsp::FF_W_MANUAL )
@@ -1545,7 +1531,7 @@ struct Karman_Schoenherr_p_functor
 // ================================== //
 
 double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int cf_case,
-        double roughness_h = 0, double gamma = 1.4, double taw_tw_ratio = 0, double te_tw_ratio = 0 )
+        double roughness_h = 0, double gamma = 1.4 )
 {
     double CfOut = 0;
     double CfGuess, heightRatio;
@@ -1711,7 +1697,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         }
 
         // Fully rough friction; a smoother plate has at least the smooth turbulent friction
-        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
+        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma ) );
         break;
 
     case vsp::CF_TURB_ROUGHNESS_SCHLICHTING_AVG_FLOW_CORRECTION:
@@ -1720,7 +1706,7 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
             heightRatio = ref_leng / roughness_h;
             CfOut = pow( ( 1.89 + ( 1.62 * log10( heightRatio ) ) ), -2.5 );
         }
-        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma, taw_tw_ratio, te_tw_ratio ) );
+        CfOut = std::max( CfOut, CalcTurbCf( ReyIn, ref_leng, m_TurbTypeDefault, roughness_h, gamma ) );
 
         // The compressibility correction applies to the smooth floor as well
         CfOut /= pow( ( 1.0 + ( ( gamma - 1.0 ) / 2.0 ) * m_Mach() * m_Mach() ), 0.467 );
@@ -1731,6 +1717,8 @@ double ParasiteDragMgrSingleton::CalcTurbCf( double ReyIn, double ref_leng, int 
         // double f, lnterm;
         // double r = 0.89; // Recovery Factor
         // double n = 0.67; // Viscosity Power-Law Exponent
+        // double te_tw_ratio = 1; // Temperature Ratio of Freestream to Wall
+        // double taw_tw_ratio = 1; // Temperature Ratio of Ambient Wall to Wall
         //
         // f = ( 1 + ( 0.22 * r * ( ( gamma - 1.0 ) / 2.0 ) *
         //             m_Mach() * m_Mach() * te_tw_ratio ) ) /
@@ -3406,7 +3394,7 @@ string ParasiteDragMgrSingleton::ExportToCSV()
 
         vector < string > new_ID_vec, new_geo_label, new_geo_ffName;
         vector < double > new_geo_swet, new_geo_lref, new_geo_Re, new_geo_percLam, new_geo_cf, new_geo_fineRatorToC,
-            new_geo_ffIn, new_geo_ffOut, new_geo_Roughness, new_geo_TeTwRatio, new_geo_TawTwRatio, new_geo_Q,
+            new_geo_ffIn, new_geo_ffOut, new_geo_Roughness, new_geo_Q,
             new_geo_f, new_geo_CD, new_geo_percTotalCD;
         vector <int> new_geo_ffType, new_geo_surfNum;
 
@@ -3428,8 +3416,6 @@ string ParasiteDragMgrSingleton::ExportToCSV()
                 new_geo_ffIn.push_back( m_geo_ffIn[i] );
                 new_geo_ffOut.push_back( m_geo_ffOut[i] );
                 new_geo_Roughness.push_back( m_geo_Roughness[i] );
-                new_geo_TeTwRatio.push_back( m_geo_TeTwRatio[i] );
-                new_geo_TawTwRatio.push_back( m_geo_TawTwRatio[i] );
                 new_geo_Q.push_back( m_geo_Q[i] );
                 new_geo_f.push_back( m_geo_f[i] );
                 new_geo_CD.push_back( m_geo_CD[i] );
@@ -3454,8 +3440,6 @@ string ParasiteDragMgrSingleton::ExportToCSV()
         res->Add( new NameValData( "Comp_FFIn", new_geo_ffIn, "Form factor in." ) );
         res->Add( new NameValData( "Comp_FFOut", new_geo_ffOut, "Form factor out." ) );
         res->Add( new NameValData( "Comp_Roughness", new_geo_Roughness, "Surface roughness." ) );
-        res->Add( new NameValData( "Comp_TeTwRatio", new_geo_TeTwRatio, "Te/Tw temperature ratio." ) );
-        res->Add( new NameValData( "Comp_TawTwRatio", new_geo_TawTwRatio, "Taw/Tw temperature ratio." ) );
         res->Add( new NameValData( "Comp_Q", new_geo_Q, "Interference factor." ) );
         res->Add( new NameValData( "Comp_f", new_geo_f, "Drag area." ) );
         res->Add( new NameValData( "Comp_CD", new_geo_CD, "Drag coefficient." ) );
@@ -3478,8 +3462,6 @@ string ParasiteDragMgrSingleton::ExportToCSV()
         res->Add( new NameValData( "Comp_FFIn", m_geo_ffIn, "Form factor in." ) );
         res->Add( new NameValData( "Comp_FFOut", m_geo_ffOut, "Form factor out." ) );
         res->Add( new NameValData( "Comp_Roughness", m_geo_Roughness, "Surface roughness." ) );
-        res->Add( new NameValData( "Comp_TeTwRatio", m_geo_TeTwRatio, "Te/Tw temperature ratio." ) );
-        res->Add( new NameValData( "Comp_TawTwRatio", m_geo_TawTwRatio, "Taw/Tw temperature ratio." ) );
         res->Add( new NameValData( "Comp_Q", m_geo_Q, "Interference factor." ) );
         res->Add( new NameValData( "Comp_f", m_geo_f, "Drag area." ) );
         res->Add( new NameValData( "Comp_CD", m_geo_CD, "Drag coefficient." ) );
@@ -3538,8 +3520,6 @@ void ParasiteDragMgrSingleton::ClearInputVectors()
     m_geo_ffIn.clear();
     m_geo_Q.clear();
     m_geo_Roughness.clear();
-    m_geo_TeTwRatio.clear();
-    m_geo_TawTwRatio.clear();
     m_geo_surfNum.clear();
     m_geo_expandedList.clear();
 }
