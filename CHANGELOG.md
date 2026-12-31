@@ -1,3 +1,142 @@
+# [OpenVSP 3.58.0](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.58.0)
+
+2026-12-30
+
+OpenVSP 3.58.0
+
+One last release for 2026.  It has been a big year for OpenVSP --
+this will be the twelfth major release of the year!  The year's
+updates are too many to list here -- If you aren't keeping up with
+OpenVSP releases, you're missing out on a lot.
+
+Now that I've said that, this version doesn't have a ton in the way
+of shiny new features.  Certainly nothing like 3.57.0 had.  Even so,
+there are a lot of good things here that make the update worthwhile.
+
+This version adds support for 3D input devices made by 3D Connexion.
+This was made possible by the libspnavdev library, an open source
+library for working with these devices.  The 'official' SDK can
+not be redistributed and the prior open source library was Linux
+only.  I found libspnavdev, got it working on MacOS (it already
+worked on Windows and Mac), and asked the development team to
+change the license to one that would work with OpenVSP.  They
+agreed and so here we are.  Open Source works!
+
+Personally, I think the Rotatrix (support added in 3.57) is a
+superior 3D interaction device, but if you already have a
+Space Mouse, this is for you.
+
+The parasite drag tool now has a library of compressibility
+corrections that can be applied to the skin friction coefficient.
+Thanks to Brian Davis for pointing out the omission.  Previously,
+Geoms with multiple surfaces all used the same Reynolds number
+and form factor value for all surfaces (based on the first).
+Now, this is calculated independently for each.  So, certain
+results may change.
+
+While at it, the technical documentation of parasite drag was
+moved from the Wiki to the new built-in help files.  There were
+lots of changes, corrections, updates, and additions.
+
+The curves that relate height and BMI to percentile were updated
+to have wider ranges (from 5-95% to .5-99.5%) and a mode was
+added so you can turn off the percentile and set height and
+BMI on the tails of the distribution.  This limitation was
+pointed out by Matus Cvengros on LinkedIn.
+
+The new GUI made it so you couldn't change the width of the
+Geom Browser.  Now you can -- thanks to Bill Fredericks for
+pointing out the omission.
+
+There was another round of improvements to the POGS export
+capability driven by feedback from the developer.
+
+A lot of the other work was infrastructure that will be mostly
+invisible to users.  All of the external dependencies were
+updated to their latest upstream versions.  At the same time,
+I improved our recognigition of those projects in the README
+and in an 'About' screen.
+
+In another round illustrating the power of Claude and Open
+Source, I extended one of our dependencies (Delabella) such
+that it can finally fully replace the capabilities of another
+dependency (Triangle).  This should resolve a host of issues
+going forward -- and it also makes CFDMesh faster at the same
+time.
+
+The TMesh and PGMesh subsystems (think CompGeom and preparing
+VSPAERO input) received some speedups and robustness work.
+This was done to support some ongoing work, but there is no
+reason to hold these changes back.
+
+Among these is saving more information with a MeshGeom or
+an NGonMeshGeom.  Loading files with those analysis artifacts
+in them should be more useful going forward.
+
+There were of course a bunch of bug fixes too.
+
+The Continuous From Visibility analysis could get some ugly
+artifacts straight up or down.  That is fixed.  However, the
+azimuth values had the wrong sign, so if you're doing
+an asymmetrical visibility analysis, expect a change in your
+results.
+
+There was a correction to the calculation of the overlap
+metric for interference analyses.  Thanks to John D. for
+his patience as I work through that one.
+
+So, lots of great stuff for the New Year.  I'm excited
+to see what next year brings.
+
+Features:
+ - SpaceMouse support, no vendor driver needed
+ - Compressibility corrections for Parasite Drag Cf
+ - Parasite Drag documentation
+ - Parasite Drag treats each surface of a component separately
+ - Faster VSPAERO Prepare Geometry
+ - More robust intersections in CompGeom and VSPAERO geometry
+ - Mesh and NGon Geoms save completely with the model
+ - Improved POGS topology export
+ - Color CFD Mesh by patch
+ - Adjustable CFD Mesh split and join angle
+ - Human stature and BMI from newer data, over a wider range
+ - Human stature and BMI can be set beyond the percentiles
+ - Resizable Geom Browser
+ - Example custom components included in the Python package
+ - Help/About with version, copyright, and third-party software
+ - Third-party software licenses installed with OpenVSP
+
+Library Updates:
+ - Updated Code-Eli
+ - Updated STEPcode
+ - Updated FLTK
+ - Updated LibreSSL
+ - Updated OpenAxis
+ - Updated nlohmann_json
+ - Updated CMinpack
+ - Updated GLM
+ - Updated CppTest
+ - Updated nanoflann
+ - Updated stb_image, stb_image_write, and stb_truetype
+ - Updated tinydir
+ - Updated GeometricTools
+ - Updated Delabella
+ - Removed Triangle
+ - Added libspnavdev
+ - Added hidapi
+
+Bug Fixes:
+ - Parasite Drag writes its csv file where it is told to
+ - Interference checks report the correct maximum overlap
+ - Continuous visibility azimuth is now positive to the right
+ - Setting G1 at a PCurve end through the API no longer crashes
+ - Choosing a .i.tri file no longer doubles its extension
+ - Python package states the correct licenses
+
+
+---
+
+
 # [OpenVSP 3.57.1](https://github.com/OpenVSP/OpenVSP/releases/tag/OpenVSP_3.57.1)
 
 2026-11-23
