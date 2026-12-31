@@ -320,13 +320,12 @@ protected:
     int m_BrowserPlace;
     int m_ToolW;
     int m_ToolIcon;
+    bool m_ShowXYZArrow;
+    bool m_ShowBorder;
     Fl_SVG_Image * m_DeviceIconOn;
     Fl_Image * m_DeviceIconOff;
     std::string m_DeviceTip;
     std::string m_SpaceMouseTip;
-
-    bool m_ShowXYZArrow;
-    bool m_ShowBorder;
 };
 
 

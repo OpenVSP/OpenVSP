@@ -132,12 +132,12 @@ protected:
 
     vector < ResultsLegendEntry > m_Legend;
     int m_LegendPlacement;
+    int m_PtGen;                    // Counts point changes
 
     vector < vector < double > > m_PtX;
     vector < vector < double > > m_PtY;
     vector < string > m_PtNames;
     vector < vector < int > > m_PtIndex;  // Data index of each point; none means its place
-    int m_PtGen;                    // Counts point changes
 
     vector < double > m_BestKey;    // Limits, size and points the best corner was found for
     int m_BestCorner;
@@ -163,10 +163,10 @@ protected:
     void* m_ReadoutData;
     string m_Readout;       // Shown on the canvas when there is no readout callback
     int m_NumNamed;         // Series named by NameNewSeries
+    bool m_PressTaken;      // The owner took the press under way
 
     PressCB m_PressCB;
     void* m_PressData;
-    bool m_PressTaken;      // The owner took the press under way
 };
 
 // Manual axis limit Parms that a canvas's zoom, pan and double click set.

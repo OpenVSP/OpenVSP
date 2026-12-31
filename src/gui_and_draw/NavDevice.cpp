@@ -132,13 +132,13 @@ struct NavDevice::Impl
     VspGlWindow * m_Win;
     std::unique_ptr < NavViewAdapter > m_Adapter;
     std::unique_ptr < openaxis::NavigationSession > m_Session;
-    bool m_Moving;              // The device moved the view in the last half second.
     std::unique_ptr < openaxis::OpenAxisClient > m_Client;
     std::unique_ptr < openaxis::OpenAxisConnectionManager > m_Manager;
+    std::shared_ptr < bool > m_Alive;  // False once stopped, for answers that come after.
+    bool m_Moving;              // The device moved the view in the last half second.
     bool m_Focused;
     bool m_SettledDue;          // The host is to be told the view has settled.
     bool m_PivotLocked;         // The host agreed to hold its pivot.
-    std::shared_ptr < bool > m_Alive;  // False once stopped, for answers that come after.
     bool m_Failed;              // The SDK could not start.
     std::string m_LastStatus;   // As last reported to the status callback.
 

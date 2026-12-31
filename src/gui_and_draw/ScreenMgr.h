@@ -114,10 +114,9 @@ public:
     bool IsGeomScreenDisabled( int s ) const;
     void SetGeomScreenDisable( int s, bool state );
 
-    bool m_ShowPlotScreenOnce;
-
     mutex m_TaskMutex;
     condition_variable m_TaskCV;
+    bool m_ShowPlotScreenOnce;
     bool m_TaskComplete;
 
     void LoadSetChoice( Choice &choice, const int &selected, bool includeNone = false, int istart = 0 );
@@ -154,6 +153,7 @@ protected:
     static int GlobalHandler(int event);
 
     bool m_UpdateFlag;
+    bool m_RunGUI;
     virtual void UpdateAllScreens();
 
     Vehicle* m_VehiclePtr;
@@ -169,13 +169,13 @@ protected:
         static_cast< ScreenMgr* >( data )->TimerCB();
     }
 
-    bool m_RunGUI;
-
     // Console text sent from threads other than the main one, waiting for the timer to show it.  The text is
     // kept only while the event loop runs, since nothing shows it otherwise; the mutex guards both.
     mutex m_PendingTextMutex;
     vector < MessageData > m_PendingText;
     bool m_EventLoopRunning;
+
+    int m_WindowMode;
 
     unsigned long m_UpdateCount;
 
@@ -189,8 +189,6 @@ protected:
     // The place against the Geom Browser's panel, by the upper-right corner as the Geom screens share it
     void GetPlaceByBrowser( int &right, int &y );
     void KeepBrowsersInPanel( bool keep );
-
-    int m_WindowMode;
 };
 
 

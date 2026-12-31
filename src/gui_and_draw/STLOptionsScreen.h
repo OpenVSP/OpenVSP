@@ -43,11 +43,10 @@ protected:
 
     bool m_PrevMultiSolid;
     bool m_PrevPropExportOrigin;
+    bool m_OkFlag;
 
     TriggerButton m_OkButton;
     TriggerButton m_CancelButton;
-
-    bool m_OkFlag;
 };
 
 #endif  // STLOPTIONSSCREEN_H

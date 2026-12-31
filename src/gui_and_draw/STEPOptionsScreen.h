@@ -56,8 +56,8 @@ protected:
     ToggleButton m_LabelAirfoilPartToggle;
     Choice m_LabelDelimChoice;
 
-    int m_PrevUnit;
     double m_PrevTol;
+    int m_PrevUnit;
     bool m_PrevSplit;
     bool m_PrevSplitSub;
     //bool m_PrevMerge;
@@ -73,11 +73,10 @@ protected:
     bool m_PrevLabelSplitNo;
     bool m_PrevLabelAirfoilPart;
     int m_PrevLabelDelim;
+    bool m_OkFlag;
 
     TriggerButton m_OkButton;
     TriggerButton m_CancelButton;
-
-    bool m_OkFlag;
 };
 
 #endif  // STEPOPTIONSSCREEN_H

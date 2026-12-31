@@ -121,15 +121,15 @@ protected:
     // True while the screens move to another window mode, which shows this window again.
     bool m_ModeChanging;
 
+    // Whether device rows were shown, to show the list again when a device comes or goes.
+    bool m_ShowedDevice;
+
     // Index of the selected binding, or -1.
     int m_SelBinding;
 
     // The binding shown on each row of the bindings list, after its header.  Device button
     // rows are left out while no device is open.
     std::vector < int > m_BindingRows;
-
-    // Whether device rows were shown, to show the list again when a device comes or goes.
-    bool m_ShowedDevice;
 
     // The device buttons offered in m_ButtonChoice, after the mouse's, as values from
     // DEVICE_BUTTON_VAL on.

@@ -107,25 +107,23 @@ struct NavSettings
     double m_BallSpeed;         // Multiplier on each ball type's turn, 0.1 to 2; not the Tumbler's.
     double m_TurntableGain;     // Degrees per screen point.
 
-    bool m_WheelReverse;        // Wheel forward zooms out instead of in.
     int m_WheelAnchor;          // NavZoomAnchor.
     int m_WheelStep;            // NavWheelStep.
-    bool m_DragZoomReverse;     // Drag down zooms out instead of in.
     int m_DragZoomAnchor;       // NavZoomAnchor.
     int m_DragZoomLaw;          // NavZoomLaw.
     double m_ZoomSpeed;         // Scales the continuous drag zoom and the proportional wheel.
 
+    bool m_WheelReverse;        // Wheel forward zooms out instead of in.
+    bool m_DragZoomReverse;     // Drag down zooms out instead of in.
     bool m_ShowBallOutline;     // Draw the ball's outline while it rotates.
+    bool m_EmulateMiddle;       // Alt + left button acts as the middle button.
 
     int m_Pivot;                // NavPivot.
 
-    bool m_EmulateMiddle;       // Alt + left button acts as the middle button.
-
-    bool m_UseDevice;           // Look for a 3D input device and use it when there is one.
-
-    bool m_UseSpaceMouse;       // Look for a SpaceMouse and use it when there is one.
     double m_SpaceMouseSpeed;   // Multiplier on the SpaceMouse's speed, 0.1 to 10.
     int m_SpaceMouseAxis[ NAV_NUM_AXES ];       // NavAxisAction of each device axis.
+    bool m_UseDevice;           // Look for a 3D input device and use it when there is one.
+    bool m_UseSpaceMouse;       // Look for a SpaceMouse and use it when there is one.
     bool m_SpaceMouseReverse[ NAV_NUM_AXES ];   // The axis acts the other way.
     bool m_SpaceMouseRotate;    // The SpaceMouse's turns act.
     bool m_SpaceMouseMove;      // The SpaceMouse's pans and zoom act.
@@ -293,7 +291,6 @@ private:
 
     VspGlWindow * m_Win;
     NavSettings m_Settings;
-    int m_RotateMode;
 
     VSPGraphic::ClassicBall m_ClassicBall;
     VSPGraphic::Trackball m_Trackball;
@@ -320,9 +317,9 @@ private:
     NavAction m_Action;
 
     // A press waiting to become a click or a drag, and what each would do.
-    bool m_Pending;
     const NavBinding * m_PendingDrag;
     const NavBinding * m_PendingClick;
+    bool m_Pending;
     bool m_Moved;           // The gesture has had a drag event.
     bool m_Chord;           // More than one button has been down in this gesture.
     bool m_ChordEnded;      // A chord's button was released and the profile ends chords so.
@@ -343,6 +340,8 @@ private:
     // The device button whose Zoom in or Zoom out repeats while it is held, and which.
     std::string m_DeviceZoomButton;
     int m_DeviceZoom;
+
+    int m_RotateMode;
 
     // Until when the wheel is ignored.
     std::chrono::steady_clock::time_point m_WheelHeldUntil;

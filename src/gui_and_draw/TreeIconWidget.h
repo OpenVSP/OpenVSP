@@ -155,8 +155,6 @@ class TreeIconItem : public Fl_Tree_Item
         int m_ShowIconXy[4];
         int m_SurfIconXy[4];
 
-        int m_CroppedLabelW;
-
         Fl_SVG_Image* m_ShowIconSvg;
         Fl_SVG_Image* m_SurfIconSvg;
 
@@ -166,15 +164,16 @@ class TreeIconItem : public Fl_Tree_Item
         bool m_IndetSurfState;
 
         bool m_ShowState;
+        bool m_CollapseIcon;
         int m_SurfState;
         int m_EventType;
 
-        bool m_CollapseIcon;
         int m_HConnLine;
         int m_VConnLine;
         int m_ChildVConnLine;
 
         Fl_Color m_HConnLineColor;
+        int m_CroppedLabelW;
 
         string m_RefID;
 };
@@ -254,11 +253,10 @@ class TreeWithIcons : public Fl_Tree
     private:
         using Fl_Tree::add;
 
-        bool m_PopupDrawFlag;
-        bool m_RecentPopup;
-
         string m_PopupItemID;
 
+        bool m_PopupDrawFlag;
+        bool m_RecentPopup;
         bool m_DoubleClickFlag;
         bool m_HotKeyFlag;
         int m_CBReason;

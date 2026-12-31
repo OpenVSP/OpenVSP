@@ -162,9 +162,9 @@ protected:
 
     int m_PressButton;
     int m_ModState;         // The modifier keys down at the last event of the press
-    string m_ScrubParmID;
     bool m_CursorSet;       // This box set the window's cursor
     bool m_PushFocus;       // Fl_Input is handling a press, which places the cursor
+    string m_ScrubParmID;
 };
 
 class Vsp_Group : public Fl_Group
@@ -251,10 +251,10 @@ protected:
     int m_Type;
     int m_Index;
     VspScreen* m_Screen;
-    bool m_NewParmFlag;
     string m_ParmID;
     double m_LastVal;
 
+    bool m_NewParmFlag;
     int m_ResizableWidgetIndex;
     vector< Fl_Widget* > m_WidgetVec;
 
@@ -1074,9 +1074,9 @@ protected:
     Fl_Button* m_RButton;
     Fl_Button* m_RRButton;
 
-    bool m_ParmButtonFlag;
     ParmButton m_ParmButton;
 
+    bool m_ParmButtonFlag;
     int m_Index;
     int m_MinIndex;
     int m_MaxIndex;
@@ -1551,8 +1551,6 @@ protected:
 
     virtual void Update();
 
-    int m_LastHit; // Index of the previously selected point
-
     Vsp_Canvas* m_canvas;
     Fl_Scroll* m_PtScroll;
     GroupLayout* m_PtLayout;
@@ -1562,6 +1560,7 @@ protected:
     vector < CheckButton > m_EnforceG1Vec;
     vector < CheckButton > m_G0Vec;
 
+    int m_LastHit; // Index of the previously selected point
     bool m_FreezeAxis; // Restrict the canvas from resizing when performing a click and drag operation
 
     // Limits the plot was zoomed or panned to, kept until a double click or another curve

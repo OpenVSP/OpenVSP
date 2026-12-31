@@ -42,10 +42,10 @@ protected:
     GroupLayout m_Layout;
     unordered_map< string, vector< GuiDevice* > > m_DeviceVecMap;
 
-    bool m_SameLineFlag;
-    bool m_SameLinePlacedFlag;
     vector< GuiDevice* > m_SameLineVec;
 
+    bool m_SameLineFlag;
+    bool m_SameLinePlacedFlag;
     bool m_ForceWidthFlag;
     int m_ForceWidth;
 

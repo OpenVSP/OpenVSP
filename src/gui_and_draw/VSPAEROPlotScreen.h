@@ -53,6 +53,9 @@ protected:
 
     bool m_DefaultViewPending;
     bool m_SelectDefaultData;
+    int m_ConvergenceNumConditions;
+    int m_LoadDistNumConditions;
+    int m_SweepNumConditions;
     std::map < Fl_Browser*, vector < string > > m_ListedRowKeys;  // Key of each row a browser lists
 
     //==== Utility functions ====//
@@ -119,7 +122,6 @@ protected:
     VspBrowser* m_ConvergenceFlowConditionBrowser;
     vector< string > m_ConvergenceFlowConditionSelectedResultIDs;
     std::map < string, int > m_ConvergenceConditionRow;
-    int m_ConvergenceNumConditions;
 
     ToggleButton m_ConvergenceManualXMinToggle;
     ToggleButton m_ConvergenceManualXMaxToggle;
@@ -171,7 +173,6 @@ protected:
     VspBrowser* m_LoadDistFlowConditionBrowser;
     vector< string > m_LoadDistFlowConditionSelectedResultIDs;
     std::map < string, int > m_LoadDistConditionRow;
-    int m_LoadDistNumConditions;
 
     void UpdateLoadDistFlowConditionBrowser();
     void UpdateLoadDistYDataBrowser();
@@ -194,7 +195,6 @@ protected:
     VspBrowser* m_SweepFlowConditionBrowser;
     vector< string > m_SweepFlowConditionSelectedResultIDs;
     std::map < string, int > m_SweepConditionRow;
-    int m_SweepNumConditions;
 
     ToggleButton m_SweepLinesToggle;
     ToggleButton m_SweepPointsToggle;
@@ -230,9 +230,9 @@ protected:
     vector< string > m_CpSliceCaseSelectedResultIDs;
     std::map < string, int > m_CpSliceCaseRow;
     int m_CpSliceNumCases;
+    int m_CpSliceNumCuts;
     vector< string > m_CpSliceCutSelectedResultIDs;
     std::map < string, int > m_CpSliceCutRow;
-    int m_CpSliceNumCuts;
 
     vector < string > m_CpSliceSourceIDs;           // CpSlice_Wrapper Results plotted, oldest first
     std::map < string, int > m_CpSliceSourceOfCase;  // Index in m_CpSliceSourceIDs of each slice

@@ -54,9 +54,9 @@ protected:
     vector < int > m_ModeSelVec;
     vector < string > m_ModeIDs;
 
-    int m_SelectedSettingIndex;
     ColResizeBrowser* m_SettingBrowser;
     vector < int > m_SettingSelVec;
+    int m_SelectedSettingIndex;
     int m_NumSetting;
 
     GroupLayout m_MainLayout;
@@ -77,10 +77,10 @@ protected:
     Choice m_GroupChoice;
     vector < string > m_GroupIDs;
     int m_GroupChoiceIndex;
+    int m_SettingChoiceIndex;
 
     Choice m_SettingChoice;
     vector < string > m_SettingIDs;
-    int m_SettingChoiceIndex;
 
     TriggerButton m_AddSetting;
     TriggerButton m_DeleteSetting;

@@ -69,11 +69,10 @@ protected:
     bool m_PrevLabelSplitNo;
     bool m_PrevLabelAirfoilPart;
     int m_PrevLabelDelim;
+    bool m_OkFlag;
 
     TriggerButton m_OkButton;
     TriggerButton m_CancelButton;
-
-    bool m_OkFlag;
 };
 
 #endif  // IGESOPTIONSSCREEN_H

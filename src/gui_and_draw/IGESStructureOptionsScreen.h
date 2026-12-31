@@ -51,22 +51,21 @@ protected:
     ToggleButton m_LabelAirfoilPartToggle;
     Choice m_LabelDelimChoice;
 
+    double m_PrevToCubicTol;
     int m_PrevStructureChoice;
     bool m_PrevSplit;
     bool m_PrevCubic;
-    double m_PrevToCubicTol;
 
     bool m_PrevLabelID;
     bool m_PrevLabelName;
     bool m_PrevLabelSurfNo;
     bool m_PrevLabelSplitNo;
     bool m_PrevLabelAirfoilPart;
+    bool m_OkFlag;
     int m_PrevLabelDelim;
 
     TriggerButton m_OkButton;
     TriggerButton m_CancelButton;
-
-    bool m_OkFlag;
 };
 
 #endif  // IGESSTRUCTUREOPTIONSSCREEN_H

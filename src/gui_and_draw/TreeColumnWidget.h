@@ -250,11 +250,10 @@ class TreeWithColumns : public Fl_Tree
     private:
         using Fl_Tree::add;
 
-        bool m_PopupDrawFlag;
-        bool m_RecentPopup;
-
         string m_PopupID;
 
+        bool m_PopupDrawFlag;
+        bool m_RecentPopup;
         bool m_DoubleClickFlag;
         bool m_HotKeyFlag;
         int m_CBReason;

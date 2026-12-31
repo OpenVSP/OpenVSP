@@ -109,13 +109,12 @@ protected:
     TriggerButton m_SelectSetButton;
 
     int m_SetIndex;
-    Vehicle* m_VehiclePtr;
-
-    std::vector<DrawObj> m_PickList;
-
     bool m_VehSelected;
     bool m_VehOpen;
     bool m_NeedsShowHideGeoms;
+    Vehicle* m_VehiclePtr;
+
+    std::vector<DrawObj> m_PickList;
 
     vector < string > m_SelVec;
 

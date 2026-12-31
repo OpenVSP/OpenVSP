@@ -108,6 +108,7 @@ protected:
     int m_FilterObjType;
     string m_FilterStr;
     bool m_FilterCase;
+    bool m_RebuildFlag;
 
     vector < vector < string > > m_SelectIDs; //build select ID from positively-ID'd anchor point (anything with an actual ID) and vector path from that one.
     vector < string > m_AttrIDs;
@@ -120,8 +121,6 @@ protected:
     vector < vector < string > > m_CloseVec;  // id vector of open/closed local node vectors
 
     TreeWithColumns* m_AttrTree;
-
-    bool m_RebuildFlag;
 
 private:
 

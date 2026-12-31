@@ -111,8 +111,6 @@ protected:
     TriggerButton m_GlobalDragTrigger;
     Choice m_SelectedBodyRev;
 
-    bool m_Dragging;
-
     ToggleButton m_AreaTotalButton;
     ToggleButton m_AreaComponentsButton;
     ToggleButton m_AreaBuildupButton;
@@ -127,7 +125,9 @@ protected:
 
     ResultsPlotCanvas* m_canvas;
 
+    bool m_Dragging;
     bool m_Zoomed;          // The plot shows zoomed or panned limits, not its own
+    bool m_SetMaxDragFlag;
     double m_ZoomXMin;
     double m_ZoomXMax;
     double m_ZoomYMin;
@@ -149,8 +149,6 @@ protected:
     GroupLayout m_ExecuteLayout;
     TriggerButton m_StartSlicingTrigger;
     StringOutput m_CDwResult;
-
-    bool m_SetMaxDragFlag;
 
 };
 

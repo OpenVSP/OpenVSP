@@ -138,19 +138,19 @@ protected:
     Fl_Window* m_Body;
     VspCaptiveLayer* m_Layer;
 
-    // Whether the body had a border as a window of its own, which FLTK takes from a subwindow
-    bool m_BodyBorder;
-
     Fl_Box* m_TitleBox;
     Fl_Button* m_CloseButton;
     std::string m_Title;
+
+    // Whether the body had a border as a window of its own, which FLTK takes from a subwindow
+    bool m_BodyBorder;
 
     bool m_InLayout;
 
     // The drag under way: none, a move or the edges being sized
     bool m_Moving;
-    int m_SizeEdges;
     bool m_EdgeCursor;
+    int m_SizeEdges;
     int m_StartMX;
     int m_StartMY;
     int m_StartX;

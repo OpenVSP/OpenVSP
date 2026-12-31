@@ -62,6 +62,7 @@ protected:
     TriggerButton m_CancelButton;
 
     bool m_STEPFlag;
+    bool m_OkFlag;
 
     int m_PrevUnit;
     double m_PrevTol;
@@ -73,8 +74,6 @@ protected:
     bool m_PrevLabelSurfNo;
     bool m_PrevLabelSplitNo;
     int m_PrevLabelDelim;
-
-    bool m_OkFlag;
 };
 
 #endif // SPLITSTITCHOPTIONSSCREEN_H

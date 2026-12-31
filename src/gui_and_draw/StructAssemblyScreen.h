@@ -93,10 +93,10 @@ private:
 
     //===== Structure Tab Items =====//
     ColResizeBrowser* m_StructureSelectBrowser;
-    int m_StructureBrowserIndex;
     vector < int > m_StructureSelVec;
 
     Choice m_FeaStructureChoice;
+    int m_StructureBrowserIndex;
     int m_StructureChoiceIndex;
     vector < string > m_StructIDs;
 

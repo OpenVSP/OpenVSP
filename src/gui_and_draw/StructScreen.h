@@ -457,10 +457,10 @@ private:
     Choice m_FeaBCPartChoice;
     vector < string > m_FeaBCPartChoiceIDVec;
     int m_SelectedBCPartChoice;
+    int m_SelectedBCSubSurfChoice;
 
     Choice m_FeaBCSubSurfChoice;
     vector < string > m_FeaBCSubSurfChoiceIDVec;
-    int m_SelectedBCSubSurfChoice;
 
     ToggleButton m_XLTFlagButton;
     ToggleButton m_XGTFlagButton;

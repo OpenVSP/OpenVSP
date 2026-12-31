@@ -108,7 +108,6 @@ protected:
 
     // The table's widgets are built only when this key changes
     string m_TableKey;
-    bool m_AddTableDevices;
 
     // Screen Variables
     vector < string > m_WingGeomVec;
@@ -199,6 +198,7 @@ protected:
     Fl_Scroll* m_MainTableCompNamesScrollGroup;
     Fl_Scroll* m_MainTableScrollGroup;
     Fl_Scroll* m_ConstantTableScrollGroup;
+    bool m_AddTableDevices;
     int m_CurrentRowIndex;
 
     // Table Layout Final Outputs

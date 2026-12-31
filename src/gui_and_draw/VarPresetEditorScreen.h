@@ -111,10 +111,10 @@ protected:
     AttributeEditor m_SettingAttrEditor;
 
 
-    int m_GroupIndex;
     string m_PrevGID;
     vector < string > m_GroupIDs;
 
+    int m_GroupIndex;
     int m_SettingIndex;
     string m_PrevSID;
     vector < string > m_SettingIDs;

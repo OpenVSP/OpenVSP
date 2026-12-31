@@ -346,12 +346,12 @@ protected:
 
     int NumToggles();
 
-    bool m_HasSweep;
-    bool m_HasExtra;
     string m_ExtraLabel;
     double m_ExtraRange;
     const char* m_ExtraFormat;
     int m_Radius;
+    bool m_HasSweep;
+    bool m_HasExtra;
     bool m_HasTrunc;
     int m_Shear;
     int m_Scaled;
@@ -551,6 +551,7 @@ public:
 
     //====== SubSurface Tab =====//
     int m_SubSurfTab_ind;
+    int m_SSCurrMainSurfIndx;
     GroupLayout* m_CurSubDispGroup;
     ColResizeBrowser* m_SubSurfBrowser;
     vector < int > m_SubSurfSelVec;
@@ -564,7 +565,6 @@ public:
     TriggerButton m_AddSubSurfButton;
     Choice m_SubSurfChoice;
     Choice m_SubSurfSelectSurface;
-    int m_SSCurrMainSurfIndx;
 
     GroupLayout m_SSCommonGroup;
     StringInput m_SubNameInput;
@@ -917,9 +917,9 @@ public:
 protected:
     virtual void PrepareDump();
 
-    bool m_RotActive;
     string m_GeomTypeName;
 
+    bool m_RotActive;
     bool m_HasSubsurfTab;
 
     GroupLayout* m_SubSurfXSCCurrDisplayGroup;
