@@ -222,30 +222,28 @@ private:
     bool _showBorders;
 
     bool _showColorScale;
+    bool _showArrows;
+    bool _showGrid;
+    bool _showWatermark;
+    bool _showOverlayBox;
+    bool _showOverlayMarker;
     std::string _colorScaleTitle;
     std::string _colorScaleLoLabel;
     std::string _colorScaleMidLabel;
     std::string _colorScaleHiLabel;
     std::vector < glm::vec3 > _colorScaleStops;
-    bool _showArrows;
-    bool _showGrid;
-    bool _showWatermark;
-
-    float _screenSizeDiffRatio;
 
     std::vector < double > _xGridVec;
     std::vector < double > _yGridVec;
 
-    bool _showOverlayBox;
+    float _screenSizeDiffRatio;
     int _overlayBox[4];
 
     float _overlayCircleX;
     float _overlayCircleY;
-    std::vector < float > _overlayRadii;
-
-    bool _showOverlayMarker;
     float _overlayMarkerX;
     float _overlayMarkerY;
+    std::vector < float > _overlayRadii;
 
     Camera* _camera;
     Background * _background;

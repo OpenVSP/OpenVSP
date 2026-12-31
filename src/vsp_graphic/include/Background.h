@@ -141,6 +141,7 @@ private:
 
     bool _hasChanged;
     bool _keepAR;
+    bool _flipX;
 
     float _aspectRatioW;
     float _aspectRatioH;
@@ -156,14 +157,11 @@ private:
 
     int _imWidth;
     int _imHeight;
-
-    bool _flipX;
+    Common::VSPenum _mode;
 
     TextureMgr * _textureMgr;
     unsigned int _texId;
     unsigned int _2DTextureID; // ID of Texture2d in _textureMgr
-
-    Common::VSPenum _mode;
 };
 }
 #endif

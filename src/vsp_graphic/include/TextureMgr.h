@@ -198,8 +198,8 @@ private:
     static glm::vec2 _flipToVector( bool flipU, bool flipW );
     std::vector<glm::vec4> _getLightSwitches();
 
-    Lighting * _lights;
     Common::VSPenum _textureMode;
+    Lighting * _lights;
 };
 }
 #endif

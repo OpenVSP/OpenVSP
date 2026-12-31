@@ -61,13 +61,14 @@ protected:
 
 private:
 
-    // Font scale.
-    float _textScale;
     // String
     std::string _text;
 
 
 
+
+    // Font scale.
+    float _textScale;
 
     int _vWidth;
     int _vHeight;

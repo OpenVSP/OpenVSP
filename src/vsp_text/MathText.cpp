@@ -104,8 +104,8 @@ struct Box
 
     const VspFont* m_LastFont;
     int m_LastCodepoint;
-    double m_LastSize;
     bool m_EndsOblique;
+    double m_LastSize;
 };
 
 static void AddGlyph( Box & box, const VspFont & font, int codepoint, double size, bool oblique )
