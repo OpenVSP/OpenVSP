@@ -130,9 +130,9 @@ public:
     vector< PGNode* > m_NodeVec;       // All PGEdges Which Use This PGNode
 
     bool m_DeleteMeFlag;
+    int m_ID;
 
     vec3d m_Pnt;                   // Position
-    int m_ID;
 
     void AddConnectNode( PGNode* n );
     void RemoveConnectNode( const PGNode* n );
@@ -204,11 +204,10 @@ public:
     bool m_DeleteMeFlag;
     bool m_InLoopFlag;
     bool m_InCurrentLoopFlag;
+    int m_ID;
 
     PGNode* m_N0;
     PGNode* m_N1;
-
-    int m_ID;
 
     SmallVec< PGFace*, 2 > m_FaceVec;
 

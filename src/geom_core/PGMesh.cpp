@@ -5672,10 +5672,10 @@ void PGMesh::BuildFromTMeshVec( const vector< TMesh* > &tmv, const MeshTagTable 
 struct WeldFace
 {
     int m_N[3];
-    vec2d m_UW[3];
     int m_Tag;
-    int m_IQuad;
+    vec2d m_UW[3];
     vec3d m_Norm;
+    int m_IQuad;
     int m_jref;
     int m_kref;
     int m_FanID;
@@ -5720,8 +5720,8 @@ static WeldFace FlatWeldFace( PGMulti* pgmulti, const TTri* t, int iquad, const 
 struct WeldUW
 {
     int m_Tag;
-    vec2d m_UW;
     int m_Next;
+    vec2d m_UW;
 };
 
 // Sets point n's uw on tag, replacing any it has.
