@@ -96,7 +96,7 @@ Blanco
 Herve Bronnimann, C++ standards proposal N2639
 
 **[nlohmann\_json](https://github.com/nlohmann/json)** - MIT license\
-Copyright (c) 2013-2022 Niels Lohmann
+Copyright (c) 2013-2025 Niels Lohmann
 
 **[OpenABF](https://gitlab.com/educelab/OpenABF)** - Apache License 2.0\
 Copyright 2023 EduceLab. This product includes software developed at EduceLab,
