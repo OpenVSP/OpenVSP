@@ -123,7 +123,7 @@ Sean Barrett
 Copyright (c) 2009-2019 STEPcode AUTHORS
 
 **[tinydir](https://github.com/cxong/tinydir)** - BSD license\
-Copyright (c) 2013 Cong Xu
+Copyright (c) 2013-2016 Cong Xu, Lautis Sun, Baudouin Feildel and Andargor
 
 **[Triangle intersection tests](https://github.com/erich666/jgt-code)**\
 Philippe Guigue and Olivier Devillers; Tomas Moller and Ben Trumbore
