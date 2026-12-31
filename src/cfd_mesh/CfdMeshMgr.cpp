@@ -8087,6 +8087,429 @@ void CfdMeshMgrSingleton::RemoveInteriorTris()
     } );
 }
 
+// Which side of each chain each of its surfaces is kept on, from the geometry alone.
+//
+// A surface is kept at a point unless the point lies inside a component that removes it, and the
+// question is put to SetDeleteTriFlag as it is for a triangle.  Each side of a chain is asked as
+// a triangle there is, by ray from a point of the surface just off the middle of the chain --
+// never from the chain itself, which can lie on a third body's face -- with the coplanar
+// verdicts where the surface lies in another's plane.  The point is stepped off no further than
+// halfway to the next chain on the surface, so it lies in the region beside this one.
+//
+// Crossing an intersection with surface T moves a point of the surface into or out of T's
+// component, and nothing else.  So close to T a ray cannot be trusted to say which, and T's
+// component is decided by T's outward normal at the chain instead: the side the surface leaves
+// the chain on lies inside T's body where the step off the chain heads against that normal.
+// Where the two meet tangent, the ray decides after all.  Three surfaces can meet along one
+// line, as two chains on the surface that run together; each other surface along it is decided
+// so.
+//
+// Left and right are seen from outside, the way the surface's normal points with its flip, so
+// the surface's left of a chain is the normal crossed with the chain's direction -- its left in
+// u,w, the other way for a flipped surface.  A side off the surface's parameters -- the outside
+// of a border -- is not on the surface at all.  The half mesh's cut and the surfaces the mesh
+// leaves out are taken off as RemoveInteriorTris takes them off.
+void CfdMeshMgrSingleton::FindChainSides()
+{
+    m_ChainKept.clear();
+    m_ChainCopies.clear();
+
+    BndBox big_box;
+    for ( int i = 0 ; i < ( int )m_SurfVec.size() ; i++ )
+    {
+        big_box.Update( m_SurfVec[i]->GetBBox() );
+    }
+    double x_dist = 1.0 + big_box.GetMax( 0 ) - big_box.GetMin( 0 );
+    double ray_len = 1.0 + big_box.DiagDist();
+
+    int ncross = m_NumComps + 6;
+    if ( GetSettingsPtr()->m_SymSplittingOnFlag )
+    {
+        ncross = m_NumComps + 10;
+    }
+
+    vector< ISegChain* > chains;
+    for ( list< ISegChain* >::iterator c = m_ISegChainList.begin() ; c != m_ISegChainList.end(); ++c )
+    {
+        if ( !( *c )->m_PatchJoinFlag && ( *c )->m_TessVec.size() >= 2 )
+        {
+            chains.push_back( *c );
+        }
+    }
+
+    int nchain = ( int )chains.size();
+    vector< std::pair < bool, bool > > kept( 2 * nchain, std::pair < bool, bool > ( false, false ) );
+    vector< char > found( 2 * nchain, 0 );
+
+    // Every chain's points in the parameters of each surface it lies on, to find how far a side
+    // runs before another chain cuts it off.
+    std::map < Surf*, vector < pair < ISegChain*, vector < vec2d > > > > uv_lines;
+    for ( int k = 0 ; k < nchain ; k++ )
+    {
+        Surf* parents[2] = { chains[k]->m_SurfA, chains[k]->m_SurfB };
+        for ( int is = 0 ; is < 2 ; is++ )
+        {
+            if ( !parents[is] || ( is == 1 && parents[1] == parents[0] ) )
+            {
+                continue;
+            }
+            vector < vec2d > line;
+            const vector< IPnt* > &tv = chains[k]->m_TessVec;
+            for ( int i = 0 ; i < ( int )tv.size() ; i++ )
+            {
+                Puw* pw = tv[i]->GetPuw( parents[is] );
+                if ( !pw )
+                {
+                    line.clear();
+                    break;
+                }
+                line.push_back( pw->m_UW );
+            }
+            uv_lines[ parents[is] ].push_back( pair < ISegChain*, vector < vec2d > >( chains[k], line ) );
+        }
+    }
+
+    RunStage( "Curve Sides", nchain, [&]( int k )
+    {
+        ISegChain* chain = chains[k];
+        const vector< IPnt* > &tv = chain->m_TessVec;
+        int n = ( int )tv.size();
+
+        vector< vector< double > > t_vec_vec( ncross );
+
+        Surf* parents[2] = { chain->m_SurfA, chain->m_SurfB };
+        for ( int is = 0 ; is < 2 ; is++ )
+        {
+            Surf* srf = parents[is];
+            Surf* other = parents[ 1 - is ];
+            if ( !srf || ( is == 1 && srf == parents[0] ) || srf->GetWakeFlag() )
+            {
+                continue;
+            }
+
+            // A point in the middle of the chain, where it is on both surfaces, its direction
+            // there, and how far to step off it in this surface's parameters: a quarter of the
+            // chain's spacing.  Where the middle point repeats a neighbour, as at the end of a
+            // chain a few points long, the middle of the chain's longest segment instead.
+            vector < Puw* > pw( n );
+            bool all_uw = true;
+            for ( int i = 0 ; i < n ; i++ )
+            {
+                pw[i] = tv[i]->GetPuw( srf );
+                if ( !pw[i] )
+                {
+                    all_uw = false;
+                }
+            }
+            if ( !all_uw )
+            {
+                continue;
+            }
+
+            vec2d uw;
+            vec2d duv;
+            double step = 0.0;
+            if ( n >= 3 )
+            {
+                int m = n / 2;
+                uw = pw[ m ]->m_UW;
+                duv = pw[ m + 1 ]->m_UW - pw[ m - 1 ]->m_UW;
+                step = 0.25 * min( dist( pw[ m - 1 ]->m_UW, uw ), dist( pw[ m + 1 ]->m_UW, uw ) );
+            }
+            if ( step <= 0.0 )
+            {
+                int j = 0;
+                for ( int i = 1 ; i + 1 < n ; i++ )
+                {
+                    if ( dist( pw[ i ]->m_UW, pw[ i + 1 ]->m_UW ) > dist( pw[ j ]->m_UW, pw[ j + 1 ]->m_UW ) )
+                    {
+                        j = i;
+                    }
+                }
+                uw = ( pw[ j ]->m_UW + pw[ j + 1 ]->m_UW ) * 0.5;
+                duv = pw[ j + 1 ]->m_UW - pw[ j ]->m_UW;
+                step = 0.25 * dist( pw[ j ]->m_UW, pw[ j + 1 ]->m_UW );
+            }
+
+            double umin = srf->GetSurfCore()->GetMinU();
+            double umax = srf->GetSurfCore()->GetMaxU();
+            double wmin = srf->GetSurfCore()->GetMinW();
+            double wmax = srf->GetSurfCore()->GetMaxW();
+
+            // A point on a border can lie a rounding error off the surface's parameters, where
+            // the surface cannot be evaluated.
+            uw.set_xy( std::clamp( uw.x(), umin, umax ), std::clamp( uw.y(), wmin, wmax ) );
+
+            // The step to the left in this surface's parameters, seen from outside: the
+            // surface's normal is its derivatives' cross product, so left of the chain in u,w is
+            // left in space, and its flip swaps the two.  Taken from the parameters rather than
+            // the normal at the chain, which is wrong where the derivatives vanish -- along a
+            // tip cap's collapsed edge, or a box's corner.
+            if ( duv.mag() <= 0.0 || step <= 0.0 )
+            {
+                continue;
+            }
+            vec2d duw( -duv.y(), duv.x() );
+            duw = duw / duw.mag();
+            if ( srf->GetFlipFlag() )
+            {
+                duw = duw * -1.0;
+            }
+            vec3d base = srf->CompPnt( uw.x(), uw.y() );
+
+            int pairc = -1;
+            bool pairinside = false;
+            CoincidentVerdict( srf, pairc, pairinside );
+
+            // The surfaces of other components that run along the chain here, where crossing it
+            // can move a point of this surface into or out of their components: the chain's
+            // other surface, and that of any chain on this surface through the same point --
+            // three surfaces can meet along one line.  Each with its outward normal there.  A
+            // wake encloses nothing, and crossing it changes nothing.
+            const vector < pair < ISegChain*, vector < vec2d > > > &lines = uv_lines[ srf ];
+            vector < int > tcomps;
+            vector < bool > tcops;
+            vector < vec3d > tnrms;
+            std::set < ISegChain* > through;
+            for ( int il = 0 ; il < ( int )lines.size() ; il++ )
+            {
+                ISegChain* c2 = lines[il].first;
+                const vector < vec2d > &ln = lines[il].second;
+                Surf* t = c2->m_SurfA;
+                if ( t == srf )
+                {
+                    t = c2->m_SurfB;
+                }
+
+                // The nearest point of the chain, if it is the point here: nearer than the step
+                // off it can tell apart.
+                int jn = -1;
+                double rn = 0.0;
+                double dn = 0.1 * step;
+                for ( int j = 0 ; j + 1 < ( int )ln.size() ; j++ )
+                {
+                    vec2d e = ln[ j + 1 ] - ln[j];
+                    double ee = dot( e, e );
+                    double r = 0.0;
+                    if ( ee > 0.0 )
+                    {
+                        r = std::clamp( dot( uw - ln[j], e ) / ee, 0.0, 1.0 );
+                    }
+                    double d = dist( ln[j] + e * r, uw );
+                    if ( d <= dn )
+                    {
+                        dn = d;
+                        jn = j;
+                        rn = r;
+                    }
+                }
+                if ( jn < 0 )
+                {
+                    continue;
+                }
+                through.insert( c2 );
+
+                if ( !t || t == srf || t->GetWakeFlag() || t->GetCompID() == srf->GetCompID() || t->GetCompID() == pairc )
+                {
+                    continue;
+                }
+
+                const vector< IPnt* > &tv2 = c2->m_TessVec;
+                Puw* ta = tv2[ jn ]->GetPuw( t );
+                Puw* tb = tv2[ jn + 1 ]->GetPuw( t );
+                if ( !ta || !tb )
+                {
+                    continue;
+                }
+                vec2d tuw = ta->m_UW + ( tb->m_UW - ta->m_UW ) * rn;
+
+                const vector< Surf* > &cop = srf->GetCoplanarSurfs();
+                tcomps.push_back( t->GetCompID() );
+                tcops.push_back( std::find( cop.begin(), cop.end(), t ) != cop.end() );
+                tnrms.push_back( OutwardNorm( t, tuw.x(), tuw.y() ) );
+            }
+
+            bool side_kept[2] = { false, false };
+            for ( int iside = 0 ; iside < 2 ; iside++ )
+            {
+                double sgn = 1.0;
+                if ( iside == 1 )
+                {
+                    sgn = -1.0;
+                }
+
+                // Halfway to the first other chain the step would reach, so the point stays in
+                // the region beside this chain.  A chain through the point itself -- one this
+                // chain meets or runs along -- does not count.
+                double reach = step;
+                vec2d sdir = duw * sgn;
+                for ( int il = 0 ; il < ( int )lines.size() ; il++ )
+                {
+                    if ( through.count( lines[il].first ) )
+                    {
+                        continue;
+                    }
+                    const vector < vec2d > &ln = lines[il].second;
+                    for ( int j = 0 ; j + 1 < ( int )ln.size() ; j++ )
+                    {
+                        vec2d e = ln[ j + 1 ] - ln[j];
+                        double den = sdir.x() * e.y() - sdir.y() * e.x();
+                        if ( den == 0.0 )
+                        {
+                            continue;
+                        }
+                        vec2d w0 = ln[j] - uw;
+                        double t = ( w0.x() * e.y() - w0.y() * e.x() ) / den;
+                        double r = ( w0.x() * sdir.y() - w0.y() * sdir.x() ) / den;
+                        if ( r >= 0.0 && r <= 1.0 && t > 1.0e-9 * step && 0.5 * t < reach )
+                        {
+                            reach = 0.5 * t;
+                        }
+                    }
+                }
+
+                vec2d suw = uw + sdir * reach;
+                if ( suw.x() <= umin || suw.x() >= umax || suw.y() <= wmin || suw.y() >= wmax )
+                {
+                    continue;       // Off the surface
+                }
+                vec3d sp = srf->CompPnt( suw.x(), suw.y() );
+
+                vector< bool > inside;
+                PntInsideFlags( sp, srf, x_dist, t_vec_vec, inside );
+
+                for ( int it = 0 ; it < ( int )tcomps.size() ; it++ )
+                {
+                    int tc = tcomps[ it ];
+                    if ( tc < 0 || tc >= ( int )inside.size() || tcops[ it ] )
+                    {
+                        continue;
+                    }
+
+                    // Two surfaces of one body along the line make an edge of it, and which
+                    // side of an edge lies inside is not one surface's to say: the ray decides.
+                    if ( std::count( tcomps.begin(), tcomps.end(), tc ) > 1 )
+                    {
+                        continue;
+                    }
+                    vec3d off = sp - base;
+                    off.normalize();
+                    double d = dot( off, tnrms[ it ] );
+                    if ( std::abs( d ) > 1.0e-6 )
+                    {
+                        inside[ tc ] = d < 0.0;
+                    }
+                    else
+                    {
+                        inside[ tc ] = InsideByThreeRays( tc, sp, ray_len );
+                    }
+                }
+
+                vector< pair< int, bool > > cop;
+                CoplanarVerdicts( srf, sp, cop );
+                for ( int i = 0 ; i < ( int )cop.size() ; i++ )
+                {
+                    int c = cop[i].first;
+                    if ( c >= 0 && c < ( int )inside.size() )
+                    {
+                        inside[ c ] = cop[i].second;
+                    }
+                }
+
+                bool del = SetDeleteTriFlag( srf->GetSurfaceCfdType(), srf->GetSymPlaneFlag(), inside );
+
+                if ( srf->GetIgnoreSurfFlag() )
+                {
+                    del = true;
+                }
+                if ( GetSettingsPtr()->m_HalfMeshFlag )
+                {
+                    if ( srf->GetSymPlaneFlag() )
+                    {
+                        if ( !GetSettingsPtr()->m_FarMeshFlag )
+                        {
+                            del = true;
+                        }
+                    }
+                    else if ( sp[1] < -1.0e-10 )
+                    {
+                        del = true;
+                    }
+                }
+
+                side_kept[ iside ] = !del;
+            }
+
+            kept[ 2 * k + is ] = std::pair < bool, bool > ( side_kept[0], side_kept[1] );
+            found[ 2 * k + is ] = 1;
+        }
+    } );
+
+    for ( int k = 0 ; k < nchain ; k++ )
+    {
+        Surf* parents[2] = { chains[k]->m_SurfA, chains[k]->m_SurfB };
+        for ( int is = 0 ; is < 2 ; is++ )
+        {
+            if ( found[ 2 * k + is ] )
+            {
+                m_ChainKept[ std::make_pair( chains[k], parents[is] ) ] = kept[ 2 * k + is ];
+            }
+        }
+    }
+
+    // A chain is a copy on a surface where another chain on that surface runs through every one
+    // of the points it gives the surface's mesh -- every other point, the ends of the segments
+    // Surf::InitMesh hands Triangle -- to the tolerance Surf::InitMesh merges them with.
+    std::map < Surf*, vector < ISegChain* > > by_surf;
+    for ( int k = 0 ; k < nchain ; k++ )
+    {
+        by_surf[ chains[k]->m_SurfA ].push_back( chains[k] );
+        if ( chains[k]->m_SurfB != chains[k]->m_SurfA )
+        {
+            by_surf[ chains[k]->m_SurfB ].push_back( chains[k] );
+        }
+    }
+
+    double tol3d = Surf::MergeTol3D( this );
+    for ( std::map < Surf*, vector < ISegChain* > >::iterator it = by_surf.begin() ; it != by_surf.end() ; ++it )
+    {
+        Surf* srf = it->first;
+        const vector < ISegChain* > &on = it->second;
+        for ( int i = 0 ; i < ( int )on.size() ; i++ )
+        {
+            const vector< IPnt* > &ti = on[i]->m_TessVec;
+            for ( int j = 0 ; j < ( int )on.size() ; j++ )
+            {
+                if ( i == j )
+                {
+                    continue;
+                }
+                const vector< IPnt* > &tj = on[j]->m_TessVec;
+                bool all = true;
+                for ( int a = 0 ; a < ( int )ti.size() && all ; a += 2 )
+                {
+                    bool hit = false;
+                    Puw* pa = ti[a]->GetPuw( srf );
+                    for ( int b = 0 ; b < ( int )tj.size() && !hit && pa ; b += 2 )
+                    {
+                        Puw* pb = tj[b]->GetPuw( srf );
+                        if ( pb && Surf::SameMeshPnt( pa->m_UW, ti[a]->m_Pnt, pb->m_UW, tj[b]->m_Pnt, tol3d ) )
+                        {
+                            hit = true;
+                        }
+                    }
+                    all = hit;
+                }
+                if ( all )
+                {
+                    m_ChainCopies.insert( std::make_pair( on[i], it->first ) );
+                    break;
+                }
+            }
+        }
+    }
+}
+
 void CfdMeshMgrSingleton::ConnectBorderNodes( bool wakeOnly )
 {
     // Each surface's border nodes are gathered on their own, side by side, and joined in

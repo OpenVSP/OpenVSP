@@ -299,6 +299,7 @@ public:
     virtual void BuildChainDistTables();
     virtual void SpreadChainDensity( int nedgeprop, int nthread, SplitSourceSet &splitSources, int stride, int output_type );
     virtual void RemoveInteriorTris();
+    void FindChainSides();
     virtual void RemoveTrimTris() {};  // Implemented for FEAMesh
     virtual void ConnectBorderNodes( bool wakeOnly );
     virtual void MatchBorderNodes( const vector< Node* > & nodeVec );
@@ -349,6 +350,12 @@ protected:
 
     SimpleCfdMeshSettings m_CfdSettings;
     SimpleCfdGridDensity m_CfdGridDensity;
+
+    // For each chain and each surface it lies on, whether the surface is kept on the chain's
+    // left, seen from outside, and on its right, as the geometry says.  Found by FindChainSides.
+    std::map < std::pair < ISegChain*, Surf* >, std::pair < bool, bool > > m_ChainKept;
+    // The chains whose every point another chain on the same surface also runs through
+    std::set < std::pair < ISegChain*, Surf* > > m_ChainCopies;
 
     BndBox m_Domain;
 
