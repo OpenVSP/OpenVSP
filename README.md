@@ -99,8 +99,8 @@
    - [CppTest](http://cpptest.sourceforge.net) - C++ Unit testing framework.
 
    - [delabella](https://github.com/msokalski/delabella) - A c++ Delaunay
-   triangulation library.  OpenVSP uses a version with CMake changes kept at
-   https://github.com/ramcdona/delabella.
+   triangulation library.  OpenVSP uses a version that can also insert
+   points, kept at https://github.com/ramcdona/delabella.
 
    - [Eigen3](http://eigen.tuxfamily.org) - Template library for linear algebra.
    This header-only library is required by Code-Eli.  Eigen3 is likely
