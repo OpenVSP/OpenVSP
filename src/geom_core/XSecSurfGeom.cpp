@@ -550,11 +550,7 @@ void XSecSurfGeom::GetPresetValues( const vector< string > & groups, const vecto
         {
             continue;
         }
-        PresetValue v;
-        v.m_Group = p->GetGroupName();
-        v.m_Name = p->GetName();
-        v.m_Val = p->Get();
-        vals.push_back( v );
+        vals.push_back( PresetValue( p->GetGroupName(), p->GetName(), p->Get() ) );
     }
 }
 

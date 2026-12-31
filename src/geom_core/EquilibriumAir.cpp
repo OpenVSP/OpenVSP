@@ -28,6 +28,25 @@ static const int MAX_LEVELS = 5;
 
 struct AirSpecies
 {
+    AirSpecies( double molar_mass, double theta_vib, double theta_rot, double formation, int num_levels,
+                const double ( &level_g )[ MAX_LEVELS ], const double ( &level_t )[ MAX_LEVELS ],
+                double visc_a, double visc_b, double visc_c )
+    {
+        m_MolarMass = molar_mass;
+        m_ThetaVib = theta_vib;
+        m_ThetaRot = theta_rot;
+        m_Formation = formation;
+        m_NumLevels = num_levels;
+        for ( int i = 0; i < MAX_LEVELS; i++ )
+        {
+            m_LevelG[ i ] = level_g[ i ];
+            m_LevelT[ i ] = level_t[ i ];
+        }
+        m_ViscA = visc_a;
+        m_ViscB = visc_b;
+        m_ViscC = visc_c;
+    }
+
     double m_MolarMass;               // kg / mol
     double m_ThetaVib;                // Vibration temperature, K, 0 for an atom
     double m_ThetaRot;                // Rotation temperature times symmetry number, K

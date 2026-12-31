@@ -613,6 +613,22 @@ xmlNodePtr HumanGeom::DecodeXml( xmlNodePtr & node )
 // Ankle.
 struct HumanPresetPose
 {
+    HumanPresetPose( bool sym, const double ( &trunk )[7], const double ( &side )[2][12] )
+    {
+        m_Sym = sym;
+        for ( int i = 0; i < 7; i++ )
+        {
+            m_Trunk[i] = trunk[i];
+        }
+        for ( int s = 0; s < 2; s++ )
+        {
+            for ( int i = 0; i < 12; i++ )
+            {
+                m_Side[s][i] = side[s][i];
+            }
+        }
+    }
+
     bool m_Sym;
     double m_Trunk[7];
     double m_Side[2][12];

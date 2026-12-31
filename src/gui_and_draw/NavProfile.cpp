@@ -928,6 +928,12 @@ static const int NUM_ACTIONS = NAV_BOX_SELECT;
 
 struct NavBit
 {
+    NavBit( int bit, const char * name )
+    {
+        m_Bit = bit;
+        m_Name = name;
+    }
+
     int m_Bit;
     const char * m_Name;
 };

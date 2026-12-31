@@ -46,6 +46,13 @@ enum ATOM_CLASS
 
 struct MathSymbol
 {
+    MathSymbol( const char* name, int codepoint, int atom_class )
+    {
+        m_Name = name;
+        m_Codepoint = codepoint;
+        m_Class = atom_class;
+    }
+
     const char* m_Name;
     int m_Codepoint;
     int m_Class;

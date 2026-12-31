@@ -24,6 +24,19 @@ using std::vector;
 // One stored part, as laid out in HumanBezierData.h.
 struct HumanBezPartData
 {
+    HumanBezPartData( const char *name, bool centre, int nu, int nv, const double *uknots,
+                      const double *vknots, const double *pbar, const double *q )
+    {
+        m_Name = name;
+        m_Centre = centre;
+        m_NU = nu;
+        m_NV = nv;
+        m_UKnots = uknots;
+        m_VKnots = vknots;
+        m_PBar = pbar;
+        m_Q = q;
+    }
+
     const char *m_Name;
     bool m_Centre;          // Mirror symmetric; otherwise a right part that also gives the left one.
     int m_NU;               // Control points around.

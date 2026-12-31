@@ -140,6 +140,15 @@ public:
 //==== A hinge between a propeller's hub and blade ====//
 struct BladeHinge
 {
+    BladeHinge( double radius, int type, const vec3d & origin, const vec3d & axis, double angle )
+    {
+        m_Radius = radius;
+        m_Type = type;
+        m_Origin = origin;
+        m_Axis = axis;
+        m_Angle = angle;
+    }
+
     double m_Radius;    // Radial place, fraction of radius.
     int m_Type;         // One of PropGeom's hinge types.
     vec3d m_Origin;     // A point on the hinge line, all hinges undeflected.

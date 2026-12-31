@@ -39,6 +39,13 @@ public:
     // A Parm's value by group and name, as a preset gives it.
     struct PresetValue
     {
+        PresetValue( const string & group, const string & name, double val )
+        {
+            m_Group = group;
+            m_Name = name;
+            m_Val = val;
+        }
+
         string m_Group;
         string m_Name;
         double m_Val;
