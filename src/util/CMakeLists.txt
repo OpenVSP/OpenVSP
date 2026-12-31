@@ -74,7 +74,6 @@ SimpleTess.h
 SmallVec.h
 StackTrace.h
 StlHelper.h
-StreamUtil.h
 StringUtil.h
 SuperEllipse.h
 tinydir.h
