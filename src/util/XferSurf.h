@@ -137,8 +137,6 @@ public:
     // Destructor and copy/move operations are intentionally left implicit so vector<XferSurf>
     // can move elements instead of deep-copying them.
 
-    bool m_FlipNormal;
-
     string m_GeomID;
     string m_Name;
     int m_SplitNum;
@@ -150,6 +148,7 @@ public:
     int m_SurfCfdType;
     int m_FeaOrientationType;
     vec3d m_FeaOrientation;
+    bool m_FlipNormal;
     bool m_ThickSurf;
     int m_PlateNum;
     int m_CopyIndex;

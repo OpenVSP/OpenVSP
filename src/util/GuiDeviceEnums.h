@@ -54,9 +54,9 @@ class GuiUpdate
 public:
 
     int m_GuiID;
+    int m_Input;
     string m_ParmID;
     string m_ParmID2;
-    int m_Input;
 };
 
 

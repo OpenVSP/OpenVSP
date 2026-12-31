@@ -494,15 +494,19 @@ protected:
     int m_FeaSymmIndex;
 
     bool m_CapFrameFlag;
+    bool m_CamberFlag;
+    bool m_TrimmedUTess;
     vec3d m_CapAxis;
     vec3d m_CapUp;
 
-    bool m_CamberFlag;
     vec3d m_CamberOrigin;
     vector < double > m_CamberX;
     vector < double > m_CamberZ;
 
     bool m_ThickSurf;
+    bool m_CFDCapUMin;
+    bool m_CFDCapUMax;
+    bool m_CFDCutCaps;
     int m_PlateNum;
     piecewise_surface_type m_Surface;
 
@@ -511,7 +515,6 @@ protected:
 
     Vsp1DCurve m_UMapping;
     double m_UMapMax;
-    bool m_TrimmedUTess;
 
     double m_Lmax;
     Vsp1DCurve m_LCurve;
@@ -521,9 +524,9 @@ protected:
 
     //==== Store Skinning Inputs =====//
     int m_SkinType;
+    bool m_SkinBlendedFlag;
     VspCurve m_BodyRevCurve;
     vector< rib_data_type > m_SkinRibVec;
-    bool m_SkinBlendedFlag;
     vector< vector< rib_data_type > > m_SkinRibSets;
     vector< double > m_SkinWs;
     vector< vector< bool > > m_SkinInsets;
@@ -537,10 +540,6 @@ protected:
     VspSurf *m_FoilSurf;
 
     double m_PlanarUWAspect;
-
-    bool m_CFDCapUMin;
-    bool m_CFDCapUMax;
-    bool m_CFDCutCaps;
 
 private:
 

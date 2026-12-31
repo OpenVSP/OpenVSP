@@ -93,22 +93,6 @@ public:
     // orange, yellow, green.  For per-vertex coloring through m_FaceColorVec.
     static vec3d qualityColorRamp( double t );
 
-    // Ask the viewport for a color scale alongside this object's per vertex colors.  A color
-    // mapped picture is unreadable without one: the colors say which places are worse than
-    // which, and nothing at all about how bad any of them is.  The labels are what the ends
-    // and middle of the ramp mean; the viewport draws the ramp itself.
-    // The per vertex colors are this object's colour, so let them through lighting.  Off by
-    // default because most objects that carry a colour array still want their material to
-    // decide -- FEA parts send reason colours while drawing in their part's tag material,
-    // and letting the array win there would make Color By Tag draw the reason colours.
-    bool m_VertexColorFlag;
-
-    bool m_ColorScaleFlag;
-    string m_ColorScaleTitle;
-    string m_ColorScaleLoLabel;
-    string m_ColorScaleMidLabel;
-    string m_ColorScaleHiLabel;
-
     // Colors match https://www.rapidtables.com/web/color/RGB_Color.html
     enum COLOR
     {
@@ -392,11 +376,11 @@ public:
     struct Ruler
     {
         RulerEnum Step;
+        int Dir;
         vec3d Start;
         vec3d End;
         vec3d Offset;
         string Label;
-        int Dir;
     };
 
     /*
@@ -410,13 +394,13 @@ public:
     struct Protractor
     {
         ProtractorEnum Step;
+        int Dir;
         vec3d Start;
         vec3d Mid;
         vec3d End;
         vec3d Label_Dir;
         float Offset;
         string Label;
-        int Dir;
     };
 
     /*
@@ -541,12 +525,12 @@ public:
     * Geometry is visible on true and invisible on false.
     * Visibility is set to true by default.
     */
+    vec3d m_VisibleDir;
+    double m_VisTol;
     bool m_Visible;
 
     bool m_VisibleDirFlag;
     bool m_VisibleDirBothFlag;
-    vec3d m_VisibleDir;
-    double m_VisTol;
 
     /*
     * Geometry changed flag.  
@@ -559,6 +543,21 @@ public:
     * Flip Normals flag.  If true, Normals need to flip to the opposite direction.
     */
     bool m_FlipNormals;
+
+    // Ask the viewport for a color scale alongside this object's per vertex colors.  A color
+    // mapped picture is unreadable without one: the colors say which places are worse than
+    // which, and nothing at all about how bad any of them is.  The labels are what the ends
+    // and middle of the ramp mean; the viewport draws the ramp itself.
+    // The per vertex colors are this object's colour, so let them through lighting.  Off by
+    // default because most objects that carry a colour array still want their material to
+    // decide -- FEA parts send reason colours while drawing in their part's tag material,
+    // and letting the array win there would make Color By Tag draw the reason colours.
+    bool m_VertexColorFlag;
+    bool m_ColorScaleFlag;
+    string m_ColorScaleTitle;
+    string m_ColorScaleLoLabel;
+    string m_ColorScaleMidLabel;
+    string m_ColorScaleHiLabel;
 
     /*
     * Desired Render type.
@@ -590,8 +589,6 @@ public:
 
     Protractor m_Protractor;
 
-    Routing m_Routing;
-
     /*
     * Line thickness.
     * LineWidth is set to 1.0 by default.
@@ -603,6 +600,7 @@ public:
     */
     vec3d m_LineColor;
 
+    Routing m_Routing;
     int m_StippleFactor;
     int m_StipplePattern;
     bool m_StippleFlag;
