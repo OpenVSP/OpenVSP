@@ -3392,115 +3392,6 @@ void CfdMeshMgrSingleton::WriteFacet( const string &facet_fn )
     }
 }
 
-// How much of a surface's parameter space the mesh actually covers.  Which of a face's
-// loops bounds it is decided against this.
-static double MeshAreaUW( Surf* srf )
-{
-    if ( !srf || !srf->GetMesh() )
-    {
-        return 0.0;
-    }
-
-    const vector < vec2d > &uw_vec = srf->GetMesh()->GetSimpUWPntVec();
-    const vector < SimpFace > &face_vec = srf->GetMesh()->GetSimpFaceVec();
-
-    double area = 0.0;
-
-    for ( int i = 0; i < ( int )face_vec.size(); i++ )
-    {
-        const SimpFace &f = face_vec[i];
-
-        int ind[4] = { f.ind0, f.ind1, f.ind2, f.ind3 };
-        int ntri = 1;
-        if ( f.m_isQuad )
-        {
-            ntri = 2;
-        }
-
-        for ( int t = 0; t < ntri; t++ )
-        {
-            const vec2d &p0 = uw_vec[ ind[0] ];
-            const vec2d &p1 = uw_vec[ ind[ t + 1 ] ];
-            const vec2d &p2 = uw_vec[ ind[ t + 2 ] ];
-
-            area += 0.5 * std::fabs( ( p1.x() - p0.x() ) * ( p2.y() - p0.y() ) -
-                                     ( p2.x() - p0.x() ) * ( p1.y() - p0.y() ) );
-        }
-    }
-
-    return area;
-}
-
-// Sense of every curve of a loop as that loop's face sees it, in the convention the
-// topology file wants: +1 when the face lies to the left of the curve walked in its
-// own direction, -1 when it lies to the right.
-static void AccumulateLoopSense( const NURBS_Loop &loop, int surf_id, bool cutout_flag, bool flip_flag,
-                                 std::map < int, std::map < int, int > > &curve_face_sense )
-{
-    int loop_sense = loop.Sense( surf_id, cutout_flag, flip_flag );
-
-    if ( loop_sense == 0 )
-    {
-        return;
-    }
-
-    for ( int i = 0; i < ( int )loop.m_OrderedCurves.size(); i++ )
-    {
-        int sense = loop_sense;
-        if ( !loop.m_OrderedCurves[i].second )
-        {
-            sense = -sense;
-        }
-
-        curve_face_sense[ loop.m_OrderedCurves[i].first.m_CurveID ][ surf_id ] = sense;
-    }
-}
-
-// Face number and edge sense that one parent surface of a curve contributes to a
-// topology record.  Both come back zero when that surface never became a face.
-static void GetTopoEdgeFace( int surf_id, const std::map < int, int > &surf_id_face_num,
-                             const std::map < int, std::map < int, int > > &curve_face_sense,
-                             int curve_id, int &face_num, int &sense )
-{
-    face_num = 0;
-    sense = 0;
-
-    std::map < int, int >::const_iterator nit = surf_id_face_num.find( surf_id );
-    if ( nit == surf_id_face_num.end() )
-    {
-        return;
-    }
-
-    face_num = nit->second;
-
-    std::map < int, std::map < int, int > >::const_iterator cit = curve_face_sense.find( curve_id );
-    if ( cit == curve_face_sense.end() )
-    {
-        return;
-    }
-
-    std::map < int, int >::const_iterator sit = cit->second.find( surf_id );
-    if ( sit != cit->second.end() )
-    {
-        sense = sit->second;
-    }
-}
-
-// Report the face only when its sense is known.  A surface can touch a curve without
-// the curve bounding its trimmed region -- MakeExtLoopVec ignores some loops for
-// trimming -- and a face index paired with no sense would be worse than none.
-static void GetTopoEdgeFaceChecked( int surf_id, const std::map < int, int > &surf_id_face_num,
-                                    const std::map < int, std::map < int, int > > &curve_face_sense,
-                                    int curve_id, int &face_num, int &sense )
-{
-    GetTopoEdgeFace( surf_id, surf_id_face_num, curve_face_sense, curve_id, face_num, sense );
-
-    if ( sense == 0 )
-    {
-        face_num = 0;
-    }
-}
-
 // Tessellation lines for one direction of a surface.  Surfaces the mesher builds for
 // itself -- the far field box and the symmetry plane -- have no parent Geom to inherit
 // lines from, so they fall back to a plain subdivision of their own range.
@@ -4641,6 +4532,22 @@ void CfdMeshMgrSingleton::ReportPOGSWrite( const string &fn, bool ok )
     printf( "%s", str );
 }
 
+// The two faces either side of a curve and the curve's sense on each, and which of the curve's
+// parents is the face that exists first.
+struct POGSCurveFaces
+{
+    POGSCurveFaces()
+    {
+        m_Face[0] = m_Face[1] = 0;
+        m_Sense[0] = m_Sense[1] = 0;
+        m_FirstIsB = false;
+    }
+
+    int m_Face[2];
+    int m_Sense[2];
+    bool m_FirstIsB;
+};
+
 void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 {
     string base = pogs_fn;
@@ -4666,12 +4573,11 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
     string pogsi_fn = base;
     pogsi_fn.append( ".pogs.i" );
 
-    // A surface is a face of the topology only if it is part of the triangulation the
-    // topology describes, and the test for that is whether it carries any mesh.  The half
-    // mesh symmetry plane is the case that matters: it slices the geometry and is then
-    // discarded, so the mesh is left open along the cut and the plane is not a face of
-    // it.  The far field's symmetry boundary is meshed and is a face.  Wakes are kept out
-    // of the triangulation, so they are kept out here too.
+    // A surface is a face of the topology only if some of it survives the trimming: it is
+    // kept on a side of one of its curves, as FindChainSides found from the geometry.  The
+    // half mesh symmetry plane is the case that matters: it slices the geometry and is then
+    // discarded, so the plane is not a face.  The far field's symmetry boundary is kept and
+    // is a face.  Wakes are kept out of the triangulation, so they are kept out here too.
     //
     // A face's number is its position in this list, which is what NFACE counts and what
     // the triangulation tags its triangles with.  A Surf ID cannot serve: IDs are handed
@@ -4687,7 +4593,7 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
     {
         Surf* srf = FindSurf( m_NURBSSurfVec[i].m_SurfID );
 
-        if ( !srf || srf->GetWakeFlag() || !srf->GetMesh() || srf->GetMesh()->GetSimpFaceVec().empty() )
+        if ( !srf || srf->GetWakeFlag() || !SurfKept( srf ) )
         {
             continue;
         }
@@ -4813,204 +4719,295 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 
 
 
-    int nsrf = m_NURBSSurfVec.size();
-
-    std::set < int > used_curve_set;
-
-    // Sense of each curve as seen by each face that walks it.  A curve is walked by at
-    // most two faces, and each of them reports independently whether it lies to the left
-    // or the right of the curve's own direction.
-    std::map < int, std::map < int, int > > curve_face_sense;
-
-    int nface = face_surf_vec.size();
-
-
-    for ( int iface = 0 ; iface < nface ; iface++ )
+    // The edges of the topology are the curves that bound a face: the face is kept on one side
+    // of the curve's chain and not the other.  Which side is the curve's sense on that face, +1
+    // with the face on its left seen from outside -- FindChainSides found them from the
+    // geometry.  A curve with the face kept on both sides runs through that face and bounds
+    // nothing there.
+    std::map < int, Surf* > surf_by_id;
+    for ( int s = 0 ; s < ( int )m_SurfVec.size() ; s++ )
     {
-        int i = face_surf_vec[iface];
-        NURBS_Surface& nurbs_surf = m_NURBSSurfVec[i];
+        surf_by_id[ m_SurfVec[s]->GetSurfID() ] = m_SurfVec[s];
+    }
 
-        Surf* current_surf = FindSurf( nurbs_surf.m_SurfID );
-        int surf_indx = FindSurfIndx( nurbs_surf.m_SurfID );
+    // The sides of each curve: the faces kept along it on one side, and the sense on each.  A
+    // parent surface not kept on either side -- a symmetry plane, a surface that is not a face,
+    // or a face trimmed away there -- leaves that side open.
+    vector < int > cand_ids;
+    vector < vector < pair < int, int > > > cand_sides;
+    vector < bool > cand_shared;
+    vector < bool > cand_first_b;
 
-        // Every surface knows which way it faces: the flag is set from the Geom the
-        // surface came from, or where the domain surfaces are built.
-        bool flip_flag = false;
-        if ( current_surf )
+    for ( int id = 0; id < ( int )m_NURBSCurveVec.size(); id++ )
+    {
+        ISegChain* c = m_NURBSCurveChain[ id ];
+        int sid[2] = { m_NURBSCurveVec[ id ].m_SurfA_ID, m_NURBSCurveVec[ id ].m_SurfB_ID };
+        int nsurf = 2;
+        if ( sid[0] == sid[1] )
         {
-            flip_flag = current_surf->GetFlipFlag();
+            nsurf = 1;
         }
 
-        vector < NURBS_Loop >& loop_vec = nurbs_surf.m_NURBSLoopVec;
+        bool through = false;
+        bool shared = false;
+        bool first_b = false;
+        vector < pair < int, int > > sides;
 
-        // Identify if there are multiple external loops
-        vector < NURBS_Loop > ext_loop_vec, cutout_vec;
-
-        nurbs_surf.MakeExtLoopVec( ext_loop_vec,  cutout_vec );
-
-        // A chain that never closed does not bound anything, so it names no edge and fixes
-        // no orientation.  The IGES and STEP writers refuse these as incomplete loops; do
-        // the same here rather than write an edge with no sense.
-        //
-        // The loops that came back as external are the ones that name edges.  A cutout is
-        // not an edge in its own right -- the face on the other side of it names it -- but
-        // the face that owns the cutout still has a sense to report on it.
-        vector < const NURBS_Loop* > loop_ptr;
-        vector < bool > names_edges;
-
-        for ( int j = 0; j < ext_loop_vec.size(); j++ )
+        for ( int is = 0 ; is < nsurf ; is++ )
         {
-            if ( ext_loop_vec[j].m_ClosedFlag )
+            std::map < int, int >::const_iterator fn = surf_id_face_num.find( sid[is] );
+            if ( fn == surf_id_face_num.end() )
             {
-                loop_ptr.push_back( &ext_loop_vec[j] );
-                names_edges.push_back( true );
-            }
-        }
-
-        for ( int j = 0; j < cutout_vec.size(); j++ )
-        {
-            if ( cutout_vec[j].m_ClosedFlag )
-            {
-                loop_ptr.push_back( &cutout_vec[j] );
-                names_edges.push_back( false );
-            }
-        }
-
-        // Which way round a loop is walked depends on whether it bounds the face from
-        // outside or punches a hole in it, and the sense follows from that.  Whether a loop
-        // came back external does not settle it: where a half mesh cuts a body, the cut is
-        // a border curve of the body, so the footprint it traces on the symmetry plane is
-        // not made of intersection curves alone and does not read as a cutout -- though a
-        // hole is exactly what it is.
-        //
-        // What settles it is the mesh.  The boundary encloses everything meshed, so it is
-        // at least as big; a hole is smaller.  Of the loops big enough, the boundary is the
-        // tightest -- which is what keeps a surface trimmed back from its own border, as
-        // the symmetry plane is when a Geom stands in for the far field, from mistaking the
-        // border it no longer reaches for its boundary.
-        double mesh_area = MeshAreaUW( current_surf );
-
-        int iouter = -1;
-        double area_out = 0.0;
-
-        int ilargest = -1;
-        double area_largest = 0.0;
-
-        for ( int j = 0; j < ( int )loop_ptr.size(); j++ )
-        {
-            double area = std::fabs( loop_ptr[j]->SignedAreaUW( nurbs_surf.m_SurfID ) );
-
-            if ( ilargest < 0 || area > area_largest )
-            {
-                area_largest = area;
-                ilargest = j;
+                continue;
             }
 
-            // Both areas are measured off the same tessellation, so they agree closely
-            // where a loop is the boundary.  The slack is for the last bit of round-off.
-            if ( area >= 0.999 * mesh_area )
+            Surf* srf = surf_by_id[ sid[is] ];
+            std::map < std::pair < ISegChain*, Surf* >, std::pair < bool, bool > >::const_iterator it =
+                m_ChainKept.find( std::make_pair( c, srf ) );
+            if ( it == m_ChainKept.end() )
             {
-                if ( iouter < 0 || area < area_out )
+                continue;
+            }
+
+            bool left = it->second.first;
+            bool right = it->second.second;
+
+            if ( m_ChainCopies.count( std::make_pair( c, srf ) ) )
+            {
+                shared = true;
+            }
+
+            int sense = 0;
+            if ( left && right )
+            {
+                through = true;
+            }
+            else if ( left )
+            {
+                sense = 1;
+            }
+            else if ( right )
+            {
+                sense = -1;
+            }
+
+            if ( sense != 0 )
+            {
+                if ( sides.empty() && is == 1 )
                 {
-                    area_out = area;
-                    iouter = j;
+                    first_b = true;
+                }
+                sides.push_back( pair < int, int > ( fn->second, sense ) );
+            }
+        }
+
+        if ( through || sides.empty() )
+        {
+            continue;
+        }
+
+        cand_ids.push_back( id );
+        cand_sides.push_back( sides );
+        cand_shared.push_back( shared );
+        cand_first_b.push_back( first_b );
+    }
+
+    // A curve with a face on one side only is half an edge.  Where two surfaces meet a third
+    // along the same line and the third is trimmed away there, the edge between the first two
+    // is two chains, one on each, that run through the same points, and the faces on either
+    // side meet along them.  The two halves are one edge, walked the way the first is.  An
+    // unpaired half that puts the same points on its surface's mesh as another chain there is
+    // a copy of a curve that is the edge there; any other is an open edge.
+    int ncand = ( int )cand_ids.size();
+    vector < bool > cand_keep( ncand, true );
+
+    for ( int i = 0 ; i < ncand ; i++ )
+    {
+        if ( cand_sides[i].size() != 1 || !cand_keep[i] )
+        {
+            continue;
+        }
+
+        const vector < IPnt* > &ti = m_NURBSCurveChain[ cand_ids[i] ]->m_TessVec;
+        int partner = -1;
+        bool same_way = true;
+
+        for ( int j = i + 1 ; j < ncand && partner < 0 ; j++ )
+        {
+            if ( cand_sides[j].size() != 1 || !cand_keep[j] || cand_sides[j][0].first == cand_sides[i][0].first )
+            {
+                continue;
+            }
+
+            const vector < IPnt* > &tj = m_NURBSCurveChain[ cand_ids[j] ]->m_TessVec;
+            if ( ti.size() != tj.size() || ti.empty() )
+            {
+                continue;
+            }
+
+            int n = ( int )ti.size();
+            for ( int dir = 0 ; dir < 2 && partner < 0 ; dir++ )
+            {
+                bool match = true;
+                for ( int k = 0 ; k < n && match ; k++ )
+                {
+                    int kj = k;
+                    if ( dir == 1 )
+                    {
+                        kj = n - 1 - k;
+                    }
+                    if ( dist_squared( ti[k]->m_Pnt, tj[kj]->m_Pnt ) > PT_MERGE_TOL )
+                    {
+                        match = false;
+                    }
+                }
+                if ( match )
+                {
+                    partner = j;
+                    same_way = ( dir == 0 );
                 }
             }
         }
 
-        // Nothing meshed on this surface, or no loop big enough to hold what was.
-        if ( iouter < 0 )
+        if ( partner >= 0 )
         {
-            iouter = ilargest;
-        }
-
-        for ( int j = 0; j < ( int )loop_ptr.size(); j++ )
-        {
-            if ( names_edges[j] )
+            pair < int, int > other = cand_sides[ partner ][0];
+            if ( !same_way )
             {
-                const vector < pair < NURBS_Curve, bool > > &oc = loop_ptr[j]->m_OrderedCurves;
-
-                for ( int k = 0; k < ( int )oc.size(); k++ )
-                {
-                    used_curve_set.insert( oc[k].first.m_CurveID );
-                }
+                other.second = -other.second;
             }
-
-            AccumulateLoopSense( *loop_ptr[j], nurbs_surf.m_SurfID, j != iouter, flip_flag, curve_face_sense );
+            cand_sides[i].push_back( other );
+            cand_keep[ partner ] = false;
+        }
+        else if ( cand_shared[i] )
+        {
+            cand_keep[i] = false;
         }
     }
 
-    // The topology file numbers its edges by their position in used_curve_set, and those
-    // numbers are what index the curve file, so both are written from the same walk of
-    // the set.  A curve is written in its own direction, which is the direction the
-    // topology file's edge senses are stated against.
+    vector < int > curve_ids;
+    vector < POGSCurveFaces > curve_faces;
+
+    for ( int i = 0 ; i < ncand ; i++ )
+    {
+        if ( !cand_keep[i] )
+        {
+            continue;
+        }
+
+        POGSCurveFaces cf;
+        for ( int is = 0 ; is < ( int )cand_sides[i].size() && is < 2 ; is++ )
+        {
+            cf.m_Face[is] = cand_sides[i][is].first;
+            cf.m_Sense[is] = cand_sides[i][is].second;
+        }
+        cf.m_FirstIsB = cand_first_b[i];
+
+        curve_ids.push_back( cand_ids[i] );
+        curve_faces.push_back( cf );
+    }
+
+    int ncurve = ( int )curve_ids.size();
+
+    // Each curve is an edge of the topology, walked its own way.
+    vector < vector < pair < int, bool > > > edge_runs( ncurve );
+    for ( int k = 0; k < ncurve; k++ )
+    {
+        edge_runs[k].push_back( pair < int, bool > ( k, false ) );
+    }
+
+    // The topology file numbers its edges by their position in edge_runs, and those numbers
+    // are what index the curve file, so both are written from the same list.  An edge runs the
+    // way its first curve does, which is the direction the topology file's senses are stated
+    // against.
     vector < vector < vec3d > > edge_curve_vec;
-    edge_curve_vec.reserve( used_curve_set.size() );
+    edge_curve_vec.reserve( edge_runs.size() );
 
     // The same curves in the parameter space of the faces on either side of them.
     vector < vector < int > > cuv_dim_vec;
     vector < vector < vector < double > > > cuv_var_vec;
 
-    std::set < int >::iterator cit;
-    for ( cit = used_curve_set.begin(); cit != used_curve_set.end(); cit++ )
+    for ( int e = 0; e < ( int )edge_runs.size(); e++ )
     {
-        NURBS_Curve &nurbs_curve = m_NURBSCurveVec[ *cit ];
+        const vector < pair < int, bool > > &run = edge_runs[e];
+        const POGSCurveFaces &ef = curve_faces[ run[0].first ];
 
-        edge_curve_vec.push_back( nurbs_curve.m_PntVec );
+        vector < vec3d > pnts;
+        vector < vector < double > > var( 4 );
 
-        int npnt = nurbs_curve.m_PntVec.size();
+        for ( int r = 0; r < ( int )run.size(); r++ )
+        {
+            int k = run[r].first;
+            bool reversed = run[r].second;
+            NURBS_Curve &nurbs_curve = m_NURBSCurveVec[ curve_ids[k] ];
+
+            // u and w along the edge's first face, then along its second.  The topology file
+            // writes the face that exists in its first pair of columns, which can put the
+            // curve's B surface there, so make the same choice here to keep the two files
+            // reading in the same order.  A curve joined to the edge has the same two faces,
+            // but may have them the other way round.
+            bool b_first = curve_faces[k].m_FirstIsB;
+            if ( curve_faces[k].m_Face[0] != ef.m_Face[0] )
+            {
+                b_first = !b_first;
+            }
+
+            const vector < vec3d > *uw_first = &nurbs_curve.m_UWPntVec_A;
+            const vector < vec3d > *uw_second = &nurbs_curve.m_UWPntVec_B;
+
+            if ( b_first )
+            {
+                uw_first = &nurbs_curve.m_UWPntVec_B;
+                uw_second = &nurbs_curve.m_UWPntVec_A;
+            }
+
+            // The parametric copies are sampled at the same places as the points, so they
+            // line up with them one for one.  Where one curve meets the next, the point they
+            // share is written once.
+            int npnt = nurbs_curve.m_PntVec.size();
+            int istart = 0;
+            if ( r > 0 )
+            {
+                istart = 1;
+            }
+
+            for ( int j = istart; j < npnt; j++ )
+            {
+                int i = j;
+                if ( reversed )
+                {
+                    i = npnt - 1 - j;
+                }
+
+                pnts.push_back( nurbs_curve.m_PntVec[i] );
+
+                double uvw[4] = { 0.0, 0.0, 0.0, 0.0 };
+                if ( i < ( int )uw_first->size() )
+                {
+                    uvw[0] = ( *uw_first )[i].x();
+                    uvw[1] = ( *uw_first )[i].y();
+                }
+
+                if ( i < ( int )uw_second->size() )
+                {
+                    uvw[2] = ( *uw_second )[i].x();
+                    uvw[3] = ( *uw_second )[i].y();
+                }
+
+                for ( int v = 0; v < 4; v++ )
+                {
+                    var[v].push_back( uvw[v] );
+                }
+            }
+        }
 
         vector < int > dim;
-        dim.push_back( npnt );
+        dim.push_back( ( int )pnts.size() );
         dim.push_back( 1 );
         dim.push_back( 1 );
         cuv_dim_vec.push_back( dim );
 
-        // u and w along the first of the curve's two faces, then along the second.  The
-        // topology file writes the face that exists in its first pair of columns, which
-        // can put the curve's B surface there, so make the same choice here to keep the
-        // two files reading in the same order.
-        int faceA = 0, senseA = 0;
-        int faceB = 0, senseB = 0;
-
-        GetTopoEdgeFaceChecked( nurbs_curve.m_SurfA_ID, surf_id_face_num, curve_face_sense, *cit, faceA, senseA );
-        if ( nurbs_curve.m_SurfB_ID != nurbs_curve.m_SurfA_ID )
-        {
-            GetTopoEdgeFaceChecked( nurbs_curve.m_SurfB_ID, surf_id_face_num, curve_face_sense, *cit, faceB, senseB );
-        }
-
-        const vector < vec3d > *uw_first = &nurbs_curve.m_UWPntVec_A;
-        const vector < vec3d > *uw_second = &nurbs_curve.m_UWPntVec_B;
-
-        if ( faceA == 0 )
-        {
-            uw_first = &nurbs_curve.m_UWPntVec_B;
-            uw_second = &nurbs_curve.m_UWPntVec_A;
-        }
-
-        // The parametric copies are sampled at the same places as the points, so they
-        // line up with them one for one.
-        vector < vector < double > > var( 4 );
-        for ( int v = 0; v < 4; v++ )
-        {
-            var[v].resize( npnt, 0.0 );
-        }
-
-        for ( int i = 0; i < npnt; i++ )
-        {
-            if ( i < ( int )uw_first->size() )
-            {
-                var[0][i] = ( *uw_first )[i].x();
-                var[1][i] = ( *uw_first )[i].y();
-            }
-
-            if ( i < ( int )uw_second->size() )
-            {
-                var[2][i] = ( *uw_second )[i].x();
-                var[3][i] = ( *uw_second )[i].y();
-            }
-        }
-
+        edge_curve_vec.push_back( pnts );
         cuv_var_vec.push_back( var );
     }
 
@@ -5045,42 +5042,25 @@ void CfdMeshMgrSingleton::WritePOGS( const string &pogs_fn )
 
     if ( topo_fp )
     {
-        fprintf( topo_fp, "%6d%6d%6d%23.12E   ISYM,NEDGE,NFACE,SCALE (Symmetry, # Non-degen. Edges & Faces)\n", isym, (int) used_curve_set.size(), nface, 1.0 );
-        int i = 0;
-        std::set < int >::iterator it;
-        for ( it = used_curve_set.begin(); it != used_curve_set.end(); it++ )
-        {
-            int icurve = (*it);
-            NURBS_Curve & nurbs_curve = m_NURBSCurveVec[ icurve ];
+        fprintf( topo_fp, "%6d%6d%6d%23.12E   ISYM,NEDGE,NFACE,SCALE (Symmetry, # Non-degen. Edges & Faces)\n", isym, ( int )edge_runs.size(), ( int )face_surf_vec.size(), 1.0 );
 
+        for ( int e = 0; e < ( int )edge_runs.size(); e++ )
+        {
             // Column 1 = edge index
             // Column 2 = face index on one side of edge
             // Column 3 = sense of edge relative to face (+1 if face is on left side of edge in the positive edge index direction, -1 of opposite)
             // Column 4 = face index on the other side of edge, 0 if no face
             // Column 5 = similar to column 3, 0 if no face
-            int faceA = 0, senseA = 0;
-            int faceB = 0, senseB = 0;
-
-            GetTopoEdgeFaceChecked( nurbs_curve.m_SurfA_ID, surf_id_face_num, curve_face_sense, icurve, faceA, senseA );
-
-            // A curve whose two parents are the same surface lies on an open boundary
-            // of that surface -- there is no face on the other side of it.
-            if ( nurbs_curve.m_SurfB_ID != nurbs_curve.m_SurfA_ID )
+            //
+            // The edge runs the way its first curve is walked.
+            const POGSCurveFaces &ef = curve_faces[ edge_runs[e][0].first ];
+            int dir = 1;
+            if ( edge_runs[e][0].second )
             {
-                GetTopoEdgeFaceChecked( nurbs_curve.m_SurfB_ID, surf_id_face_num, curve_face_sense, icurve, faceB, senseB );
+                dir = -1;
             }
 
-            // A parent surface that never became a face leaves its half of the pair
-            // empty.  The face that does exist belongs in the first pair of columns.
-            if ( faceA == 0 )
-            {
-                std::swap( faceA, faceB );
-                std::swap( senseA, senseB );
-            }
-
-            fprintf( topo_fp, "%8d%8d%8d%8d%8d\n", i + 1, faceA, senseA, faceB, senseB );
-
-            i++;
+            fprintf( topo_fp, "%8d%8d%8d%8d%8d\n", e + 1, ef.m_Face[0], dir * ef.m_Sense[0], ef.m_Face[1], dir * ef.m_Sense[1] );
         }
 
         fclose( topo_fp );

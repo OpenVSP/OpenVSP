@@ -759,6 +759,9 @@ protected:
     // m_ISegChainList translated to a vector of NURBS curves
     vector < NURBS_Curve > m_NURBSCurveVec;
 
+    // The chain each curve of m_NURBSCurveVec was made from
+    vector < ISegChain* > m_NURBSCurveChain;
+
     // Each chain of m_ISegChainList as it is written to trimmed CAD, patch joins included, built
     // by BuildChainCADCurves for as long as the chains last
     vector < NURBS_Curve > m_ChainCADVec;

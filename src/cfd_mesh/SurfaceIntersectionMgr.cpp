@@ -3455,6 +3455,7 @@ void SurfaceIntersectionSingleton::BuildNURBSCurvesVec( bool classify, bool cad 
 {
     // Only define the NURBS curves once to help avoid tolerance errors
     m_NURBSCurveVec.clear();
+    m_NURBSCurveChain.clear();
 
     //==== Find Max Bound Box of All Components ====//
     BndBox big_box;
@@ -3643,6 +3644,8 @@ void SurfaceIntersectionSingleton::BuildNURBSCurvesVec( bool classify, bool cad 
         m_NURBSCurveVec.push_back( nurbs_curve );
         curve_chain.push_back( *i_seg );
     }
+
+    m_NURBSCurveChain = curve_chain;
 
     if ( cached )
     {
