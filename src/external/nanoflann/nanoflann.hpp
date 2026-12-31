@@ -106,9 +106,9 @@
 #include <vector>
 
 /** Library version as a decimal string "MAJOR.MINOR.PATCH" */
-#define NANOFLANN_VERSION_STRING "2.0.1"
+#define NANOFLANN_VERSION_STRING "2.1.1"
 /** Library version: 0xMMmmPP (MM=Major, mm=minor, PP=patch) */
-#define NANOFLANN_VERSION 0x020001
+#define NANOFLANN_VERSION 0x020101
 
 // Avoid conflicting declaration of min/max macros in Windows headers
 #if !defined(NOMINMAX) && (defined(_WIN32) || defined(_WIN32_) || defined(WIN32) || defined(_WIN64))
@@ -185,6 +185,18 @@ constexpr T pi_const()
  *  specializes it to `true` (see below, C++17 only). */
 template <class Distance>
 struct is_manifold_metric : std::false_type
+{
+};
+
+/** Trait used by KDTreeBaseClass to decide, at compile time, how the
+ *  per-dimension contributions of a distance functor (its `accum_dist()`
+ *  values) combine into a distance: summed (`false`, the default, as in L1 and
+ *  L2) or by taking their maximum (`true`, as in the Chebyshev / L-infinity
+ *  distance of Linf_Adaptor). The choice is resolved by overloading, so the
+ *  search code generated for summing metrics is unchanged. Specialize it to
+ *  `std::true_type` for a custom max-based metric. */
+template <class Distance>
+struct is_max_metric : std::false_type
 {
 };
 
@@ -319,6 +331,41 @@ template <typename ResultType, typename U, typename V>
 inline ResultType diff_as(const U a, const V b)
 {
     return static_cast<ResultType>(a) - static_cast<ResultType>(b);
+}
+
+/** Adds one per-dimension contribution to a running distance: summed for
+ *  summing metrics, or kept as the maximum for max metrics (see
+ *  nanoflann::is_max_metric). */
+template <typename DistanceType>
+inline DistanceType accum_combine(
+    const DistanceType total, const DistanceType contribution, std::false_type)
+{
+    return total + contribution;
+}
+template <typename DistanceType>
+inline DistanceType accum_combine(
+    const DistanceType total, const DistanceType contribution, std::true_type)
+{
+    return std::max(total, contribution);
+}
+
+/** Running distance after the contribution of one dimension grows from
+ *  `old_contribution` to `new_contribution` (a KD-tree search crossing a
+ *  splitting plane). For a max metric, taking the maximum is exact because the
+ *  cut distance along a dimension never decreases along a root-to-leaf path. */
+template <typename DistanceType>
+inline DistanceType accum_replace(
+    const DistanceType total, const DistanceType old_contribution,
+    const DistanceType new_contribution, std::false_type)
+{
+    return total + new_contribution - old_contribution;
+}
+template <typename DistanceType>
+inline DistanceType accum_replace(
+    const DistanceType total, const DistanceType, const DistanceType new_contribution,
+    std::true_type)
+{
+    return std::max(total, new_contribution);
 }
 
 /** Insert (dist, index) into a sorted result buffer (dists, indices) of the
@@ -844,6 +891,57 @@ struct L2_Simple_Adaptor
     }
 };
 
+/** Chebyshev (L-infinity) distance functor: the largest absolute coordinate
+ * difference, max_i |a_i - b_i|. Corresponding distance traits:
+ * nanoflann::metric_Linf
+ *
+ * Distances (and radii given to radiusSearch()) are plain, not squared,
+ * values. The KD-tree search combines the per-dimension `accum_dist()` values
+ * of this metric by taking their maximum, see nanoflann::is_max_metric.
+ *
+ * \tparam T Type of the elements (e.g. double, float, uint8_t)
+ * \tparam DataSource Source of the data, i.e. where the vectors are stored
+ * \tparam _DistanceType Type of distance variables (must be signed). It
+ * defaults to \a T, so for an unsigned \a T (e.g. uint8_t) it must be given
+ * explicitly, e.g. `Linf_Adaptor<uint8_t, MyCloud, int32_t>`.
+ * \tparam IndexType Type of the arguments with which the data can be
+ * accessed (e.g. float, double, int64_t, T*)
+ */
+template <class T, class DataSource, typename _DistanceType = T, typename IndexType = size_t>
+struct Linf_Adaptor
+{
+    using ElementType  = T;
+    using DistanceType = typename detail::checked_distance_type<_DistanceType>::type;
+
+    const DataSource& data_source;
+
+    Linf_Adaptor(const DataSource& _data_source) : data_source(_data_source) {}
+
+    inline DistanceType evalMetric(
+        const T* NANOFLANN_RESTRICT a, const IndexType b_idx, size_t size) const
+    {
+        DistanceType result = DistanceType();
+        for (size_t i = 0; i < size; ++i)
+        {
+            const DistanceType diff =
+                std::abs(detail::diff_as<DistanceType>(a[i], data_source.kdtree_get_pt(b_idx, i)));
+            if (diff > result) result = diff;
+        }
+        return result;
+    }
+
+    template <typename U, typename V>
+    inline DistanceType accum_dist(const U a, const V b, const size_t) const
+    {
+        return std::abs(detail::diff_as<DistanceType>(a, b));
+    }
+};
+
+template <class T, class DataSource, typename DistanceType, typename IndexType>
+struct is_max_metric<Linf_Adaptor<T, DataSource, DistanceType, IndexType>> : std::true_type
+{
+};
+
 /** Metaprogramming helper traits class for the L1 (Manhattan) metric */
 struct metric_L1 : public Metric
 {
@@ -871,6 +969,16 @@ struct metric_L2_Simple : public Metric
     struct traits
     {
         using distance_t = L2_Simple_Adaptor<T, DataSource, T, IndexType>;
+    };
+};
+/** Metaprogramming helper traits class for the Chebyshev (L-infinity)
+ * metric */
+struct metric_Linf : public Metric
+{
+    template <class T, class DataSource, typename IndexType = size_t>
+    struct traits
+    {
+        using distance_t = Linf_Adaptor<T, DataSource, T, IndexType>;
     };
 };
 
@@ -908,12 +1016,12 @@ enum class CoordTopology : uint8_t
 template <typename Scalar>
 inline Scalar so2_signed_diff(const Scalar a, const Scalar b)
 {
-    const Scalar PI   = pi_const<Scalar>();
+    const Scalar kPi  = pi_const<Scalar>();
     Scalar       diff = b - a;
-    if (diff > PI)
-        diff -= 2 * PI;
-    else if (diff < -PI)
-        diff += 2 * PI;
+    if (diff > kPi)
+        diff -= 2 * kPi;
+    else if (diff < -kPi)
+        diff += 2 * kPi;
     return diff;
 }
 
@@ -1906,14 +2014,45 @@ class KDTreeBaseClass
         if (!searchLevel(result_set, vec, bestChild, mindist, dists, epsError)) return false;
 
         DistanceType dst = dists[idx];
-        mindist          = mindist + cut_dist - dst;
-        dists[idx]       = cut_dist;
+        mindist =
+            detail::accum_replace(mindist, dst, cut_dist, typename is_max_metric<Distance>::type());
+        dists[idx] = cut_dist;
         if (mindist * epsError <= result_set.worstDist())
         {
             if (!searchLevel(result_set, vec, otherChild, mindist, dists, epsError)) return false;
         }
         dists[idx] = dst;
         return true;
+    }
+
+    /**
+     * Shared search body of the indices whose nodes live in nodes_ (static and
+     * dynamic sub-trees): manifold metrics need the topology-aware search, the
+     * Euclidean searchLevel() pruning is not admissible for them.
+     */
+    template <class RESULTSET>
+    void searchFromRoot(
+        RESULTSET& result, const ElementType* vec, const SearchParameters& searchParams) const
+    {
+        const Derived&     obj      = static_cast<const Derived&>(*this);
+        const DistanceType epsError = 1 + static_cast<DistanceType>(searchParams.eps);
+
+        distance_vector_t dists;
+        assign(dists, veclen(obj), static_cast<typename distance_vector_t::value_type>(0));
+        const DistanceType dist = computeInitialDistances(obj, vec, dists);
+#if defined(NANOFLANN_HAS_MANIFOLDS)
+        if constexpr (is_manifold_metric<Distance>::value)
+        {
+            // Mutable copy of the root region, carried down the recursion so the
+            // pruning bound is computed against full per-coordinate child arcs.
+            BoundingBox region(root_bbox_);
+            searchLevelManifold(result, vec, nodes_.data(), dist, dists, region, epsError);
+        }
+        else
+#endif
+        {
+            searchLevel(result, vec, nodes_.data(), dist, dists, epsError);
+        }
     }
 
 #if defined(NANOFLANN_HAS_MANIFOLDS)
@@ -2526,17 +2665,18 @@ class KDTreeBaseClass
             return dist;
         }
 #endif
+        const typename is_max_metric<Distance>::type max_metric{};
         for (Dimension i = 0; i < dims; ++i)
         {
             if (vec[i] < obj.root_bbox_[i].low)
             {
                 dists[i] = obj.distance_.accum_dist(vec[i], obj.root_bbox_[i].low, i);
-                dist += dists[i];
+                dist     = detail::accum_combine(dist, dists[i], max_metric);
             }
             else if (vec[i] > obj.root_bbox_[i].high)
             {
                 dists[i] = obj.distance_.accum_dist(vec[i], obj.root_bbox_[i].high, i);
-                dist += dists[i];
+                dist     = detail::accum_combine(dist, dists[i], max_metric);
             }
         }
         return dist;
@@ -2927,28 +3067,7 @@ class KDTreeSingleIndexAdaptor
             throw std::runtime_error(
                 "[nanoflann] findNeighbors() called before building the "
                 "index.");
-        DistanceType epsError = 1 + static_cast<DistanceType>(searchParams.eps);
-
-        // fixed or variable-sized container (depending on DIM)
-        distance_vector_t dists;
-        // Fill it with zeros.
-        auto zero = static_cast<typename RESULTSET::DistanceType>(0);
-        assign(dists, this->veclen(*this), zero);
-        DistanceType dist = this->computeInitialDistances(*this, vec, dists);
-#if defined(NANOFLANN_HAS_MANIFOLDS)
-        if constexpr (is_manifold_metric<Distance>::value)
-        {
-            // Carry a mutable copy of the root region down the recursion so the
-            // pruning bound is computed against full per-coordinate child arcs.
-            typename Base::BoundingBox region(Base::root_bbox_);
-            this->searchLevelManifold(
-                result, vec, Base::nodes_.data(), dist, dists, region, epsError);
-        }
-        else
-#endif
-        {
-            this->searchLevel(result, vec, Base::nodes_.data(), dist, dists, epsError);
-        }
+        this->searchFromRoot(result, vec, searchParams);
 
         if (searchParams.sorted) result.sort();
 
@@ -3330,14 +3449,7 @@ class KDTreeSingleIndexDynamicAdaptor_
         assert(vec);
         if (this->size(*this) == 0) return false;
         if (Base::nodes_.empty()) return false;
-        DistanceType epsError = 1 + static_cast<DistanceType>(searchParams.eps);
-
-        // fixed or variable-sized container (depending on DIM)
-        distance_vector_t dists;
-        // Fill it with zeros.
-        assign(dists, this->veclen(*this), static_cast<typename distance_vector_t::value_type>(0));
-        DistanceType dist = this->computeInitialDistances(*this, vec, dists);
-        this->searchLevel(result, vec, Base::nodes_.data(), dist, dists, epsError);
+        this->searchFromRoot(result, vec, searchParams);
 
         if (searchParams.sorted) result.sort();
 
@@ -3442,6 +3554,10 @@ class KDTreeSingleIndexDynamicAdaptor_
  * nanoflann::metric_L2, nanoflann::metric_L2_Simple, etc. \tparam DIM
  * Dimensionality of data points (e.g. 3 for 3D points) \tparam IndexType
  * Will be typically size_t or int
+ *
+ * \note Metrics: under C++17 this index also accepts the compile-time
+ *       product-manifold metrics (Manifold_Adaptor / metric_Manifold<Space>)
+ *       and, like the static index, returns exact nearest neighbors for them.
  */
 template <typename Distance, class DatasetAdaptor, int32_t DIM = -1, typename IndexType = uint32_t>
 class KDTreeSingleIndexDynamicAdaptor
@@ -3753,21 +3869,24 @@ class KDTreeSingleIndexIncrementalAdaptor
      *  metadata. Children pointers are nullptr at the leaves. */
     struct INode
     {
-        IndexType   ptIdx         = 0;  //!< index of the stored data point
-        Dimension   divfeat       = 0;  //!< splitting axis at this node
-        bool        deleted       = false;  //!< this node's point is tombstoned
-        bool        treeDeleted   = false;  //!< whole subtree lazily tombstoned
-        INode*      child1        = nullptr;  //!< "< split" child (also free-list link)
-        INode*      child2        = nullptr;  //!< ">= split" child
-        INode*      parent        = nullptr;  //!< parent (nullptr at the root)
-        Size        subtree_size  = 0;  //!< number of nodes in this subtree
-        Size        invalid_count = 0;  //!< number of tombstoned nodes in subtree
-        BoundingBox box;  //!< AABB of all points (live+dead) in this subtree
+        // Fields read at every step of a search come first, so that for small
+        // fixed DIM they share one cache line; the rest go after them.
+
         //! Cache of this node's own point coordinates, kept in-node to avoid the
         //! dataset_get() indirection on the hot query / insert / box paths. Only
         //! populated for a compile-time fixed DIM (`kCacheCoords`); for DIM=-1 it
         //! stays an empty vector and the code falls back to the dataset.
         typename array_or_vector<DIM, ElementType>::type pcoord;
+        INode*      child1        = nullptr;  //!< "< split" child (also free-list link)
+        INode*      child2        = nullptr;  //!< ">= split" child
+        Size        subtree_size  = 0;  //!< number of nodes in this subtree
+        Size        invalid_count = 0;  //!< number of tombstoned nodes in subtree
+        IndexType   ptIdx         = 0;  //!< index of the stored data point
+        Dimension   divfeat       = 0;  //!< splitting axis at this node
+        bool        deleted       = false;  //!< this node's point is tombstoned
+        bool        treeDeleted   = false;  //!< whole subtree lazily tombstoned
+        INode*      parent        = nullptr;  //!< parent (nullptr at the root)
+        BoundingBox box;  //!< AABB of all points (live+dead) in this subtree
     };
 
     /** Whether per-node coordinate caching is active: only for a compile-time
@@ -3858,7 +3977,9 @@ class KDTreeSingleIndexIncrementalAdaptor
     /** \name Modifiers
      * @{ */
 
-    /** Insert a single point (by its index in the dataset). */
+    /** Insert a single point (by its index in the dataset). The index must not
+     *  be in use already, live or removed (see referencesIndex() and
+     *  acquireRemovedPoints()), or it would be duplicated. */
     void addPoint(IndexType idx)
     {
         ensureNodeMap(idx);
@@ -3867,6 +3988,7 @@ class KDTreeSingleIndexIncrementalAdaptor
     }
 
     /** Insert all points with indices in the inclusive range [start, end].
+     *  As in addPoint(), none of them may be in use already.
      *
      *  When the batch is large relative to the current tree (an empty tree, or
      *  a batch comparable to the live count — e.g. a full LiDAR scan rebuilding
@@ -3896,7 +4018,9 @@ class KDTreeSingleIndexIncrementalAdaptor
         syncRootBox();
     }
 
-    /** Lazily remove the point with the given index (no-op if absent/removed). */
+    /** Lazily remove the point with the given index (no-op if absent/removed).
+     *  Its coordinates stay in use until a rebuild drops it: see
+     *  acquireRemovedPoints() before overwriting them in the dataset. */
     void removePoint(IndexType idx)
     {
         if (idx >= nodeOfPoint_.size()) return;
@@ -3937,7 +4061,8 @@ class KDTreeSingleIndexIncrementalAdaptor
     }
 
     /** Enable/disable recording of physically-evicted point indices, returned
-     *  by acquireRemovedPoints(). Off by default (cost-free when unused). */
+     *  by acquireRemovedPoints(). Off by default (cost-free when unused).
+     *  Disabling it also drops the reports not acquired yet. */
     void setCollectRemovedPoints(bool enable)
     {
         collectRemoved_ = enable;
@@ -3945,13 +4070,22 @@ class KDTreeSingleIndexIncrementalAdaptor
     }
 
     /** Move out the list of point indices physically dropped (during rebuilds)
-     *  since the last call. Requires setCollectRemovedPoints(true). */
+     *  since the last call. Requires setCollectRemovedPoints(true).
+     *
+     *  A removed point (removePoint / removeBox / removeOutsideBox) stays in the
+     *  tree, and its coordinates in use, until a rebuild drops it. Only then
+     *  may its dataset slot be overwritten or its index added again: with
+     *  reports enabled, once it is reported here (a slot reused earlier would
+     *  still be reported later); otherwise, once referencesIndex() is false. */
     std::vector<IndexType> acquireRemovedPoints()
     {
         std::vector<IndexType> out;
         out.swap(removedSink_);
         return out;
     }
+
+    /** Number of point indices that acquireRemovedPoints() would return now. */
+    NANOFLANN_NODISCARD Size pendingRemovedCount() const noexcept { return removedSink_.size(); }
 
     /** Enable/disable inline (synchronous) rebalancing. When disabled the index
      *  only appends and lazily tombstones; balance must be restored externally
@@ -3975,7 +4109,13 @@ class KDTreeSingleIndexIncrementalAdaptor
     }
 
     /** Discard the current tree and bulk-build a fresh, balanced tree over the
-     *  given point indices. O(M log M). Reuses recycled nodes via the pool. */
+     *  given point indices. O(M log M). Reuses recycled nodes via the pool.
+     *
+     *  \a idxs must not contain duplicates. With setCollectRemovedPoints(true),
+     *  calling it on a populated index reports the removed points of the
+     *  current tree that \a idxs does not select again, but not the live
+     *  points that \a idxs omits, and drops any pending report of an index
+     *  that \a idxs selects. */
     void buildFromIndices(const std::vector<IndexType>& idxs)
     {
         // Validate (and grow the point->node map) before touching the current
@@ -3988,12 +4128,24 @@ class KDTreeSingleIndexIncrementalAdaptor
         {
             buildBuf_.clear();
             collectLiveAndFree(iroot_, buildBuf_);  // recycle existing nodes
+            // The new selection may omit live points. Clear their old mappings
+            // before buildBalanced registers the selected indices.
+            for (IndexType idx : buildBuf_)
+            {
+                nodeOfPoint_[idx] = nullptr;
+            }
             iroot_ = nullptr;
         }
         buildBuf_.assign(idxs.begin(), idxs.end());
         iroot_      = buildBalanced(buildBuf_, 0, buildBuf_.size(), 0, nullptr);
         liveCount_  = buildBuf_.size();
         totalCount_ = liveCount_;
+        // A removed point selected again is in use: its slot is not free.
+        removedSink_.erase(
+            std::remove_if(
+                removedSink_.begin(), removedSink_.end(),
+                [this](IndexType idx) { return referencesIndex(idx); }),
+            removedSink_.end());
         syncRootBox();
     }
 
@@ -4580,6 +4732,10 @@ class KDTreeSingleIndexIncrementalAdaptor
     void maybeRebuildForDeletion()
     {
         if (!iroot_ || !inlineRebuild_) return;
+        // Only the highest scapegoat found is rebuilt: any other one waits for
+        // a later call or for a rebuild higher up. Rebuilding all of them now
+        // would reclaim memory sooner, but costs more update and query time
+        // under sliding-window churn.
         if (INode* sg = findDeletionScapegoat(iroot_)) rebuildAt(sg);
     }
 
@@ -4624,7 +4780,7 @@ class KDTreeSingleIndexIncrementalAdaptor
         if (!node->deleted)
             out.push_back(node->ptIdx);
         else
-            dropDeadPoint(node->ptIdx);
+            dropDeadPoint(node);
         collectLiveAndFree(node->child1, out);
         collectLiveAndFree(node->child2, out);
         recycleNode(node);
@@ -4633,16 +4789,27 @@ class KDTreeSingleIndexIncrementalAdaptor
     void freeDeadSubtree(INode* node)
     {
         if (!node) return;
-        dropDeadPoint(node->ptIdx);
+        dropDeadPoint(node);
         freeDeadSubtree(node->child1);
         freeDeadSubtree(node->child2);
         recycleNode(node);
     }
 
-    void dropDeadPoint(IndexType idx)
+    /** Release the index of a tombstoned node that leaves the tree. */
+    void dropDeadPoint(const INode* node)
     {
-        if (idx < nodeOfPoint_.size()) nodeOfPoint_[idx] = nullptr;
-        if (collectRemoved_) removedSink_.push_back(idx);
+        // If the index was added again before this node was dropped (not
+        // supported, see addPoint()), a newer node holds it: leave it alone.
+        const IndexType idx = node->ptIdx;
+        if (idx >= nodeOfPoint_.size() || nodeOfPoint_[idx] != node)
+        {
+            return;
+        }
+        nodeOfPoint_[idx] = nullptr;
+        if (collectRemoved_)
+        {
+            removedSink_.push_back(idx);
+        }
     }
 
     /** DFS collecting live point indices (skips tombstoned points/subtrees). */
@@ -4800,18 +4967,22 @@ class KDTreeSingleIndexIncrementalAdaptor
         {
 #if defined(NANOFLANN_INCREMENTAL_INNODE_DISTANCE)
             // Opt-in: compute the node distance from the in-node coordinate cache
-            // as a sum of per-axis accum_dist contributions. This avoids the
-            // dataset_get() indirection and is ~12% faster on KNN, but is only
-            // valid for *additive* (axis-decomposable) metrics — L1, L2,
-            // L2_Simple. Manifold metrics never reach here: findNeighbors
-            // dispatches them to searchLevelIncManifold (which always uses
-            // evalMetric), so the wrap / quaternion-block cases are safe even
-            // when this opt-in is defined.
+            // by combining per-axis accum_dist contributions (summed, or their
+            // maximum for Linf). This avoids the dataset_get() indirection and
+            // is ~12% faster on KNN, but is only valid for axis-decomposable
+            // metrics — L1, L2, L2_Simple, Linf. Manifold metrics never reach
+            // here: findNeighbors dispatches them to searchLevelIncManifold
+            // (which always uses evalMetric), so the wrap / quaternion-block
+            // cases are safe even when this opt-in is defined.
             DistanceType d = DistanceType();
             if (kCacheCoords)
                 for (Size i = 0; i < dim; ++i)
-                    d += distance_.accum_dist(
-                        vec[i], node->pcoord[static_cast<Dimension>(i)], static_cast<Dimension>(i));
+                    d = detail::accum_combine(
+                        d,
+                        distance_.accum_dist(
+                            vec[i], node->pcoord[static_cast<Dimension>(i)],
+                            static_cast<Dimension>(i)),
+                        typename is_max_metric<Distance>::type());
             else
                 d = distance_.evalMetric(vec, node->ptIdx, dim);
 #else
@@ -4843,9 +5014,10 @@ class KDTreeSingleIndexIncrementalAdaptor
 
         searchLevelInc(rs, vec, nearChild, mindist, dists, epsError, dim);
 
-        const DistanceType dst    = dists[axis];
-        const DistanceType newmin = mindist + cut - dst;
-        dists[axis]               = cut;
+        const DistanceType dst = dists[axis];
+        const DistanceType newmin =
+            detail::accum_replace(mindist, dst, cut, typename is_max_metric<Distance>::type());
+        dists[axis] = cut;
         if (newmin * epsError <= rs.worstDist())
             searchLevelInc(rs, vec, farChild, newmin, dists, epsError, dim);
         dists[axis] = dst;
@@ -5026,6 +5198,7 @@ class KDTreeSingleIndexIncrementalAdaptorMT
     void addPoints(IndexType start, IndexType end)
     {
         integrateIfReady();
+        takeActiveRemoved();
         active_->addPoints(start, end);
         if (building_) log_.push_back({OpKind::Add, start, end, {}});
         maybeTriggerRebuild();
@@ -5150,17 +5323,22 @@ class KDTreeSingleIndexIncrementalAdaptorMT
      *  covariances) off the foreground thread. The callback runs concurrently
      *  with foreground queries on the *old* tree, so it must only touch the
      *  passed-in fresh index and its own/snapshot data — never foreground-shared
-     *  state without external synchronization. Pass {} to clear. */
+     *  state without external synchronization. It must not add nor remove
+     *  points of the fresh index: the foreground operations replayed on it at
+     *  integration assume it holds the snapshot. Pass {} to clear. */
     void setRebuildCallback(std::function<void(Inner&)> cb) { rebuildCallback_ = std::move(cb); }
 
     /** \name Dataset-storage reclamation @{ */
 
-    /** Enable recording of dataset slots that become free when a background
-     *  rebuild drops tombstoned points (so the caller can recycle them and keep
-     *  the dataset bounded). Off by default (cost-free when unused). */
+    /** Enable recording of dataset slots that become free when tombstoned
+     *  points are dropped, by a background rebuild or by the bulk build of a
+     *  large addPoints() batch (so the caller can recycle them and keep the
+     *  dataset bounded). Off by default (cost-free when unused). Disabling it
+     *  also drops the reports not acquired yet. */
     void setCollectRemovedPoints(bool enable)
     {
         collectRemoved_ = enable;
+        active_->setCollectRemovedPoints(enable);
         if (!enable) std::vector<IndexType>().swap(removedSink_);
     }
 
@@ -5169,6 +5347,7 @@ class KDTreeSingleIndexIncrementalAdaptorMT
      *  Requires setCollectRemovedPoints(true). */
     std::vector<IndexType> acquireRemovedPoints()
     {
+        takeActiveRemoved();
         std::vector<IndexType> out;
         out.swap(removedSink_);
         return out;
@@ -5189,6 +5368,35 @@ class KDTreeSingleIndexIncrementalAdaptorMT
         IndexType   a, b;
         BoundingBox box;
     };
+
+    /** Move into removedSink_ the slots the active tree freed by itself: even
+     *  without inline rebuilds, an addPoints() bulk build drops its tombstones.
+     *  While a rebuild is in flight they are held back until integrateIfReady(),
+     *  since the fresh tree may still reference them. Called before an
+     *  operation changes anything, so that a failure here leaves it undone. */
+    void takeActiveRemoved()
+    {
+        if (!collectRemoved_ || building_)
+        {
+            return;
+        }
+        // Reserve before taking the reports, so that a failure loses none.
+        reserveReports(active_->pendingRemovedCount());
+        const std::vector<IndexType> dropped = active_->acquireRemovedPoints();
+        removedSink_.insert(removedSink_.end(), dropped.begin(), dropped.end());
+    }
+
+    /** Make room for \a n more reports, growing geometrically: an exact
+     *  reserve would copy the whole list each time if the caller drains it
+     *  rarely. */
+    void reserveReports(size_t n)
+    {
+        const size_t need = removedSink_.size() + n;
+        if (need > removedSink_.capacity())
+        {
+            removedSink_.reserve(std::max(need, 2 * removedSink_.capacity()));
+        }
+    }
 
     void maybeTriggerRebuild()
     {
@@ -5323,6 +5531,7 @@ class KDTreeSingleIndexIncrementalAdaptorMT
         if (err) std::rethrow_exception(err);
 
         fresh->setInlineRebuild(false);
+        fresh->setCollectRemovedPoints(false);  // its drops are covered below
         // Replay the operations buffered while the background build was running.
         for (const auto& op : log_)
         {
@@ -5342,16 +5551,29 @@ class KDTreeSingleIndexIncrementalAdaptorMT
                     break;
             }
         }
-        // Dataset slots referenced by the OLD tree but not by the fresh one are
-        // now free for the caller to recycle (no node references them anymore).
+        // Dataset slots referenced by the OLD tree (or dropped by it during the
+        // rebuild) but not by the fresh one are now free for the caller to
+        // recycle (no node references them anymore), and no pending report may
+        // name a slot that the fresh tree uses. All that can throw runs before
+        // the old tree's reports are taken: a failure leaves the old tree
+        // active, and neither loses nor repeats a report.
         if (collectRemoved_)
         {
-            std::vector<IndexType> oldPhysical;
-            active_->collectPhysicalIndices(oldPhysical);
-            for (IndexType idx : oldPhysical)
-                if (!fresh->referencesIndex(idx)) removedSink_.push_back(idx);
+            const auto inUse = [&fresh](IndexType idx) { return fresh->referencesIndex(idx); };
+            std::vector<IndexType> freed;
+            active_->collectPhysicalIndices(freed);
+            freed.erase(std::remove_if(freed.begin(), freed.end(), inUse), freed.end());
+            reserveReports(freed.size() + active_->pendingRemovedCount());
+            std::vector<IndexType> dropped = active_->acquireRemovedPoints();
+            dropped.erase(std::remove_if(dropped.begin(), dropped.end(), inUse), dropped.end());
+            removedSink_.erase(
+                std::remove_if(removedSink_.begin(), removedSink_.end(), inUse),
+                removedSink_.end());
+            removedSink_.insert(removedSink_.end(), freed.begin(), freed.end());
+            removedSink_.insert(removedSink_.end(), dropped.begin(), dropped.end());
         }
-        active_        = std::move(fresh);
+        active_ = std::move(fresh);
+        active_->setCollectRemovedPoints(collectRemoved_);
         lastBuildLive_ = active_->size();
     }
 
