@@ -262,8 +262,8 @@ protected:
 
     AttributeCollection* m_AttributeCollection;
 
-    bool m_ProtectFlag;
     string m_AttachID;
+    bool m_ProtectFlag;
     int m_AttributeEventGroup;
 };
 

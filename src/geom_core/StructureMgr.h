@@ -206,12 +206,12 @@ public:
 protected:
 
     vector < FeaAssembly* > m_FeaAssemblyVec;
-    int m_FeaAssemblyCount;
 
     vector < FeaProperty* > m_FeaPropertyVec;
-    int m_FeaPropertyCount;
 
     vector < FeaMaterial* > m_FeaMaterialVec;
+    int m_FeaAssemblyCount;
+    int m_FeaPropertyCount;
     int m_FeaMatCount;
 
     int m_CurrPartIndex;

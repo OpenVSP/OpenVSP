@@ -71,10 +71,10 @@ private:
     AeroStructSingleton( AeroStructSingleton const& copy ) = delete;            // Not Implemented
     AeroStructSingleton& operator=( AeroStructSingleton const& copy ) = delete; // Not Implemented
 
-    bool m_CalculiXFound;
     string m_CalculiXPath;
     string m_CalculiXCmd;
 
+    bool m_CalculiXFound;
     bool m_CGXFound;
     string m_CGXPath;
     string m_CGXCmd;

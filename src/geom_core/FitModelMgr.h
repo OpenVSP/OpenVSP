@@ -146,11 +146,11 @@ public:
 
 protected:
 
+    string m_MatchGeom;
     int m_UType;
     int m_WType;
     bool m_UClosed;
     bool m_WClosed;
-    string m_MatchGeom;
     int m_SurfIndx;
     vec2d m_UW;
     vec3d m_Pt;
@@ -356,12 +356,11 @@ private:
 
     int m_CurrVarIndex;
     int m_CurrTargetPtIndex;
+    int m_NumSelected;
 
     string m_WorkingParmID;
 
     string m_LastSelGeom;
-
-    int m_NumSelected;
 
     vector < string > m_VarVec;
     vector < TargetPt* > m_TargetPts;
@@ -371,10 +370,10 @@ private:
     vector < Parm* > m_ParmPtrVec;
     vector < Geom* > m_TargetGeomPtrVec;
     int m_NumOptVars;
+    bool m_UndoValid;
 
     vector< double > m_XPrevious;
     string m_UndoSignature;
-    bool m_UndoValid;
 
     DrawObj m_TargetPntDrawObj;
     DrawObj m_TargetLineDrawObj;

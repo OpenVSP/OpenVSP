@@ -303,8 +303,8 @@ private:
 
     // The tet mesh ARAP and FAST pose, and the body it was built for.
     HumanTetRig m_TetRig;
-    int m_TetGender;
     vector < double > m_TetVars;
+    int m_TetGender;
 
     // The length unit the stature was last stated in.
     int m_PrevLenUnit;

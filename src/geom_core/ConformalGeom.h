@@ -183,10 +183,10 @@ protected:
     virtual double ComputeMaxOffsetError( VspSurf & surf, VspSurf &  ref_surf, double offset, int num_u, int num_w );
 
 
-    bool m_WingParentFlag;
-
     // How far each end, min then max, moves back for a cap that carries the body on from it.
     double m_CapBack[2];
+
+    bool m_WingParentFlag;
 
     // Whether the Conformal-of-a-Conformal refusal has already been reported for the parent
     // now in place.  UpdateSurf runs on every parameter change, and the message is worth

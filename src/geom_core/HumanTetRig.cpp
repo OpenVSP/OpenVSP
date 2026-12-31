@@ -56,6 +56,8 @@ struct HumanTetRigData
     // factor P^T L L^T P, L lower and by columns.
     bool m_ARAPReady;
     bool m_ARAPFailed;      // The factorization failed; the skin is left unposed.
+    bool m_FASTReady;
+    bool m_FASTFailed;
     Eigen::MatrixXd m_ArapP;
     vector < int > m_ArapFree;
     vector < int > m_ArapFreeTV;
@@ -77,8 +79,6 @@ struct HumanTetRigData
     // FAST, condensed: the skinning matrix M1 = [ W .* x, W .* y, W .* z, W ] (tet vertices by 4 m, m
     // handles and additional weights), the rotation groups' covariance gather CSM (3 k by 4 m, k
     // groups), and the solve for the additional weights' columns, Lsep = Solve * R + Fix * Lhandles.
-    bool m_FASTReady;
-    bool m_FASTFailed;
     Eigen::SparseMatrix < double, Eigen::RowMajor > m_M1Rows;
     Eigen::MatrixXd m_CSM;
     Eigen::MatrixXd m_Solve;

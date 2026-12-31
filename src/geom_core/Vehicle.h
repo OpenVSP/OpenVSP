@@ -538,7 +538,6 @@ public:
     Parm m_DXFTessFactor;
     BoolParm m_DXFAllXSecFlag;
     BoolParm m_DXFColorFlag;
-    int m_ColorCount;
     IntParm m_DXF2DView;
     IntParm m_DXF2D3DFlag;
     IntParm m_DXF4View1;
@@ -609,6 +608,8 @@ public:
 
     // True while the camera writes its own state to the view Parms, which need not be sent back.
     bool m_ViewFromCamera;
+
+    int m_ColorCount;
 
     // ScreenshotScreen
     FractionParm m_NewRatioValue;
@@ -698,6 +699,7 @@ protected:
 
     unordered_map < string, Geom* > m_GeomStoreMap;                 // All Geom Ptrs
     bool m_GeomMapDirtyFlag;
+    bool m_UpdatingBBox;
 
     vector< DegenGeom > m_DegenGeomVec;         // Vector of components in degenerate representation
     vector< DegenPtMass > m_DegenPtMassVec;
@@ -720,7 +722,6 @@ protected:
     vector< GeomType > m_GeomTypeVec;
     void LoadCustomGeomTypes();
 
-    bool m_UpdatingBBox;
     BndBox m_BBox;                              // Bounding Box Around All Geometries
     BndBox m_ScaleIndependentBBox;
 
@@ -731,9 +732,6 @@ protected:
 
     //==== Export Files ====//
     unordered_map< int, string > m_ExportFileNames;
-
-    // File Version Number
-    int m_FileOpenVersion;
 
     string m_ExePath;
     string m_HomePath;
@@ -748,6 +746,12 @@ protected:
     bool m_VIEWERFound;
     bool m_LOADSFound;
 
+    // Flag to enable experimetnal options from command line.
+    bool m_ExperimentalFlag;
+
+    // File Version Number
+    int m_FileOpenVersion;
+
     IntersectSettings m_ISectSettings;
 
     CfdMeshSettings m_CfdSettings;
@@ -761,9 +765,6 @@ protected:
 
     // Color of lines in XSecViewScreen
     vec3d m_XSecLineColor;
-
-    // Flag to enable experimetnal options from command line.
-    bool m_ExperimentalFlag;
 
     // Default Vehicle Attributes
     void AddDefaultAttributes();

@@ -101,7 +101,6 @@ public:
 
     // Tool
     string m_lastmeshgeomID;
-    bool m_Symm;            // The run's rotation angles span half the circle
 
     // Viewing Plane
     DrawObj m_ShadeMeshViewPlane;
@@ -115,10 +114,10 @@ public:
     int m_NTheta;
     int m_NComp;
     int m_NSlice;
+    bool m_AmbigSubSurf;
+    bool m_Symm;            // The run's rotation angles span half the circle
 
     vector < string > m_CompIDVec;
-
-    bool m_AmbigSubSurf;
 
     vector < vector < vector < double > > > m_CompSliceAreaDist;
     vector < vector < double > > m_SliceAreaDist;
@@ -141,7 +140,6 @@ public:
     vector < double > m_Length;
     double m_MaxMaxArea;
 
-    unsigned int m_NumPtsFit;
     vector < double > m_XNormFit;
     vector < vector < vector < double > > > m_CompFitAreaDist;
     vector < vector < vector < double > > > m_BuildupFitAreaDist;
@@ -158,6 +156,7 @@ public:
 
     double m_CDWave;
     int m_iMaxDrag;
+    unsigned int m_NumPtsFit;
 
 private:
 

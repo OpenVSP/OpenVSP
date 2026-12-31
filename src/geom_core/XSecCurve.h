@@ -276,11 +276,10 @@ protected:
 
     bool m_UseFakeWidth;
     bool m_ForceWingType;
+    int m_Type;
     double m_FakeWidth;
 
     double m_yscale;
-
-    int m_Type;
 
     string m_GroupName;
     string m_GroupAlias;

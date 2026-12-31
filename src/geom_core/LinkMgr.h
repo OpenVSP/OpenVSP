@@ -114,11 +114,11 @@ private:
     void Init();
     void Wype();
 
-    int m_CurrLinkIndex;
     Link *m_WorkingLink;
 
     static bool m_firsttime;
 
+    int m_CurrLinkIndex;
     bool m_FreezeUpdateFlag; // Flag to disable updating links when ParmChanged is called. This prevents geoms not being updated properly on XML import
 
     vector< Link* > m_LinkVec;

@@ -43,8 +43,6 @@ private:
     ParmMgrSingleton( ParmMgrSingleton const& copy ) = delete;          // Not Implemented
     ParmMgrSingleton& operator=( ParmMgrSingleton const& copy ) = delete; // Not Implemented
 
-    bool m_LastUndoFlag;
-    bool m_LastUndoPushed;      // Making m_LastUndo pushed the one before it onto the stack
     ParmUndo m_LastUndo;
     std::stack< ParmUndo > m_ParmUndoStack;
 
@@ -59,13 +57,15 @@ private:
 
     // The listing of each container asked for since the change count last moved, by container ID.
     unordered_map< string, ParmListing > m_ListingMap;
-    int m_ListingStamp;
 
     unordered_map< string, string > m_IDRemap;                      // oldID->newID Map
     string m_LastReset;
 
     int m_NumParmChanges;
     int m_ChangeCnt;
+    int m_ListingStamp;
+    bool m_LastUndoFlag;
+    bool m_LastUndoPushed;      // Making m_LastUndo pushed the one before it onto the stack
 
 public:
     static ParmMgrSingleton& getInstance()

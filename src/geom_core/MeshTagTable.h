@@ -63,10 +63,9 @@ public:
 
     enum { SURF, WAKE, SYMPLANE, FARFIELD, FEAPART, IMPORTED };
 
-    int m_Kind;
-
     std::string m_GeomID;       // The bare Geom ID; for a wake, the Geom it trails from.
     std::string m_GeomName;     // For a part read from a file, the name the file gives it.
+    int m_Kind;
     int m_SurfNum;              // Surface index on the Geom; a wake's component, a structure part's count,
                                 // the tag a file gave a part read from it.
     int m_MainSurfNum;          // The main surface the surface was made from.

@@ -40,9 +40,9 @@ public:
     string parentGeomId;
     string SSID;
     bool isGrouped;
-    unsigned int iReflect;      // mapping index to which reflected sub surface
     bool isHinge;
     bool isMeshed;              // false for a copy a half model does not mesh
+    unsigned int iReflect;      // mapping index to which reflected sub surface
 };
 
 class PropDriverGroup : public DriverGroup
@@ -101,10 +101,9 @@ public:
 
     PropDriverGroup m_DriverGroup;
 
-    bool m_FlipNormalFlag;
-
     //identifying information for vsp model
     string m_ParentGeomId;
+    bool m_FlipNormalFlag;
     unsigned int m_ParentGeomSurfNdx;
 
     void SetGroupDisplaySuffix( int num );
@@ -587,6 +586,8 @@ public:
         BLADE_SELECT_TYPE
     };
 
+    ProcessUtil m_SolverProcess;
+    ProcessUtil m_SlicerThread;
     bool m_StopBeforeRun;
 
     // True from just before the GUI launches the solver thread until that thread
@@ -595,14 +596,12 @@ public:
     // thread relies on the state prepared on the GUI thread at launch.
     std::atomic< bool > m_SolverThreadActive;
 
-    ProcessUtil m_SolverProcess;
-    ProcessUtil m_SlicerThread;
-
 protected:
     void GetSweepVectors( vector<double> &alphaVec, vector<double> &betaVec, vector<double> &machVec, vector<double> &recrefVec ) const;
 
     std::atomic< bool > m_SolverProcessKill;
     std::atomic< bool > m_SlicerProcessKill;
+    int m_LastSelectedType;
 
     // helper functions for VSPAERO files
     void ReadHistoryFile( const string &filename, vector <string> &res_id_vector, double recref ) const;
@@ -623,8 +622,6 @@ protected:
     DrawObj m_HighlightDrawObj;
 
     BndBox m_BBox;
-
-    int m_LastSelectedType;
 
     string m_LastPanelMeshGeomId;
 

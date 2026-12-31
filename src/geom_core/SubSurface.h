@@ -198,9 +198,7 @@ public:
 
 protected:
     string m_CompID; // Component ID used to match Subsurface to a specific geom
-    int m_Type; // Type of SubSurface
     std::vector< DrawObj > m_SubSurfHighlightDO;
-    bool m_UpdateDrawFlag;
     DrawObj m_SubSurfDO;
     vector<SSLineSeg> m_LVec; // Line Segment Vector
     vector< vector<SSLineSeg> > m_SplitLVec; // Split Line Vector
@@ -211,6 +209,8 @@ protected:
     bool m_PolyPntsReadyFlag;
     bool m_FirstSplit;
     bool m_PolyFlag; // Flag to indicate if the SubSurface is a Polygon ( this affects how it is treated in CFDMesh )
+    bool m_UpdateDrawFlag;
+    int m_Type; // Type of SubSurface
 
     virtual int CompNumDrawPnts( Geom* geom )
     {

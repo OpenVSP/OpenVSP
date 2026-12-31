@@ -85,8 +85,8 @@ public:
         return m_AdoptableFlag;
     }
 
-    int m_Type;
     string m_Name;
+    int m_Type;
     bool m_FixedFlag;
 
     bool m_AdoptableFlag;
@@ -1107,11 +1107,11 @@ public:
     BoolParm m_CapUMaxShearFlag;
     BoolParm m_CapUMaxScaledFlag;
     bool m_CappingDone;
+    bool m_CapUMinTipFound;
 
     // Where the UMin cap's length and offset place its tip, or the middle of the end with no cap, on the
     // first main surface; found before capping.
     vec3d m_CapUMinTipPnt;
-    bool m_CapUMinTipFound;
 
     //==== Wake for CFD Mesh ====//
     BoolParm m_WakeActiveFlag;
@@ -1151,6 +1151,11 @@ public:
 protected:
 
     bool m_UpdateBlock;
+
+    // Hand out m_MainSurfVec where m_SurfVec would normally go.  See SetExportMainSurf.
+    bool m_ExportMainSurf;
+    bool m_ForceXSecFlag; // Flag to force feature lines at xsecs
+
     long long m_UpdateStamp;
 
     virtual void UpdateSurf() = 0;
@@ -1278,8 +1283,6 @@ protected:
     vector<VspSurf> m_MainSurfVec;
     vector<VspSurf> m_SurfVec;
 
-    // Hand out m_MainSurfVec where m_SurfVec would normally go.  See SetExportMainSurf.
-    bool m_ExportMainSurf;
     vector<int> m_MainSurfIndxVec;
     vector< vector< int > > m_SurfSymmMap;
     vector<int> m_SurfCopyIndx;
@@ -1320,7 +1323,6 @@ protected:
     vector<SubSurface*> m_SubSurfVec;
 
     vector < vector < vector < vec3d > > > m_GeomProjectVec3d; // Vector of projection lines for each view direction (x, y, or z)
-    bool m_ForceXSecFlag; // Flag to force feature lines at xsecs
 
 //  //==== Structure Parts ====//
 

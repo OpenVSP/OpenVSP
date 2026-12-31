@@ -58,8 +58,6 @@ public:
     double m_Twist;
     double m_ZRotate;
 
-    bool m_CurveSection;
-
     double m_Radius;
     double m_Rake;
     double m_Skew;
@@ -68,6 +66,7 @@ public:
     double m_Tangential;
 
     double m_Reverse;
+    bool m_CurveSection;
 
 protected:
 
@@ -448,6 +447,8 @@ protected:
     VspSurf m_DiskSurf;
     bool m_BladeCapUMinSuccess;
     bool m_BladeCapUMaxSuccess;
+    bool m_BladeTessDirty;
+    bool m_BladeDegenDirty;
 
     // Twist at 3/4 of radius, or zero for a blade that starts outboard of it.
     double m_Twist34;
@@ -459,11 +460,9 @@ protected:
     SimpleFeatureTess m_BladeFeatureTess;
     SimpleTess m_DiskTess;
     SimpleFeatureTess m_DiskFeatureTess;
-    bool m_BladeTessDirty;
 
     // Preview of the single computed blade, kept for the same reason.
     DegenGeom m_BladeDegenGeom;
-    bool m_BladeDegenDirty;
 
     vector < double > m_UPseudo;
 

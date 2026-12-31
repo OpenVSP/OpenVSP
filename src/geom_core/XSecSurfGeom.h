@@ -120,7 +120,6 @@ protected:
     // m_TessMult to 1 before it builds its sections, names each section's corners with NeedTessW, and then gives
     // it to Tess_W.
     void NeedTessW( int n );
-    int m_TessMult;
 
     // A linear section at x through the points ( ys[i], zs[i] ), closed back to the first, its points spaced
     // evenly in its parameter.
@@ -212,6 +211,8 @@ protected:
     BareXSec* AppendRectXSec( XSecSurf* xsec_surf, const vec3d & loc, double w, double h );
 
     vector< XSecSurf* > m_XSecSurfVec;
+
+    int m_TessMult;
 
     // Where NewXSecSurf and each surface's AppendXSec are up to.
     int m_NextSurf;

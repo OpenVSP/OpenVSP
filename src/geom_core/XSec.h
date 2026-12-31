@@ -119,10 +119,9 @@ public:
 
 protected:
 
-    int m_Type;
-
     string m_GroupName;
     string m_GroupAlias;
+    int m_Type;
     int m_GroupSuffix;
 
     VspCurve m_TransformedCurve;

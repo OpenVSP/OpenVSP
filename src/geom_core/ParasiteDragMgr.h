@@ -25,7 +25,6 @@
 // Structure containing all main table data
 struct ParasiteDragTableRow
 {
-    bool MasterRow;
     string GeomID;
     string SubSurfID;
     string Label;
@@ -44,6 +43,7 @@ struct ParasiteDragTableRow
     double CD;
     double PercTotalCD;
     int GroupedAncestorGen;
+    bool MasterRow;
     bool Grouped; // Its drag is in the Geom it is grouped into
     int SurfNum;
     bool ExpandedList;
@@ -417,11 +417,11 @@ private:
     double m_ExcresfTotal;
     double m_ExcresPercTotal;
 
-    // Execution Control
-    bool m_RecomputeGeom;
-
     vector<int> m_TurbBlackList;
     vector<int> m_TurbAlternateList;
+
+    // Execution Control
+    bool m_RecomputeGeom;
 
     const int m_TurbTypeDefault = vsp::CF_TURB_SCHLICHTING_COMPRESSIBLE;
 };
