@@ -7,4 +7,5 @@ ExternalProject_Add( GLM
 	INSTALL_COMMAND ""
 )
 ExternalProject_Get_Property( GLM SOURCE_DIR )
+SET( GLM_SOURCE_DIR ${SOURCE_DIR} )
 SET( GLM_INSTALL_DIR ${SOURCE_DIR} )

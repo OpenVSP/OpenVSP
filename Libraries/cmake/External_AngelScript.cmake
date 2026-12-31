@@ -18,5 +18,6 @@ ExternalProject_Add( ANGELSCRIPT
 		-DAS_ADDONS=stdstring|array|any|file|math|builder|filesystem|datetime|aswrappedcall|stdstring_utils
 	LIST_SEPARATOR |
 )
-ExternalProject_Get_Property( ANGELSCRIPT INSTALL_DIR )
+ExternalProject_Get_Property( ANGELSCRIPT SOURCE_DIR INSTALL_DIR )
+SET( ANGELSCRIPT_SOURCE_DIR ${SOURCE_DIR} )
 SET( ANGELSCRIPT_INSTALL_DIR ${INSTALL_DIR} )
