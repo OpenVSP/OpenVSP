@@ -319,4 +319,11 @@ public:
     double m_WorstLenRatio;
 };
 
+// A mesh holds one of each per face.  Checked in release builds only, since a debug library's
+// containers are larger.
+#ifdef NDEBUG
+static_assert( sizeof( Face ) <= 88, "Face has grown; look for padding between its fields" );
+static_assert( sizeof( SimpFace ) <= 64, "SimpFace has grown; look for padding between its fields" );
+#endif
+
 #endif
