@@ -463,6 +463,7 @@ INSTALL( DIRECTORY ../examples/scripts/ DESTINATION scripts )
 INSTALL( DIRECTORY ../examples/textures/ DESTINATION textures )
 INSTALL( DIRECTORY ../examples/vspaero_ex/ DESTINATION vspaero_ex )
 INSTALL( FILES ../LICENSE DESTINATION . )
+INSTALL( FILES ../THIRD_PARTY.md DESTINATION licenses )
 # Notices for the code in external.
 INSTALL( FILES external/GeometricTools/GeometricTools/LICENSE DESTINATION licenses/GeometricTools )
 INSTALL( FILES external/libigl/libigl/LICENSE.MPL2 external/libigl/LICENSE.svd3x3 DESTINATION licenses/libigl )
