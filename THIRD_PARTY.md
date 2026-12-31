@@ -125,10 +125,5 @@ Copyright (c) 2009-2019 STEPcode AUTHORS
 **[tinydir](https://github.com/cxong/tinydir)** - BSD license\
 Copyright (c) 2013 Cong Xu
 
-**[Triangle](https://github.com/wo80/Triangle)** - Free for private, research and institutional use\
-Copyright 1993, 1995, 1997, 1998, 2002, 2005 Jonathan Richard Shewchuk. Made
-into a library by wo80, with changes by Rob McDonald. Distribution as part of a
-commercial system needs an arrangement with the author.
-
 **[Triangle intersection tests](https://github.com/erich666/jgt-code)**\
 Philippe Guigue and Olivier Devillers; Tomas Moller and Ben Trumbore

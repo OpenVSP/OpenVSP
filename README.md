@@ -146,10 +146,6 @@
    to be packaged on any system.  OpenVSP uses a version with changes
    kept at https://github.com/ramcdona/stepcode.
 
-   - [Triangle by Jonathan Shewchuk](http://www.cs.cmu.edu/~quake/triangle.html)
-   2D Delaunay triangulator.
-     - [CMake Library](https://github.com/ramcdona/Triangle) version used by OpenVSP
-
 ##### Bundled with OpenVSP.
 
    - [cartesian](https://sourceforge.net/p/rfltk/code/HEAD/tree/cartesian/) -
@@ -333,7 +329,6 @@
       - `LIBXML2_INSTALL_DIR`
       - `OPENABF_INSTALL_DIR`
       - `STEPCODE_INSTALL_DIR`
-      - `TRIANGLE_INSTALL_DIR`
 
    - `VSP_ENABLE_MATLAB_API` -- Set this variable to ON to compile the OpenVSP MATLAB API. To be successful, `SWIG_EXECUTABLE` must be set to the swig executable compiled off of the unreleased MATLAB branch of SWIG. 
 
@@ -359,7 +354,6 @@
       - `VSP_USE_SYSTEM_LIBXML2`
       - `VSP_USE_SYSTEM_OPENABF`
       - `VSP_USE_SYSTEM_STEPCODE`
-      - `VSP_USE_SYSTEM_TRIANGLE`
 
 
 ### Build Instructions for Windows 10 and Visual Studio Express 2017
