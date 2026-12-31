@@ -42,10 +42,18 @@ public:
     vec3d m_P[2];
     vec3d m_Pmid;
     ISegChain* m_Chain[2] = { nullptr, nullptr };   // The chains the segment lies on
+    bool m_Forward[2] = { true, true };              // Whether each chain runs from m_Index[0] to m_Index[1]
 };
 
-// The chains a border edge of the initial mesh lies on: a second where two coincide
-typedef std::unordered_map < Edge*, std::pair < ISegChain*, ISegChain* > > BorderChainMap;
+// The chains a border edge of the initial mesh lies on -- a second where two coincide -- and the
+// node each of them runs from along the edge.
+class BorderEdgeChains
+{
+public:
+    ISegChain* m_Chain[2] = { nullptr, nullptr };
+    Node* m_From[2] = { nullptr, nullptr };
+};
+typedef std::unordered_map < Edge*, BorderEdgeChains > BorderChainMap;
 
 //////////////////////////////////////////////////////////////////////
 // Storage for one kind of mesh element.  Elements are made in blocks, so those made one after

@@ -3659,7 +3659,19 @@ void Mesh::InitMesh( vector< vec2d > & uw_points, vector< MeshSeg > & segs_index
             if ( e )
             {
                 e->border = true;
-                m_BorderChainMap[ e ] = std::make_pair( segs_indexes[j].m_Chain[0], segs_indexes[j].m_Chain[1] );
+                BorderEdgeChains &bec = m_BorderChainMap[ e ];
+                for ( int ic = 0 ; ic < 2 ; ic++ )
+                {
+                    bec.m_Chain[ic] = segs_indexes[j].m_Chain[ic];
+                    if ( segs_indexes[j].m_Forward[ic] )
+                    {
+                        bec.m_From[ic] = n0;
+                    }
+                    else
+                    {
+                        bec.m_From[ic] = n1;
+                    }
+                }
 
                 n0->fixed = true;
                 n1->fixed = true;

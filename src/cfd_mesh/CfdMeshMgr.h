@@ -301,6 +301,8 @@ public:
     virtual void RemoveInteriorTris();
     void FindChainSides();
     bool SurfKept( Surf* s ) override;
+    void RecordChainSides();
+    void CheckChainSides();
     virtual void RemoveTrimTris() {};  // Implemented for FEAMesh
     virtual void ConnectBorderNodes( bool wakeOnly );
     virtual void MatchBorderNodes( const vector< Node* > & nodeVec );
@@ -359,6 +361,13 @@ protected:
     std::set < std::pair < ISegChain*, Surf* > > m_ChainCopies;
     // The surfaces kept beside some chain
     std::set < Surf* > m_KeptSurfs;
+
+    // For each chain and surface, how many of the surface's kept faces lie to the left of the
+    // chain, seen from outside, and how many to its right.  Counted from the mesh by
+    // RecordChainSides, to check m_ChainKept against.
+    std::map < std::pair < ISegChain*, Surf* >, std::pair < int, int > > m_ChainSides;
+    // Of those, how many edges another chain runs along too
+    std::map < std::pair < ISegChain*, Surf* >, int > m_ChainShared;
 
     BndBox m_Domain;
 

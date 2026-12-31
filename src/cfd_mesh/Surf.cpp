@@ -1955,8 +1955,9 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
             }
             else if ( !unique[ it->second ].m_Chain[1] && unique[ it->second ].m_Chain[0] != isegVec[i].m_Chain[0] )
             {
-                // Two chains coincide here; the segment keeps both.
+                // Two chains coincide here; the segment keeps both, and which way the second runs.
                 unique[ it->second ].m_Chain[1] = isegVec[i].m_Chain[0];
+                unique[ it->second ].m_Forward[1] = ( a == unique[ it->second ].m_Index[0] );
             }
         }
 #ifdef DEBUG_CFD_MESH

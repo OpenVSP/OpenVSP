@@ -1596,6 +1596,7 @@ void CfdMeshMgrSingleton::ExportFiles()
         BuildNURBSCurvesVec( true, false ); // Note: Must be called before BuildNURBSSurfMap
 
         FindChainSides();
+        CheckChainSides();
 
         BuildNURBSSurfMap();
 
@@ -7426,7 +7427,7 @@ void TopoClassifier::SideTests()
                 {
                     continue;
                 }
-                ISegChain* both[2] = { it->second.first, it->second.second };
+                ISegChain* both[2] = { it->second.m_Chain[0], it->second.m_Chain[1] };
                 for ( int ic = 0 ; ic < 2 ; ic++ )
                 {
                     if ( both[ic] )
@@ -8018,7 +8019,6 @@ void CfdMeshMgrSingleton::RemoveInteriorTris()
 
         vector< bool >().swap( inside[a] );
         vector< int >().swap( count[a] );
-        m_SurfVec[a]->GetMesh()->ClearBorderChainMap();
     }
 
     //==== Check For Half Mesh ====//
@@ -8059,6 +8059,13 @@ void CfdMeshMgrSingleton::RemoveInteriorTris()
         }
     }
 
+    RecordChainSides();
+
+    for ( s = 0 ; s < ( int )m_SurfVec.size() ; s++ )
+    {
+        m_SurfVec[s]->GetMesh()->ClearBorderChainMap();
+    }
+
     //==== Remove Tris, Edges and Nodes ====//
     // Each surface's mesh is its own until the border nodes are connected, so the surfaces run
     // side by side.
@@ -8067,6 +8074,79 @@ void CfdMeshMgrSingleton::RemoveInteriorTris()
     {
         m_SurfVec[ rs ]->GetMesh()->RemoveInteriorFacesEdgesNodes();
     } );
+}
+
+// Which side of each chain every surface's kept faces lie on, for CheckChainSides to hold the
+// geometry's answer against; nothing is written from it.  A face's nodes run anticlockwise
+// seen from outside -- the mesh is built that way round, the flip of a negative or inside-out
+// surface included -- so a face that lists a border edge in the order its chain runs it lies on
+// the chain's left, and one that lists it the other way on its right.  The faces have to be
+// final, and the border edges still mapped to their chains, so this comes after every face to be
+// removed has been marked and before the map is let go.
+void CfdMeshMgrSingleton::RecordChainSides()
+{
+    m_ChainSides.clear();
+    m_ChainShared.clear();
+
+    for ( int s = 0 ; s < ( int )m_SurfVec.size() ; s++ )
+    {
+        Surf* srf = m_SurfVec[s];
+        const BorderChainMap &bmap = srf->GetMesh()->GetBorderChainMap();
+        const list< Face* > &faceList = srf->GetMesh()->GetFaceList();
+        for ( list< Face* >::const_iterator f = faceList.begin() ; f != faceList.end(); ++f )
+        {
+            if ( ( *f )->deleteFlag )
+            {
+                continue;
+            }
+
+            Edge* ev[4] = { ( *f )->e0, ( *f )->e1, ( *f )->e2, ( *f )->e3 };
+            for ( int j = 0 ; j < 4 ; j++ )
+            {
+                if ( !ev[j] || !ev[j]->border )
+                {
+                    continue;
+                }
+
+                BorderChainMap::const_iterator it = bmap.find( ev[j] );
+                if ( it == bmap.end() )
+                {
+                    continue;
+                }
+
+                for ( int ic = 0 ; ic < 2 ; ic++ )
+                {
+                    ISegChain* c = it->second.m_Chain[ic];
+                    Node* from = it->second.m_From[ic];
+                    if ( !c || !from )
+                    {
+                        continue;
+                    }
+
+                    Node* to = ev[j]->n0;
+                    if ( to == from )
+                    {
+                        to = ev[j]->n1;
+                    }
+
+                    std::pair < int, int > &sides = m_ChainSides[ std::make_pair( c, srf ) ];
+                    if ( ( *f )->CorrectOrder( from, to ) )
+                    {
+                        sides.first++;
+                    }
+                    else
+                    {
+                        sides.second++;
+                    }
+
+                    if ( it->second.m_Chain[ 1 - ic ] )
+                    {
+                        m_ChainShared[ std::make_pair( c, srf ) ]++;
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Which side of each chain each of its surfaces is kept on, from the geometry alone.
@@ -8502,6 +8582,83 @@ void CfdMeshMgrSingleton::FindChainSides()
 bool CfdMeshMgrSingleton::SurfKept( Surf* s )
 {
     return m_KeptSurfs.count( s ) > 0;
+}
+
+// The sides the geometry gives each chain against the triangles the mesh kept beside it.  The
+// mesh is not needed to write the topology; where there is one, any chain side the two disagree
+// on is reported.
+void CfdMeshMgrSingleton::CheckChainSides()
+{
+    int ndiff = 0;
+    for ( std::map < std::pair < ISegChain*, Surf* >, std::pair < bool, bool > >::const_iterator it = m_ChainKept.begin() ;
+          it != m_ChainKept.end() ; ++it )
+    {
+        bool ml = false;
+        bool mr = false;
+        std::map < std::pair < ISegChain*, Surf* >, std::pair < int, int > >::const_iterator ms = m_ChainSides.find( it->first );
+        if ( ms != m_ChainSides.end() )
+        {
+            ml = ms->second.first > 0;
+            mr = ms->second.second > 0;
+        }
+
+        if ( ml != it->second.first || mr != it->second.second )
+        {
+            ndiff++;
+            const vector< IPnt* > &tv = it->first.first->m_TessVec;
+            vec3d p = tv[ tv.size() / 2 ]->m_Pnt;
+            double len = 0.0;
+            for ( int i = 0 ; i + 1 < ( int )tv.size() ; i++ )
+            {
+                len += dist( tv[i]->m_Pnt, tv[ i + 1 ]->m_Pnt );
+            }
+            printf( "POGS curve side differs from the mesh: surface %d, chain at %g %g %g, %d points over %g, geometry %d %d, mesh %d %d\n",
+                    it->first.second->GetSurfID(), p.x(), p.y(), p.z(), ( int )tv.size(), len,
+                    ( int )it->second.first, ( int )it->second.second, ( int )ml, ( int )mr );
+        }
+
+        // A copy: the mesh shares all its border edges with another chain
+        bool mcopy = false;
+        std::map < std::pair < ISegChain*, Surf* >, int >::const_iterator sh = m_ChainShared.find( it->first );
+        if ( ms != m_ChainSides.end() && sh != m_ChainShared.end() && sh->second > 0 &&
+             sh->second == ms->second.first + ms->second.second )
+        {
+            mcopy = true;
+        }
+        bool gcopy = m_ChainCopies.count( it->first ) > 0;
+        if ( ( ml || mr ) && mcopy != gcopy )
+        {
+            ndiff++;
+            const vector< IPnt* > &tv = it->first.first->m_TessVec;
+            vec3d p = tv[ tv.size() / 2 ]->m_Pnt;
+            printf( "POGS curve copy differs from the mesh: surface %d, chain at %g %g %g, %d points, geometry %d, mesh %d\n",
+                    it->first.second->GetSurfID(), p.x(), p.y(), p.z(), ( int )tv.size(), ( int )gcopy, ( int )mcopy );
+        }
+    }
+
+    // A chain the mesh has triangles beside on one side only, that the geometry did not decide.
+    // A seam between patches of one surface is not decided: it bounds a face only where an
+    // intersection runs along it, and that chain is.  Nor is a wake, which is no face.
+    for ( std::map < std::pair < ISegChain*, Surf* >, std::pair < int, int > >::const_iterator ms = m_ChainSides.begin() ;
+          ms != m_ChainSides.end() ; ++ms )
+    {
+        if ( ( ms->second.first > 0 ) != ( ms->second.second > 0 ) && !m_ChainKept.count( ms->first ) &&
+             !ms->first.first->m_PatchJoinFlag && !ms->first.second->GetWakeFlag() )
+        {
+            ndiff++;
+            const vector< IPnt* > &tv = ms->first.first->m_TessVec;
+            vec3d p = tv[ tv.size() / 2 ]->m_Pnt;
+            printf( "POGS curve side differs from the mesh: surface %d, chain at %g %g %g, %d points, geometry none, mesh %d %d\n",
+                    ms->first.second->GetSurfID(), p.x(), p.y(), p.z(), ( int )tv.size(), ms->second.first, ms->second.second );
+        }
+    }
+
+    if ( ndiff > 0 )
+    {
+        char str[256];
+        snprintf( str, sizeof( str ), "POGS: %d curve sides or copies differ from the mesh\n", ndiff );
+        addOutputText( str );
+    }
 }
 
 void CfdMeshMgrSingleton::ConnectBorderNodes( bool wakeOnly )
