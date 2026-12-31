@@ -52,8 +52,6 @@
 #include "PntNodeMerge.h"
 #include "CoincidentPnts.h"
 
-#include "triangle.h"
-#include "triangle_api.h"
 
 #include "VspUtil.h"
 
@@ -1747,31 +1745,6 @@ void TTri::OrientConnList( vector < vector < int > > & cl )
     }
 }
 
-bool TTri::CompConnList( const vector < vector < int > > & cla, const vector < vector < int > > & clb )
-{
-    if ( cla.size() != clb.size() )
-    {
-        return false;
-    }
-
-    for ( int i = 0; i < cla.size(); i++ )
-    {
-        if ( cla[i].size() != clb[i].size() )
-        {
-            return false;
-        }
-
-        for ( int j = 0; j < cla[i].size(); j++ )
-        {
-            if ( cla[i][j] != clb[i][j] )
-            {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 void TTri::SortTri( vector < int > & tri )
 {
     int imin = vector_find_minimum( tri );
@@ -1812,63 +1785,18 @@ void TTri::SortConnList( vector < vector < int > > & cl )
 
 bool TTri::TriangulateSplit( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase )
 {
-    vector < vector < int > > othercl;
-    vector < vector < int > > cl_DBA;
-    // TriangulateSplit_DBA( flattenAxis, ptvec, false, cl_DBA, othercl );
-    bool success = TriangulateSplit_DBA( flattenAxis, ptvec, dumpCase, cl_DBA, othercl );
-    if ( !success )
-    {
-        printf( "Trying Triangle instead.\n" );
-        cl_DBA.clear();
-        othercl.clear();
-        success = TriangulateSplit_TRI( flattenAxis, ptvec, dumpCase, cl_DBA, othercl );
+    vector < vector < int > > connlist;
+    bool success = TriangulateSplit_DBA( flattenAxis, ptvec, dumpCase, connlist );
 
-        if ( success )
-        {
-            printf( "Triangle succeeded\n" );
-        }
-    }
-
-    bool match = true;
-#ifdef DEBUG_TMESH
-#ifdef COMPARE_TRIANGLE
-    OrientConnList( cl_DBA );
-    SortConnList( cl_DBA );
-
-    vector < vector < int > > cl_TRI;
-    TriangulateSplit_TRI( flattenAxis, ptvec, false, cl_TRI );
-    OrientConnList( cl_TRI );
-    SortConnList( cl_TRI );
-
-    match = CompConnList( cl_TRI, cl_DBA );
-
-    if ( !match )
-    {
-        vector < vector < int > > cl_DBA2;
-        TriangulateSplit_DBA( flattenAxis, ptvec, true, cl_DBA2, cl_TRI );
-
-        bool match2 = CompConnList( cl_DBA, cl_DBA2 );
-        if ( !match2 )
-        {
-            printf( "Subsequent calls to DBA don't match!\n" );
-        }
-    }
-    else
-    {
-        // printf( "Matching result!\n" );
-    }
-#endif
-#endif
-
-    int ntri = cl_DBA.size();
+    int ntri = connlist.size();
     for ( int i = 0; i < ntri; i++ )
     {
-        if ( cl_DBA[i].size() == 3 )
+        if ( connlist[i].size() == 3 )
         {
             TTri* t = new TTri( m_TMesh );
-            t->m_N0 = m_NVec[ cl_DBA[i][0] ];
-            t->m_N1 = m_NVec[ cl_DBA[i][1] ];
-            t->m_N2 = m_NVec[ cl_DBA[i][2] ];
+            t->m_N0 = m_NVec[ connlist[i][0] ];
+            t->m_N1 = m_NVec[ connlist[i][1] ];
+            t->m_N2 = m_NVec[ connlist[i][2] ];
             t->m_Tags = m_Tags; // Set split tri to have same tags as original triangle
             t->m_Norm = m_Norm;
             t->m_iQuad = m_iQuad;
@@ -1883,291 +1811,6 @@ bool TTri::TriangulateSplit( int flattenAxis, const vector < vec3d > &ptvec, boo
     return success;
 }
 
-bool TTri::TriangulateSplit_TRI( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase,
-                                 vector < vector < int > > & connlist, const vector < vector < int > > & otherconnlist  )
-{
-    int i, j;
-
-    int npt = ptvec.size();
-
-    //==== Dump Into Triangle ====//
-    context* ctx;
-    triangleio in, out;
-    int tristatus = TRI_NULL;
-
-    // init
-    ctx = triangle_context_create();
-
-    memset( &in, 0, sizeof( in ) ); // Load Zeros
-    memset( &out, 0, sizeof( out ) );
-
-    //==== PreAllocate Data For In/Out ====//
-    in.pointlist    = ( REAL * ) malloc( m_NVec.size() * 2 * sizeof( REAL ) );
-    out.pointlist   = nullptr;
-
-    in.segmentlist  = ( int * ) malloc( m_EVec.size() * 2 * sizeof( int ) );
-    out.segmentlist  = nullptr;
-    out.trianglelist  = nullptr;
-
-    in.numberofpointattributes = 0;
-    in.pointattributelist = nullptr;
-    in.pointmarkerlist = nullptr;
-    in.numberofholes = 0;
-    in.numberoftriangles = 0;
-    in.numberofpointattributes = 0;
-    in.numberofedges = 0;
-    in.trianglelist = nullptr;
-    in.trianglearealist = nullptr;
-    in.edgelist = nullptr;
-    in.edgemarkerlist = nullptr;
-    in.segmentmarkerlist = nullptr;
-
-    //==== Load Points into Triangle Struct ====//
-    in.numberofpoints = m_NVec.size();
-
-
-    //==== Find Bounds of NVec ====//
-    BndBox box;
-    for ( j = 0 ; j < npt ; j++ )
-    {
-        box.Update( ptvec[j] );
-    }
-
-    vec3d center = box.GetCenter();
-
-    // Absolute in UW space, relative to the model length in XYZ.
-    double min_s = 0.0001;
-    if ( m_N0->GetXYZFlag() )
-    {
-        min_s = 1.0e-7 * m_TMesh->m_ModelLen;
-    }
-    double sx = std::max( box.GetMax( 0 ) - box.GetMin( 0 ), min_s );
-    double sy = std::max( box.GetMax( 1 ) - box.GetMin( 1 ), min_s );
-    double sz = std::max( box.GetMax( 2 ) - box.GetMin( 2 ), min_s );
-
-    int cnt = 0;
-    for ( j = 0 ; j < npt ; j++ )
-    {
-        vec3d pnt = ptvec[j] - center;
-        pnt.scale_x( 1.0 / sx );
-        pnt.scale_y( 1.0 / sy );
-        pnt.scale_z( 1.0 / sz );
-
-        if ( flattenAxis == 0 )
-        {
-            in.pointlist[cnt] = pnt.y();
-            cnt++;
-            in.pointlist[cnt] = pnt.z();
-            cnt++;
-        }
-        else if ( flattenAxis == 1 )
-        {
-            in.pointlist[cnt] = pnt.x();
-            cnt++;
-            in.pointlist[cnt] = pnt.z();
-            cnt++;
-        }
-        else if ( flattenAxis == 2 )
-        {
-            in.pointlist[cnt] = pnt.x();
-            cnt++;
-            in.pointlist[cnt] = pnt.y();
-            cnt++;
-        }
-    }
-//static FILE* fp = fopen( "debug.txt", "w" );
-//
-//static int static_cnt = 0;
-//fprintf(fp, "Triangle Cnt = %d\n", static_cnt++ );
-//if ( static_cnt == 843 )
-//{
-//  for ( i = 0 ; i < in.numberofpoints ; i++ )
-//  {
-//      fprintf(fp, "%f %f \n", in.pointlist[i*2],  in.pointlist[i*2 + 1] );
-//  }
-//
-//  for ( j = 0 ; j < (int)nVec.size() ; j++ )
-//  {
-//      fprintf(fp, "%f %f %f \n", nVec[j]->pnt.x(), nVec[j]->pnt.y(), nVec[j]->pnt.z() );
-//  }
-//
-//}
-
-    //==== Match Edge Nodes to Indices in NVec ====//
-    vector< int > segIndList;
-    for ( i = 0 ; i < ( int )m_EVec.size() ; i++ )
-    {
-        for ( j = 0 ; j < ( int )m_NVec.size() ; j++ )
-        {
-            if ( m_EVec[i]->m_N0 == m_NVec[j] )
-            {
-                segIndList.push_back( j );
-                break;
-            }
-        }
-        for ( j = 0 ; j < ( int )m_NVec.size() ; j++ )
-        {
-            if ( m_EVec[i]->m_N1 == m_NVec[j] )
-            {
-                segIndList.push_back( j );
-                break;
-            }
-        }
-    }
-    cnt = 0;
-    for ( j = 0 ; j < ( int )segIndList.size() ; j += 2 )
-    {
-        in.segmentlist[cnt] = segIndList[j];
-        cnt++;
-        in.segmentlist[cnt] = segIndList[j + 1];
-        cnt++;
-    }
-
-    in.numberofsegments = segIndList.size() / 2;
-
-    if ( in.numberofpoints > 3 && in.numberofsegments > 3 )
-    {
-        //==== Check For Duplicate Points =====//
-        int dupFlag = 0;
-        for ( i = 0 ; i < in.numberofpoints ; i++ )
-            for ( j = i + 1 ; j < in.numberofpoints ; j++ )
-            {
-                double del = std::abs( in.pointlist[i * 2] - in.pointlist[j * 2] ) +
-                             std::abs( in.pointlist[i * 2 + 1] - in.pointlist[j * 2 + 1] );
-
-                if ( del < 1e-10 )
-                {
-                    dupFlag = 1;
-                }
-            }
-
-        if ( !dupFlag )
-        {
-            char cmdline[] = "zpQ";
-
-            //==== Constrained Delaunay Triangulation ====//
-            tristatus = triangle_context_options( ctx, cmdline );
-            if ( tristatus != TRI_OK ) printf( "triangle_context_options Error\n" );
-
-            // Triangulate the polygon
-            tristatus = triangle_mesh_create( ctx, &in );
-            if ( tristatus != TRI_OK ) printf( "triangle_mesh_create Error\n" );
-        }
-//fprintf(fp, "Triangulate in = %d out = %d \n", in.numberofpoints, out.numberofpoints );
-    }
-
-    if ( tristatus == TRI_OK )
-    {
-        // The points and triangles only: no edge or neighbor lists.
-        triangle_mesh_copy( ctx, &out, 0, 0 );
-
-        connlist.reserve( out.numberoftriangles );
-
-        //==== Load Triangles if No New Point Created ====//
-        cnt = 0;
-        for ( i = 0; i < out.numberoftriangles; i++ )
-        {
-            if ( out.trianglelist[cnt] < npt &&
-                out.trianglelist[cnt + 1] < npt &&
-                out.trianglelist[cnt + 2] < npt )
-            {
-                connlist.push_back( { out.trianglelist[ cnt ],
-                                      out.trianglelist[ cnt + 1 ],
-                                      out.trianglelist[ cnt + 2 ] } );
-            }
-            else
-            {
-                /* jrg problem - look into...
-                            printf("\n");
-                            printf("m\n");
-                            printf("c red\n");
-                            printf("%12.8f, %12.8f, %12.8f \n", n0->pnt.x(), n0->pnt.y(), n0->pnt.z());
-                            printf("%12.8f, %12.8f, %12.8f \n", n1->pnt.x(), n1->pnt.y(), n1->pnt.z());
-                            printf("%12.8f, %12.8f, %12.8f \n", n2->pnt.x(), n2->pnt.y(), n2->pnt.z());
-                            printf("c blue\n");
-                            for ( j = 0 ; j < iSectEdgeVec.size() ; j++ )
-                            {
-                                printf("m\n");
-                                printf("%12.8f, %12.8f, %12.8f \n", iSectEdgeVec[j]->n0->pnt.x(), iSectEdgeVec[j]->n0->pnt.y(), iSectEdgeVec[j]->n0->pnt.z());
-                                printf("%12.8f, %12.8f, %12.8f \n", iSectEdgeVec[j]->n0->pnt.x(), iSectEdgeVec[j]->n1->pnt.y(), iSectEdgeVec[j]->n1->pnt.z());
-                            }
-                */
-
-            }
-            cnt += 3;
-        }
-    }
-
-    //==== Free Local Memory ====//
-    if ( in.pointlist )
-    {
-        free( in.pointlist );
-    }
-    if ( in.segmentlist )
-    {
-        free( in.segmentlist );
-    }
-
-    if ( out.pointlist )
-    {
-        free( out.pointlist );
-    }
-    if ( out.pointmarkerlist )
-    {
-        free( out.pointmarkerlist );
-    }
-    if ( out.trianglelist )
-    {
-        free( out.trianglelist );
-    }
-    if ( out.segmentlist )
-    {
-        free( out.segmentlist );
-    }
-    if ( out.segmentmarkerlist )
-    {
-        free( out.segmentmarkerlist );
-    }
-
-    //free( in.pointlist );
-    //free( in.pointattributelist );
-    //free( in.pointmarkerlist );
-
-    //free( in.trianglelist );
-    //free( in.triangleattributelist );
-    //free( in.trianglearealist );
-    //free( in.neighborlist );
-
-    //free( in.segmentlist );
-    //free( in.segmentmarkerlist );
-
-    //free( in.holelist );
-    //free( in.regionlist );
-
-    //free( in.edgelist );
-    //free( in.edgemarkerlist );
-
-    // cleanup
-    triangle_context_destroy( ctx );
-
-    if ( tristatus == TRI_OK )
-    {
-        return true;
-    }
-    return false;
-}
-
-int dba_errlog( void* stream, const char* fmt, ...)
-{
-    va_list arg;
-    va_start(arg,fmt);
-    int ret = vfprintf((FILE*)stream, fmt, arg);
-    va_end(arg);
-    //fflush((FILE*)stream);
-    return ret;
-}
-
-// A DelaBella triangulator, destroyed with its holder.
 struct DelaBellaHolder
 {
     DelaBellaHolder()
@@ -2182,7 +1825,7 @@ struct DelaBellaHolder
 };
 
 bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase,
-                                 vector < vector < int > > & connlist, const vector < vector < int > > & otherconnlist  )
+                                 vector < vector < int > > & connlist )
 {
     static int idump = 0;
 
@@ -2321,14 +1964,6 @@ bool TTri::TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec,
         {
             fprintf( fpdump, "%d %d %d %d\n", i, connlist[i][0], connlist[i][1], connlist[i][2] );
         }
-
-        fprintf( fpdump, "TRI\n" );
-        fprintf( fpdump, "%d\n", otherconnlist.size() );
-        for ( int i = 0; i < otherconnlist.size(); i++ )
-        {
-            fprintf( fpdump, "%d %d %d %d\n", i, otherconnlist[i][0], otherconnlist[i][1], otherconnlist[i][2] );
-        }
-
 
         fclose( fpdump );
     }

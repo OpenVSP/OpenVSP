@@ -48,10 +48,6 @@ using std::list;
 //#define DEBUG_TMESH
 //#endif
 
-//#ifndef COMPARE_TRIANGLE
-//#define COMPARE_TRIANGLE
-//#endif
-
 class TEdge;
 class TTri;
 class TBndBox;
@@ -316,15 +312,12 @@ public:
     virtual void FlipTri();
     virtual void OrientTri( vector < int > & tri );
     virtual void OrientConnList( vector < vector < int > > & cl );
-    virtual bool CompConnList( const vector < vector < int > > & cla, const vector < vector < int > > & clb );
     virtual void SortTri( vector < int > & tri );
     virtual void SortConnList( vector < vector < int > > & cl );
 
     virtual bool TriangulateSplit( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase );
-    virtual bool TriangulateSplit_TRI( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase,
-                                       vector < vector < int > > & connlist, const vector < vector < int > > & otherconnlist );
     virtual bool TriangulateSplit_DBA( int flattenAxis, const vector < vec3d > &ptvec, bool dumpCase,
-                                       vector < vector < int > > & connlist, const vector < vector < int > > & otherconnlist );
+                                       vector < vector < int > > & connlist );
     virtual vec3d ComputeCenter()
     {
         return ( m_N0->m_Pnt + m_N1->m_Pnt + m_N2->m_Pnt ) / 3.0;
