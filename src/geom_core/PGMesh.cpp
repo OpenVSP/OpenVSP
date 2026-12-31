@@ -291,7 +291,7 @@ bool PGNode::ColinearNode() const
                     vec3d v0 = n0->m_Pt->m_Pnt - m_Pt->m_Pnt;
                     vec3d v1 = m_Pt->m_Pnt - n1->m_Pt->m_Pnt;
 
-                    double ang = angle( v0, v1 ) * 180.0 / PI;
+                    double ang = angle( v0, v1 ) * 180.0 / M_PI;
 
                     if ( ang < 5 )
                     {
@@ -2765,7 +2765,7 @@ void PGMesh::CheckQualitySwapEdges()
 
                 // Require 5 degree improvement in minimum angle to bother flipping.  This reduces frivilous flips
                 // and maintains mostly the original diagonal orientation.
-                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + PI / 36.0 ) )
+                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + M_PI / 36.0 ) )
                 {
                     continue;
                 }

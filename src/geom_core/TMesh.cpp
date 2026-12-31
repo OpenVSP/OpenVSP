@@ -8018,9 +8018,9 @@ void TMesh::TagNeedles( double minTriAng, double minAspectRatio, int delFlag )
         {
             double a0, a1, a2;
             m_TVec[t]->ComputeCosAngles( &a0, &a1, &a2 );
-            a0 = acos( a0 ) * 180.0 / PI;
-            a1 = acos( a1 ) * 180.0 / PI;
-            a2 = acos( a2 ) * 180.0 / PI;
+            a0 = acos( a0 ) * 180.0 / M_PI;
+            a1 = acos( a1 ) * 180.0 / M_PI;
+            a2 = acos( a2 ) * 180.0 / M_PI;
 
             double d01, d12, d20;
             d01 = dist_squared( m_TVec[t]->m_N0->m_Pnt, m_TVec[t]->m_N1->m_Pnt );
@@ -8604,7 +8604,7 @@ void TMesh::CheckQualitySwapEdges()
 
                 // Require 5 degree improvement in minimum angle to bother flipping.  This reduces frivilous flips
                 // and maintains mostly the original diagonal orientation.
-                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + PI / 36.0 ) )
+                if ( std::min( qc, qd ) <= ( std::min( qa, qb ) + M_PI / 36.0 ) )
                 {
                     continue;
                 }
@@ -8626,9 +8626,9 @@ void TMesh::SwapEdges( double ang )
         double a0, a1, a2;
         m_TVec[t]->ComputeCosAngles( &a0, &a1, &a2 );
 
-        a0 = acos( a0 ) * 180.0 / PI;
-        a1 = acos( a1 ) * 180.0 / PI;
-        a2 = acos( a2 ) * 180.0 / PI;
+        a0 = acos( a0 ) * 180.0 / M_PI;
+        a1 = acos( a1 ) * 180.0 / M_PI;
+        a2 = acos( a2 ) * 180.0 / M_PI;
 
         TEdge* edge = 0;
         if ( a0 > ang )
@@ -8802,9 +8802,9 @@ void TMesh::MeshStats( double* minEdgeLen, double* minTriAng, double* maxTriAng 
     {
         m_TVec[t]->ComputeCosAngles( &a0, &a1, &a2 );
 
-        a0 = acos( a0 ) * 180.0 / PI;
-        a1 = acos( a1 ) * 180.0 / PI;
-        a2 = acos( a2 ) * 180.0 / PI;
+        a0 = acos( a0 ) * 180.0 / M_PI;
+        a1 = acos( a1 ) * 180.0 / M_PI;
+        a2 = acos( a2 ) * 180.0 / M_PI;
 
         if ( a0 < minAng )
         {
