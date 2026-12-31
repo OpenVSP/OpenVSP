@@ -3086,13 +3086,14 @@ bool Mesh::InitMesh_TRI( const vector< vec2d > & uw_prime, const vector< MeshSeg
 }
 
 // Make the points that coincide in s,t one point, the first of them in their order, and end
-// every segment there; then drop the segments left joining a point to itself, and all but the
-// first of those joining the same two points.
+// every segment there.  Take each segment through the points that lie on it, so that segments on
+// top of each other become the same ones.  Then drop the segments left joining a point to itself,
+// and all but the first of those joining the same two points.
 //
 // Points coincide when they are within a ten billionth of the extent of all the points.  That
 // is far below any mesh spacing, but catches points that differ only by rounding: Triangle
 // cannot meet its angle bound among points that close, and refines toward them without end.
-static void MergeCoincidentPoints( vector< vec2d > & uw_points, vector< vec2d > & uw_prime, vector< MeshSeg > & segs_indexes )
+static void MergeCoincidentPoints( const Surf* surf, vector< vec2d > & uw_points, vector< vec2d > & uw_prime, vector< MeshSeg > & segs_indexes )
 {
     const double reltol = 1.0e-10;
 
@@ -3188,24 +3189,87 @@ static void MergeCoincidentPoints( vector< vec2d > & uw_points, vector< vec2d > 
     segs_keep.reserve( segs_indexes.size() );
     set< pair< int, int > > joined;
 
+    // Where each point is in 3D: at the segments that end there, or on the surface
+    vector< vec3d > pnts( uw_keep.size() );
+    for ( int i = 0; i < ( int )uw_keep.size(); i++ )
+    {
+        pnts[i] = surf->CompPnt( uw_keep[i].x(), uw_keep[i].y() );
+    }
+    for ( int j = 0; j < ( int )segs_indexes.size(); j++ )
+    {
+        pnts[ newindex[ segs_indexes[j].m_Index[0] ] ] = segs_indexes[j].m_P[0];
+        pnts[ newindex[ segs_indexes[j].m_Index[1] ] ] = segs_indexes[j].m_P[1];
+    }
+
+    // The points one segment runs through, by how far along it they are
+    vector< pair< double, int > > along;
+
     for ( int j = 0; j < ( int )segs_indexes.size(); j++ )
     {
         MeshSeg seg = segs_indexes[j];
-        seg.m_Index[0] = newindex[ seg.m_Index[0] ];
-        seg.m_Index[1] = newindex[ seg.m_Index[1] ];
+        int ia = newindex[ seg.m_Index[0] ];
+        int ib = newindex[ seg.m_Index[1] ];
 
-        if ( seg.m_Index[0] == seg.m_Index[1] )
+        if ( ia == ib )
         {
             continue;
         }
 
-        pair< int, int > ends( std::min( seg.m_Index[0], seg.m_Index[1] ), std::max( seg.m_Index[0], seg.m_Index[1] ) );
-        if ( !joined.insert( ends ).second )
+        vec2d a = prime_keep[ ia ];
+        vec2d d = prime_keep[ ib ] - a;
+        double len = d.mag();
+
+        along.clear();
+
+        if ( len > 0.0 )
         {
-            continue;
+            vec2d mid = a + d * 0.5;
+            double rad = 0.5 * len + tol;
+            FindPntNodesWithinTolSq( cloud, vec3d( mid.x(), mid.y(), 0.0 ), rad * rad, near );
+
+            for ( int k = 0; k < ( int )near.size(); k++ )
+            {
+                int i = pointof[ near[k] ];
+                if ( !kept[i] || newindex[i] == ia || newindex[i] == ib )
+                {
+                    continue;
+                }
+
+                vec2d q = uw_prime[i] - a;
+                double t = dot( q, d ) / len;
+                double off = std::abs( d.x() * q.y() - d.y() * q.x() ) / len;
+
+                if ( off <= tol && t > 0.0 && t < len )
+                {
+                    along.push_back( pair< double, int >( t, newindex[i] ) );
+                }
+            }
+            std::sort( along.begin(), along.end() );
         }
 
-        segs_keep.push_back( seg );
+        bool whole = along.empty();
+        along.push_back( pair< double, int >( len, ib ) );
+
+        for ( int k = 0; k < ( int )along.size(); k++ )
+        {
+            seg.m_Index[0] = ia;
+            seg.m_Index[1] = along[k].second;
+            ia = seg.m_Index[1];
+
+            if ( !whole )
+            {
+                seg.m_P[0] = pnts[ seg.m_Index[0] ];
+                seg.m_P[1] = pnts[ seg.m_Index[1] ];
+                seg.m_UWmid = ( uw_keep[ seg.m_Index[0] ] + uw_keep[ seg.m_Index[1] ] ) * 0.5;
+                seg.m_Pmid = surf->CompPnt( seg.m_UWmid.x(), seg.m_UWmid.y() );
+            }
+
+            pair< int, int > ends( std::min( seg.m_Index[0], seg.m_Index[1] ), std::max( seg.m_Index[0], seg.m_Index[1] ) );
+            if ( joined.insert( ends ).second )
+            {
+                segs_keep.push_back( seg );
+            }
+        }
     }
 
     uw_points.swap( uw_keep );
@@ -3308,7 +3372,7 @@ void Mesh::InitMesh( vector< vec2d > & uw_points, vector< MeshSeg > & segs_index
         uw_prime[i] = m_Surf->GetST( uw_points[ i ] );
     }
 
-    MergeCoincidentPoints( uw_points, uw_prime, segs_indexes );
+    MergeCoincidentPoints( m_Surf, uw_points, uw_prime, segs_indexes );
     num_pnts = uw_points.size();
     num_edges = segs_indexes.size();
 
