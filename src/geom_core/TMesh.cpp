@@ -70,7 +70,7 @@ TNode::TNode()
 {
     m_ID = -1;
 //  mapNode = 0;
-    m_IsectFlag = 0;
+    m_IsectFlag = false;
     m_XYZFlag = true; // true if xyz
     m_CoordInfo = HAS_UNKNOWN;
     m_UWPnt = vec3d( -1, -1, 0 );
@@ -930,7 +930,7 @@ static bool ISectEndName( TTri* tri, TISectEdge* ie, int k, ISectName & name )
 static int AddISectNode( TTri* tri, const vec3d & p, const vec3d & uw )
 {
     TNode* sn = new TNode();
-    sn->m_IsectFlag = 1;
+    sn->m_IsectFlag = true;
     tri->m_NVec.push_back( sn );
     sn->SetXYZPnt( p );
     sn->SetUWPnt( uw );
@@ -1341,7 +1341,7 @@ bool TTri::SplitTri( bool dumpCase )
         {
             //==== SplitEdge ====//
             TNode* sn = new TNode();        // New node
-            sn->m_IsectFlag = 1;
+            sn->m_IsectFlag = true;
             m_NVec.push_back( sn );
             matchNodeIndex[i] = m_NVec.size() - 1;
             sn->SetXYZPnt( pVec[i] );
@@ -1400,7 +1400,7 @@ bool TTri::SplitTri( bool dumpCase )
         if ( matchNodeIndex[i] == -1 )
         {
             TNode* sn = new TNode();        // New node
-            sn->m_IsectFlag = 1;
+            sn->m_IsectFlag = true;
             m_NVec.push_back( sn );
             matchNodeIndex[i] = m_NVec.size() - 1;
             sn->SetXYZPnt( pVec[i] );
@@ -1566,7 +1566,7 @@ bool TTri::SplitTri( bool dumpCase )
                         {
                             //==== New Node at Crossing Point ====//
                             TNode* sn = new TNode();
-                            sn->m_IsectFlag = 1;
+                            sn->m_IsectFlag = true;
                             m_NVec.push_back( sn );
 
                             vec3d crossing_node = ( np0 + np1 ) * 0.5;

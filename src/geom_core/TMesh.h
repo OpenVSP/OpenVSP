@@ -225,14 +225,20 @@ public:
 //  TNode* mapNode;
 
     int m_ID;
-    int m_IsectFlag;
+    bool m_IsectFlag;
 
     enum { HAS_UNKNOWN = 0, HAS_XYZ = 1, HAS_UW = 2 };
 
 protected:
     bool m_XYZFlag;
-    int m_CoordInfo;
+    unsigned char m_CoordInfo;  // HAS_XYZ and HAS_UW bits.
 };
+
+// A mesh holds one per vertex of each triangle.  Checked in release builds only, since a debug
+// library's containers are larger.
+#ifdef NDEBUG
+static_assert( sizeof( TNode ) <= 112, "TNode has grown; look for padding between its fields" );
+#endif
 
 class TEdge
 {
