@@ -10,4 +10,5 @@ graft openvsp/CustomScripts
 
 recursive-include openvsp *.py
 
+include LICENSE
 include MANIFEST.in

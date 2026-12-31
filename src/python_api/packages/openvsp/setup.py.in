@@ -41,7 +41,9 @@ setup(
     name='openvsp',
     version='@VSPVER_MAJOR@.@VSPVER_MINOR@.@VSPVER_PATCH@',
     packages=['openvsp'],
-    license='MIT',
+    # The compiled files are NASA-1.3 (NOSA) and the Python files MIT; see LICENSE.
+    license='NASA-1.3 AND MIT',
+    license_files=['LICENSE'],
     author='Uber Technologies',
     author_email='',
     description='OpenVSP Python Wrapper',

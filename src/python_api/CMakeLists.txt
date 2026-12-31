@@ -175,11 +175,20 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
 
     ENDIF()
 
+    # The package's license file holds the text of OpenVSP's own and of the Python packages'.
+    FILE( READ ${VSP_SOURCE_DIR}/../LICENSE VSP_NOSA_LICENSE )
+    FILE( READ packages/LICENSE VSP_MIT_LICENSE )
+    SET_PROPERTY( DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        ${VSP_SOURCE_DIR}/../LICENSE
+        ${CMAKE_CURRENT_SOURCE_DIR}/packages/LICENSE )
+
+    CONFIGURE_FILE( packages/openvsp/LICENSE.in python/packages/openvsp/LICENSE @ONLY )
     CONFIGURE_FILE( packages/openvsp/setup.py.in python/packages/openvsp/setup.py )
     CONFIGURE_FILE( packages/openvsp/conda-recipe/meta.yaml.in python/packages/openvsp/conda-recipe/meta.yaml )
     CONFIGURE_FILE( packages/environment.yml.in python/packages/environment.yml )
 
     INSTALL( DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/packages/ DESTINATION python
+        PATTERN LICENSE.in EXCLUDE
         PATTERN setup.py.in EXCLUDE
         PATTERN meta.yaml.in EXCLUDE
         PATTERN environment.yml.in EXCLUDE
@@ -190,6 +199,7 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
     INSTALL( TARGETS pyvsp LIBRARY DESTINATION python/openvsp/openvsp )
     INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/vsp.py DESTINATION python/openvsp/openvsp )
     INSTALL( FILES ${CMAKE_CURRENT_SOURCE_DIR}/test.py DESTINATION python/openvsp/openvsp/tests )
+    INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/python/packages/openvsp/LICENSE DESTINATION python/openvsp )
     INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/python/packages/openvsp/setup.py DESTINATION python/openvsp)
     INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/python/packages/openvsp/conda-recipe/meta.yaml DESTINATION python/openvsp/conda-recipe )
     INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/python/packages/environment.yml DESTINATION python )
@@ -279,6 +289,7 @@ IF( SWIG_FOUND AND PYTHONLIBS_FOUND AND IS_NUMPY_FOUND )
 
     # Configure files to pseudo install -- redundant to package configure above, but tracks dependencies best.
     # Unfortunately, it does not know if you delete the files from ${CMAKE_BINARY_DIR}.
+    CONFIGURE_FILE( packages/openvsp/LICENSE.in ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/LICENSE @ONLY )
     CONFIGURE_FILE( packages/openvsp/setup.py.in ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/setup.py )
     CONFIGURE_FILE( packages/openvsp/conda-recipe/meta.yaml.in ${CMAKE_BINARY_DIR}/python_pseudo/openvsp/conda-recipe/meta.yaml )
 
