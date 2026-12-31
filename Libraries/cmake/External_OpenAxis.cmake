@@ -2,8 +2,7 @@
 # off Windows, a crypto library.  LibreSSL's libcrypto stands in for OpenSSL's, so the build
 # needs nothing from the system.  The SDK is Elastic-2.0 OR GPL-3.0-only; see LICENSE and
 # LEGAL.md in its archive.  It verifies the device host it connects to, and OpenVSP uses the
-# device only when that succeeds.  The SDK has no install rules, so OpenVSP links it from its
-# build tree.
+# device only when that succeeds.  OpenVSP links the SDK from its build tree.
 
 ExternalProject_Add( NLOHMANN_JSON
 	URL ${CMAKE_CURRENT_SOURCE_DIR}/nlohmann_json-3.11.3.tar.xz
@@ -61,8 +60,8 @@ IF( NOT WIN32 )
 ENDIF()
 
 ExternalProject_Add( OPENAXIS
-	URL ${CMAKE_CURRENT_SOURCE_DIR}/openaxis-cpp-1.0.0-rc.1.tar.gz
-	URL_HASH SHA256=d32c0fd68586b7f4f16aae7fc529295e6fd8f11337fab7b12524930cf6d2c7b9
+	URL ${CMAKE_CURRENT_SOURCE_DIR}/openaxis-cpp-1.1.0.tar.gz
+	URL_HASH SHA256=be7c2c1e0e76ffe62e8656ac164bdeb6f9262e356962a360662b5010aa6fe642
 	DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 	SOURCE_SUBDIR "cpp"
 	DEPENDS ${OPENAXIS_DEPENDS}
