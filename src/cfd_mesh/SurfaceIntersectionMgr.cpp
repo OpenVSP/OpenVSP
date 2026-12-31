@@ -3405,24 +3405,25 @@ void SurfaceIntersectionSingleton::BuildNURBSSurfMap()
         // Build NURBS loops
         nurbs_surf.BuildNURBSLoopMap();
 
-        if ( nurbs_surf.m_NURBSLoopVec.size() == 1 &&
-             nurbs_surf.m_NURBSLoopVec[0].m_BorderLoopFlag &&
-             nurbs_surf.m_NURBSLoopVec[0].m_InternalLoopFlag &&
-             nurbs_surf.m_SurfType != vsp::CFD_NEGATIVE )
+        // Whatever its loops say, a surface some of which survives the trimming is kept.
+        bool survives = SurfKept( m_SurfVec[si] );
+
+        // A surface completely enclosed.  A normal surface buried inside another component
+        // bounds nothing and goes.  A negative one does not: being wholly inside the component
+        // it cuts is what makes it the wall of the cavity, which is as real a boundary as the
+        // outer skin.  Only a negative surface entirely outside its component can be dropped.
+        bool enclosed = nurbs_surf.m_NURBSLoopVec.size() == 1 &&
+                        nurbs_surf.m_NURBSLoopVec[0].m_BorderLoopFlag &&
+                        nurbs_surf.m_NURBSLoopVec[0].m_InternalLoopFlag &&
+                        nurbs_surf.m_SurfType != vsp::CFD_NEGATIVE;
+
+        bool external_negative = nurbs_surf.m_NURBSLoopVec.size() == 1 &&
+                                 !nurbs_surf.m_NURBSLoopVec[0].m_InternalLoopFlag &&
+                                 nurbs_surf.m_SurfType == vsp::CFD_NEGATIVE;
+
+        if ( !survives && ( enclosed || external_negative ) )
         {
-            // Indicates that the surface is completely enclosed.  A normal surface buried
-            // inside another component bounds nothing and goes.  A negative one does not:
-            // being wholly inside the component it cuts is what makes it the wall of the
-            // cavity, which is as real a boundary as the outer skin.  Only a negative
-            // surface entirely outside its component can be dropped, and that is the test
-            // below.
             return;
-        }
-        else if ( nurbs_surf.m_NURBSLoopVec.size() == 1 &&
-                  !nurbs_surf.m_NURBSLoopVec[0].m_InternalLoopFlag &&
-                  nurbs_surf.m_SurfType == vsp::CFD_NEGATIVE )
-        {
-            return; // external negative surfaces are removed
         }
 
         keep[si] = 1;
@@ -3442,6 +3443,12 @@ void SurfaceIntersectionSingleton::BuildNURBSSurfMap()
             m_NURBSSurfVec.push_back( std::move( built[si] ) );
         }
     }
+}
+
+// Nothing here finds what survives the trimming, so the loops alone decide.
+bool SurfaceIntersectionSingleton::SurfKept( Surf* s )
+{
+    return false;
 }
 
 void SurfaceIntersectionSingleton::BuildNURBSCurvesVec( bool classify, bool cad )

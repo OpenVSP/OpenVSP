@@ -300,6 +300,7 @@ public:
     virtual void SpreadChainDensity( int nedgeprop, int nthread, SplitSourceSet &splitSources, int stride, int output_type );
     virtual void RemoveInteriorTris();
     void FindChainSides();
+    bool SurfKept( Surf* s ) override;
     virtual void RemoveTrimTris() {};  // Implemented for FEAMesh
     virtual void ConnectBorderNodes( bool wakeOnly );
     virtual void MatchBorderNodes( const vector< Node* > & nodeVec );
@@ -356,6 +357,8 @@ protected:
     std::map < std::pair < ISegChain*, Surf* >, std::pair < bool, bool > > m_ChainKept;
     // The chains whose every point another chain on the same surface also runs through
     std::set < std::pair < ISegChain*, Surf* > > m_ChainCopies;
+    // The surfaces kept beside some chain
+    std::set < Surf* > m_KeptSurfs;
 
     BndBox m_Domain;
 

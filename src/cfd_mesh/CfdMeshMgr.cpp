@@ -1595,6 +1595,8 @@ void CfdMeshMgrSingleton::ExportFiles()
         // The POGS files are polylines, so the curves are only adapted that far
         BuildNURBSCurvesVec( true, false ); // Note: Must be called before BuildNURBSSurfMap
 
+        FindChainSides();
+
         BuildNURBSSurfMap();
 
         pogs_fn = GetSettingsPtr()->GetExportFileName( vsp::CFD_POGS_FILE_NAME );
@@ -8113,6 +8115,7 @@ void CfdMeshMgrSingleton::FindChainSides()
 {
     m_ChainKept.clear();
     m_ChainCopies.clear();
+    m_KeptSurfs.clear();
 
     BndBox big_box;
     for ( int i = 0 ; i < ( int )m_SurfVec.size() ; i++ )
@@ -8453,6 +8456,10 @@ void CfdMeshMgrSingleton::FindChainSides()
             if ( found[ 2 * k + is ] )
             {
                 m_ChainKept[ std::make_pair( chains[k], parents[is] ) ] = kept[ 2 * k + is ];
+                if ( kept[ 2 * k + is ].first || kept[ 2 * k + is ].second )
+                {
+                    m_KeptSurfs.insert( parents[is] );
+                }
             }
         }
     }
@@ -8508,6 +8515,13 @@ void CfdMeshMgrSingleton::FindChainSides()
             }
         }
     }
+}
+
+// A surface survives the trimming where it is kept on a side of one of its chains.  Every
+// surface has chains, its borders at least.
+bool CfdMeshMgrSingleton::SurfKept( Surf* s )
+{
+    return m_KeptSurfs.count( s ) > 0;
 }
 
 void CfdMeshMgrSingleton::ConnectBorderNodes( bool wakeOnly )

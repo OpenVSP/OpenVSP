@@ -668,6 +668,8 @@ protected:
 
     // Iterate over m_SurfVec and initialize a NURBS surface for each.
     void BuildNURBSSurfMap();
+    // Whether any of a surface survives the trimming, whatever its loops say
+    virtual bool SurfKept( Surf* s );
 
     // Convert each ISegChain into a NURBS curve. The curves are labeled as border 
     // curves or intersection curves. For border curves, a test is performed to 
