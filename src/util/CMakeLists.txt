@@ -20,6 +20,7 @@ INCLUDE_DIRECTORIES(
     ${LIBIGES_INCLUDE_DIR}
     ${PCGCPP_INCLUDE_DIR}
     ${GTE_INCLUDE_DIR}
+    ${TINYDIR_INCLUDE_DIR}
     )
 
 ADD_LIBRARY(util
@@ -57,7 +58,6 @@ BndBox.h
 CADutil.h
 Cluster.h
 CoincidentPnts.h
-Combination.h
 DrawObj.h
 DXFUtil.h
 FastFormat.h
@@ -76,7 +76,6 @@ StackTrace.h
 StlHelper.h
 StringUtil.h
 SuperEllipse.h
-tinydir.h
 UnformattedFile.h
 UnitConversion.h
 UtilTestSuite.h

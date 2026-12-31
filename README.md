@@ -155,6 +155,9 @@
    - [cartesian](https://sourceforge.net/p/rfltk/code/HEAD/tree/cartesian/) -
    Simple 2D plotting library for FLTK.  GRAPHICS_ONLY
 
+   - [combination](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2008/n2639.pdf) -
+   next_combination, from the reference implementation of C++ standards proposal N2639.
+
    - [DejaVu fonts](https://dejavu-fonts.github.io) - DejaVu Sans, its oblique, bold
    and bold oblique, version 2.37, embedded in the source to draw text and math.
    GRAPHICS_ONLY
@@ -195,6 +198,8 @@
 
    - [Geometric Tools by David Eberly](https://github.com/davideberly/GeometricTools)
    Extensive geometry algorithm library.  Currently used for Convex Hull implementation.
+
+   - [tinydir](https://github.com/cxong/tinydir) - Directory reading library.
 
    - [tri_tri_intersect by Philippe Guigue and Olivier Devillers](https://github.com/erich666/jgt-code/tree/master/Volume_08/Number_1/Guigue2003) - Fast and Robust Triangle-Triangle Overlap Test using Orientation Predicates.
 	An upgraded version of Tomas Möller's fast triangle-triangle 
