@@ -143,7 +143,8 @@
    - [STEPcode](http://stepcode.github.io/) - Library for working with STEP 
    standard files.  Based on an old library developed by NIST.  This is a
    relatively new library, in constant development.  Not likely
-   to be packaged on any system.
+   to be packaged on any system.  OpenVSP uses a version with changes
+   kept at https://github.com/ramcdona/stepcode.
 
    - [Triangle by Jonathan Shewchuk](http://www.cs.cmu.edu/~quake/triangle.html)
    2D Delaunay triangulator.
