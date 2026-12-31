@@ -47,27 +47,26 @@ public:
     bool m_DrawCubicFlag;
     bool m_DrawCurveFlag;
     bool m_DrawPntsFlag;
+    bool m_IntersectSubSurfs;
+    bool m_DemoteSurfsCubicFlag;
+    bool m_ConvertToQuadsFlag;
+    bool m_HighOrderElementFlag;
 
     double m_RelCurveTol;
 
-    bool m_IntersectSubSurfs;
-
-    bool m_DemoteSurfsCubicFlag;
     double m_CubicSurfTolerance;
+    double m_STEPTol;
 
-    bool m_ConvertToQuadsFlag;
-    bool m_HighOrderElementFlag;
+    string m_ModeID;
 
     bool m_FarMeshFlag;
     bool m_FarCompFlag;
     bool m_HalfMeshFlag;
+    bool m_UseMode;
 
     int m_SelectedSetIndex;
     int m_SelectedDegenSetIndex;
-    bool m_UseMode;
-    string m_ModeID;
 
-    double m_STEPTol;
     bool m_STEPMergePoints;
     int m_STEPRepresentation;
 
@@ -106,10 +105,9 @@ public:
 
     bool m_FarManLocFlag;
     bool m_FarAbsSizeFlag;
+    bool m_TopoInteriorFlag;
 
     int m_POGSNRef;
-
-    bool m_TopoInteriorFlag;
 
     string m_FarGeomID;
 

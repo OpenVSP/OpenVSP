@@ -349,6 +349,7 @@ protected:
 
     string m_CurrSourceGeomID;
     int m_CurrMainSurfIndx;
+    bool m_ExportMergeBuilt = false;
     string m_WakeGeomID;
 
     SimpleCfdMeshSettings m_CfdSettings;
@@ -392,7 +393,6 @@ protected:
     void MergeSurfPnts( const vector< bool > &use, vector< vector< int > > &used_key,
                         vector< vec3d > &used_pnt, vector< int > *used_first );
 
-    bool m_ExportMergeBuilt = false;
     vector< int > m_ExportMergeStart;   // Position of each surface's first point in the merge
     vector< int > m_ExportMergeGroup;   // Each point's group, its lowest member; empty if unusable
 

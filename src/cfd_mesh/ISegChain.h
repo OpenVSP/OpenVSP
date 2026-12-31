@@ -166,11 +166,12 @@ public:
         m_OtherFlag = false;
     }
 
-    int m_Index;
     double m_Fract;
     Surf* m_Surf;
     vec2d m_UW;
     vec3d m_Pnt;
+
+    int m_Index;
 
     // The split in the parameters of the chain's other surface, where they are known
     bool m_OtherFlag;
@@ -275,8 +276,9 @@ public:
 
     bool Valid();
 
-    bool m_BorderFlag;
     int m_SSIntersectIndex; // Corresponds to index in FeaStructure m_FeaSubSurfVec
+
+    bool m_BorderFlag;
 
     // A crease where two pieces were joined into one patch, not a subsurface the user drew
     bool m_PatchJoinFlag;

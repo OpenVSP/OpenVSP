@@ -270,10 +270,10 @@ class SimpleFeaProperty
     double m_Dim4;
     double m_Dim5;
     double m_Dim6;
-    int m_CrossSectType;
 
     string m_ID;
 
+    int m_CrossSectType;
     int m_SimpleFeaMatIndex;
     string m_FeaMatID;
     string m_MaterialName;
@@ -315,13 +315,12 @@ public:
     double GetShearModulus() const;
 
     bool m_Used;
+    int m_FeaMaterialType;
 
     double m_MassDensity;
     double m_ElasticModulus;
     double m_PoissonRatio;
     double m_ThermalExpanCoeff;
-
-    int m_FeaMaterialType;
 
     // Orthotropic material properties
     double m_E1;

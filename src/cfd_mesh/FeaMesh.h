@@ -41,12 +41,12 @@ class FixPoint
 {
 public:
     vector < vec3d > m_Pnt;              // Vector 3D coordinates for FeaFixPoints
-    bool m_OnBody;
     vec2d m_UW;                          // UW coordinates for FeaFixPoints
     int m_FeaPartIndex;                  // FixPoint FeaPart index
     int m_FeaParentPartIndex;
     vector < int > m_BorderFlag;         // Indicates if the FixPoint lies on a surface, border, or intersection
     vector < vector < int > > m_SurfInd; // Vector of FeaFixPoint parent surface index, corresponding to index in m_SurfVec (Note: not the surf ID)
+    bool m_OnBody;
     bool m_PtMassFlag;
     double m_PtMass;
     vector < int > m_NodeIndex;          // Index of node in mesh.
@@ -182,8 +182,6 @@ public:
     // Scale factor for OpenVSP model to FEA Output length conversion.
     double m_LenScale;
 
-    bool m_MeshReady;
-
     unsigned long long int m_NumFeaParts;
     unsigned long long int m_NumFeaFixPoints;
     unsigned long long int m_NumFeaTrimParts;
@@ -223,6 +221,8 @@ public:
 
     vector < FixPoint > m_FixPntVec; // Fix point data map.
     int m_FixPtOffset;
+    bool m_MeshReady;
+    bool m_MeshDOUpToDate;
 
     // Groups of trimming planes.
     vector < PartTrim > m_TrimVec;
@@ -234,7 +234,6 @@ public:
 
 
 // Was private.
-    bool m_MeshDOUpToDate;
     vector< DrawObj > m_FeaTriElementDO;
     vector< DrawObj > m_FeaQuadElementDO;
     vector< DrawObj > m_CapFeaElementDO;

@@ -3781,12 +3781,12 @@ struct POGSCrossSample
     Surf* m_Srf;
     Surf* m_Other;          // The surface across the edge, of component m_OtherComp
     int m_OtherComp;
+    bool m_SameSide;        // The sample is on the edge's kept side of the polygon
+    bool m_Del;             // The polygon's verdict
     vec3d m_Pnt;
     vec3d m_Guess;          // A uw on m_Other near the edge
     double m_Reach;         // Farther than this, m_Other's nearest point is not across the edge
     vec3d m_Norm;           // m_Srf's normal at the sample
-    bool m_SameSide;        // The sample is on the edge's kept side of the polygon
-    bool m_Del;             // The polygon's verdict
 };
 
 // A CART3D triangulation, unformatted, the way pogs reads it:

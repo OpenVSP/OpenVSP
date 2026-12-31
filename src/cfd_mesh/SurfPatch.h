@@ -153,8 +153,6 @@ protected:
 
     BndBox bnd_box;
 
-    int sub_depth;
-
     // What the planar and separation tests find of this patch alone, kept for a patch made by
     // subdivision.  Such a patch belongs to one thread; a top-level patch is shared, so it keeps
     // nothing.
@@ -167,12 +165,13 @@ protected:
     bool OwnExtent( vec3d &norm, double &hmin, double &hmax ) const;
 
     mutable double m_PlanarTol;
-    mutable bool m_Planar;
-    mutable bool m_ExtentKnown;
-    mutable bool m_ExtentNormOK;
     mutable vec3d m_ExtentNorm;
     mutable double m_ExtentMin;
     mutable double m_ExtentMax;
+    mutable bool m_Planar;
+    mutable bool m_ExtentKnown;
+    mutable bool m_ExtentNormOK;
+    int sub_depth;
 
 };
 

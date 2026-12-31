@@ -269,12 +269,11 @@ protected:
     vector < SimpleFeaProperty > m_SimplePropertyVec;
     vector < SimpleFeaMaterial > m_SimpleMaterialVec;
 
-    bool m_FeaMeshInProgress;
-    bool m_CADOnlyFlag; // Indicates that only meshing should be performed, but the surfaces are still exported
-
     string m_FeaStructID;
 
     string m_IntersectStructID;
+    bool m_FeaMeshInProgress;
+    bool m_CADOnlyFlag; // Indicates that only meshing should be performed, but the surfaces are still exported
     bool m_IntersectComplete;
 
     meshmaptype m_MeshPtrMap;

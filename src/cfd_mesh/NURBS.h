@@ -80,6 +80,12 @@ public:
     // Flag indicating the curve is a sub-surface curve
     bool m_SubSurfFlag;
 
+    // Flag that indicates if a curve is inside a negative surface
+    bool m_InsideNegativeFlag;
+
+    // Flag that indicates one of the parent surfaces of the curve is a wake
+    bool m_WakeFlag;
+
     // Vector of points describing the curve, which the loops are built from
     vector < vec3d > m_PntVec;
 
@@ -97,12 +103,6 @@ public:
     // Parent surface CFD types
     int m_SurfA_Type;
     int m_SurfB_Type;
-
-    // Flag that indicates if a curve is inside a negative surface
-    bool m_InsideNegativeFlag;
-
-    // Flag that indicates one of the parent surfaces of the curve is a wake
-    bool m_WakeFlag;
 
     // Pointer for the IGES representation of the NURBS curve
     std::shared_ptr < DLL_IGES_ENTITY_126 > m_IGES_Edge;

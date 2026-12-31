@@ -84,8 +84,8 @@ public:
 
     // Where the surfaces do not meet to within the tolerance, so no point of the curve was
     // found on both: how many segments were kept that way, and the widest gap among them
-    int m_NumMiss;
     double m_MaxMiss;
+    int m_NumMiss;
 
     // Segments kept over the tolerance because they ran out of halvings, and the worst of them
     int m_NumLimit;

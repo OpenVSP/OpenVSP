@@ -565,8 +565,8 @@ protected:
 
     bool m_IgnoreSurfFlag; // Flag to ignore the surface after intersected
 
-    Surf* m_CoincidentSurf;
     bool m_CoincidentOverlap;
+    Surf* m_CoincidentSurf;
 
     vector < double > m_UTess;
     vector < double > m_WTess;
@@ -579,16 +579,16 @@ protected:
     bool m_ThickSurf;
     int m_PlateNum;
     int m_CopyIndex;
-
-    double m_PlanarUWAspect;
-
     bool m_PlaneFlag;
-    vec3d m_PlaneNorm;
-    vec3d m_PlanePnt;
-    vector< Surf* > m_CoplanarSurfs;
 
     // Whether BuildDistMap has run since CleanupDistMap.
     bool m_DistMapBuilt;
+
+    double m_PlanarUWAspect;
+
+    vec3d m_PlaneNorm;
+    vec3d m_PlanePnt;
+    vector< Surf* > m_CoplanarSurfs;
 
     double LinearSTAspect() const;
 
@@ -603,7 +603,6 @@ protected:
 
     Mesh m_Mesh;
 
-    int m_NumMap;
     vector< vector< MapSource > > m_SrcMap;
 
     // Per-cell stamp used to visit each cell of m_SrcMap at most once during a
@@ -611,6 +610,7 @@ protected:
     // cleared so a walk costs nothing to set up.
     vector< unsigned int > m_WalkVisited;
     unsigned int m_WalkVisitID;
+    int m_NumMap;
 
     // Cells waiting to be looked at by WalkMap, kept so each walk does not allocate.
     vector < pair < int, int > > m_WalkStack;
@@ -630,8 +630,8 @@ protected:
     int m_FeaPartIndex; // Which FeaPart in the FeaStructure
     int m_FeaPartSurfNum; // Which surface in the FeaPart
     int m_FeaOrientationType; // Which orientation type
-    vec3d m_FeaOrientation; // Surface orientation
     int m_FeaSymmIndex;
+    vec3d m_FeaOrientation; // Surface orientation
 
 };
 

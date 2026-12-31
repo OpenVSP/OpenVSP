@@ -100,10 +100,10 @@ public:
 
 protected:
 
+    int m_Type; // Type of SimpleSubSurface
     string m_SSID;
     string m_CompID; // Component ID used to match SimpleSubSurface to a specific geom
     string m_Name;
-    int m_Type; // Type of SimpleSubSurface
 
     vector< SSLineSeg > m_LVec; // Line Segment Vector
     vector< vector<SSLineSeg> > m_SplitLVec; // Split Line Vector
@@ -113,10 +113,10 @@ protected:
     string m_FeaPropertyID;
     string m_CapFeaPropertyID;
 
-    int m_FeaOrientationType;
     std::vector < vec3d > m_FeaOrientationVec;
 
     std::vector< std::vector< vec2d > > m_PolyPntsVec;
+    int m_FeaOrientationType;
     bool m_PolyPntsReadyFlag;
     bool m_FirstSplit;
     bool m_PolyFlag; // Flag to indicate if the SimpleSubSurface is a Polygon ( this affects how it is treated in CFDMesh )
