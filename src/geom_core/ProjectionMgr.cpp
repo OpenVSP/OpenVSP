@@ -27,8 +27,6 @@
 #include "IDMgr.h"
 #include "PGMesh.h"
 
-#include "triangle.h"
-#include "triangle_api.h"
 
 #include "delabella.h"
 
@@ -1960,21 +1958,7 @@ vector < TMesh* > ProjectionMgrSingleton::Triangulate( const vector < vector < v
     vector < vector < int > > connlist;
     vector < vec3d > newpts;
 
-    // Triangulate_TRI( solutionPolyVec3d, connlist, addpts );
-    //
-    // if ( connlist.empty() )
-    // {
-    //     printf( "Triangle failed in Triangulate, trying Delabella.\n" );
-    //     Triangulate_DBA( solutionPolyVec3d, connlist, addpts );
-    // }
-
-    Triangulate_DBA( solutionPolyVec3d, connlist, addpts );
-
-    if ( connlist.empty() )
-    {
-        printf( "Delabella failed in Triangulate, trying Triangle.\n" );
-        Triangulate_TRI( solutionPolyVec3d, connlist, addpts, newpts );
-    }
+    Triangulate_DBA( solutionPolyVec3d, connlist, addpts, newpts );
 
     int ntri = connlist.size();
 
@@ -2038,183 +2022,13 @@ vector < TMesh* > ProjectionMgrSingleton::Triangulate( const vector < vector < v
     return tmv;
 }
 
-void ProjectionMgrSingleton::Triangulate_TRI( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts, vector < vec3d > &newpts )
+// The most points added where segments cross, for each segment.
+static const int MAX_CROSS_PER_SEG = 100;
+
+bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts, vector < vec3d > &newpts )
 {
-    int nseg = 0;
-    for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
-    {
-        nseg += solutionPolyVec3d[i].size() - 1; // Subtract off repeated first point.
-    }
+    newpts.clear();
 
-    int nadd = addpts.size();
-    int npt = nseg + nadd;
-
-    //==== Dump Into Triangle ====//
-    context* ctx;
-    triangleio in, out;
-    int tristatus = TRI_NULL;
-
-    // init
-    ctx = triangle_context_create();
-
-    memset( &in, 0, sizeof( in ) ); // Load Zeros
-    memset( &out, 0, sizeof( out ) );
-
-    //==== PreAllocate Data For In/Out ====//
-    in.pointlist    = ( REAL * ) malloc( npt * 2 * sizeof( REAL ) );
-    out.pointlist   = nullptr;
-
-    in.segmentlist  = ( int * ) malloc( nseg * 2 * sizeof( int ) );
-    out.segmentlist  = nullptr;
-    out.trianglelist  = nullptr;
-
-    in.numberofpointattributes = 0;
-    in.pointattributelist = nullptr;
-    in.pointmarkerlist = nullptr;
-    in.numberofholes = 0;
-    in.numberoftriangles = 0;
-    in.numberofpointattributes = 0;
-    in.numberofedges = 0;
-    in.trianglelist = nullptr;
-    in.trianglearealist = nullptr;
-    in.edgelist = nullptr;
-    in.edgemarkerlist = nullptr;
-    in.segmentmarkerlist = nullptr;
-
-    //==== Load Points into Triangle Struct ====//
-    in.numberofpoints = npt;
-    in.numberofsegments = nseg;
-
-    int ptcnt = 0;
-    int segcnt = 0;
-    for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
-    {
-        int firstseg = segcnt;
-        for ( int j = 0 ; j < ( int )solutionPolyVec3d[i].size() - 1 ; j++ )
-        {
-            vec3d pnt = solutionPolyVec3d[i][j];
-
-            in.pointlist[ptcnt] = pnt.y();
-            ptcnt++;
-            in.pointlist[ptcnt] = pnt.z();
-            ptcnt++;
-
-            in.segmentlist[2 * segcnt] = segcnt;
-            if ( j == solutionPolyVec3d[i].size() - 2 )
-            {
-                in.segmentlist[2 * segcnt + 1] = firstseg;
-            }
-            else
-            {
-                in.segmentlist[2 * segcnt + 1] = segcnt + 1;
-            }
-            segcnt++;
-        }
-    }
-
-    for ( int i = 0; i < nadd; i++ )
-    {
-        vec3d pnt = addpts[i];
-        in.pointlist[ptcnt] = pnt.y();
-        ptcnt++;
-        in.pointlist[ptcnt] = pnt.z();
-        ptcnt++;
-    }
-
-    char cmdline[] = "zpQ";
-
-    //==== Constrained Delaunay Triangulation ====//
-    tristatus = triangle_context_options( ctx, cmdline );
-    if ( tristatus != TRI_OK ) printf( "triangle_context_options Error\n" );
-
-    // Triangulate the polygon
-    tristatus = triangle_mesh_create( ctx, &in );
-    if ( tristatus != TRI_OK ) printf( "triangle_mesh_create Error\n" );
-
-    if ( tristatus == TRI_OK )
-    {
-        // The points and triangles only: no edge or neighbor lists.
-        triangle_mesh_copy( ctx, &out, 0, 0 );
-
-        connlist.clear();
-        connlist.resize( out.numberoftriangles);
-
-        //==== Load Triangles if No New Point Created ====//
-        ptcnt = 0;
-        for ( int i = 0; i < out.numberoftriangles; i++ )
-        {
-            connlist[i].push_back( out.trianglelist[ptcnt] );
-            connlist[i].push_back( out.trianglelist[ptcnt + 1] );
-            connlist[i].push_back( out.trianglelist[ptcnt + 2] );
-
-            ptcnt += 3;
-        }
-
-        // Triangle adds a point where segments cross; it takes the x every given point shares.
-        newpts.clear();
-        if ( out.numberofpoints > npt )
-        {
-            // x of the first point given to Triangle
-            double x = 0;
-            bool found = false;
-            for ( int i = 0; i < solutionPolyVec3d.size() && !found; i++ )
-            {
-                if ( solutionPolyVec3d[ i ].size() > 1 )
-                {
-                    x = solutionPolyVec3d[ i ][ 0 ].x();
-                    found = true;
-                }
-            }
-            if ( !found && nadd > 0 )
-            {
-                x = addpts[ 0 ].x();
-            }
-
-            for ( int i = npt; i < out.numberofpoints; i++ )
-            {
-                newpts.push_back( vec3d( x, out.pointlist[ 2 * i ], out.pointlist[ 2 * i + 1 ] ) );
-            }
-        }
-    }
-
-    //==== Free Local Memory ====//
-    if ( in.pointlist )
-    {
-        free( in.pointlist );
-    }
-    if ( in.segmentlist )
-    {
-        free( in.segmentlist );
-    }
-
-    if ( out.pointlist )
-    {
-        free( out.pointlist );
-    }
-    if ( out.pointmarkerlist )
-    {
-        free( out.pointmarkerlist );
-    }
-    if ( out.trianglelist )
-    {
-        free( out.trianglelist );
-    }
-    if ( out.segmentlist )
-    {
-        free( out.segmentlist );
-    }
-    if ( out.segmentmarkerlist )
-    {
-        free( out.segmentmarkerlist );
-    }
-
-    // cleanup
-    triangle_context_destroy( ctx );
-
-}
-
-bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > &solutionPolyVec3d, vector < vector < int > > &connlist, const vector < vec3d > &addpts )
-{
     int nseg = 0;
     for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
     {
@@ -2227,6 +2041,8 @@ bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > 
     dba_point* cloud = new dba_point[npt];
     dba_edge* bounds = new dba_edge[nseg];
 
+    double x = 0;
+
     int ptcnt = 0;
     int segcnt = 0;
     for ( int i = 0; i < solutionPolyVec3d.size(); i++ )
@@ -2235,6 +2051,7 @@ bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > 
         for ( int j = 0; j < ( int )solutionPolyVec3d[i].size() - 1; j++ )
         {
             vec3d pnt = solutionPolyVec3d[i][j];
+            x = pnt.x();
 
             cloud[ptcnt].x = pnt.y();
             cloud[ptcnt].y = pnt.z();
@@ -2269,7 +2086,15 @@ bool ProjectionMgrSingleton::Triangulate_DBA( const vector < vector < vec3d > > 
 
     if ( verts > 0 )
     {
-        idb->ConstrainEdges( nseg, &bounds->a, &bounds->b, sizeof( dba_edge ) );
+        // A point is added where segments cross.
+        idb->ConstrainAndSplitEdges( nseg, &bounds->a, &bounds->b, sizeof( dba_edge ), nullptr, MAX_CROSS_PER_SEG * nseg );
+
+        // It takes the x every given point shares.
+        for ( int i = 0; i < idb->GetNumAddedPoints(); i++ )
+        {
+            const IDelaBella2<double>::Vertex* v = idb->GetVertexByIndex( npt + i );
+            newpts.push_back( vec3d( x, v->x, v->y ) );
+        }
 
         int tris = idb->FloodFill( false, 0, 1 );
 
