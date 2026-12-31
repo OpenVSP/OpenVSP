@@ -2,7 +2,20 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.24)
 
 SET(GUI_AND_DRAW_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR} CACHE PATH "Path to gui_and_draw headers")
 
+# The About screen shows About.html, which pandoc makes from About.md and THIRD_PARTY.md.
+INCLUDE( pandocology )
+SET( ABOUT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/About.md ${VSP_SOURCE_DIR}/../THIRD_PARTY.md )
+SET( ABOUT_HTML ${CMAKE_CURRENT_SOURCE_DIR}/About.html )
+IF( EXISTS "${PANDOC_EXECUTABLE}" AND "${PANDOC_VERSION}" VERSION_GREATER_EQUAL 3.1.9 )
+    EXECUTE_PROCESS( COMMAND ${PANDOC_EXECUTABLE} -f gfm-autolink_bare_uris-gfm_auto_identifiers -t html --wrap=none -o ${ABOUT_HTML} ${ABOUT_SOURCES} )
+ENDIF()
+SET_PROPERTY( DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ABOUT_SOURCES} ${ABOUT_HTML} )
+FILE( READ ${ABOUT_HTML} VSP_ABOUT_TEXT )
+STRING( CONFIGURE "${VSP_ABOUT_TEXT}" VSP_ABOUT_TEXT @ONLY )
+CONFIGURE_FILE( AboutText.h.in AboutText.h @ONLY )
+
 INCLUDE_DIRECTORIES( 
+    ${CMAKE_CURRENT_BINARY_DIR}
     ${NANOFLANN_INCLUDE_DIR}
     ${CLIPPER2_INCLUDE_DIR}
     ${LIBXML2_INCLUDE_DIR}
@@ -28,6 +41,7 @@ INCLUDE_DIRECTORIES(
 )
 
 ADD_LIBRARY(gui_and_draw
+AboutScreen.cpp
 AdvLinkScreen.cpp
 AdvLinkVarRenameScreen.cpp
 AeroStructScreen.cpp
@@ -146,6 +160,7 @@ VSPWindow.cpp
 WaveDragScreen.cpp
 WingScreen.cpp
 WireScreen.cpp
+AboutScreen.h
 AdvLinkScreen.h
 AdvLinkVarRenameScreen.h
 AeroStructScreen.h

@@ -291,7 +291,7 @@ protected:
     ScreenMenuItem m_ParasiteDragMenuItem;
     ScreenMenuItem m_AeroStructMenuItem;
 
-    // ScreenMenuItem m_AboutMenuItem;
+    ScreenMenuItem m_AboutMenuItem;
     ActionMenuItem m_OnlineHelpMenuItem;
     ActionMenuItem m_TestParmMapMenuItem;
     ActionMenuItem m_TestParmContainerMapMenuItem;

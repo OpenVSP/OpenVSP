@@ -2204,6 +2204,20 @@ Fl_Text_Display* GroupLayout::AddFlTextDisplay( int height )
     return text_display;
 }
 
+Fl_Help_View* GroupLayout::AddFlHelpView( int height )
+{
+    assert( m_Group && m_Screen );
+
+    Fl_Help_View* help_view = new Fl_Help_View( m_X, m_Y, m_W, height, "" );
+
+    m_Group->add( help_view );
+
+    AddY( height );
+    NewLineX();
+
+    return help_view;
+}
+
 Fl_Tree* GroupLayout::AddFlTree( int height, bool resizable )
 {
     assert( m_Group && m_Screen );

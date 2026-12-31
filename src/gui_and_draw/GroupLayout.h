@@ -12,6 +12,7 @@
 
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Check_Browser.H>
+#include <FL/Fl_Help_View.H>
 #include <FL/Fl_Round_Button.H>
 #include <FL/fl_draw.H>
 #include <FL/Fl_Scroll.H>
@@ -190,6 +191,7 @@ public:
     Fl_Text_Editor* AddFlTextEditor( int height , bool resizable = false );
     VspTextEditor* AddVspTextEditor( int height, Fl_Text_Buffer* buffer, Fl_Callback* cb, VspScreen* screen, bool resizable = false, Fl_Font font = FL_COURIER );
     Fl_Text_Display* AddFlTextDisplay( int height );
+    Fl_Help_View* AddFlHelpView( int height );
     Fl_Tree* AddFlTree( int height, bool resizable = false );
     TreeWithColumns* AddTreeWithColumns( int height, bool resizable = false );
     TreeWithIcons* AddTreeWithIcons( int height, bool resizable = false );

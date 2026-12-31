@@ -14,6 +14,7 @@
 
 #include "FileUtil.h"
 
+#include "AboutScreen.h"
 #include "AdvLinkScreen.h"
 #include "AdvLinkVarRenameScreen.h"
 #include "AeroStructScreen.h"
@@ -1184,6 +1185,7 @@ void ScreenMgr::Init()
     fl_open_display();
     //==== Build All Screens ====//
     m_ScreenVec.resize( vsp::VSP_NUM_SCREENS );
+    m_ScreenVec[vsp::VSP_ABOUT_SCREEN] = new AboutScreen( this );
     m_ScreenVec[vsp::VSP_ADV_LINK_SCREEN] = new AdvLinkScreen( this );
     m_ScreenVec[vsp::VSP_ADV_LINK_VAR_RENAME_SCREEN] = new AdvLinkVarRenameScreen( this );
     m_ScreenVec[vsp::VSP_AERO_STRUCT_SCREEN] = new AeroStructScreen( this );
