@@ -264,7 +264,6 @@ public:
     void GetNodesAsTris( vector < PGNode* > & trinodVec );
     void Triangulate();
     static void Triangulate( const vector < PGNode* > &nodVec, const vec3d & nvec, vector < PGNode* > &triNodeVec );
-    static void Triangulate_triangle( const vector < PGNode* > &nodVec, const vec3d & nvec, vector < PGNode* > &triNodeVec );
     static void Triangulate_DBA( const vector < PGNode* > &nodVec, const vec3d & nvec, vector < PGNode* > &triNodeVec );
     void ClearTris();
 
