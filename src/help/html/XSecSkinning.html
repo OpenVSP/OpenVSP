@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Cross Sections and Skinning</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -306,9 +286,9 @@ part of the surface between it and the section before; the
 <em>Bottom</em>, <em>Left</em> and <em>Top</em>, at the curve's
 parameters 0, 0.25, 0.5 and 0.75 (Figure 2). On a Fuselage or Stack
 whose sections are not turned, Right is toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 and Top toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>;
 <em>Spin</em> on the XSec tab moves where the curve starts, and the
 sides move with it. The <em>Sides</em> tab sets the skinning at these
 four stations.</p>
@@ -485,7 +465,7 @@ quarter between the Right and Bottom sides changes.</em></p>
 <h2 id="angle-basis-from-curve">Angle Basis From Curve</h2>
 <p>An angle needs a direction to lean the surface toward. By default
 OpenVSP takes it from a circle: at a parameter
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
 around the section, the outward direction a circle would have there.
 That is exact at the four sides of any section symmetric left to right
 and top to bottom, but away from them, on any shape that is not a

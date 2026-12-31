@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Cobra</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -89,20 +69,20 @@ heights of the base, and the cross section exponents.</li>
 <h2 id="planform-and-profile">Planform and Profile</h2>
 <p>The nose runs from its tip, at the origin, to the station a nose
 <em>Length</em> aft,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mi>N</mi></msub><annotation encoding="application/x-tex">x_N</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>x</mi><mi>N</mi></msub><annotation encoding="application/x-tex">x_N</annotation></semantics></math>,
 where it reaches its full half-width <em>Width</em> and half-heights
 <em>Upper Height</em> and <em>Lower Height</em> (Figure 1). Seen from
 above its outline is the super-ellipse</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mrow><mi>x</mi><mo>−</mo><msub><mi>x</mi><mi>N</mi></msub></mrow><msub><mi>x</mi><mi>N</mi></msub></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><msub><mi>p</mi><mi>x</mi></msub></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>y</mi><msub><mi>w</mi><mi>N</mi></msub></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><msub><mi>p</mi><mi>x</mi></msub></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mrow><mi>x</mi><mo>−</mo><msub><mi>x</mi><mi>N</mi></msub></mrow><msub><mi>x</mi><mi>N</mi></msub></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><msub><mi>p</mi><mi>x</mi></msub></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>y</mi><msub><mi>w</mi><mi>N</mi></msub></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><msub><mi>p</mi><mi>x</mi></msub></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
 \left|\frac{x - x_N}{x_N}\right|^{p_x} + \left|\frac{y}{w_N}\right|^{p_x} = 1
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>w</mi><mi>N</mi></msub><annotation encoding="application/x-tex">w_N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>w</mi><mi>N</mi></msub><annotation encoding="application/x-tex">w_N</annotation></semantics></math>
 is the nose <em>Width</em> and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>p</mi><mi>x</mi></msub><annotation encoding="application/x-tex">p_x</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>p</mi><mi>x</mi></msub><annotation encoding="application/x-tex">p_x</annotation></semantics></math>
 is <em>PowX</em>; seen from the side, its upper and lower outlines are
 the same curve with the heights in place of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>w</mi><mi>N</mi></msub><annotation encoding="application/x-tex">w_N</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>w</mi><mi>N</mi></msub><annotation encoding="application/x-tex">w_N</annotation></semantics></math>.
 <em>PowX</em> 2 gives an elliptical nose, larger values a blunter one,
 and 1 a pointed one with straight sides. Close to the tip the surface
 lies slightly inside this outline, which gives the tip a small point:
@@ -130,16 +110,16 @@ and its front is left open.</p>
 <h2 id="cross-sections">Cross Sections</h2>
 <p>Each cross section is a super-ellipse, its upper and lower halves
 separate:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>y</mi><mi>w</mi></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>p</mi></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>z</mi><mi>h</mi></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>p</mi></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>y</mi><mi>w</mi></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>p</mi></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">|</mo><mfrac><mi>z</mi><mi>h</mi></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>p</mi></msup><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">
 \left|\frac{y}{w}\right|^{p} + \left|\frac{z}{h}\right|^{p} = 1
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>
 is the half-width and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
 the upper or lower half-height at that station, read from the outlines
 above. The exponent
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
 is <em>PowNU</em> (upper) or <em>PowNL</em> (lower) over the nose. From
 the farther aft of the two points where the aft body's sides and its top
 (or bottom) leave the nose, or from the nose's widest station if both

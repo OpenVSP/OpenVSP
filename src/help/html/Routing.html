@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Routing</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -203,16 +183,16 @@ Coordinates</a>:</p>
 </tr>
 <tr>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</td>
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</td>
 <td style="text-align: left;">On a wing parent only: at the wing's
 spanwise station
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 and <em>M</em>, <em>N</em>.</td>
 </tr>
 </tbody>
 </table>
 <p>Whichever is chosen, the others are kept up to date and shown greyed;
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 is <code>ROUTE_PT_EtaMN</code> in the API. A point on a component with
 no surface, such as a <a href="Blank.html">Blank</a>, lies at that
 component's origin, so Blanks can carry a route through free space.</p>

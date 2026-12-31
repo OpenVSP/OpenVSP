@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Blank</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -63,11 +43,11 @@
 <p>The Blank component has no shape. It is a coordinate frame -- an
 origin and a set of axes -- placed in the model like any other
 component, and drawn in the 3D view as an axis triad at its origin (red
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 green
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
 blue
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>),
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>),
 with one triad at each symmetric copy. With <em>Pick</em> on in the Geom
 Browser, click the triad to select the Blank.</p>
 <table>
@@ -120,7 +100,7 @@ describes.</li>
 <p>A Blank has no surface, so it is left out of every analysis that
 works on shape (CompGeom, DegenGeom, CFD meshing, export). Children
 attached to it by UW, RST, LMN or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 coordinates fall back to its origin and axes. A Blank cannot be flipped:
 its axes always stay right-handed.</p>
 <h2 id="point-mass">Point Mass</h2>

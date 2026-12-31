@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>OpenVSP for POGS</title>
   <style>
@@ -63,7 +63,7 @@
         color: #aaaaaa;
       }
     pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
+    div.sourceCode, :not(pre) > code.sourceCode
       {   }
     @media screen {
     pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
@@ -97,27 +97,7 @@
     code span.va { color: #19177c; } /* Variable */
     code span.vs { color: #4070a0; } /* VerbatimString */
     code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -200,7 +180,7 @@ Len</em> is then 1% of the diagonal of the model's bounding box, and
 <em>Min Edge Len</em> and <em>Max Gap</em> 1% of <em>Max Edge Len</em>.
 Set <em>Num Circle Segments</em> to 90, for the maximum dihedral angle
 of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>
 that POGS is usually run with. These controls size the triangulation and
 also start the POGS parameters (see <a href="#the-files">The Files</a>);
 the CFD Mesh page's <a href="CFDMesh.html#choosing-settings">Choosing
@@ -211,7 +191,7 @@ href="SetEdit.html">Set Editor</a>. Do not use <em>Shown</em> with
 <em>Rel</em>: a run leaves the components hidden, so <em>Shown</em> is
 then empty, the relative lengths are taken from the bounding box of
 nothing, whose diagonal is about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">3.5 \times 10^{12}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">3.5 \times 10^{12}</annotation></semantics></math>,
 and the next run meshes nothing.</li>
 <li>Turn on <em>Split and Join Surfaces</em>.</li>
 <li>On the Output tab (Figure 2), turn on <em>POGS</em> and turn every
@@ -315,7 +295,7 @@ for the case:</p>
 <td style="text-align: left;">MAXA</td>
 <td style="text-align: left;">Maximum dihedral angle, degrees</td>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
 divided by <em>Num Circle Segments</em></td>
 </tr>
 <tr>
@@ -324,7 +304,7 @@ divided by <em>Num Circle Segments</em></td>
 sharp, degrees</td>
 <td style="text-align: left;">The <em>Angle</em> of Split and Join
 Surfaces,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
 with it off</td>
 </tr>
 <tr>
@@ -338,14 +318,14 @@ mesh</td>
 <td style="text-align: left;">Wall normal grid spacing of the volume
 grids</td>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>,
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>10</mn><mrow><mi>−</mi><mn>4</mn></mrow></msup><annotation encoding="application/x-tex">10^{-4}</annotation></semantics></math>,
 to set for the case</td>
 </tr>
 <tr>
 <td style="text-align: left;">DOBND</td>
 <td style="text-align: left;">Outer boundary marching distance</td>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>10</mn></mrow><annotation encoding="application/x-tex">-10</annotation></semantics></math>,
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mn>10</mn></mrow><annotation encoding="application/x-tex">-10</annotation></semantics></math>,
 to set for the case</td>
 </tr>
 <tr>
@@ -357,7 +337,7 @@ TOLONSE</td>
 </tbody>
 </table>
 <p>POGS is usually run with <em>MAXA</em> at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>,
 which 90 <em>Num Circle Segments</em> gives. Set <em>DSWALL</em> and
 <em>DOBND</em> for the case before running POGS. OpenVSP does not know
 the flow: the wall spacing depends on its Reynolds number (Reference
@@ -374,7 +354,7 @@ comes out as two halves instead of four quarters, a blunt trailing edge
 is one face instead of two, and a wing's end caps have fewer faces where
 they can. A corner where a surface turns through more than its
 <em>Angle</em>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
 by default, is always kept as a split. <em>Color By Patch</em> on the
 Display tab draws each face in a color of its own. The mesh lines are
 kept along the joined boundaries, so the triangulation is much the same
@@ -420,9 +400,9 @@ wireframe, as OpenVSP draws it in the main window: around a body, its
 That wireframe is usually too coarse for POGS.</p>
 <p><em>Num Ref.</em> on the Output tab refines all of the grids at once.
 Each step puts a line halfway between every two, so a grid of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>i</mi></msub><mo>×</mo><msub><mi>n</mi><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">n_i \times n_j</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>n</mi><mi>i</mi></msub><mo>×</mo><msub><mi>n</mi><mi>j</mi></msub></mrow><annotation encoding="application/x-tex">n_i \times n_j</annotation></semantics></math>
 points becomes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>2</mn><msub><mi>n</mi><mi>i</mi></msub><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>2</mn><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(2 n_i - 1) \times (2 n_j - 1)</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>2</mn><msub><mi>n</mi><mi>i</mi></msub><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>2</mn><msub><mi>n</mi><mi>j</mi></msub><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(2 n_i - 1) \times (2 n_j - 1)</annotation></semantics></math>.
 It goes from 0 to 6. One half of the Fuselage in Figure 5 has 21 by 9
 points at <em>Num Ref.</em> 0, 41 by 17 at 1 and 81 by 33 at 2. <em>Num
 Ref.</em> leaves the components' own tessellation and the triangle mesh
@@ -443,7 +423,7 @@ casting rays instead, and the console says so.</p>
 <p>Figure 6 shows the blanking where the right Wing meets the Fuselage,
 at <em>Num Ref.</em> 2. Each skin of the Wing has 325 of its 1365 points
 blanked, the five spanwise stations from the root out to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">Y = 1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">Y = 1</annotation></semantics></math>
 that lie inside the Fuselage. The Fuselage half has 17 of its 2673
 points blanked: 11 inside the Wing's root and 6 inside the tail. The
 finer the grid, the closer the blanked points follow the junction; at
@@ -471,15 +451,15 @@ files only.</p>
 Wakes</h2>
 <p>With <em>Generate Half Mesh</em> on the Domain tab, the model is cut
 at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>
 and the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 half kept; the <em>.pogs.i</em> and <em>.topo</em> files then give
 <em>ISYM</em> 2, a half body on the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 side, and the symmetry plane is not a face. POGS takes such a model as a
 half body bounded by the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>
 plane (Reference 1).</p>
 <p>POGS builds its own off-body grids out to the far field (Reference
 1), so a far field from CFD Mesh is not usually wanted. If <em>Generate

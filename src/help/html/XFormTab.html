@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>XForm Tab</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -130,11 +110,11 @@ the fuselage's center plane, wherever the fuselage is moved.</li>
 <ol type="1">
 <li>Select the wing and add a Pod.</li>
 <li>Set Translate to
-<em><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</em>
+<em><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</em>
 and Rotate to <em>Comp</em>, so that the nacelle sits at a fraction of
 the span and keeps the wing's axes.</li>
 <li>Set
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 to the spanwise station and <em>M</em> 1 for the leading edge (where
 <em>N</em> has no effect), then move the nacelle forward and down with
 <em>XLoc</em> and <em>ZLoc</em>, now measured from that point in the
@@ -149,21 +129,21 @@ wing (2 in the list), keep <em>Attach</em>, and check Planar
 <em>XRot</em>, <em>YRot</em> and <em>ZRot</em> turn it, in degrees. The
 rotations are applied in the order ZRot, YRot, XRot, each about an axis
 that stays fixed: the shape is first turned about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
 the result about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
 and that about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.
 The same turn is reached by turning about the Geom's own axes in the
 order X, Y, Z, each turn carrying the axes for the next.</p>
 <p>The Geom turns about its <em>Rot Origin(X)</em>: a point on its own
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 axis, given as a fraction of its length. For a Fuselage, Pod, Cobra,
 Ellipsoid or BOR this is the fraction of its length along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 from the nose, for a Wing of the root chord of its first section; for
 Stack, Propeller and the Geoms without a length along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 it has no effect. The rotation origin is also the point the location
 refers to: <em>XLoc</em>, <em>YLoc</em>, <em>ZLoc</em> in <em>Abs</em>
 give where the rotation origin lies in the model, while in <em>Rel</em>
@@ -217,9 +197,9 @@ title="Figure 2. Attach To Parent" style="max-width: none" width="392"
 alt="Figure 2. Attach To Parent" /></p>
 <p><em>Figure 2. The Attach To Parent group of a Pod whose parent is the
 default Wing, attached by Translate
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 and Rotate Comp at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 0.4, M 1 and N 0. The rows of the coordinates not chosen are greyed and
 show where the same point lies in them.</em></p>
 <table>
@@ -259,7 +239,7 @@ distance</td>
 </tr>
 <tr>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</td>
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</td>
 <td style="text-align: left;">a point inside a wing, by fraction of
 span</td>
 <td style="text-align: left;">as RST</td>
@@ -275,11 +255,11 @@ title="Figure 3. Attachment" alt="Figure 3. Attachment" /></p>
 pod at the same relative location (12, -5, 0) attached three ways. Each
 dashed arrow is that location, measured from the origin and along the
 axes the attachment chooses: the model's
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>)
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>)
 or the fuselage's
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>X</mi><mi>p</mi></msub><annotation encoding="application/x-tex">X_p</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>Y</mi><mi>p</mi></msub><annotation encoding="application/x-tex">Y_p</annotation></semantics></math>).</em></p>
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>X</mi><mi>p</mi></msub><annotation encoding="application/x-tex">X_p</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>Y</mi><mi>p</mi></msub><annotation encoding="application/x-tex">Y_p</annotation></semantics></math>).</em></p>
 <p>Changing the attachment moves the child or not depending on
 <em>Abs</em> and <em>Rel</em> (see <a href="#abs-and-rel">Abs and
 Rel</a>). The attachment is computed on the parent's first surface, not
@@ -290,11 +270,11 @@ href="Hinge.html">Hinge</a>); a child of a Routing Geom cannot be
 attached.</p>
 <p>While a Geom is selected, the 3D view draws the frame it is attached
 in as dashed axes (red
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 green
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
 blue
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>),
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>),
 at the point its relative location is measured from. With attachment
 None that is the model's origin and axes. In the Geom Browser, the line
 joining an attached child to its parent is drawn thick, and the lines
@@ -317,24 +297,24 @@ and tip caps count as sections, so a one-panel wing runs U = 0 to 3 and
 its panel lies between U = 1 and 2. Where W starts depends on the Geom:
 on a Wing, W = 0 is the trailing edge, 0.25 the lower surface, 0.5 the
 leading edge and 0.75 the upper surface; on a Fuselage W = 0 is the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 side and W runs down, round the bottom; on a Pod W = 0 is the top and W
 runs toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>.
 The UW axes are
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 along the surface in the direction of increasing U,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
 the outward normal, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 completing the set (Figure 4).</p>
 <p><img src="images/XFormTab_attach_uw.png"
 title="Figure 4. UW attachment axes"
 alt="Figure 4. UW attachment axes" /></p>
 <p><em>Figure 4. UW attachment axes at two points of a fuselage.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
 is the outward normal and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
 points along increasing U; the dashed lines are the sections at those
 U.</em></p>
 <p>RST is a point inside the parent. <em>R</em> is the same as U. At
@@ -374,30 +354,30 @@ alt="Figure 6. U and L along a fuselage" /></p>
 7.5, 22.5 and 30. Above, the points U = 0 to 1 on its center line fall
 at the cross sections; below, the points L = 0 to 1 are evenly spaced
 along it.</em></p>
-<p><em><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</em>
+<p><em><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN</em>
 is offered when the parent is a Wing (or a Clone of one).
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is the fraction of the wing's span from root to tip, measured over its
 sections without the caps, and M and N are as in LMN; see <a
 href="Wing.html#spanwise-coordinate-eta">Spanwise Coordinate Eta</a>. On
 a wing,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is the spanwise choice that corresponds to L: U and R count the wing's
 sections and caps, so a part placed by U stays with a section when a
 panel's span is changed, while a part placed by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 stays at its fraction of the span. Use
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 for nacelles, pylons and stores placed at a fraction of the
 semispan.</p>
 <p>The RST, LMN and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 axes are
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 along R (along the parent),
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
 normal to the R and S directions, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 completing the set.</p>
 <p>UW, RST and LMN describe one point, and while one of them is in use
 OpenVSP keeps the others up to date. Switching from one to another
@@ -423,24 +403,24 @@ alt="Figure 7. Flip and symmetry" /></p>
 30 (top), flipped in its XZ plane and turned by XRot 30 (middle), and
 with Planar XZ symmetry and XRot 30 (bottom), seen from the front. The
 dashed line is the model's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 axis.</em></p>
 <p>A flip changes the shape, not the Geom's axes. Children attached by
 <em>Comp</em> follow the parent's unreflected axes; children attached by
 UW, RST, LMN or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 follow the reflected surface. Two planes of flip together amount to a
 half turn, not a reflection.</p>
 <h2 id="symmetry">Symmetry</h2>
 <p><em>Symmetry</em> adds copies of the Geom. Each <em>Planar</em> plane
 doubles the number of copies by reflecting all of them in it.
 <em>Axial</em> makes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
 copies, each turned
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>360</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">360/N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>360</mn><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">360/N</annotation></semantics></math>
 degrees from the last about the chosen axis. Planar symmetry is applied
 first and axial symmetry to its result, so XZ with Axial X and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">N = 3</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>N</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">N = 3</annotation></semantics></math>
 gives six copies. The copies are part of the Geom: they carry its
 sub-surfaces and its specified mass, and they appear in every analysis,
 but its children are not copied; give each child its own symmetry.</p>
@@ -472,7 +452,7 @@ the frame it is attached in. For a wing attached to its fuselage by
 Comp, that is the fuselage's center plane, wherever the fuselage is
 (Figure 9). When the attachment is a point on the surface (UW, RST, LMN
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN),
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN),
 the frame sits at that point, so the default mirrors the wing about a
 plane through the attachment point instead of the fuselage's center:
 choose the fuselage in the list, with <em>Object</em>. To mirror in the
@@ -486,43 +466,43 @@ center plane. Bottom: about the global origin, it is mirrored in the
 model's XZ plane.</em></p>
 <h2 id="how-the-placement-is-built">How the Placement Is Built</h2>
 <p>A point
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒑</mi><annotation encoding="application/x-tex">\mathbf{p}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="bold">𝐩</mi><annotation encoding="application/x-tex">\mathbf{p}</annotation></semantics></math>
 of the Geom as it is built in its own axes is placed in the model at</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi mathvariant="bold-italic">𝒙</mi><mi>k</mi></msub><mo>=</mo><mi>Q</mi><mspace width="0.167em"></mspace><msub><mi>S</mi><mi>k</mi></msub><mspace width="0.167em"></mspace><msup><mi>Q</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mspace width="0.278em"></mspace><mi>A</mi><mspace width="0.278em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold-italic">𝒕</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold-italic">𝒄</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>X</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>X</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>Y</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>Y</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>Z</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>Z</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi mathvariant="bold-italic">𝒄</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mi>F</mi><mspace width="0.278em"></mspace><mi mathvariant="bold-italic">𝒑</mi></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="bold">𝐱</mi><mi>k</mi></msub><mo>=</mo><mi>Q</mi><mspace width="0.167em"></mspace><msub><mi>S</mi><mi>k</mi></msub><mspace width="0.167em"></mspace><msup><mi>Q</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><mspace width="0.278em"></mspace><mi>A</mi><mspace width="0.278em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold">𝐭</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold">𝐜</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>X</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>X</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>Y</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>Y</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><msub><mi>R</mi><mi>Z</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>Z</mi></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi mathvariant="bold">𝐜</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.278em"></mspace><mi>F</mi><mspace width="0.278em"></mspace><mi mathvariant="bold">𝐩</mi></mrow><annotation encoding="application/x-tex">
 \mathbf{x}_k = Q\,S_k\,Q^{-1}\; A\; T(\mathbf{t})\; T(\mathbf{c})\,
 R_X(\theta_X)\, R_Y(\theta_Y)\, R_Z(\theta_Z)\, T(-\mathbf{c})\; F\;\mathbf{p}
 </annotation></semantics></math></p>
 <p>read right to left:</p>
 <ul>
-<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>
 is the flip, a reflection in each checked plane of the Geom's own
 axes;</li>
-<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒄</mi><annotation encoding="application/x-tex">\mathbf{c}</annotation></semantics></math>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="bold">𝐜</mi><annotation encoding="application/x-tex">\mathbf{c}</annotation></semantics></math>
 is the rotation origin,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>⋅</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(\cdot)</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>⋅</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(\cdot)</annotation></semantics></math>
 a move, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>X</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>X</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">R_X(\theta_X)</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>R</mi><mi>X</mi></msub><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>X</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">R_X(\theta_X)</annotation></semantics></math>
 etc. the rotations by XRot, YRot, ZRot;</li>
-<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="bold-italic">𝒕</mi><annotation encoding="application/x-tex">\mathbf{t}</annotation></semantics></math>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="bold">𝐭</mi><annotation encoding="application/x-tex">\mathbf{t}</annotation></semantics></math>
 is the relative location;</li>
-<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>
 is the attachment: the parent's frame chosen by Translate and Rotate
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>I</mi></mrow><annotation encoding="application/x-tex">A = I</annotation></semantics></math>
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>A</mi><mo>=</mo><mi>I</mi></mrow><annotation encoding="application/x-tex">A = I</annotation></semantics></math>
 for None);</li>
-<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
 is the symmetry frame chosen by <em>About</em>, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mi>k</mi></msub><annotation encoding="application/x-tex">S_k</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mi>k</mi></msub><annotation encoding="application/x-tex">S_k</annotation></semantics></math>
 the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>-th
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>-th
 symmetric copy, a combination of the planar reflections and axial turns
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mn>0</mn></msub><mo>=</mo><mi>I</mi></mrow><annotation encoding="application/x-tex">S_0 = I</annotation></semantics></math>,
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>S</mi><mn>0</mn></msub><mo>=</mo><mi>I</mi></mrow><annotation encoding="application/x-tex">S_0 = I</annotation></semantics></math>,
 the Geom itself).</li>
 </ul>
 <p>The absolute location and rotation are the move and turn of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold-italic">𝒕</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold-italic">𝒄</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>R</mi><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi mathvariant="bold-italic">𝒄</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">A\,T(\mathbf{t})\,T(\mathbf{c})\,R\,T(-\mathbf{c})</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>A</mi><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold">𝐭</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi mathvariant="bold">𝐜</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>R</mi><mspace width="0.167em"></mspace><mi>T</mi><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi mathvariant="bold">𝐜</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">A\,T(\mathbf{t})\,T(\mathbf{c})\,R\,T(-\mathbf{c})</annotation></semantics></math>
 expressed in the model's axes; children attached by Comp hang off this
 same product, without
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math>.</p>
 <h2 id="scale">Scale</h2>
 <p><em>Scale</em> multiplies the Geom's dimensions (lengths, diameters,
 chords, spans, and sub-surface and CFD source sizes given as lengths),
@@ -624,7 +604,7 @@ with <code>SetGeomParent</code> (or chosen when the Geom is added with
 </tr>
 <tr>
 <td
-style="text-align: left;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math></td>
+style="text-align: left;"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math></td>
 <td style="text-align: left;"><code>Eta_Attach_Location</code></td>
 <td style="text-align: left;">Attach</td>
 </tr>
@@ -670,7 +650,7 @@ attaching anything: <code>CompPnt01</code> gives the point at U, W and
 <code>ConvertRSTtoLMN</code> and <code>ConvertLMNtoRST</code> convert
 between volume coordinates, and <code>ConvertUtoEta</code> and
 <code>ConvertEtatoU</code> between U and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 on a wing. All but the last two have vector forms
 (<code>CompVecPnt01</code>, <code>FindRSTVec</code>, ...) for many
 points at once.</p>

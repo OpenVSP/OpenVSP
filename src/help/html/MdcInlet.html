@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>MDC_INLET</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -140,12 +120,12 @@ other MDC_INLET takes the mold line to be a cylinder of radius
 <em>RBODY</em> about the X axis; <em>RBODY</em> is not an input of
 DATCOM's namelist.</p>
 <p><em>XINLT</em> is the station of the inlet's leading edge, along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 from the origin, as DATCOM measures it. It is the X location of the
 XForm tab, shown again on the Design tab.</p>
 <p>The inner face of the inlet is <em>HDIV</em> out from the mold line:
 the plane of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">H = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>H</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">H = 0</annotation></semantics></math>
 for a two-dimensional inlet, and the lowest line of the cowl for an
 axisymmetric one, whose axis is half of <em>W(3)</em> above it. The
 heights <em>H</em> are measured from the inner face.</p>
@@ -163,10 +143,10 @@ largest radius of the MDC_BOD it stands on as it is to a body of radius
 runs straight between them: the leading edge or tip, the cowl lip, the
 start of the midbody, the start of the boattail and the end of the
 boattail. The position of station
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
 along the inlet is <em>X(i)</em>, measured from the leading edge, which
 is at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">X = 0</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">X = 0</annotation></semantics></math>,
 so <em>X(1)</em> is not an input. The height <em>H(i)</em> and the width
 <em>W(i)</em> are the section's size there; the leading edge has no
 height, so <em>H(1)</em> is not an input either, and an axisymmetric
@@ -307,7 +287,7 @@ Rocket.</td>
 <td style="text-align: left;"><code>X_Rel_Location</code> (XForm)</td>
 <td style="text-align: left;">4</td>
 <td style="text-align: left;">Station of the inlet's leading edge along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">NIN</td>
@@ -376,7 +356,7 @@ start of the diverter.</td>
 <td style="text-align: left;"><code>X2</code> to <code>X5</code></td>
 <td style="text-align: left;">0.5, 0.6, 2.5, 3</td>
 <td style="text-align: left;">Position of station
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
 from the leading edge.</td>
 </tr>
 <tr>
@@ -384,7 +364,7 @@ from the leading edge.</td>
 <td style="text-align: left;"><code>H2</code> to <code>H5</code></td>
 <td style="text-align: left;">0.4, 0.45, 0.45, 0.3</td>
 <td style="text-align: left;">Height of the inlet at station
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">W(i)</td>
@@ -392,7 +372,7 @@ from the leading edge.</td>
 <td style="text-align: left;">0.5, 0.6, 0.6, 0.6, 0.5</td>
 <td style="text-align: left;">Width, or diameter, of the inlet at
 station
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.</td>
 </tr>
 </tbody>
 </table>

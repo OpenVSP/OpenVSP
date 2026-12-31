@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Custom Components</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -162,7 +142,7 @@ script has a <code>Scale</code> function; without one, the shape keeps
 its size. <em>Rot Origin(X)</em> turns the component about a point the
 script places; a script without a <code>ComputeCenter</code> function
 gets a point that suits a body built along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 (see <a href="#building-the-surfaces">Building the Surfaces</a>).</p>
 <h2 id="where-scripts-are-found">Where Scripts Are Found</h2>
 <p>When OpenVSP starts, it reads every file ending in .vsppart in three
@@ -288,7 +268,7 @@ of the component being worked on, the way into its Parms.</p>
 <code>PARM_DOUBLE_TYPE</code>, <code>PARM_INT_TYPE</code>,
 <code>PARM_BOOL_TYPE</code> or <code>PARM_FRACTION_TYPE</code> to the
 component. It starts at 0 with limits of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">\pm 10^6</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>±</mi><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">\pm 10^6</annotation></semantics></math>;
 set its value, limits and description with <code>SetParmValLimits</code>
 and <code>SetParmDescript</code>. These Parms are saved in the model,
 and can be linked, made design variables and set from other scripts like
@@ -348,7 +328,7 @@ void UpdateGui()
 }</code></pre>
 <p><code>UpdateSurf</code> reads the Parms, sizes the circle, moves the
 last point out along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 to make the apex, and skins the sections.</p>
 <pre><code>void UpdateSurf()
 {
@@ -626,18 +606,18 @@ any cross section curve type (<code>XS_POINT</code>,
 <code>XS_FOUR_SERIES</code> and the rest; see <a
 href="XSecCurves.html">Cross Section Curves</a>), sized through its
 Parms (<code>GetXSecParm</code>). The sections lie in the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">YZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">YZ</annotation></semantics></math>
 plane at the origin, so a component is built along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.
 <code>AppendXSec</code>, which older scripts use, does the same inside a
 .vsppart file.</li>
 <li><code>SetCustomXSecLoc( xsec, loc )</code> moves a section, and
 <code>SetCustomXSecRot( xsec, rot )</code> turns it about that place, in
 degrees about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.</li>
 <li><code>SetXSecSurfGlobalXForm( xsec_surf, matrix )</code> moves or
 turns a whole surface, sections and all.</li>
 <li><code>SkinXSecSurf( closed )</code> skins every surface through all
@@ -671,10 +651,10 @@ lengths.</li>
 <code>ComputeCenter</code>, places the point <em>Rot Origin(X)</em>
 turns about. Without a <code>ComputeCenter</code>, the point is at
 <em>Rot Origin(X)</em> times the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 location of the last section of the first surface, which is the length
 of a body built along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 from the origin; for any other shape, write
 <code>ComputeCenter</code>.</li>
 </ul>

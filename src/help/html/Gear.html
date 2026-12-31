@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Gear</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -62,7 +42,7 @@
 <p><a href="index.html">Contents</a></p>
 <p>The Gear component models an aircraft's landing gear, and above all
 the ground the aircraft stands on. Its own origin and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">XY</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">XY</annotation></semantics></math>
 plane are the nominal ground plane, and its bogies, each a group of
 identical wheels, are placed on or above that plane (Figure 1). One Gear
 holds all of an aircraft's gear: nose, main, tail and outriggers share
@@ -174,13 +154,13 @@ Plane</h2>
 <p>Everything on the Gear's tabs is given in the Gear's own axes, which
 the XForm tab places in the model. With no rotation they are the model's
 axes:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 aft,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 to the right,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
 up. The origin and the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">XY</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">XY</annotation></semantics></math>
 plane are the nominal ground plane, the ground with the gear in its
 nominal state. To set the aircraft in a pitched attitude on the ground,
 pitch the Gear.</p>
@@ -205,9 +185,9 @@ is converted with it too.</p>
 <p>The <em>Center of Gravity</em> group gives the nominal center of
 gravity and a range of it, a box from <em>Min</em> to <em>Max</em> in
 each direction, with Min
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≤</mo><annotation encoding="application/x-tex">\le</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mo>≤</mo><annotation encoding="application/x-tex">\le</annotation></semantics></math>
 Nominal
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>≤</mo><annotation encoding="application/x-tex">\le</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mo>≤</mo><annotation encoding="application/x-tex">\le</annotation></semantics></math>
 Max. <em>Local</em> gives them in the Gear's axes, <em>Global</em> in
 the model's; the other set follows. The 3D view draws the nominal center
 of gravity as a grey point and the range as a grey box. The tipback and
@@ -223,9 +203,9 @@ diameter, width and rim diameter in inches, as
 <code>13.5x6-3.915</code>. Choose a bogie in the list to edit it; the
 Tire and Retract tabs have their own bogie choice.</p>
 <p><em>Across</em> wheels are spaced side by side along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 and <em>Tandem</em> wheels one behind the other along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 centered on the bogie's contact point (Figure 2). The distance between
 wheels across is set by one of:</p>
 <table>
@@ -263,7 +243,7 @@ measured with the tire diameter. Whichever mode is chosen, the other
 values follow, so the tires can be spaced by the gap they need and the
 center distances read off.</p>
 <p><em>Symmetrical</em> adds a mirror image of the bogie in the Gear's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane, for main gear. Everything about the bogie, its stowed position
 included, is mirrored.</p>
 <p><img src="images/Gear_bogie_top.png"
@@ -291,7 +271,7 @@ Travel 0.4 and Extension Travel 0.2. The green line is the suspension
 travel the 3D view draws.</em></p>
 <p><em>Suspension Travel</em> gives the direction the pivot moves as the
 strut compresses, as a vector in the Gear's axes
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>,
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>,
 straight up, by default), and how far it moves from the nominal state
 when fully compressed and fully extended. The ground analyses can use
 each bogie nominal, compressed or extended.</p>
@@ -332,39 +312,39 @@ and the static loaded radius follows from the deflection.</em></p>
 <tr>
 <td style="text-align: left;">Diameter</td>
 <td style="text-align: left;">Outer diameter of the unloaded tire,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Width</td>
 <td style="text-align: left;">Section width,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Drim</td>
 <td style="text-align: left;">Rim diameter, where the tire sits on the
 wheel; in, Model, or a fraction of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math>
 (0.29 by default).</td>
 </tr>
 <tr>
 <td style="text-align: left;">Wrim</td>
 <td style="text-align: left;">Rim width between the flanges; in, Model,
 or a fraction of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 (0.775 by default).</td>
 </tr>
 <tr>
 <td style="text-align: left;">Hs</td>
 <td style="text-align: left;">Shoulder height above the rim, where the
 tread meets the sidewall; in, Model, or a fraction of the section height
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
 (0.82 by default).</td>
 </tr>
 <tr>
 <td style="text-align: left;">Ws</td>
 <td style="text-align: left;">Shoulder width; in, Model, or a fraction
 of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 (0.88 by default).</td>
 </tr>
 <tr>
@@ -385,21 +365,21 @@ load.</td>
 </tbody>
 </table>
 <p>The section height is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo>−</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">m</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">H = (D - D_\mathrm{rim})/2</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>H</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo>−</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">m</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">H = (D - D_\mathrm{rim})/2</annotation></semantics></math>.
 The static loaded radius is given directly, in inches or model units, or
 by the deflection (<em>Deflection Frac H</em>), the fraction of the
 tire's height above the wheel's flanges that the load flattens:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">S</mi><mi mathvariant="normal">L</mi><mi mathvariant="normal">R</mi></mrow><mo>=</mo><mfrac><mi>D</mi><mn>2</mn></mfrac><mo>−</mo><mi>δ</mi><mspace width="0.167em"></mspace><mfrac><mrow><mi>D</mi><mo>−</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi></mrow></msub></mrow><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">S</mi><mi mathvariant="normal">L</mi><mi mathvariant="normal">R</mi></mrow><mo>=</mo><mfrac><mi>D</mi><mn>2</mn></mfrac><mo>−</mo><mi>δ</mi><mspace width="0.167em"></mspace><mfrac><mrow><mi>D</mi><mo>−</mo><msub><mi>D</mi><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi></mrow></msub></mrow><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">
 \mathrm{SLR} = \frac{D}{2} - \delta\,\frac{D - D_\mathrm{flange}}{2}
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>δ</mi><annotation encoding="application/x-tex">\delta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>δ</mi><annotation encoding="application/x-tex">\delta</annotation></semantics></math>
 is the deflection fraction (0.35 by default) and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>D</mi><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi></mrow></msub><annotation encoding="application/x-tex">D_\mathrm{flange}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>D</mi><mrow><mi mathvariant="normal">f</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">g</mi><mi mathvariant="normal">e</mi></mrow></msub><annotation encoding="application/x-tex">D_\mathrm{flange}</annotation></semantics></math>
 the diameter over the flanges.</p>
 <p>The grown tire is the tire spinning at speed, grown by the TRA
 allowances: 4% in width, and in section height by the factor
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.115</mn><mo>−</mo><mn>0.075</mn><mspace width="0.167em"></mspace><mi>H</mi><mi>/</mi><mi>W</mi></mrow><annotation encoding="application/x-tex">1.115 - 0.075\,H/W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1.115</mn><mo>−</mo><mn>0.075</mn><mspace width="0.167em"></mspace><mi>H</mi><mi>/</mi><mi>W</mi></mrow><annotation encoding="application/x-tex">1.115 - 0.075\,H/W</annotation></semantics></math>
 [2]. The clearance envelope adds the TRA clearances for a bias-ply tire
 around the grown tire [2], in the TRA's envelope shape [1]; they grow
 with the tire's width and its speed rating. The <a
@@ -456,7 +436,7 @@ the frame can be attached to any component in the model, not only the
 Gear's parent: choose a component, one of its surfaces, and how the
 frame is attached to it, by its component axes or a point given by UW,
 RST, LMN or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 coordinates. A bogie stowed in a wheel well of a fuselage or a nacelle
 should be attached to it, so that it follows when that component moves
 or changes shape. A bogie attached to a <a href="Hinge.html">Hinge</a>
@@ -473,14 +453,14 @@ title="Figure 8. The Mechanism (1/2) tab" style="max-width: none"
 width="442" alt="Figure 8. The Mechanism (1/2) tab" /></p>
 <p><em>Figure 8. The Mechanism (1/2) tab for the gear of Figure 10: the
 strut swings 90 degrees about a trunnion axis along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>,
 through a trunnion point given in the Gear's axes (Abs).</em></p>
 <p><img src="images/Gear_retract_mech2.png"
 title="Figure 9. The Mechanism (2/2) tab" style="max-width: none"
 width="442" alt="Figure 9. The Mechanism (2/2) tab" /></p>
 <p><em>Figure 9. The Mechanism (2/2) tab for the same gear: a straight
 strut with its knee halfway up, folding by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>100</mn></mrow><annotation encoding="application/x-tex">-100</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mn>100</mn></mrow><annotation encoding="application/x-tex">-100</annotation></semantics></math>
 degrees, and no turn at the wrist.</em></p>
 <table>
 <thead>
@@ -539,10 +519,10 @@ trunnion.</td>
 <td style="text-align: left;">Wrist</td>
 <td style="text-align: left;">Twist Angle, Roll Angle, Bogie Angle</td>
 <td style="text-align: left;">Turns of the bogie about its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 axes; a positive Bogie Angle tips the front of the bogie down.</td>
 </tr>
 <tr>
@@ -576,9 +556,9 @@ alt="Figure 10. A gear mechanism" /></p>
 <p><em>Figure 10. A gear retracting forward by a mechanism, from the
 side: down (grey), at Retract 0.5 (dashed) and up (blue). Retract Angle
 90 about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 swings the strut forward; a Knee Rotation of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>100</mn></mrow><annotation encoding="application/x-tex">-100</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mn>100</mn></mrow><annotation encoding="application/x-tex">-100</annotation></semantics></math>
 folds the lower strut back.</em></p>
 <p><img src="images/Gear_knee_axis.png" title="Figure 11. Knee axis"
 alt="Figure 11. Knee axis" /></p>
@@ -589,9 +569,9 @@ square to the strut. The part of the trunnion axis square to the strut
 toward the trunnion by Elevation Angle, about the tilt axis square to
 the strut and the turned axis.</em></p>
 <p>At an intermediate position
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>,
 every angle of the mechanism and the strut extension are taken at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
 times their full value. A right-handed turn about the trunnion axis by
 Retract Angle comes first; the lower strut then turns about the knee,
 and the bogie about the wrist.</p>

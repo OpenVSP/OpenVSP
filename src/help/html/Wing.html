@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Wing</title>
   <style>
@@ -63,7 +63,7 @@
         color: #aaaaaa;
       }
     pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
+    div.sourceCode, :not(pre) > code.sourceCode
       {   }
     @media screen {
     pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
@@ -97,27 +97,7 @@
     code span.va { color: #19177c; } /* Variable */
     code span.vs { color: #4070a0; } /* VerbatimString */
     code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -220,12 +200,12 @@ which only wings and propellers have.</p>
 <h2 id="quick-start">Quick Start</h2>
 <p>A new wing has one section: a span of 9 per side, a root chord of 4,
 a tip chord of 1,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
 of leading edge sweep and NACA 0010 airfoils, mirrored across the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane. Its origin is the leading edge of the root airfoil, and its span
 runs along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>.</p>
 <h3 id="a-main-wing">A main wing</h3>
 <ol type="1">
 <li>Add a Wing.</li>
@@ -241,10 +221,10 @@ Airfoil tab.</li>
 <ol type="1">
 <li>Add a Wing.</li>
 <li>On the XForm tab, turn off the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 planar symmetry, place the root leading edge, and set <em>XRot</em> to
 90 so the span runs along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>.</li>
 <li>Size the section on the Sect tab as for a main wing.</li>
 <li>Set the airfoils on the Airfoil tab.</li>
 </ol>
@@ -256,14 +236,14 @@ console), and the Plan tab's totals count the span twice. Keep the
 symmetry only for a pair of fins set apart from the plane, as on a twin
 tail.</p>
 <p>Turn a fin up with the XForm rotation rather than with a
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>90</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">90^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>90</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">90^\circ</annotation></semantics></math>
 dihedral: with the default settings the root airfoil stays upright and
 is thickened for the dihedral by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">1/\cos\Gamma</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">1/\cos\Gamma</annotation></semantics></math>,
 which grows without bound as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
 nears
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>90</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">90^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>90</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">90^\circ</annotation></semantics></math>
 (see <a href="#airfoil-orientation-at-a-dihedral-break">Airfoil
 Orientation at a Dihedral Break</a>).</p>
 <h3 id="working-order">Working order</h3>
@@ -278,11 +258,11 @@ is often just one more section with a long root chord and a large
 sweep.</p>
 <h2 id="sections-and-airfoils">Sections and Airfoils</h2>
 <p>The wing's airfoils are numbered from 0 at the root. Section
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
 lies between airfoil
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">i-1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>i</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">i-1</annotation></semantics></math>
 and airfoil
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>,
 so the sections are numbered from 1 (Figure 1). The Sect tab chooses a
 section; the Airfoil, Blending and Modify tabs choose an airfoil, and
 share one index.</p>
@@ -352,46 +332,46 @@ least one section.</li>
 <tr>
 <td style="text-align: left;">AR</td>
 <td style="text-align: left;">Aspect ratio of the section,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Span</td>
 <td style="text-align: left;">Span
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>,
 measured in the section's own plane, along its dihedral.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Area</td>
 <td style="text-align: left;">Area
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>
 of the trapezoid.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Taper</td>
 <td style="text-align: left;">Taper ratio
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Ave C</td>
 <td style="text-align: left;">Average chord
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>c</mi><mo accent="true">‾</mo></mover><annotation encoding="application/x-tex">\bar c</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mover><mi>c</mi><mo accent="true">‾</mo></mover><annotation encoding="application/x-tex">\bar c</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Root C</td>
 <td style="text-align: left;">Root chord
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mi>r</mi></msub><annotation encoding="application/x-tex">c_r</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>c</mi><mi>r</mi></msub><annotation encoding="application/x-tex">c_r</annotation></semantics></math>,
 the chord of the inboard airfoil.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Tip C</td>
 <td style="text-align: left;">Tip chord
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>c</mi><mi>t</mi></msub><annotation encoding="application/x-tex">c_t</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>c</mi><mi>t</mi></msub><annotation encoding="application/x-tex">c_t</annotation></semantics></math>,
 the chord of the outboard airfoil.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Sec SW</td>
 <td style="text-align: left;">Secondary sweep
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Lambda_2</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><annotation encoding="application/x-tex">\Lambda_2</annotation></semantics></math>,
 the sweep of a second chordwise line (see <a
 href="#sweep">Sweep</a>).</td>
 </tr>
@@ -399,7 +379,7 @@ href="#sweep">Sweep</a>).</td>
 </table>
 <p>Three of them, the drivers, are set and the other five follow
 from</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>c</mi><mo accent="true">‾</mo></mover><mo>=</mo><mfrac><mrow><msub><mi>c</mi><mi>r</mi></msub><mo>+</mo><msub><mi>c</mi><mi>t</mi></msub></mrow><mn>2</mn></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>S</mi><mo>=</mo><mi>b</mi><mspace width="0.167em"></mspace><mover><mi>c</mi><mo accent="true">‾</mo></mover><mo>,</mo><mspace width="2.0em"></mspace><mi>A</mi><mo>=</mo><mfrac><msup><mi>b</mi><mn>2</mn></msup><mi>S</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>λ</mi><mo>=</mo><mfrac><msub><mi>c</mi><mi>t</mi></msub><msub><mi>c</mi><mi>r</mi></msub></mfrac><mo>,</mo></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover><mi>c</mi><mo accent="true">‾</mo></mover><mo>=</mo><mfrac><mrow><msub><mi>c</mi><mi>r</mi></msub><mo>+</mo><msub><mi>c</mi><mi>t</mi></msub></mrow><mn>2</mn></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>S</mi><mo>=</mo><mi>b</mi><mspace width="0.167em"></mspace><mover><mi>c</mi><mo accent="true">‾</mo></mover><mo>,</mo><mspace width="2.0em"></mspace><mi>A</mi><mo>=</mo><mfrac><msup><mi>b</mi><mn>2</mn></msup><mi>S</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>λ</mi><mo>=</mo><mfrac><msub><mi>c</mi><mi>t</mi></msub><msub><mi>c</mi><mi>r</mi></msub></mfrac><mo>,</mo></mrow><annotation encoding="application/x-tex">
 \bar c = \frac{c_r + c_t}{2}, \qquad S = b\,\bar c, \qquad A = \frac{b^2}{S}, \qquad \lambda = \frac{c_t}{c_r},
 </annotation></semantics></math></p>
 <p>and the sweep relation in <a href="#sweep">Sweep</a>, which ties Sec
@@ -440,7 +420,7 @@ title="Figure 3. Section planform"
 alt="Figure 3. Section planform" /></p>
 <p><em>Figure 3. The default wing's section seen from above, with the
 quantities that define it. The sweeps are measured from the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 direction.</em></p>
 <p><img src="images/Wing_sect_planform.png"
 title="Figure 4. Section drivers" style="max-width: none" width="502"
@@ -457,14 +437,14 @@ stays.</li>
 <li>Span, Root C and Sec SW set the leading and trailing edge sweeps,
 and the tip chord follows: with Sweep Loc 0 and Sec SW Loc 1, the tip
 chord is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mi>t</mi></msub><mo>=</mo><msub><mi>c</mi><mi>r</mi></msub><mo>+</mo><mi>b</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><mo>−</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Λ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">c_t = c_r + b\,(\tan\Lambda_2 - \tan\Lambda)</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>c</mi><mi>t</mi></msub><mo>=</mo><msub><mi>c</mi><mi>r</mi></msub><mo>+</mo><mi>b</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><mo>−</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Λ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">c_t = c_r + b\,(\tan\Lambda_2 - \tan\Lambda)</annotation></semantics></math>.</li>
 </ul>
 <p>When the section has no taper (equal chords, Taper 1, or Sweep equal
 to Sec SW), its edges are parallel: Taper is set to 1 and Sec Sweep to
 the Sweep.</p>
 <h2 id="sweep">Sweep</h2>
 <p><em>Sweep</em> is the sweep angle
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Λ</mi><annotation encoding="application/x-tex">\Lambda</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Λ</mi><annotation encoding="application/x-tex">\Lambda</annotation></semantics></math>
 of the line through the chordwise point <em>Sweep Loc</em> of every
 chord, a fraction of the chord from 0 at the leading edge to 1 at the
 trailing edge. It is measured in the section's own plane, from the
@@ -472,17 +452,17 @@ direction perpendicular to the root chord, and is positive aft (Figure
 3). The default Sweep Loc is 0, the leading edge.</p>
 <p>The sweep of any other chordwise line follows from the taper. The
 line at <em>Sec SW Loc</em>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mn>2</mn></msub><annotation encoding="application/x-tex">x_2</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>x</mi><mn>2</mn></msub><annotation encoding="application/x-tex">x_2</annotation></semantics></math>,
 has the sweep</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><mo>=</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Λ</mi><mo>−</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mn>2</mn></msub><mo>−</mo><msub><mi>x</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mfrac><mrow><msub><mi>c</mi><mi>r</mi></msub><mo>−</mo><msub><mi>c</mi><mi>t</mi></msub></mrow><mi>b</mi></mfrac></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Λ</mi><mn>2</mn></msub><mo>=</mo><mrow><mi mathvariant="normal">tan</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Λ</mi><mo>−</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>x</mi><mn>2</mn></msub><mo>−</mo><msub><mi>x</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mfrac><mrow><msub><mi>c</mi><mi>r</mi></msub><mo>−</mo><msub><mi>c</mi><mi>t</mi></msub></mrow><mi>b</mi></mfrac></mrow><annotation encoding="application/x-tex">
 \tan\Lambda_2 = \tan\Lambda - (x_2 - x_1)\,\frac{c_r - c_t}{b}
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>x</mi><mn>1</mn></msub><annotation encoding="application/x-tex">x_1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>x</mi><mn>1</mn></msub><annotation encoding="application/x-tex">x_1</annotation></semantics></math>
 is Sweep Loc. This is the secondary sweep, Sec SW. With the defaults,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x_1 = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x_1 = 0</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x_2 = 1</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x_2 = 1</annotation></semantics></math>,
 it is the trailing edge sweep. Sweep Loc and Sec SW Loc cannot be
 equal.</p>
 <p>Sweep is always set; it is not one of the drivers. When a chord
@@ -494,34 +474,34 @@ does not re-express the same planform at another line (Figure 5).</p>
 <p><img src="images/Wing_sweep_loc.png" title="Figure 5. Sweep Loc"
 alt="Figure 5. Sweep Loc" /></p>
 <p><em>Figure 5. The default section, Sweep
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
 at Sweep Loc 0 (solid), and the same Sweep at Sweep Loc 0.25 (dashed).
 The root stays, the quarter chord line takes the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>,
 and the leading edge sweeps further.</em></p>
 <h2 id="dihedral">Dihedral</h2>
 <p><em>Dihedral</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
 tilts the section up about the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 direction at its root airfoil: the section's span
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>
 runs at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
 from the horizontal, and its tip rises by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\sin\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\sin\Gamma</annotation></semantics></math>
 (Figure 6). The section's sweep and chords are those of its own plane,
 so seen from above a section with dihedral is foreshortened along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\cos\Gamma</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\cos\Gamma</annotation></semantics></math>.
 The Sect tab reports that span seen from above as <em>Projected
 Span</em>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\cos\Gamma</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\cos\Gamma</annotation></semantics></math>.</p>
 <p><img src="images/Wing_dihedral.png" title="Figure 6. Dihedral"
 alt="Figure 6. Dihedral" /></p>
 <p><em>Figure 6. The wing of Figure 1 seen from upstream; section 2 has
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>12</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">12^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>12</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">12^\circ</annotation></semantics></math>
 of dihedral. Its Span is measured along the section, and its Projected
 Span is the span seen from above.</em></p>
 <p><em>Dihedral Reference</em> on the Plan tab chooses what each
@@ -531,9 +511,9 @@ inboard of it, so the angles add up from the root.</p>
 <h2 id="airfoil-orientation-at-a-dihedral-break">Airfoil Orientation at
 a Dihedral Break</h2>
 <p>At a change of dihedral the airfoil can stand upright, in the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane, or turn about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 to lie across the dihedral (Figure 7). A turned airfoil between two
 sections lies on the bisector of their dihedrals; the tip airfoil lies
 across the tip section, and the root airfoil across section 1.</p>
@@ -541,9 +521,9 @@ across the tip section, and the root airfoil across section 1.</p>
 title="Figure 7. Airfoil orientation"
 alt="Figure 7. Airfoil orientation" /></p>
 <p><em>Figure 7. Airfoil 1, at a break from
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
 to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>20</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">20^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>20</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">20^\circ</annotation></semantics></math>
 of dihedral, seen from upstream. The airfoil is the red line across the
 surface; its plane is dashed.</em></p>
 <p>Two sets of controls decide which airfoils turn, one for the whole
@@ -597,23 +577,23 @@ Tip Foil, is on</td>
 </tbody>
 </table>
 <p>An airfoil turned to the bisector of a break of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\Delta\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\Delta\Gamma</annotation></semantics></math>
 meets each section at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">\Delta\Gamma/2</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">\Delta\Gamma/2</annotation></semantics></math>,
 which would make the sections thinner than the airfoil. <em>Correct Foil
 Thickness For Dihedral Rotation</em>, on by default, thickens such an
 airfoil by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi><mi>/</mi><mn>2</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">1/\cos(\Delta\Gamma/2)</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi mathvariant="normal">Δ</mi><mi mathvariant="normal">Γ</mi><mi>/</mi><mn>2</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">1/\cos(\Delta\Gamma/2)</annotation></semantics></math>
 so the thickness across each section is the airfoil's. It also thickens
 an upright root airfoil by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Γ</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">1/\cos\Gamma_1</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>1</mn><mi>/</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><msub><mi mathvariant="normal">Γ</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">1/\cos\Gamma_1</annotation></semantics></math>,
 where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi mathvariant="normal">Γ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\Gamma_1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi mathvariant="normal">Γ</mi><mn>1</mn></msub><annotation encoding="application/x-tex">\Gamma_1</annotation></semantics></math>
 is section 1's dihedral, for the same reason. Other upright airfoils are
 not thickened: where a section with dihedral
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
 meets an upright airfoil, the wing measured across the section is only
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\cos\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">\cos\Gamma</annotation></semantics></math>
 of the airfoil's thickness.</p>
 <p>Leave these at their defaults (All But Root on, Wing Root off,
 Correct Foil Thickness on). Every airfoil away from the root then lies
@@ -621,7 +601,7 @@ across the surface, and the wing keeps the airfoils' thickness through
 every break. Leave the root upright when the wing's root lies on the
 symmetry plane or against a fuselage side: the two halves then meet in
 the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane. Turn on Wing Root when the root is free, as on a wing that starts
 from another surface. Turn All But Root off only when particular
 airfoils must stay upright, and then turn the others with Rotate Tip
@@ -644,7 +624,7 @@ chord (0.25 by default).</p>
 alt="Figure 9. Twist" /></p>
 <p><em>Figure 9. The default wing's tip airfoil seen from the side,
 untwisted (dashed) and with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
 of twist about Twist Loc 0.25.</em></p>
 <p><em>Twist Reference</em> on the Plan tab chooses what each twist is
 measured from.</p>
@@ -664,16 +644,16 @@ place, about a point on its own chord. Those points, the Twist Loc line
 (the quarter chord by default), stay where the planform puts them, so
 the span, sweep and dihedral of that line do not change. <em>YRot</em>
 turns the whole wing as a rigid body about a line parallel to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 through one point, the rotation origin; on a wing, <em>Rot
 Origin(X)</em> places it at a fraction of section 1's root chord, so
 0.25 turns the wing about the root's quarter chord. Every point aft of
 that point moves down as the leading edge rises: on the default wing,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
 of <em>YRot</em> about Rot Origin(X) 0.25 lowers the tip's quarter chord
 by 0.62 (by 0.76 about the default Rot Origin(X) of 0, the root leading
 edge), where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
 of Incidence with Rel twist leaves it in place. <em>YRot</em> turns the
 wing's own axes too, so the sweep and dihedral turn with it, and so do
 the components that take their orientation from the wing. Both raise the
@@ -683,9 +663,9 @@ title="Figure 10. Incidence and YRot"
 alt="Figure 10. Incidence and YRot" /></p>
 <p><em>Figure 10. The default wing's root and tip airfoils seen from the
 side, turned by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
 of Incidence with relative twist (top) and by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8^\circ</annotation></semantics></math>
 of <em>YRot</em> about Rot Origin(X) 0.25 (bottom), over the unturned
 airfoils (dashed).</em></p>
 <p>Use <em>YRot</em> for the angle at which the wing as a whole is set
@@ -696,13 +676,13 @@ root to tip.</p>
 <p>A section's tip airfoil is twisted about the direction of its
 section's span, which tilts with the dihedral. When the airfoil is not
 turned to match the dihedral, that tilts it out of the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane. <em>Twist All Foils In XZ Plane</em> on the Plan tab, or
 <em>Twist Tip Foil In XZ Plane</em> for one section on the Sect tab,
 twists about the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 direction instead, which keeps the airfoil in the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane. Twist All Foils In XZ Plane is greyed while All But Root is on,
 and has no effect on an airfoil whose own Rotate Tip Foil is on; Twist
 Tip Foil In XZ Plane is greyed whenever its airfoil is turned or Twist
@@ -727,7 +707,7 @@ measured along its dihedral.</td>
 <tr>
 <td style="text-align: left;">Proj Span</td>
 <td style="text-align: left;">The sum of the sections' projected spans,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\cos\Gamma</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>b</mi><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">b\cos\Gamma</annotation></semantics></math>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Chord</td>
@@ -757,14 +737,14 @@ trailing edges.</td>
 </table>
 <p>The mean aerodynamic chord and the curved area are integrals over the
 span of the chord
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>,
 the distance from the leading to the trailing edge, along the edges as
 built, blending included:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">C</mi></mrow><mo>=</mo><mfrac><mrow><mo>∫</mo><msup><mi>c</mi><mn>2</mn></msup><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow><mrow><mo>∫</mo><mi>c</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">v</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">d</mi><mspace width="0.222em"></mspace><mi mathvariant="normal">A</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mo>∫</mo><mi>c</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mrow><mi mathvariant="normal">M</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">C</mi></mrow><mo>=</mo><mfrac><mrow><mo>∫</mo><msup><mi>c</mi><mn>2</mn></msup><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow><mrow><mo>∫</mo><mi>c</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">u</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">v</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">d</mi><mspace width="0.222em"></mspace><mi mathvariant="normal">A</mi><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">a</mi></mrow><mo>=</mo><mo>∫</mo><mi>c</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>s</mi></mrow><annotation encoding="application/x-tex">
 \mathrm{MAC} = \frac{\int c^2\,ds}{\int c\,ds}, \qquad \mathrm{Curved\ Area} = \int c\,ds
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>
 runs along the sections' spans. Without blending, Curved Area equals
 Area. Note that the Aspect Ratio divides a projected span by an area
 that is not projected, and that Chord is not Area divided by Span unless
@@ -836,7 +816,7 @@ from 0 to 1: how far each face follows the surface's direction before it
 turns toward the edge. At 0 it is the Edge shape. As the Strength rises
 the faces meet at a shallower angle, but the edge persists almost to the
 end: at 0.9 and Length 1 they still meet at about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>12</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">12^\circ</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>12</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">12^\circ</annotation></semantics></math>.
 At 1 the edge is gone and the cap is smooth across its tip, like Round
 but slightly fuller, reaching about 1% farther. Use Round for a smooth
 tip, and Sharp below 1 for a tip that ends in an edge. Choosing Round
@@ -930,9 +910,9 @@ takes, and Strength remains an input.</p>
 airfoil's normal, positive aft as for wing sweep, and <em>Dihedral</em>
 about the chord, positive with the edge rising outboard on both sides,
 so a straight edge rising at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi mathvariant="normal">Γ</mi><annotation encoding="application/x-tex">\Gamma</annotation></semantics></math>
 through an upright airfoil reads
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">+\Gamma</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi mathvariant="normal">Γ</mi></mrow><annotation encoding="application/x-tex">+\Gamma</annotation></semantics></math>
 inboard and outboard. IN_ANGLES takes the inboard Sweep and Dihedral, so
 the edge continues smoothly through the airfoil. An older model or
 script may give the inboard Dihedral with the opposite sign, which shows
@@ -952,7 +932,7 @@ FREE instead.</p>
 alt="Figure 13. Blending" /></p>
 <p><em>Figure 13. The leading edge of the wing of Figure 1, straight
 (dashed) and blended at airfoil 1: inboard ANGLES with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>22.5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">22.5^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>22.5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">22.5^\circ</annotation></semantics></math>
 of sweep, outboard IN_ANGLES. The vectors are the blend tangents,
 inboard dashed.</em></p>
 <p><em>Show Blending Vectors</em> draws the tangents at the chosen
@@ -966,7 +946,7 @@ alt="Figure 14. Blending a crank" /></p>
 <p><em>Figure 14. The Blend Airfoil and Leading Edge groups of the
 Blending tab for the blended crank, at airfoil 1: the inboard side
 ANGLES with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>22.5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">22.5^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>22.5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">22.5^\circ</annotation></semantics></math>
 of sweep, the outboard side IN_ANGLES, whose Sweep and Dihedral are
 greyed and show the inboard angles. Strength stays an input on both
 sides.</em></p>
@@ -997,9 +977,9 @@ Strength of each blended side to 1 and adjust from there until the
 curves have the shape you want (Figure 15). The TRAP modes match the
 neighbor's edge closely but not exactly: where an edge turns sharply, as
 at a fillet that turns the leading edge from
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
 to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>30</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">30^\circ</annotation></semantics></math>
 of sweep, a kink of a degree or two remains at the airfoil.</p>
 <p><img src="images/Wing_winglet.png"
 title="Figure 15. Fillet and winglet"
@@ -1007,11 +987,11 @@ alt="Figure 15. Fillet and winglet" /></p>
 <p><em>Figure 15. The example with every blended Strength 1, over its
 straight-edged planform (dashed): a fillet section of span 1.5 from a
 root chord of 6, the main wing with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>4</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">4^\circ</annotation></semantics></math>
 of dihedral, a transition section of span 0.4 with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>42</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">42^\circ</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>42</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">42^\circ</annotation></semantics></math>,
 and a winglet with
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>80</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">80^\circ</annotation></semantics></math>.</em></p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>80</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">80^\circ</annotation></semantics></math>.</em></p>
 <h2 id="airfoils-on-a-wing">Airfoils on a Wing</h2>
 <p>On a wing the XSec tab is named Airfoil. Its shape types and their
 parameters are described in <a href="XSecCurves.html">Cross Section
@@ -1064,52 +1044,52 @@ chordwise panels that the clustering makes.</p>
 around it, and its volume the coordinates R, S, T and L, M, N (see <a
 href="XFormTab.html#attachment-coordinates">Attachment Coordinates</a>).
 A wing adds a third way to name a place along it:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
 the fraction of its span. U is awkward on a wing. Each airfoil sits at a
 whole number of U whatever the span of the sections between them, and
 each cap takes a whole unit of U, so the same U lands at a different
 place when a section's span changes, a section is split, or a cap is
 added.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is tied to the span instead.</p>
-<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is 0 at the root airfoil and 1 at the tip airfoil. At each airfoil it is
 the sum of the <em>Span</em>s of the sections inboard of it, divided by
 the sum of all the sections' Spans; between two airfoils it is linear in
 U (Figure 16). On a section without blending the surface is spread
 evenly along the span, so there
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is in proportion to distance along the section. A few properties
 follow.</p>
 <ul>
 <li>The Spans are measured along each section's dihedral, not seen from
 above, so
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is a fraction of the length of the wing, not of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>.
 On a wing that turns up into a winglet,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0.9</mn></mrow><annotation encoding="application/x-tex">\eta = 0.9</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0.9</mn></mrow><annotation encoding="application/x-tex">\eta = 0.9</annotation></semantics></math>
 may be well up the winglet.</li>
 <li>The caps are not part of it.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\eta = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\eta = 0</annotation></semantics></math>
 is the root airfoil whether or not there is a root cap, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\eta = 1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>η</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\eta = 1</annotation></semantics></math>
 is the tip airfoil, however far a tip cap reaches beyond it. A place
 inside a cap has no
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>:
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>:
 a station given by U in a cap converts to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\eta = 0</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\eta = 0</annotation></semantics></math>,
 even in the tip cap, so keep spanwise stations within the airfoils
 before switching them from U to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</li>
 <li>With symmetry, each half has its own
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
 from 0 at its root to 1 at its tip; the mirror image of a station has
 the same
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</li>
 <li>Only the sections' Spans enter. Chords, sweep, dihedral, twist,
 airfoils, blending and caps leave a station given by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 at the same fraction of the span; changing one section's Span moves
 every station, in proportion.</li>
 </ul>
@@ -1117,15 +1097,15 @@ every station, in proportion.</li>
 alt="Figure 16. Eta" /></p>
 <p><em>Figure 16. The right half of the wing of Figure 1, from above,
 with a round tip cap: lines of constant
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 every 0.1, the airfoils (red) with their
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 and U, and the U taken by the caps.</em></p>
-<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 is offered wherever something is placed along a wing. OpenVSP keeps the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 and converts it to U at every update, so whatever is placed by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 stays at its fraction of the span as the wing changes.</p>
 <table>
 <thead>
@@ -1139,8 +1119,8 @@ stays at its fraction of the span as the wing changes.</p>
 <td style="text-align: left;"><a
 href="XFormTab.html#attachment-coordinates">XForm</a></td>
 <td style="text-align: left;">Attach a child by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN:
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
 then M and N as in LMN.</td>
 </tr>
 <tr>
@@ -1159,36 +1139,36 @@ and <em>Eta Max</em>.</td>
 <td style="text-align: left;"><a
 href="Routing.html#placing-a-point">Routing</a></td>
 <td style="text-align: left;">Place a routing point by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><a
 href="Gear.html#stowed-position">Gear</a></td>
 <td style="text-align: left;">Attach the stowed position or the
 mechanism by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN.</td>
 </tr>
 <tr>
 <td style="text-align: left;">Structures (FEA)</td>
 <td style="text-align: left;">Place a polygon spar's points by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>.</td>
 </tr>
 </tbody>
 </table>
 <p>Attachment by
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>MN
 is offered only when the parent is a Wing, or a Clone of one. A
 Propeller's Control Surface also offers
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
 but there it is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mi>/</mi><mi>R</mi></mrow><annotation encoding="application/x-tex">r/R</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mi>/</mi><mi>R</mi></mrow><annotation encoding="application/x-tex">r/R</annotation></semantics></math>,
 the fraction of the propeller's radius, from the root airfoil's radius
 fraction to 1 at the tip (see <a
 href="Propeller.html">Propeller</a>).</p>
 <h2 id="scripting">Scripting</h2>
 <p>A section's parameters are in the parm group of its outboard airfoil:
 section
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>'s
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>'s
 <em>Span</em>, <em>Sweep</em> and <em>Dihedral</em> are in group
 <code>XSec_i</code>, and the root Incidence is the <em>Twist</em> in
 <code>XSec_0</code>. The totals are in group <code>WingGeom</code>. The
@@ -1216,7 +1196,7 @@ does.</td>
 <td style="text-align: left;"><code>ConvertUtoEta</code>,
 <code>ConvertEtatoU</code></td>
 <td style="text-align: left;">Convert between U and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>,
 below.</td>
 </tr>
 </tbody>
@@ -1299,13 +1279,13 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 three drivers in the order they were set.</p>
 <p><code>ConvertUtoEta</code> and <code>ConvertEtatoU</code> convert
 between U and the <a
-href="#spanwise-coordinate-eta"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
+href="#spanwise-coordinate-eta"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>η</mi><annotation encoding="application/x-tex">\eta</annotation></semantics></math>
 of the span</a>. They work in the wing's own U, which runs from 0 at the
 root end to the number of sections plus caps at the tip end, so with a
 root cap the root airfoil is at U = 1 and airfoil
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>
 at U =
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">i + 1</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">i + 1</annotation></semantics></math>.
 Divide by that number for the 0 to 1 U of <code>CompPnt01</code> and the
 other surface functions. They accept a Wing or a Clone of one, and
 report <code>VSP_WRONG_GEOM_TYPE</code> for any other component.</p>

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Chevrons</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -122,11 +102,11 @@ Amplitude 0.5, % On 0.1, % Off 0.1, Peak and Valley Radius 0.1.</em></p>
 <p><em>Type</em> is NONE, PARTIAL or FULL. FULL puts <em>Number</em>
 teeth evenly around the whole section; PARTIAL puts them between two
 points of it. Around the section,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 is the curve's parameter, from 0 to 1 once around (see <a
 href="XSecCurves.html#how-a-section-is-laid-out">How a Section Is Laid
 Out</a>): 0 at the right
-(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>),
+(<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>),
 0.25 at the bottom, 0.5 at the left and 0.75 at the top. Each tooth is
 one period of a wave (Figure 2): half of <em>% Off</em> at the bottom, a
 straight rise to the peak, <em>% On</em> at the peak, a straight fall,
@@ -147,7 +127,7 @@ and <em>W Width</em>, chosen by <em>Mode</em>. Each end may be typed in
 (Free) or snapped to the right, bottom, left or top of the section;
 Right 0 and Right 1 are the right at the start and the end of the
 perimeter. An extent may run through
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">W = 0</annotation></semantics></math>:
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>W</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">W = 0</annotation></semantics></math>:
 a start of 0.875 and an end of 0.125 put the teeth around the right
 side. For FULL only <em>W Start</em> is used, to turn the pattern around
 the section.</p>
@@ -159,17 +139,17 @@ straight line, the angles smoothly.</p>
 <ul>
 <li><em>Amplitude</em> is how far the tip of a tooth moves, in model
 units, along the direction the sections run: aft,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>,
 on a component built along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>.
 A negative amplitude moves it forward.</li>
 <li><em>Angle</em> tilts the teeth outward, away from the axis, for a
 positive angle.</li>
 <li><em>Slew</em> leans the teeth around the section: a positive slew
 leans the top and bottom teeth toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>,
 and the right and left teeth toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">-Z</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">-Z</annotation></semantics></math>.</li>
 </ul>
 <p><em>All Sym</em> gives every side the top's values. <em>T/B Sym</em>
 gives the bottom the top's values, and <em>R/L Sym</em> the left the

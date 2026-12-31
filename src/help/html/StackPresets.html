@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Stack Presets</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -231,7 +211,7 @@ lists the presets' names in the API.</p>
 <h3 id="default">Default</h3>
 <p>A new Stack starts with this layout: a point, three ellipses 3 wide
 and 2.5 high, and a point, at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 = 0, 1, 3, 4 and 4.5 (Figure 1). The points carry tangent angles of 45
 degrees, so the nose and the tail are rounded. Use it to get back to a
 new Stack's sections.</p>
@@ -241,7 +221,7 @@ alt="Figure 1. Default" /></p>
 <h3 id="cylinder-with-endpoints">Cylinder with EndPoints</h3>
 <p>Four sections: a point, two circles 2.5 across, 3 apart, and a point
 (Figure 2). Each point is at its circle's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 so the ends are flat disks that are part of the surface. No section has
 any skinning set, so the side is straight.</p>
 <p><img src="images/StackPresets_cylinder_endpts.png"
@@ -304,7 +284,7 @@ Type</em> to NONE so the sections' own surface is shown, attach a Blank
 as a child with UW translation and rotation (see <a
 href="XFormTab.html#attach-to-parent">Attach to Parent</a>) and move it
 over the surface: its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
 axis is the outward normal.</p>
 <h3 id="nacelle-flowthrough-outlet-origin">Nacelle Flowthrough Outlet
 Origin</h3>

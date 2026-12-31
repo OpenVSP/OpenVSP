@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Pod</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -75,7 +55,7 @@ described on their own pages.</p>
 <ol type="1">
 <li>Add a Pod. A new one is 10 long, with its nose at its origin and its
 axis along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>.</li>
 <li>Place it with the XForm tab.</li>
 <li>Set <em>Length</em>.</li>
 <li>Set <em>Fine Ratio</em> to twice the length-to-diameter ratio wanted
@@ -97,9 +77,9 @@ axis along
 <td style="text-align: left;"><code>Length</code></td>
 <td style="text-align: left;">10</td>
 <td style="text-align: left;">Length,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>,
 from the nose at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">X = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">X = 0</annotation></semantics></math>
 to the tail.</td>
 </tr>
 <tr>
@@ -107,7 +87,7 @@ to the tail.</td>
 <td style="text-align: left;"><code>FineRatio</code></td>
 <td style="text-align: left;">15</td>
 <td style="text-align: left;">The length divided by the greatest radius,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>/</mi><mi>R</mi></mrow><annotation encoding="application/x-tex">L / R</annotation></semantics></math>.</td>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>L</mi><mi>/</mi><mi>R</mi></mrow><annotation encoding="application/x-tex">L / R</annotation></semantics></math>.</td>
 </tr>
 </tbody>
 </table>
@@ -116,25 +96,25 @@ usual fineness ratio of length over diameter, and it keeps that
 definition so that existing models keep their shape. The
 length-to-diameter ratio is half of it: the default Pod, <em>Fine
 Ratio</em> 15, has a diameter of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>L</mi><mi>/</mi><mn>15</mn></mrow><annotation encoding="application/x-tex">2L/15</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>/</mi><mi>D</mi><mo>=</mo><mn>7.5</mn></mrow><annotation encoding="application/x-tex">L/D = 7.5</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>2</mn><mi>L</mi><mi>/</mi><mn>15</mn></mrow><annotation encoding="application/x-tex">2L/15</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>L</mi><mi>/</mi><mi>D</mi><mo>=</mo><mn>7.5</mn></mrow><annotation encoding="application/x-tex">L/D = 7.5</annotation></semantics></math>.
 For a pod of length-to-diameter ratio
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mi>/</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">L/D</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>L</mi><mi>/</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">L/D</annotation></semantics></math>,
 set <em>Fine Ratio</em> to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>L</mi><mi>/</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">2\,L/D</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>L</mi><mi>/</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">2\,L/D</annotation></semantics></math>.</p>
 <p>The radius is greatest,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>R</mi><mo>=</mo><mi>L</mi><mi>/</mi><mrow><mi mathvariant="normal">F</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">R</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi></mrow></mrow><annotation encoding="application/x-tex">R = L / \mathrm{FineRatio}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>R</mi><mo>=</mo><mi>L</mi><mi>/</mi><mrow><mi mathvariant="normal">F</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">R</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">o</mi></mrow></mrow><annotation encoding="application/x-tex">R = L / \mathrm{FineRatio}</annotation></semantics></math>,
 at mid-length, and the profile is the same at every size (Figure 1). It
 reaches half of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>
 at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.05</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.05L</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>0.05</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.05L</annotation></semantics></math>
 and 90 percent of it at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.19</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.19L</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>0.19</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.19L</annotation></semantics></math>;
 aft of mid-length it stays above 90 percent to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.6</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.6L</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>0.6</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.6L</annotation></semantics></math>,
 falls to half at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.82</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.82L</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>0.82</mn><mi>L</mi></mrow><annotation encoding="application/x-tex">0.82L</annotation></semantics></math>,
 and closes to a point at the tail. Changing either value keeps the nose
 at the origin; <em>Rot Origin(X)</em> on the XForm tab is a fraction of
 the length.</p>

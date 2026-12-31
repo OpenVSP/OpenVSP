@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Hinge</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -125,7 +105,7 @@ Tabs</a></td>
 <li>Add a Hinge. Place it on the fold line with the XForm tab, attached
 to the wing if it should follow the wing.</li>
 <li>Turn it so that its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 axis lies along the fold line: with the XForm rotations, or on the
 Orient tab (see <a href="#orienting-the-hinge">Orienting the
 Hinge</a>).</li>
@@ -138,7 +118,7 @@ the Hinge's child.</li>
 <li>Add a Hinge. Place it at the canopy with the XForm tab, attached to
 the fuselage.</li>
 <li>Turn it so that its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 axis lies along the direction the canopy slides.</li>
 <li>Select the Hinge and add the canopy, so that the canopy is the
 Hinge's child.</li>
@@ -153,21 +133,21 @@ joint frame, drawn dashed, which is its own frame moved by the
 deflection. The joint frame is its own frame slid by <em>Translate</em>
 along the hinge axis and turned by <em>Rotate</em> about it,
 right-handed: a positive Rotate about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 turns
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>
 (Figure 1). The hinge axis is the Hinge's own
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 unless the Orient tab chooses
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.</p>
 <p><img src="images/Hinge_motion.png" title="Figure 1. A hinged panel"
 alt="Figure 1. A hinged panel" /></p>
 <p><em>Figure 1. A wing panel hung off a Hinge whose axis is its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 at Rotate 0 (dashed outline) and Rotate 40. The Hinge's own axes are
 solid; the joint frame, which carries the panel, is dashed.</em></p>
 <p>Every child of a Hinge is attached rigidly to the joint frame. The
@@ -197,7 +177,7 @@ parts then stay together at any combination of deflections (Figure
 <p><img src="images/Hinge_chain.png" title="Figure 3. A chain of Hinges"
 alt="Figure 3. A chain of Hinges" /></p>
 <p><em>Figure 3. A folding wing tip whose fold Hinge, along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 carries the outer panel, and an aileron Hinge, along the outer panel's
 trailing edge, that carries the aileron. Dashed: Fold 0 and Aileron 0.
 Solid: Fold 60 and Aileron -20, which raises the aileron's trailing
@@ -221,18 +201,18 @@ title="Figure 4. Motion and limits" style="max-width: none" width="392"
 alt="Figure 4. Motion and limits" /></p>
 <p><em>Figure 4. The Motion tab with Translate allowed and Rotate
 limited to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><msup><mn>30</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">-30^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><msup><mn>30</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">-30^\circ</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>60</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">60^\circ</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>60</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">60^\circ</annotation></semantics></math>,
 at Rotate
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>20</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">20^\circ</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>20</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">20^\circ</annotation></semantics></math>.
 The Translate limits are not checked, so their sliders and Set buttons
 are greyed, and so is Translate's Rng.</em></p>
 <p>Translate is a length in model units, along the hinge axis. Rotate is
 in degrees, between
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>360</mn></mrow><annotation encoding="application/x-tex">-360</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mn>360</mn></mrow><annotation encoding="application/x-tex">-360</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>360</mn><annotation encoding="application/x-tex">360</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>360</mn><annotation encoding="application/x-tex">360</annotation></semantics></math>.</p>
 <p>The 3D view shows which motions are allowed: a circular arrow about
 the axis for Rotate, an arrowhead on the axis for Translate.</p>
 <h2 id="orienting-the-hinge">Orienting the Hinge</h2>
@@ -244,10 +224,10 @@ XForm rotations, like any other component.</li>
 are then computed from those directions and greyed.</li>
 </ul>
 <p><em>Axis</em> chooses which of the Hinge's own axes,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
 is the hinge axis, in either mode; the joint turns about and slides
 along it. With Vectors (Figure 5), <em>Type</em> sets the direction of
 that axis:</p>
@@ -277,13 +257,13 @@ of the parent's surface at <em>U</em>, <em>W</em>, moved by
 <tr>
 <td style="text-align: left;">UDIR</td>
 <td style="text-align: left;">Along the parent's surface in its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math>
 direction at <em>U</em>, <em>W</em>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">WDIR</td>
 <td style="text-align: left;">Along the parent's surface in its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>w</mi><annotation encoding="application/x-tex">w</annotation></semantics></math>
 direction at <em>U</em>, <em>W</em>.</td>
 </tr>
 <tr>
@@ -310,10 +290,10 @@ and X under Reference.</em></p>
 <p>An axis alone allows a Hinge to rotate, but does not specify where
 zero rotation is. The <em>Reference Vector</em>, along the model's or
 the attachment's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
 fixes that roll: the Hinge's axis chosen as <em>Reference</em> is set in
 the plane of the hinge axis and the reference vector, square to the
 hinge axis (Figure 6). The reference vector is used with every Type. Its
@@ -324,15 +304,15 @@ title="Figure 6. Orienting a Hinge by vectors"
 alt="Figure 6. Orienting a Hinge by vectors" /></p>
 <p><em>Figure 6. A Hinge on the swept hinge line of a left wing,
 oriented by Vectors: Type VECTOR3D along the hinge line, Axis
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>,
 Reference
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
 and the reference vector along the model's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>.
 The reference vector is turned about the Hinge's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>
 until it is square to the hinge axis, and becomes the Hinge's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>.
 The model's axes are drawn at its origin; the axes at the Hinge show
 directions only.</em></p>
 <h2 id="flip">Flip</h2>

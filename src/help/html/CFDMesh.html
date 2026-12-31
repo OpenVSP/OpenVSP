@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>CFD Mesh</title>
   <style>
@@ -63,7 +63,7 @@
         color: #aaaaaa;
       }
     pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
+    div.sourceCode, :not(pre) > code.sourceCode
       {   }
     @media screen {
     pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
@@ -97,27 +97,7 @@
     code span.va { color: #19177c; } /* Variable */
     code span.vs { color: #4070a0; } /* VerbatimString */
     code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -234,7 +214,7 @@ setting sized each part, and adjust.</li>
 box</h3>
 <ol type="1">
 <li>Choose the Set as above; the model should be symmetric about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>.</li>
 <li>Set <em>Max Edge Len</em> and <em>Min Edge Len</em> as above.</li>
 <li>On the Domain tab, turn on <em>Generate Half Mesh</em> and
 <em>Generate Far Field Mesh</em>, and set the far field's <em>Max Edge
@@ -319,7 +299,7 @@ written. Mesh a named Set, or show the components again, before running
 again.</p>
 <h2 id="how-edge-lengths-are-chosen">How Edge Lengths Are Chosen</h2>
 <p>Every point of every surface has a target edge length
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>,
 the length the mesher aims each edge near it at. The target is the
 smallest of the lengths that each rule asks for there:</p>
 <ul>
@@ -370,36 +350,36 @@ each surface, its background map, and the mesher reads them from it (see
 <a href="#the-background-map">The background map</a>).</p>
 <h3 id="curvature">Curvature</h3>
 <p>A surface curved with radius
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
 is resolved by two rules (Figure 7). <em>Max Gap</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
 is the largest distance allowed between an edge and the surface it
 spans; an edge that leaves a gap
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
 on a circle of radius
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
 is</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>t</mi><mi>g</mi></msub><mo>=</mo><mn>2</mn><mspace width="0.167em"></mspace><msqrt><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mi>g</mi><mo>−</mo><msup><mi>g</mi><mn>2</mn></msup></mrow></msqrt></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>t</mi><mi>g</mi></msub><mo>=</mo><mn>2</mn><mspace width="0.167em"></mspace><msqrt><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mi>g</mi><mo>−</mo><msup><mi>g</mi><mn>2</mn></msup></mrow></msqrt></mrow><annotation encoding="application/x-tex">
 t_g = 2\,\sqrt{2\,r\,g - g^2}
 </annotation></semantics></math></p>
 <p>long, or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>g</mi></mrow><annotation encoding="application/x-tex">2\,g</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>g</mi></mrow><annotation encoding="application/x-tex">2\,g</annotation></semantics></math>
 on a curve tighter than the gap itself,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>≤</mo><mi>g</mi></mrow><annotation encoding="application/x-tex">r \le g</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>≤</mo><mi>g</mi></mrow><annotation encoding="application/x-tex">r \le g</annotation></semantics></math>.
 <em>Num Circle Segments</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
 is the number of edges that would go round a full circle of radius
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>,
 so each is</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>t</mi><mi>N</mi></msub><mo>=</mo><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mi>π</mi><mi>N</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>t</mi><mi>N</mi></msub><mo>=</mo><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mi>π</mi><mi>N</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
 t_N = 2\,r\,\sin\left(\frac{\pi}{N}\right)
 </annotation></semantics></math></p>
 <p>long, for
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>&gt;</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">N &gt; 2</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>N</mi><mo>&gt;</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">N &gt; 2</annotation></semantics></math>.
 Below that the rule becomes
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>t</mi><mi>N</mi></msub><mo>=</mo><mn>4</mn><mspace width="0.167em"></mspace><mi>r</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">t_N = 4\,r / N</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>t</mi><mi>N</mi></msub><mo>=</mo><mn>4</mn><mspace width="0.167em"></mspace><mi>r</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">t_N = 4\,r / N</annotation></semantics></math>,
 which grows without bound as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
 falls to zero; that is how a very small <em>Num Circle Segments</em>
 turns the rule off (see <a href="#choosing-settings">Choosing
 Settings</a>).</p>
@@ -410,18 +390,18 @@ alt="Figure 7. The curvature rules" /></p>
 Gap limits the gap g between an edge and the arc it spans; Num Circle
 Segments divides the full circle into N equal edges.</em></p>
 <p>The tighter of the two principal curvatures is used.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>t</mi><mi>g</mi></msub><annotation encoding="application/x-tex">t_g</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>t</mi><mi>g</mi></msub><annotation encoding="application/x-tex">t_g</annotation></semantics></math>
 grows with the square root of the radius and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>t</mi><mi>N</mi></msub><annotation encoding="application/x-tex">t_N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>t</mi><mi>N</mi></msub><annotation encoding="application/x-tex">t_N</annotation></semantics></math>
 in proportion to it, so <em>Num Circle Segments</em> sets the length on
 tight curves, such as a leading edge or a small body, and <em>Max
 Gap</em> on gentle ones, such as a fuselage or the middle of a wing.
 They take over from each other at</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mfrac><mi>g</mi><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>π</mi><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>r</mi><mo>=</mo><mfrac><mi>g</mi><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>π</mi><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">
 r = \frac{g}{1 - \cos( \pi / N )}
 </annotation></semantics></math></p>
 <p>which is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.26</mn><annotation encoding="application/x-tex">0.26</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.26</mn><annotation encoding="application/x-tex">0.26</annotation></semantics></math>
 at the defaults. Figure 8 shows the target length that results at the
 default settings, and the median edge length of spheres of radii from
 0.03 to 40 meshed with them.</p>
@@ -438,7 +418,7 @@ both ends, at the defaults and without sources, colored by Reason:
 <em>Max Gap</em> (lime green) sizes its middle, <em>Num Circle
 Segments</em> (blue) takes over toward the ends where the radius falls
 below
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.26</mn><annotation encoding="application/x-tex">0.26</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.26</mn><annotation encoding="application/x-tex">0.26</annotation></semantics></math>,
 and <em>Min Edge Len</em> (dark blue) holds the edges at the very tips,
 where the radius falls to nothing. The lighter shades around each are
 the growth from it.</p>
@@ -448,9 +428,9 @@ alt="Figure 9. Curvature regimes on one body" /></p>
 <p><em>Figure 9. A slender Pod at the default settings, colored by
 Reason.</em></p>
 <p>Below a radius of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.064</mn><annotation encoding="application/x-tex">0.064</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.064</mn><annotation encoding="application/x-tex">0.064</annotation></semantics></math>
 the default <em>Min Edge Len</em> governs, and above
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>6.25</mn><annotation encoding="application/x-tex">6.25</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>6.25</mn><annotation encoding="application/x-tex">6.25</annotation></semantics></math>
 the default <em>Max Edge Len</em> does. A curve tighter than <em>Min
 Edge Len</em> can resolve, such as a small leading edge radius, is
 meshed at <em>Min Edge Len</em>; the curvature rules cannot make edges
@@ -469,12 +449,12 @@ own parameter lines, from side to side. Lines that close on themselves,
 such as the way round a fuselage, and lines that taper to a point, such
 as those into a nose, do not count as a width.</p>
 <p>Figures 10-11 show a wing with a trailing edge
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.02</mn><annotation encoding="application/x-tex">0.02</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.02</mn><annotation encoding="application/x-tex">0.02</annotation></semantics></math>
 thick, meshed at the default settings with the toggle off and on. With
 it off, 1.7% of the triangles have an angle under
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>17</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">17^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>17</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">17^\circ</annotation></semantics></math>
 and 56 have one under
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">5^\circ</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>5</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">5^\circ</annotation></semantics></math>;
 with it on, 0.04% and none. The edges along the trailing edge come down
 to <em>Min Edge Len</em>, since the strip is narrower than that, and the
 growth ratio carries the change onto the skins.</p>
@@ -491,24 +471,24 @@ title="Figure 11. Width limit on" alt="Figure 11. Width limit on" /></p>
 on.</em></p>
 <h3 id="growth">Growth</h3>
 <p>The <em>Growth Ratio</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>G</mi><annotation encoding="application/x-tex">G</annotation></semantics></math>
 limits how fast the target may change anywhere on the surface. Between
 any two points a distance
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>
 apart, the larger target is held to at most the smaller one plus
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi></mrow><annotation encoding="application/x-tex">(G - 1)\,d</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi></mrow><annotation encoding="application/x-tex">(G - 1)\,d</annotation></semantics></math>.
 The limit is applied between every pair of nearby points, not only
 outward from the smallest target, so it flattens any part of a source,
 curvature or width target that rises faster than it allows, and
 stretches a fine region beyond where the rule that made it ends (Figure
 21 shows it taking over from a source). The default,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.3</mn><annotation encoding="application/x-tex">1.3</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>1.3</mn><annotation encoding="application/x-tex">1.3</annotation></semantics></math>,
 lets neighboring edges differ by about 30%. A smaller ratio spreads each
 refinement further and gives better shaped triangles; a larger one keeps
 refinements local (Figure 12). On the aircraft of Figure 1 with the
 default sources of every component, growth ratios of 1.1, 1.3 and 2.0
 give 0.03%, 0.08% and 0.17% of the triangles an angle under
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>17</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">17^\circ</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>17</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">17^\circ</annotation></semantics></math>.</p>
 <p><img src="images/CFDMesh_growth.png" title="Figure 12. Growth ratio"
 alt="Figure 12. Growth ratio" /></p>
 <p><em>Figure 12. The root of the wing of Figure 1 with its default
@@ -580,11 +560,11 @@ its area.</li>
 <li>Lower <em>Min Edge Len</em>, to a twentieth of <em>Max Edge Len</em>
 to begin with (5%, the default under <em>Rel</em>). It should be no
 longer than the edge the curvature rules ask for on the smallest radius
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
 that must be resolved,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>π</mi><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">2\,r\,\sin(\pi / N)</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mi>r</mi><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">sin</mi><mo>&#8289;</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>π</mi><mi>/</mi><mi>N</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">2\,r\,\sin(\pi / N)</annotation></semantics></math>,
 about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.4</mn><mspace width="0.167em"></mspace><mi>r</mi></mrow><annotation encoding="application/x-tex">0.4\,r</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>0.4</mn><mspace width="0.167em"></mspace><mi>r</mi></mrow><annotation encoding="application/x-tex">0.4\,r</annotation></semantics></math>
 at 16 segments. It is a floor, not a target: set longer, it leaves that
 radius coarse; set much shorter, it lets every smaller, tightly curved
 part be refined down to it.</li>
@@ -600,7 +580,7 @@ not show. The default sources of a wing, along its leading and trailing
 edges and across its tip, are a good start.</li>
 </ol>
 <p>Keep the <em>Growth Ratio</em> near the default. Lower it, toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.1</mn><annotation encoding="application/x-tex">1.1</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>1.1</mn><annotation encoding="application/x-tex">1.1</annotation></semantics></math>,
 for better triangles in the transitions; raise it to keep each
 refinement more local. At the end, color by <em>Angle</em> to check the
 shape of the triangles, and by <em>Length</em> to see where they miss
@@ -634,7 +614,7 @@ size</td>
 <td style="text-align: left;">Num Circle Segments</td>
 <td style="text-align: left;">Very small, such as 0.00001: below 2 its
 length is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mspace width="0.167em"></mspace><mi>r</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">4\,r / N</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>4</mn><mspace width="0.167em"></mspace><mi>r</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">4\,r / N</annotation></semantics></math>,
 which grows without bound</td>
 </tr>
 <tr>
@@ -682,7 +662,7 @@ the screen or from a script; the other is worked out from it. Do not use
 <em>Rel</em> with the <em>Shown</em> Set: a run leaves the components
 hidden, so <em>Shown</em> is then empty, and <em>Max Edge Len</em> is
 taken from the bounding box of nothing, whose diagonal is about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">3.5 \times 10^{12}</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>3.5</mn><mo>×</mo><msup><mn>10</mn><mn>12</mn></msup></mrow><annotation encoding="application/x-tex">3.5 \times 10^{12}</annotation></semantics></math>.</p>
 <table>
 <thead>
 <tr>
@@ -770,7 +750,7 @@ the edge of a cap. The mesh lines are kept along the joined boundaries,
 so the mesh is much the same either way.</p>
 <p>With it on, a surface is cut at a joint between two of its patches
 only where it turns through more than <em>Angle</em> across the joint,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
 by default; the edges of the leading and trailing edge strips, the edges
 of end caps and, in a half mesh, the symmetry plane are cut whatever the
 angle. Raise <em>Angle</em> to keep a mild crease, such as a small break
@@ -830,9 +810,9 @@ meaning a length set by the growth ratio from a region that rule set,
 and <em>Min Edge Len</em> below it meaning one that rule asked for but
 that was held up to <em>Min Edge Len</em>.</li>
 <li><em>Angle</em> colors each face by its smallest angle, from
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>0</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">0^\circ</annotation></semantics></math>
 to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>60</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">60^\circ</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>60</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">60^\circ</annotation></semantics></math>.</li>
 <li><em>Length</em> colors each face by how far its worst edge is from
 the target it was made for, from on target to a factor of two off.</li>
 <li><em>Patch</em> colors each patch its own color: the pieces the
@@ -986,11 +966,11 @@ in the .cur file are fitted to, as a fraction of each segment's length.
 The .pogs.i file starts POGS from the CFD Mesh settings: its maximum
 grid spacing is <em>Max Edge Len</em>, its maximum stretching ratio the
 <em>Growth Ratio</em>, its maximum dihedral angle
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>360</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">360^\circ</annotation></semantics></math>
 divided by <em>Num Circle Segments</em>, and the angle above which it
 treats an edge as sharp the <em>Angle</em> of <em>Split and Join
 Surfaces</em>, or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msup><mn>8.11</mn><mo>∘</mo></msup><annotation encoding="application/x-tex">8.11^\circ</annotation></semantics></math>
 with it off. Its other parameters, among them the wall spacing of the
 volume grids and the distance to the far field, are defaults to be
 edited for the case.</p>
@@ -1008,31 +988,31 @@ alt="Figure 19. The Sources tab" /></p>
 the first selected.</em></p>
 <p>A source belongs to one main surface of one component, chosen with
 <em>Select Comp</em> and <em>Select Surface</em>, and is placed by its
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 coordinates on that surface, each from 0 to 1, as sub-surfaces are. It
 moves and resizes with the component, and a symmetric copy of the
 component carries a copy of each source. On a wing,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
 runs from root to tip, each section and each end cap taking an equal
 share, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 runs from the trailing edge along the lower surface to the leading edge
 at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.5</mn><annotation encoding="application/x-tex">0.5</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.5</mn><annotation encoding="application/x-tex">0.5</annotation></semantics></math>
 and back along the upper surface. On a body,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
 runs from nose to tail and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 once round each cross section. Several sources can be selected at once
 to delete them together.</p>
 <p>The five types differ in where they are placed and the region they
 cover (Figure 20):</p>
 <ul>
 <li>A <em>Point</em> source is placed at one
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 point and covers a sphere of radius <em>Rad</em> about it.</li>
 <li>A <em>Line</em> source is placed at two points and covers a capsule
 about the straight line between them; <em>Len</em> and <em>Rad</em> vary
@@ -1047,9 +1027,9 @@ proportion to the distance from the box, not its square, and reaches
 <em>Max Edge Len</em> at <em>Rad</em>.</li>
 <li>A <em>U Line</em> or <em>W Line</em> source covers everything within
 <em>Rad</em> of the line of constant
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>U</mi><annotation encoding="application/x-tex">U</annotation></semantics></math>
 or
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>W</mi><annotation encoding="application/x-tex">W</annotation></semantics></math>
 on the surface, and follows the surface.</li>
 </ul>
 <p><img src="images/CFDMesh_source_types.png"
@@ -1060,34 +1040,34 @@ at the left and the leading edge at the top, with a Point, a Line and a
 Box source, each of Len 0.04. The Line source runs from near the leading
 edge of one section to near the trailing edge of the next.</em></p>
 <p>Every source has a length <em>Len</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ℓ</mi><annotation encoding="application/x-tex">\ell</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>ℓ</mi><annotation encoding="application/x-tex">\ell</annotation></semantics></math>,
 the target at its center, and a radius <em>Rad</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>,
 the distance at which its effect ends. Between them the target of a
 Point, Line, U Line or W Line source grows with the square of the
 distance
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>ℓ</mi><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mi>d</mi><mi>R</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>−</mo><mi>ℓ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mi>d</mi><mo>&lt;</mo><mi>R</mi></mrow><annotation encoding="application/x-tex">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>d</mi><annotation encoding="application/x-tex">d</annotation></semantics></math>:</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>t</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>ℓ</mi><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mi>d</mi><mi>R</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>−</mo><mi>ℓ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mi>d</mi><mo>&lt;</mo><mi>R</mi></mrow><annotation encoding="application/x-tex">
 t(d) = \ell + \left(\frac{d}{R}\right)^2 \left( t_{max} - \ell \right), \qquad d &lt; R
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">t_{max}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">t_{max}</annotation></semantics></math>
 is <em>Max Edge Len</em>. The growth ratio limits this like any other
 target: where the source's target rises faster than the ratio allows,
 the ratio takes over, and the target rises along a straight line of
 slope
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">G - 1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>G</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">G - 1</annotation></semantics></math>
 instead, reaching <em>Max Edge Len</em> beyond <em>Rad</em> (see <a
 href="#growth">Growth</a>). Figure 21 shows a point source on a sphere
 and the edge lengths of the mesh around it. The source's slope,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>−</mo><mi>ℓ</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>/</mi><msup><mi>R</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">2\,(t_{max} - \ell)\,d / R^2</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mn>2</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><msub><mi>t</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mo>−</mo><mi>ℓ</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>/</mi><msup><mi>R</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">2\,(t_{max} - \ell)\,d / R^2</annotation></semantics></math>,
 reaches the growth ratio's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.3</mn><annotation encoding="application/x-tex">0.3</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mn>0.3</mn><annotation encoding="application/x-tex">0.3</annotation></semantics></math>
 at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>2.53</mn></mrow><annotation encoding="application/x-tex">d = 2.53</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>d</mi><mo>=</mo><mn>2.53</mn></mrow><annotation encoding="application/x-tex">d = 2.53</annotation></semantics></math>;
 from there the target follows the line, and reaches <em>Max Edge
 Len</em> at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>4.43</mn></mrow><annotation encoding="application/x-tex">d = 4.43</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>d</mi><mo>=</mo><mn>4.43</mn></mrow><annotation encoding="application/x-tex">d = 4.43</annotation></semantics></math>,
 past the source's <em>Rad</em> of 4.</p>
 <p><img src="images/CFDMesh_point_source.png"
 title="Figure 21. A point source" alt="Figure 21. A point source" /></p>
@@ -1147,9 +1127,9 @@ alt="Figure 24. The Domain tab" /></p>
 <p><em>Figure 24. The Domain tab.</em></p>
 <h3 id="half-mesh">Half mesh</h3>
 <p><em>Generate Half Mesh</em> meshes only the part of the model on the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 side of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>Y</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">Y = 0</annotation></semantics></math>.
 The model is cut at the plane, and the edges along the cut lie on it.
 Without a far field the mesh is left open along the cut, for a solver
 that applies the symmetry itself; the water tight check does not count
@@ -1158,7 +1138,7 @@ far field is meshed too, as the symmetry plane, and the mesh is
 closed.</p>
 <p>The model should be symmetric; a half mesh of an asymmetric model is
 the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 half of it.</p>
 <h3 id="far-field">Far field</h3>
 <p><em>Generate Far Field Mesh</em> encloses the model in an outer
@@ -1184,7 +1164,7 @@ the form chosen, and the boxes beside each slider show both. With
 <em>Cen</em> the box is centered on the model's bounding box. With
 <em>Man</em>, <em>X Loc</em> is the box's upstream face, and <em>Y
 Loc</em> and <em>Z Loc</em> its center. For a half mesh the box is the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">+Y</annotation></semantics></math>
 half of the full box.</p>
 <p>The far field, and the symmetry plane, are meshed with their own
 <em>Max Edge Len</em>, <em>Max Gap</em> and <em>Num Circle
@@ -1195,7 +1175,7 @@ fraction of the diagonal of the far field: the full box, also for a half
 mesh, or the bounding box of the component used as the far field. Where
 they meet the model, the growth ratio holds their targets to those of
 the model's edges plus
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(G - 1)</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(G - 1)</annotation></semantics></math>
 times the distance, so they are fine there and grow out to the far
 field's <em>Max Edge Len</em> (Figure 28). Choose the far field <em>Max
 Edge Len</em> for the outer boundary; the growth ratio takes care of the
@@ -1243,7 +1223,7 @@ title="Figure 28. The symmetry plane and its background maps"
 alt="Figure 28. The symmetry plane and its background maps" /></p>
 <p><em>Figure 28. The symmetry plane of the aircraft's half mesh near
 the fuselage, seen from the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>
 side, in the far field box of Figure 26 with a far field Max Edge Len of
 50, without (top) and with (bottom) Symmetry Plane Splitting. The thin
 red lines are the background maps of the plane's pieces: a hundredth of
@@ -1253,7 +1233,7 @@ it. The hole is the fuselage's cross section on the plane.</em></p>
 title="Figure 29. The symmetry plane in OpenVSP"
 alt="Figure 29. The symmetry plane in OpenVSP" /></p>
 <p><em>Figure 29. The same two meshes as OpenVSP draws them, from the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>
 side. It draws the symmetry plane as its edges alone, so the half
 fuselage behind it shows through.</em></p>
 <h2 id="wakes">Wakes</h2>
@@ -1269,19 +1249,19 @@ alt="Figure 30. A wing&#39;s wake" /></p>
 default Scale Wake of 2. The wake is cut where it passes through the
 fuselage, and is meshed with the Global tab's settings.</em></p>
 <p>The wake runs from the trailing edge downstream, in
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>,
 to half the model's largest dimension behind the model's last point; the
 model here is every component, as for the far field box. <em>Wake
 Angle</em> tilts it from the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 axis, in degrees; a positive angle raises it toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>.
 It is cut where it passes through other components and is meshed like
 any other surface (Figure 30). The wake's points are kept apart from the
 model's, so the wake meets the trailing edge without sharing its points,
 and wakes carry tags above 1000 in the .tri file.</p>
 <p>Once meshed, the wake is stretched in
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 by <em>Scale Wake</em> (default 2). The stretch starts just behind the
 model and grows with the square of the distance, so the wake's triangles
 near the model keep their size and those toward its end are drawn out;

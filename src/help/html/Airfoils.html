@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Airfoils</title>
   <style>
@@ -32,27 +32,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -140,14 +120,14 @@ the lower surface to the leading edge, which it reaches halfway round,
 and returns along the upper surface to the trailing edge (Figure 1). The
 chord runs from the leading edge to the trailing edge. On a Wing the
 airfoil lies in the wing's
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>X</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">XZ</annotation></semantics></math>
 plane with the chord along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>X</mi></mrow><annotation encoding="application/x-tex">+X</annotation></semantics></math>;
 on a Fuselage or Stack the chord takes the place of the section's width,
 along
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
 with the leading edge toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>.</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>−</mi><mi>Y</mi></mrow><annotation encoding="application/x-tex">-Y</annotation></semantics></math>.</p>
 <p><img src="images/Airfoils_param.png" title="Figure 1. Airfoil layout"
 alt="Figure 1. Airfoil layout" /></p>
 <p><em>Figure 1. NACA 2412 on a wing: where its curve starts, which way
@@ -209,7 +189,7 @@ trailing edge, the fit also sets a SKEW BOTH trailing edge closure of
 that thickness. The other Modify settings are kept.</p>
 <h2 id="design-lift-coefficient">Design Lift Coefficient</h2>
 <p>The design lift coefficient, or ideal lift coefficient
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><annotation encoding="application/x-tex">C_{l_i}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><annotation encoding="application/x-tex">C_{l_i}</annotation></semantics></math>,
 is the lift coefficient at which the flow meets the leading edge
 smoothly; it is set by the camber. The NACA 5-digit, 5-digit modified,
 16-series and 6-series families take it directly, as <em>Ideal CL</em>.
@@ -217,21 +197,21 @@ The NACA 4-digit and 4-digit modified families are defined by their
 maximum camber instead, so for them <em>Camber</em> and <em>Ideal
 CL</em> are alternatives: pick one with the toggle beside it, and the
 other is computed. The relation is thin airfoil theory's</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><mo>=</mo><mi>π</mi><msub><mi>A</mi><mn>1</mn></msub><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>A</mi><mn>1</mn></msub><mo>=</mo><mfrac><mn>2</mn><mi>π</mi></mfrac><msubsup><mo>∫</mo><mn>0</mn><mi>π</mi></msubsup><mfrac><mrow><mi>d</mi><msub><mi>z</mi><mi>c</mi></msub></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>θ</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>x</mi><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><mo>=</mo><mi>π</mi><msub><mi>A</mi><mn>1</mn></msub><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>A</mi><mn>1</mn></msub><mo>=</mo><mfrac><mn>2</mn><mi>π</mi></mfrac><msubsup><mo>∫</mo><mn>0</mn><mi>π</mi></msubsup><mfrac><mrow><mi>d</mi><msub><mi>z</mi><mi>c</mi></msub></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>θ</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>x</mi><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mrow><mi mathvariant="normal">cos</mi><mo>&#8289;</mo></mrow><mi>θ</mi></mrow><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">
 C_{l_i} = \pi A_1, \qquad A_1 = \frac{2}{\pi}\int_0^\pi \frac{dz_c}{dx}\,\cos\theta\,d\theta, \qquad
 x = \frac{1 - \cos\theta}{2}
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>c</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z_c(x)</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>z</mi><mi>c</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z_c(x)</annotation></semantics></math>
 is the mean line. For the 4-digit mean line
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><annotation encoding="application/x-tex">C_{l_i}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><annotation encoding="application/x-tex">C_{l_i}</annotation></semantics></math>
 is proportional to the maximum camber
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>,
 with a factor that depends on the camber position
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>:
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>:
 at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">p = 0.4</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><mo>=</mo><mn>12.8</mn><mspace width="0.167em"></mspace><mi>m</mi></mrow><annotation encoding="application/x-tex">C_{l_i} = 12.8\,m</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">p = 0.4</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>C</mi><msub><mi>l</mi><mi>i</mi></msub></msub><mo>=</mo><mn>12.8</mn><mspace width="0.167em"></mspace><mi>m</mi></mrow><annotation encoding="application/x-tex">C_{l_i} = 12.8\,m</annotation></semantics></math>.
 This is how a propeller's CLi curve sets the camber of these
 families.</p>
 <p>The other families have no design lift coefficient. Biconvex, wedge,
@@ -246,13 +226,13 @@ alt="Figure 2. Airfoil families" /></p>
 one scale.</em></p>
 <h3 id="naca-4-digit">NACA 4-Digit</h3>
 <p>FOUR_SERIES. The NACA 4-digit airfoil: <em>Camber</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math>
 (the maximum camber, as a fraction of the chord), <em>CamberLoc</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>
 (its position along the chord) and <em>T/C</em>. <em>Name</em> shows the
 designation, NACA 2412 for
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>=</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">m = 0.02</annotation></semantics></math>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">p = 0.4</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>m</mi><mo>=</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">m = 0.02</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>p</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">p = 0.4</annotation></semantics></math>,
 T/C 0.12.</p>
 <h3 id="naca-4-digit-modified">NACA 4-Digit Modified</h3>
 <p>FOUR_DIGIT_MOD. The 4-digit airfoil with two more parameters for its
@@ -279,7 +259,7 @@ CL 0.3 and CamberLoc 0.15. The modified form adds <em>T/CLoc</em> and
 <h3 id="naca-16-series">NACA 16-Series</h3>
 <p>16_SERIES. The NACA 16 thickness form, thickest at half the chord,
 with the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a = 1</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>a</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">a = 1</annotation></semantics></math>
 mean line, which loads the chord uniformly. It is set by <em>Ideal
 CL</em> and <em>T/C</em>: NACA 16-212 has Ideal CL 0.2 and T/C 0.12.
 Propellers use it widely.</p>
@@ -289,7 +269,7 @@ generation method. <em>Series</em> chooses the thickness form, 63- to
 67- or the A forms 63A to 65A; <em>Ideal CL</em> and <em>a</em> set the
 mean line, where <em>a</em> is the fraction of the chord over which the
 loading is uniform. The A forms always use
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mn>0.8</mn></mrow><annotation encoding="application/x-tex">a = 0.8</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>a</mi><mo>=</mo><mn>0.8</mn></mrow><annotation encoding="application/x-tex">a = 0.8</annotation></semantics></math>.
 T/C may be up to 0.5. A script sets <em>Series</em> with
 <code>SIX_SERIES_63</code> ... <code>SIX_SERIES_65A</code>.</p>
 <h3 id="biconvex">Biconvex</h3>
@@ -297,7 +277,7 @@ T/C may be up to 0.5. A script sets <em>Series</em> with
 the leading edge to its crest, is level there, and falls to the trailing
 edge. By default each side is two parabolas, so with both crests at half
 the chord the section is
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mi>±</mi><mn>2</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mi>/</mi><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>x</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z = \pm 2\,(t/c)\,x(1 - x)</annotation></semantics></math>;
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>z</mi><mo>=</mo><mi>±</mi><mn>2</mn><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mi>/</mi><mi>c</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>x</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">z = \pm 2\,(t/c)\,x(1 - x)</annotation></semantics></math>;
 <em>Circular Arcs</em> makes each side two circular arcs instead, each
 centered under the crest, as in the classic circular-arc section. It is
 a common supersonic section.</p>
@@ -399,11 +379,11 @@ tangentially. The rounding is part of the airfoil, made before any
 Modify operation.</p>
 <p>Rounding takes material off the front of a sharp nose, and the
 sharper the nose, the more it takes: the sides meet the circle about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mi>/</mi><mi>δ</mi></mrow><annotation encoding="application/x-tex">r/\delta</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mi>/</mi><mi>δ</mi></mrow><annotation encoding="application/x-tex">r/\delta</annotation></semantics></math>
 behind the point, for a radius
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
 and a side at a half-angle
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>δ</mi><annotation encoding="application/x-tex">\delta</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>δ</mi><annotation encoding="application/x-tex">\delta</annotation></semantics></math>.
 That is a tenth of the chord for a radius of 0.005 on a 5% diamond. To
 keep the chord, the rest of the section has to change, and <em>Keep</em>
 chooses how (Figures 5-6):</p>
@@ -419,7 +399,7 @@ default.</li>
 side's angle or a biconvex side's forward curve, and slides it forward
 until it meets the circle. The crest moves forward with it, by about the
 same
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mi>/</mi><mi>δ</mi></mrow><annotation encoding="application/x-tex">r/\delta</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mi>/</mi><mi>δ</mi></mrow><annotation encoding="application/x-tex">r/\delta</annotation></semantics></math>,
 and the aft surface runs from the new crest to the trailing edge, so it
 is less steep. The thickness and the forward surfaces are as set; the
 crest is ahead of <em>Thick X</em>.</li>
@@ -464,8 +444,8 @@ propeller sections it is blended like the other controls.</p>
 three formats:</p>
 <ul>
 <li>Selig (<code>.dat</code>): a name line, then
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
 pairs from the upper trailing edge forward around the leading edge and
 back along the lower surface.</li>
 <li>Lednicer (<code>.dat</code>): a name line, a line with the number of
@@ -492,16 +472,16 @@ the leading edge point twice gives a sharp leading edge.</p>
 <h3 id="cst">CST</h3>
 <p>CST_AIRFOIL. A Class-Shape Transformation airfoil (Kulfan): each
 surface is</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msqrt><mi>x</mi></msqrt><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>n</mi></munderover><msub><mi>A</mi><mi>i</mi></msub><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac linethickness="0"><mi>n</mi><mi>i</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="0.167em"></mspace><msup><mi>x</mi><mi>i</mi></msup><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>n</mi><mo>−</mo><mi>i</mi></mrow></msup></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>z</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msqrt><mi>x</mi></msqrt><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow><mi>n</mi></munderover><msub><mi>A</mi><mi>i</mi></msub><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mfrac linethickness="0"><mi>n</mi><mi>i</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="0.167em"></mspace><msup><mi>x</mi><mi>i</mi></msup><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>x</mi><msup><mo stretchy="false" form="postfix">)</mo><mrow><mi>n</mi><mo>−</mo><mi>i</mi></mrow></msup></mrow><annotation encoding="application/x-tex">
 z(x) = \sqrt{x}\,(1 - x)\,\sum_{i=0}^{n} A_i\,\binom{n}{i}\,x^i(1 - x)^{n-i}
 </annotation></semantics></math></p>
 <p>with its own <em>Degree</em>
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
 and coefficients
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>A</mi><mi>i</mi></msub><annotation encoding="application/x-tex">A_i</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>A</mi><mi>i</mi></msub><annotation encoding="application/x-tex">A_i</annotation></semantics></math>,
 listed under <em>Upper Surface</em> and <em>Lower Surface</em>. The
 first coefficient sets the leading edge radius,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><msubsup><mi>A</mi><mn>0</mn><mn>2</mn></msubsup><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">r = A_0^2/2</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>r</mi><mo>=</mo><msubsup><mi>A</mi><mn>0</mn><mn>2</mn></msubsup><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">r = A_0^2/2</annotation></semantics></math>,
 and the last the angle at the trailing edge. <em>Enforce Continuous LE
 Radius</em> makes the lower surface's first coefficient the negative of
 the upper's, so the two surfaces share one leading edge radius.
@@ -555,7 +535,7 @@ that a modification keeps its proportion along the span.</p>
 <h2 id="shift-rotate-and-scale">Shift, Rotate and Scale</h2>
 <p><em>Theta</em> turns the section about its leading edge, positive
 moving the trailing edge up, toward
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>+</mi><mi>Z</mi></mrow><annotation encoding="application/x-tex">+Z</annotation></semantics></math>
 on a wing. <em>Scale</em> scales it about its leading edge. <em>Delta
 X/C</em> and <em>Delta Y/C</em> then move it along and across the chord,
 in chords (Figure 9).</p>

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>Wave Drag</title>
   <style>
@@ -63,7 +63,7 @@
         color: #aaaaaa;
       }
     pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
+    div.sourceCode, :not(pre) > code.sourceCode
       {   }
     @media screen {
     pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
@@ -97,27 +97,7 @@
     code span.va { color: #19177c; } /* Variable */
     code span.vs { color: #4070a0; } /* VerbatimString */
     code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
   <link rel="stylesheet" href="github-pandoc.css" />
 </head>
 <body>
@@ -205,10 +185,10 @@ plane.</li>
 <li>If the model has engine inlets or exhausts, mark their faces on the
 Inflow/Outflow tab.</li>
 <li>Press START. The wave drag coefficient appears as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>,
 and the plot shows the area distribution.</li>
 <li>Run again with more slices and rotations to check that
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
 has settled (see <a href="#choosing-settings">Choosing
 Settings</a>).</li>
 </ol>
@@ -221,31 +201,31 @@ around it, by an equivalent body of revolution whose area distribution
 is the area the model presents to Mach planes facing that direction. A
 Mach plane is inclined to the free stream (the +X direction) at the Mach
 angle</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mrow><mi mathvariant="normal">arcsin</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mn>1</mn><mi>M</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>μ</mi><mo>=</mo><mrow><mi mathvariant="normal">arcsin</mi><mo>&#8289;</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mn>1</mn><mi>M</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">
 \mu = \arcsin\left(\frac{1}{M}\right)
 </annotation></semantics></math></p>
 <p>and is rolled about the X axis by the rotation angle
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>.
 With
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><msqrt><mrow><msup><mi>M</mi><mn>2</mn></msup><mo>−</mo><mn>1</mn></mrow></msqrt></mrow><annotation encoding="application/x-tex">\beta = \sqrt{M^2 - 1}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>β</mi><mo>=</mo><msqrt><mrow><msup><mi>M</mi><mn>2</mn></msup><mo>−</mo><mn>1</mn></mrow></msqrt></mrow><annotation encoding="application/x-tex">\beta = \sqrt{M^2 - 1}</annotation></semantics></math>,
 the slicing plane at axis location
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 is</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>−</mo><mi>β</mi><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>y</mi><mi mathvariant="normal">sin</mi><mi>θ</mi><mo>+</mo><mi>z</mi><mi mathvariant="normal">cos</mi><mi>θ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>X</mi></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>x</mi><mo>−</mo><mi>β</mi><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>y</mi><mi mathvariant="normal">sin</mi><mi>θ</mi><mo>+</mo><mi>z</mi><mi mathvariant="normal">cos</mi><mi>θ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>X</mi></mrow><annotation encoding="application/x-tex">
 x - \beta\,\left( y \sin\theta + z \cos\theta \right) = X
 </annotation></semantics></math></p>
 <p>where
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
 and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
 are measured from the center of the model's bounding box.
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math>
 is where the plane crosses the line parallel to the X axis through that
 center; it is the horizontal axis of the plot. At
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\theta = 0</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>θ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\theta = 0</annotation></semantics></math>
 the plane leans aft going up (+Z), so each cut collects the disturbances
 that reach an observer far above the model at one instant; at
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">\theta = 90^\circ</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">\theta = 90^\circ</annotation></semantics></math>
 it leans aft toward +Y. At Mach 1 the planes are normal to the X axis
 and every rotation angle gives the same cuts.</p>
 <h3 id="slice-areas">Slice areas</h3>
@@ -264,12 +244,12 @@ the drag</h3>
 <p>The slice areas are joined by the Eminton-Lord curve: of all area
 distributions that pass through the slice areas and start and end at the
 end areas, it is the one with least wave drag. Its wave drag,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>,
 follows in closed form from the slice areas and their locations, and is
 the drag OpenVSP reports for that rotation angle. A body whose base area
 differs from its nose area adds a term for the difference; it is zero
 for a closed body. The "EmintonLord" analysis computes the same
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>
 for any area distribution (see <a href="#scripting">Scripting</a>).</p>
 <p>The fitted curve is drawn at 100 points. The location along it where
 the curve bends most sharply (the largest magnitude of its second
@@ -279,23 +259,23 @@ angle.</p>
 coefficient</h3>
 <p>The wave drag coefficient is the mean of the rotation angles' drags
 divided by the reference area. With
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
 rotation angles evenly spaced around the full circle,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mi>k</mi></msub><mo>=</mo><msup><mn>360</mn><mo>∘</mo></msup><mspace width="0.167em"></mspace><mi>k</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">\theta_k = 360^\circ\,k/N</annotation></semantics></math>,</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>C</mi><msub><mi>D</mi><mi>w</mi></msub></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>θ</mi><mi>k</mi></msub><mo>=</mo><msup><mn>360</mn><mo>∘</mo></msup><mspace width="0.167em"></mspace><mi>k</mi><mi>/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">\theta_k = 360^\circ\,k/N</annotation></semantics></math>,</p>
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><msub><mi>D</mi><mi>w</mi></msub></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">
 C_{D_w} = \frac{1}{S_{ref}}\,\frac{1}{N} \sum_{k=0}^{N-1} \frac{D}{q}(\theta_k)
 </annotation></semantics></math></p>
 <p>The reference area is either entered (Manual) or taken from a wing
 (From Model), in which case it follows that wing's total area.</p>
 <h3 id="symmetry">Symmetry</h3>
 <p>When Run with X-Z Symmetry is on, the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>N</mi><annotation encoding="application/x-tex">N</annotation></semantics></math>
 rotation angles span only half the circle, from the top to the bottom
 through the +Y side, both ends included:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mi>k</mi></msub><mo>=</mo><msup><mn>180</mn><mo>∘</mo></msup><mspace width="0.167em"></mspace><mi>k</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\theta_k = 180^\circ\,k/(N - 1)</annotation></semantics></math>.
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><msub><mi>θ</mi><mi>k</mi></msub><mo>=</mo><msup><mn>180</mn><mo>∘</mo></msup><mspace width="0.167em"></mspace><mi>k</mi><mi>/</mi><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\theta_k = 180^\circ\,k/(N - 1)</annotation></semantics></math>.
 The other half is taken to mirror it, and the mean is a trapezoidal
 one:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>C</mi><msub><mi>D</mi><mi>w</mi></msub></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mn>1</mn><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mrow><mo stretchy="true" form="prefix">[</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>2</mn></mrow></munderover><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>C</mi><msub><mi>D</mi><mi>w</mi></msub></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mn>1</mn><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mrow><mo stretchy="true" form="prefix">[</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mn>0</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>2</mn></mrow></munderover><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mi>k</mi></msub><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mfrac><mi>D</mi><mi>q</mi></mfrac><mo stretchy="false" form="prefix">(</mo><msub><mi>θ</mi><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">
 C_{D_w} = \frac{1}{S_{ref}}\,\frac{1}{N - 1}\left[ \frac{1}{2}\,\frac{D}{q}(\theta_0) +
 \sum_{k=1}^{N-2} \frac{D}{q}(\theta_k) + \frac{1}{2}\,\frac{D}{q}(\theta_{N-1}) \right]
 </annotation></semantics></math></p>
@@ -314,12 +294,12 @@ outlet. OpenVSP moves an inlet face straight forward to well ahead of
 the model, and an outlet face straight aft to well behind it, and joins
 each to its component with straight sides parallel to the X axis. The
 stream tubes then belong to the body. Their areas, the inlet area
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><annotation encoding="application/x-tex">S_{in}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><annotation encoding="application/x-tex">S_{in}</annotation></semantics></math>
 and exit area
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">S_{out}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><annotation encoding="application/x-tex">S_{out}</annotation></semantics></math>,
 are measured across the tubes ahead of and behind the model, and the
 drag is computed from the area less a linear variation between them:</p>
-<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>S</mi><mrow><mi>f</mi><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>S</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>S</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><mspace width="0.167em"></mspace><mi>ξ</mi></mrow><annotation encoding="application/x-tex">
+<p><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>S</mi><mrow><mi>f</mi><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>S</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><msub><mi>S</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><mspace width="0.167em"></mspace><mi>ξ</mi></mrow><annotation encoding="application/x-tex">
 S_{flow}(\xi) = S(\xi) - S_{in}\,(1 - \xi) - S_{out}\,\xi
 </annotation></semantics></math></p>
 <p>A face whose surface points both forward and aft (part of it each
@@ -380,24 +360,24 @@ moves X Loc to its location of largest drag.</li>
 <p>The Select choice draws an ideal body in blue, or None, against the
 newest plotted run, sized from that run's equivalent body at the
 displayed angle, with length
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>,
 volume
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>
 (the integral of the fitted area less inflow and outflow) and largest
 area
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">S_{max}</annotation></semantics></math>:</p>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">S_{max}</annotation></semantics></math>:</p>
 <ul>
 <li>Sears-Haack Body (Len-Vol), the least-drag closed body of given
 length and volume,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mrow><mn>16</mn><mspace width="0.167em"></mspace><mi>V</mi></mrow><mrow><mn>3</mn><mspace width="0.167em"></mspace><mi>π</mi><mspace width="0.167em"></mspace><mi>L</mi></mrow></mfrac><msup><mrow><mo stretchy="true" form="prefix">[</mo><mn>4</mn><mspace width="0.167em"></mspace><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">S(\xi) = \frac{16\,V}{3\,\pi\,L}\left[ 4\,\xi\,(1 - \xi) \right]^{3/2}</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mrow><mn>16</mn><mspace width="0.167em"></mspace><mi>V</mi></mrow><mrow><mn>3</mn><mspace width="0.167em"></mspace><mi>π</mi><mspace width="0.167em"></mspace><mi>L</mi></mrow></mfrac><msup><mrow><mo stretchy="true" form="prefix">[</mo><mn>4</mn><mspace width="0.167em"></mspace><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo stretchy="true" form="postfix">]</mo></mrow><mrow><mn>3</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">S(\xi) = \frac{16\,V}{3\,\pi\,L}\left[ 4\,\xi\,(1 - \xi) \right]^{3/2}</annotation></semantics></math>.</li>
 <li>Von Karman Ogive (Len-Diam), the least-drag nose of given length and
 base area, here
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">S_{max}</annotation></semantics></math>,
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><annotation encoding="application/x-tex">S_{max}</annotation></semantics></math>,
 reached at the end:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mrow><mn>2</mn><mspace width="0.167em"></mspace><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub></mrow><mi>π</mi></mfrac><mrow><mo stretchy="true" form="prefix">[</mo><mi mathvariant="normal">arcsin</mi><msqrt><mi>ξ</mi></msqrt><mo>−</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><msqrt><mrow><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">S(\xi) = \frac{2\,S_{max}}{\pi}\left[ \arcsin\sqrt{\xi} - (1 - 2\xi)\sqrt{\xi\,(1 - \xi)} \right]</annotation></semantics></math>.</li>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mfrac><mrow><mn>2</mn><mspace width="0.167em"></mspace><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub></mrow><mi>π</mi></mfrac><mrow><mo stretchy="true" form="prefix">[</mo><mi mathvariant="normal">arcsin</mi><msqrt><mi>ξ</mi></msqrt><mo>−</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><msqrt><mrow><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">S(\xi) = \frac{2\,S_{max}}{\pi}\left[ \arcsin\sqrt{\xi} - (1 - 2\xi)\sqrt{\xi\,(1 - \xi)} \right]</annotation></semantics></math>.</li>
 <li>Lighthill Body (Len-Diam), the least-drag body of given length and
 largest area,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mrow><mo stretchy="true" form="prefix">[</mo><mn>2</mn><msqrt><mrow><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo>−</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup><mi mathvariant="normal">arccosh</mi><mfrac><mn>1</mn><mrow><mo stretchy="false" form="prefix">|</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">S(\xi) = S_{max}\left[ 2\sqrt{\xi\,(1 - \xi)} - (1 - 2\xi)^2 \operatorname{arccosh}\frac{1}{|1 - 2\xi|}
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msub><mi>S</mi><mrow><mi>m</mi><mi>a</mi><mi>x</mi></mrow></msub><mrow><mo stretchy="true" form="prefix">[</mo><mn>2</mn><msqrt><mrow><mi>ξ</mi><mspace width="0.167em"></mspace><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>ξ</mi><mo stretchy="false" form="postfix">)</mo></mrow></msqrt><mo>−</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup><mi mathvariant="normal">arccosh</mi><mfrac><mn>1</mn><mrow><mo stretchy="false" form="prefix">|</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ξ</mi><mo stretchy="false" form="prefix">|</mo></mrow></mfrac><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">S(\xi) = S_{max}\left[ 2\sqrt{\xi\,(1 - \xi)} - (1 - 2\xi)^2 \operatorname{arccosh}\frac{1}{|1 - 2\xi|}
 \right]</annotation></semantics></math>.</li>
 </ul>
 <p>The gap between the model's curve and the ideal body shows where area
@@ -452,7 +432,7 @@ which component's area changed.</p>
 <h2 id="running-and-the-model-afterward">Running and the Model
 Afterward</h2>
 <p>START runs the analysis;
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
 then shows the wave drag coefficient of that run.</p>
 <p>A run leaves a Mesh component of the sliced geometry and its slices
 in the model, named in the results. When the Shown set is sliced, the
@@ -520,9 +500,9 @@ height; the tabs and the Execute area keep their size.</p>
 wave drag depends on the curvature of the area distribution, and a
 coarse set of slices misses the sharp area changes at wing and tail
 leading and trailing edges, so
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
 often rises as slices are added. Raise Num Slices until
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><msub><mi>C</mi><mrow><msub><mi>D</mi><mn>0</mn></msub><mo>,</mo><mi mathvariant="normal">w</mi></mrow></msub><annotation encoding="application/x-tex">C_{D_0,\mathrm{w}}</annotation></semantics></math>
 stops changing, then raise Num Rotations the same way; for a model with
 wings expect to need more than the defaults. Compare designs at the same
 settings.</p>
@@ -703,7 +683,7 @@ class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a hr
 <p>The "EmintonLord" analysis computes the drag of any area
 distribution: given stations X_vec and areas Area_vec (at least three,
 the same number of each), it returns Donq, the
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><semantics><mrow><mi>D</mi><mi>/</mi><mi>q</mi></mrow><annotation encoding="application/x-tex">D/q</annotation></semantics></math>
 of that curve.</p>
 </body>
 </html>
