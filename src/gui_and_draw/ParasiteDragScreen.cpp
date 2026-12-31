@@ -545,48 +545,48 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
     m_TextDisplay->textsize( 12 );
     m_TextBuffer = new Fl_Text_Buffer;
     m_TextBuffer->append( "-- Component Table Quantities -- \n" );
-    m_TextBuffer->append( "S_wet \t\t : \t Wetted Area of Geometry, Trimmed by the Other Components \n" );
-    m_TextBuffer->append( "L_ref \t\t : \t Reference Length of Geometry, Length of a Body Without Its End Caps or Mean Aerodynamic Chord of a Wing\n" );
-    m_TextBuffer->append( "t/c or l/d \t : \t Thickness to Chord Ratio or Fineness Ratio, respectively \n" );
-    m_TextBuffer->append( "FF Equation \t : \t Chosen Form Factor Equation for Internal Calculations \n" );
-    m_TextBuffer->append( "FF \t\t : \t Form Factor of Specific Geometry \n" );
-    m_TextBuffer->append( "Re \t\t : \t Reynolds Number for the component \n" );
-    m_TextBuffer->append( "% Lam \t\t : \t % Laminar of Flow over Specific Geometry \n" );
-    m_TextBuffer->append( "C_f \t\t : \t Friction Coefficient Calculated Using Specified Laminar and Turbulent Equation Choices \n" );
-    m_TextBuffer->append( "Q \t\t : \t Interference Factor for Specific Geometry \n" );
-    m_TextBuffer->append( "f \t\t : \t Drag Area, D/q \n" );
-    m_TextBuffer->append( "C_D \t\t : \t Drag Coefficient for Specific Geometry \n" );
-    m_TextBuffer->append( "% Total \t : \t Total Percentage of the Drag Contribution of Specific Geometry \n" );
+    m_TextBuffer->append( "S_wet            : Wetted Area of Geometry, Trimmed by the Other Components \n" );
+    m_TextBuffer->append( "L_ref            : Reference Length of Geometry, Length of a Body Without Its End Caps or Mean Aerodynamic Chord of a Wing\n" );
+    m_TextBuffer->append( "t/c or l/d       : Thickness to Chord Ratio or Fineness Ratio, respectively \n" );
+    m_TextBuffer->append( "FF Equation      : Chosen Form Factor Equation for Internal Calculations \n" );
+    m_TextBuffer->append( "FF               : Form Factor of Specific Geometry \n" );
+    m_TextBuffer->append( "Re               : Reynolds Number for the component \n" );
+    m_TextBuffer->append( "% Lam            : % Laminar of Flow over Specific Geometry \n" );
+    m_TextBuffer->append( "C_f              : Friction Coefficient Calculated Using Specified Laminar and Turbulent Equation Choices \n" );
+    m_TextBuffer->append( "Q                : Interference Factor for Specific Geometry \n" );
+    m_TextBuffer->append( "f                : Drag Area, D/q \n" );
+    m_TextBuffer->append( "C_D              : Drag Coefficient for Specific Geometry \n" );
+    m_TextBuffer->append( "% Total          : Total Percentage of the Drag Contribution of Specific Geometry \n" );
     m_TextBuffer->append( "\n" );
     m_TextBuffer->append( "-- Excrescence Table Quantities -- \n" );
-    m_TextBuffer->append( "Excres. Type \t : \t Chosen type of excrescence (Drag Counts, CD, % of C_D Geom, % Margin, Drag Area ) \n" );
-    m_TextBuffer->append( "Excres. Input \t : \t User Input Value for Excrescence of Described Type \n" );
+    m_TextBuffer->append( "Excres. Type     : Chosen type of excrescence (Drag Counts, CD, % of C_D Geom, % Margin, Drag Area ) \n" );
+    m_TextBuffer->append( "Excres. Input    : User Input Value for Excrescence of Described Type \n" );
     m_TextBuffer->append( "\n" );
     m_TextBuffer->append( "-- User Input Options -- \n" );
-    m_TextBuffer->append( "Lam. Cf Eqn \t : \t Chosen Laminar Equation, Listed in the Help Page \n" );
-    m_TextBuffer->append( "Turb. Cf Eqn \t : \t Chosen Turbulent Equation, Listed in the Help Page \n" );
-    m_TextBuffer->append( "Compressibility \t : \t Correction for Mach Number Applied to the Cf Equations \n" );
-    m_TextBuffer->append( "Wall T \t : \t Wall Temperature of the Correction, Adiabatic Unless Turned On \n" );
-    m_TextBuffer->append( "Atmosphere \t : \t Which Inputs Are to be Used to Determine Re/L and Mach \n" );
-    snprintf( str, sizeof( str ),  "Vinf \t\t : \t %s \n", ParasiteDragMgr.m_Vinf.GetDescript().c_str() );
+    m_TextBuffer->append( "Lam. Cf Eqn      : Chosen Laminar Equation, Listed in the Help Page \n" );
+    m_TextBuffer->append( "Turb. Cf Eqn     : Chosen Turbulent Equation, Listed in the Help Page \n" );
+    m_TextBuffer->append( "Compressibility  : Correction for Mach Number Applied to the Cf Equations \n" );
+    m_TextBuffer->append( "Wall T           : Wall Temperature of the Correction, Adiabatic Unless Turned On \n" );
+    m_TextBuffer->append( "Atmosphere       : Which Inputs Are to be Used to Determine Re/L and Mach \n" );
+    snprintf( str, sizeof( str ),  "Vinf             : %s \n", ParasiteDragMgr.m_Vinf.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Altitude \t : \t %s \n", ParasiteDragMgr.m_Hinf.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Altitude         : %s \n", ParasiteDragMgr.m_Hinf.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Temperature \t : \t %s \n", ParasiteDragMgr.m_Temp.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Temperature      : %s \n", ParasiteDragMgr.m_Temp.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Delta Temp. \t : \t %s \n", ParasiteDragMgr.m_DeltaT.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Delta Temp.      : %s \n", ParasiteDragMgr.m_DeltaT.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Pressure \t : \t %s \n", ParasiteDragMgr.m_Pres.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Pressure         : %s \n", ParasiteDragMgr.m_Pres.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Density \t : \t %s \n", ParasiteDragMgr.m_Rho.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Density          : %s \n", ParasiteDragMgr.m_Rho.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Dynamic Visc. \t : \t %s \n", ParasiteDragMgr.m_DynaVisc.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Dynamic Visc.    : %s \n", ParasiteDragMgr.m_DynaVisc.GetDescript().c_str() );
     m_TextBuffer->append( str );
     //sprintf(str, "Medium \t\t : \t %s \n", ParasiteDragMgr.m_MediumType.GetDescript().c_str());
     //m_TextBuffer->append(str);
-    snprintf( str, sizeof( str ),  "Re/L \t\t : \t %s \n", ParasiteDragMgr.m_ReqL.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Re/L             : %s \n", ParasiteDragMgr.m_ReqL.GetDescript().c_str() );
     m_TextBuffer->append( str );
-    snprintf( str, sizeof( str ),  "Mach \t\t : \t %s \n", ParasiteDragMgr.m_Mach.GetDescript().c_str() );
+    snprintf( str, sizeof( str ),  "Mach             : %s \n", ParasiteDragMgr.m_Mach.GetDescript().c_str() );
     m_TextBuffer->append( str );
     m_TextBuffer->append( "\n" );
     m_TextBuffer->append( "-- Input Unit Types -- \n" );
@@ -603,7 +603,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             temp.append( m_AltUnitChoice.GetItems()[i] );
         }
     }
-    snprintf( str, sizeof( str ),  "Alt Units \t : \t %s \n", temp.c_str() );
+    snprintf( str, sizeof( str ),  "Alt Units        : %s \n", temp.c_str() );
     m_TextBuffer->append( str );
 
     temp.clear();
@@ -618,7 +618,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             temp.append( m_ModelLengthUnitChoice.GetItems()[i] );
         }
     }
-    snprintf( str, sizeof( str ),  "Length Units \t : \t %s \n", temp.c_str() );
+    snprintf( str, sizeof( str ),  "Length Units     : %s \n", temp.c_str() );
     m_TextBuffer->append( str );
 
     temp.clear();
@@ -633,7 +633,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             temp.append( m_VinfUnitChoice.GetItems()[i] );
         }
     }
-    snprintf( str, sizeof( str ),  "Vinf Units \t : \t %s \n", temp.c_str() );
+    snprintf( str, sizeof( str ),  "Vinf Units       : %s \n", temp.c_str() );
     m_TextBuffer->append( str );
 
     m_TextDisplay->buffer( m_TextBuffer );
@@ -651,7 +651,7 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             temp.append( m_TempUnitChoice.GetItems()[i] );
         }
     }
-    snprintf( str, sizeof( str ),  "Temp Units \t : \t %s \n", temp.c_str() );
+    snprintf( str, sizeof( str ),  "Temp Units       : %s \n", temp.c_str() );
     m_TextBuffer->append( str );
 
     temp.clear();
@@ -666,16 +666,16 @@ ParasiteDragScreen::ParasiteDragScreen( ScreenMgr* mgr ) : TabScreen( mgr,
             temp.append( m_PresUnitChoice.GetItems()[i] );
         }
     }
-    snprintf( str, sizeof( str ),  "Pres Units \t : \t %s \n", temp.c_str() );
+    snprintf( str, sizeof( str ),  "Pres Units       : %s \n", temp.c_str() );
     m_TextBuffer->append( str );
     m_TextBuffer->append( "\n" );
 
     m_TextBuffer->append( "-- Component Labels Legend --\n" );
-    m_TextBuffer->append( "(+) \t : \t Indicates there are additional components contributing to wetted area\n" );
-    m_TextBuffer->append( "v \t : \t Indicates the geometry list has been expanded to show all surfaces associated with this geometry\n" );
-    m_TextBuffer->append( "[ss] \t : \t Indicates a subsurface on the parented geometry\n" );
-    m_TextBuffer->append( "[B] \t : \t Indicates the body components of a custom geometry\n" );
-    m_TextBuffer->append( "[W] \t : \t Indicates the wing components of a custom geometry\n" );
+    m_TextBuffer->append( "(+)              : Indicates there are additional components contributing to wetted area\n" );
+    m_TextBuffer->append( "v                : Indicates the geometry list has been expanded to show all surfaces associated with this geometry\n" );
+    m_TextBuffer->append( "[ss]             : Indicates a subsurface on the parented geometry\n" );
+    m_TextBuffer->append( "[B]              : Indicates the body components of a custom geometry\n" );
+    m_TextBuffer->append( "[W]              : Indicates the wing components of a custom geometry\n" );
     m_TextBuffer->append( "\n" );
 
     m_TextDisplay->buffer( m_TextBuffer );
