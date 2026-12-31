@@ -18,15 +18,12 @@
 #include "FastFormat.h"
 #include "VspUtil.h"
 #include "SurfaceIntersectionMgr.h"
-#include <triangle.h>
-#include <triangle_api.h>
 #include "delabella.h"
 #include "BndBox.h"
 #include "SimpleMeshSettings.h"
 #include "TMesh.h"
 #include <algorithm>
 #include <numeric>
-#include <random>
 #include <cassert>
 #include <cfloat>
 #include <cstdlib>
@@ -2725,166 +2722,72 @@ bool vec2dCompare( const vec2d &a, const vec2d &b )
     return a.x() < b.x();
 }
 
-// Where the retry shuffle seeds start.
-static const unsigned int CFD_MESH_SEED_BASE = 1;
-
-// The shuffle only has to break whatever ordering the triangulator choked on, so the sequence
-// is seeded from the attempt number and not from the machine.  Seeding from random_device
-// instead makes a surface that needed a retry come out differently on every run, and a mesh
-// that cannot be reproduced cannot be compared or debugged.
-vector< int > Mesh::RandomizePointOrder( vector< vec2d > & uw, vector< MeshSeg > & segs, unsigned int seed )
-{
-    int npt = (int)uw.size();
-
-    // perm[new_idx] = old_idx
-    vector< int > perm( npt );
-    iota( perm.begin(), perm.end(), 0 );
-    shuffle( perm.begin(), perm.end(), mt19937{ seed } );
-
-    vector< int > inv_perm( npt );
-    for ( int i = 0; i < npt; i++ )
-    {
-        inv_perm[perm[i]] = i;
-    }
-
-    vector< vec2d > uw_shuffled( npt );
-    for ( int i = 0; i < npt; i++ )
-    {
-        uw_shuffled[i] = uw[perm[i]];
-    }
-    uw.swap( uw_shuffled );
-
-    for ( int j = 0; j < (int)segs.size(); j++ )
-    {
-        segs[j].m_Index[0] = inv_perm[segs[j].m_Index[0]];
-        segs[j].m_Index[1] = inv_perm[segs[j].m_Index[1]];
-    }
-
-    return perm;
-}
-
-void Mesh::RandomizeSegOrder( vector< MeshSeg > & segs, unsigned int seed )
-{
-    shuffle( segs.begin(), segs.end(), mt19937{ seed } );
-}
-
-// Points on a lattice across the domain, at the spacing the mesh was asked for, far enough
-// from what is already there to be worth adding.
+// The size the starting mesh is built to, taken from the target lengths on the surface.
 //
-// The fallback triangulator adds nothing of its own: it joins up the points it is given.  Given
-// only the curve points, it spans the middle of the patch with whatever triangles reach across
-// it, and a patch that is a whole side of a body is a long way across.  Seeding the inside
-// first means a surface that the main triangulator refused still comes out near the size it
-// was meant to be, instead of needing the remesher to dig it out of a hole it may not manage.
-static void SeedInteriorPoints( const vector< vec2d > & uw_prime, const vector< MeshSeg > & segs,
-                                double spacing, vector< vec2d > & seeds )
+// The triangulator works in s,t, where the flattening has changed lengths by a different factor
+// in every place.  Each point's target length is divided by the factor there.
+struct StartMeshSize
 {
-    seeds.clear();
+    Surf* m_Surf;
 
-    if ( spacing <= 0.0 || uw_prime.empty() )
+    // By point number, filled when the point is asked about.
+    vector< vec2d > m_UW;
+    vector< bool > m_Known;
+
+    // The edge length wanted around v in s,t.  Zero if there is no limit.
+    static double EdgeLen( void* user, const IDelaBella2< double >::Vertex* v );
+};
+
+double StartMeshSize::EdgeLen( void* user, const IDelaBella2< double >::Vertex* v )
+{
+    StartMeshSize* size = ( StartMeshSize* )user;
+
+    if ( v->i >= ( int )size->m_Known.size() )
     {
-        return;
+        size->m_UW.resize( 2 * v->i + 16 );
+        size->m_Known.resize( 2 * v->i + 16, false );
     }
 
-    double xlo = uw_prime[0].x(), xhi = xlo, ylo = uw_prime[0].y(), yhi = ylo;
+    vec2d uw = size->m_Surf->GetUW( vec2d( v->x, v->y ) );
+    size->m_UW[ v->i ] = uw;
+    size->m_Known[ v->i ] = true;
 
-    for ( int i = 1; i < ( int )uw_prime.size(); i++ )
+    int reason;
+    double len = size->m_Surf->InterpTargetMap( uw.x(), uw.y(), reason );
+    double scale = size->m_Surf->CompSTScale( uw );
+
+    if ( !( scale > 0.0 ) || !std::isfinite( len / scale ) )
     {
-        xlo = min( xlo, uw_prime[i].x() );
-        xhi = max( xhi, uw_prime[i].x() );
-        ylo = min( ylo, uw_prime[i].y() );
-        yhi = max( yhi, uw_prime[i].y() );
+        return 0.0;
     }
 
-    int nx = ( int )( ( xhi - xlo ) / spacing );
-    int ny = ( int )( ( yhi - ylo ) / spacing );
-
-    if ( nx < 1 || ny < 1 )
-    {
-        return;
-    }
-
-    // Anything closer than this to a point already given, or to a constraint, is left out --
-    // a seed on top of the existing work only makes slivers.
-    double clear = 0.5 * spacing;
-    double clear2 = clear * clear;
-
-    for ( int i = 1; i < nx; i++ )
-    {
-        for ( int j = 1; j < ny; j++ )
-        {
-            vec2d p( xlo + i * spacing, ylo + j * spacing );
-
-            bool ok = true;
-
-            for ( int k = 0; k < ( int )uw_prime.size() && ok; k++ )
-            {
-                double dx = uw_prime[k].x() - p.x();
-                double dy = uw_prime[k].y() - p.y();
-
-                if ( dx * dx + dy * dy < clear2 )
-                {
-                    ok = false;
-                }
-            }
-
-            for ( int k = 0; k < ( int )segs.size() && ok; k++ )
-            {
-                const vec2d &a = uw_prime[ segs[k].m_Index[0] ];
-                const vec2d &b = uw_prime[ segs[k].m_Index[1] ];
-
-                double ex = b.x() - a.x(), ey = b.y() - a.y();
-                double elen2 = ex * ex + ey * ey;
-
-                if ( elen2 <= 0.0 )
-                {
-                    continue;
-                }
-
-                double t = ( ( p.x() - a.x() ) * ex + ( p.y() - a.y() ) * ey ) / elen2;
-
-                if ( t < 0.0 ) t = 0.0;
-                if ( t > 1.0 ) t = 1.0;
-
-                double cx = a.x() + t * ex - p.x();
-                double cy = a.y() + t * ey - p.y();
-
-                if ( cx * cx + cy * cy < clear2 )
-                {
-                    ok = false;
-                }
-            }
-
-            if ( ok )
-            {
-                seeds.push_back( p );
-            }
-        }
-    }
+    return len / scale;
 }
 
-bool Mesh::InitMesh_DBA( const vector< vec2d > & uw_prime, const vector< MeshSeg > & segs_indexes,
-                          vector< vector< int > > & connlist, vector< vec2d > & points_out,
-                          double spacing )
+// The smallest angle asked for in the starting mesh, in degrees.
+static const double START_MESH_ANGLE = 20.0;
+
+// The most points added to one surface.
+static const int START_MESH_MAX_POINTS = 10000000;
+
+bool Mesh::TriangulateStart( const vector< vec2d > & uw_points, const vector< vec2d > & uw_prime, const vector< MeshSeg > & segs_indexes,
+                             vector< vector< int > > & connlist, vector< vec2d > & uw_out )
 {
-    // The curve points first, so the constraint indices still refer to them, then the seeds.
-    vector< vec2d > pts = uw_prime;
-
-    vector< vec2d > seeds;
-    SeedInteriorPoints( uw_prime, segs_indexes, spacing, seeds );
-
-    pts.insert( pts.end(), seeds.begin(), seeds.end() );
-
-    int npt  = pts.size();
+    int npt  = uw_prime.size();
     int nedg = segs_indexes.size();
 
-    dba_point* cloud  = new dba_point[npt];
-    dba_edge*  bounds = new dba_edge[nedg];
+    if ( nedg == 0 )
+    {
+        return false;
+    }
+
+    vector< dba_point > cloud( npt );
+    vector< dba_edge > bounds( nedg );
 
     for ( int i = 0; i < npt; i++ )
     {
-        cloud[i].x = pts[i].x();
-        cloud[i].y = pts[i].y();
+        cloud[i].x = uw_prime[i].x();
+        cloud[i].y = uw_prime[i].y();
     }
 
     for ( int i = 0; i < nedg; i++ )
@@ -2896,193 +2799,68 @@ bool Mesh::InitMesh_DBA( const vector< vec2d > & uw_prime, const vector< MeshSeg
     IDelaBella2< double >* idb = IDelaBella2< double >::Create();
 
     bool success = false;
-    int verts = idb->Triangulate( npt, &cloud->x, &cloud->y, sizeof( dba_point ) );
 
-    if ( verts > 0 )
+    if ( idb->Triangulate( npt, &cloud[0].x, &cloud[0].y, sizeof( dba_point ) ) > 0 )
     {
-        idb->ConstrainEdges( nedg, &bounds->a, &bounds->b, sizeof( dba_edge ) );
+        int nbroken = 0;
+        int ncross = idb->ConstrainAndSplitEdges( nedg, &bounds[0].a, &bounds[0].b, sizeof( dba_edge ), &nbroken, START_MESH_MAX_POINTS );
 
-        int tris = idb->FloodFill( false, 0, 1 );
+        int tris = idb->FloodFill( false, nullptr, 1 );
 
-        const IDelaBella2< double >::Simplex* dela = idb->GetFirstDelaunaySimplex();
+        // The input points keep the parameters they came with.
+        StartMeshSize size;
+        size.m_Surf = m_Surf;
 
-        connlist.resize( tris );
-        for ( int i = 0; i < tris; i++ )
+        int nadd = idb->Refine( START_MESH_ANGLE, 0.0, StartMeshSize::EdgeLen, &size, START_MESH_MAX_POINTS );
+
+        if ( ncross >= 0 && nadd >= 0 && tris > 0 )
         {
-            connlist[i] = { dela->v[2]->i, dela->v[1]->i, dela->v[0]->i };
-            dela = dela->next;
+            // Every point added inside makes two more triangles.
+            tris += 2 * nadd;
+
+            const IDelaBella2< double >::Simplex* dela = idb->GetFirstDelaunaySimplex();
+
+            connlist.resize( tris );
+            for ( int i = 0; i < tris; i++ )
+            {
+                connlist[i] = { dela->v[2]->i, dela->v[1]->i, dela->v[0]->i };
+                dela = dela->next;
+            }
+
+            uw_out = uw_points;
+            for ( int i = npt; i < npt + idb->GetNumAddedPoints(); i++ )
+            {
+                if ( i < ( int )size.m_Known.size() && size.m_Known[i] )
+                {
+                    uw_out.push_back( size.m_UW[i] );
+                }
+                else
+                {
+                    const IDelaBella2< double >::Vertex* v = idb->GetVertexByIndex( i );
+                    uw_out.push_back( m_Surf->GetUW( vec2d( v->x, v->y ) ) );
+                }
+            }
+
+            success = true;
         }
 
-        points_out = pts;
-        success = true;
-    }
-    else
-    {
-        printf( "DBA Error in InitMesh_DBA: %d\n", verts );
+        if ( nbroken > 0 || nadd >= START_MESH_MAX_POINTS )
+        {
+            const char *why = "more points were needed than are allowed";
+            if ( nbroken > 0 )
+            {
+                why = "some curves that cross could not be kept";
+            }
+
+            printf( "Surface %d (%s %s): starting mesh is not complete, as %s.\n", m_Surf->GetSurfID(),
+                    m_Surf->GetName().c_str(), m_Surf->GetGeomID().c_str(), why );
+            fflush( stdout );
+        }
     }
 
-    delete[] cloud;
-    delete[] bounds;
     idb->Destroy();
 
     return success;
-}
-
-bool Mesh::InitMesh_TRI( const vector< vec2d > & uw_prime, const vector< MeshSeg > & segs_indexes,
-                         vector< vector< int > > & connlist, vector< vec2d > & points_out, int relax,
-                         double areascale, bool * steinerout )
-{
-    int num_pnts  = uw_prime.size();
-    int num_edges = segs_indexes.size();
-
-    context* ctx;
-    triangleio in, out;
-    int tristatus = TRI_NULL;
-
-    ctx = triangle_context_create();
-
-    memset( &in, 0, sizeof( in ) );
-    memset( &out, 0, sizeof( out ) );
-
-    in.pointlist   = ( REAL * ) malloc( num_pnts * 2 * sizeof( REAL ) );
-    in.segmentlist = ( int * )  malloc( num_edges * 2 * sizeof( int ) );
-    out.pointlist     = nullptr;
-    out.segmentlist   = nullptr;
-    out.trianglelist  = nullptr;
-
-    in.numberofpointattributes = 0;
-    in.pointattributelist  = nullptr;
-    in.pointmarkerlist     = nullptr;
-    in.numberofholes       = 0;
-    in.numberoftriangles   = 0;
-    in.numberofedges       = 0;
-    in.trianglelist        = nullptr;
-    in.trianglearealist    = nullptr;
-    in.edgelist            = nullptr;
-    in.edgemarkerlist      = nullptr;
-    in.segmentmarkerlist   = nullptr;
-
-    in.numberofpoints = num_pnts;
-
-    int cnt = 0;
-    for ( int j = 0; j < num_pnts; j++ )
-    {
-        in.pointlist[cnt++] = uw_prime[j].x();
-        in.pointlist[cnt++] = uw_prime[j].y();
-    }
-
-    in.numberofsegments = num_edges;
-    cnt = 0;
-    for ( int j = 0; j < num_edges; j++ )
-    {
-        in.segmentlist[cnt++] = segs_indexes[j].m_Index[0];
-        in.segmentlist[cnt++] = segs_indexes[j].m_Index[1];
-    }
-
-    double est_num_tris = ( uw_prime.size() / 4 ) * ( uw_prime.size() / 4 );
-    if ( est_num_tris < 1 )     est_num_tris = 1;
-    if ( est_num_tris > 10000 ) est_num_tris = 10000;
-
-    BndBox box;
-    for ( int i = 0; i < num_pnts; i++ )
-    {
-        box.Update( vec3d( uw_prime[i].x(), uw_prime[i].y(), 0 ) );
-    }
-
-    double uw_area = ( box.GetMax( 0 ) - box.GetMin( 0 ) ) * ( box.GetMax( 1 ) - box.GetMin( 1 ) );
-    double uw_tri_area = areascale * 4.0 * uw_area / est_num_tris;
-    if ( uw_tri_area < 1.0e-4 ) uw_tri_area = 1.0e-4;
-
-    // z  number from zero      p  respect the segments      YY  add no points on them
-    // Q  quiet                   a  limit triangle size        q20  no angle under 20 degrees
-    //
-    // The last two are what a triangulation fails on: the quality bound cannot always be met,
-    // and a size limit can conflict with the segments.  Relaxing them in turn keeps a hard
-    // surface with the triangulator, which respects the segments, rather than dropping it to a
-    // fallback that ignores the sizing altogether.
-    char str[256];
-
-    if ( relax <= 0 )
-    {
-        snprintf( str, sizeof( str ), "zpYYQa%8.6fq20", uw_tri_area );
-    }
-    else if ( relax == 1 )
-    {
-        snprintf( str, sizeof( str ), "zpYYQa%8.6f", uw_tri_area );
-    }
-    else if ( relax == 2 )
-    {
-        snprintf( str, sizeof( str ), "zpYYQ" );
-    }
-    else
-    {
-        // One Y instead of two: the outer boundary is still left alone, so the patch still
-        // meets its neighbours where it did, but an interior segment may be split.  That is
-        // what a segment insertion failure needs -- two constraints that cross cannot both be
-        // held without a point where they meet.
-        snprintf( str, sizeof( str ), "zpYQa%8.6fq20", uw_tri_area );
-    }
-
-    // S caps the points Triangle may add.  A surface that meshes adds fewer than one point for
-    // each point and estimated triangle; refinement that cannot meet its bounds -- a triangle
-    // too small for floating point to split -- adds points until memory runs out instead.
-    int max_steiner = 4 * ( num_pnts + ( int )est_num_tris );
-    size_t optlen = strlen( str );
-    snprintf( str + optlen, sizeof( str ) - optlen, "S%d", max_steiner );
-
-    tristatus = triangle_context_options( ctx, str );
-    if ( tristatus != TRI_OK ) printf( "triangle_context_options Error\n" );
-
-    tristatus = triangle_mesh_create( ctx, &in );
-    if ( tristatus != TRI_OK ) printf( "triangle_mesh_create Error\n" );
-
-    // Using every point allowed means refinement was stopped, not finished.
-    bool ranout = false;
-    if ( tristatus == TRI_OK )
-    {
-        statistics stats;
-        triangle_mesh_statistics( ctx, &stats );
-        if ( stats.vertices - num_pnts >= max_steiner )
-        {
-            ranout = true;
-            if ( steinerout )
-            {
-                *steinerout = true;
-            }
-        }
-    }
-    if ( tristatus == TRI_OK && !ranout )
-    {
-        // The points and triangles only: no edge or neighbor lists.
-        triangle_mesh_copy( ctx, &out, 0, 0 );
-
-        points_out.resize( out.numberofpoints );
-        for ( int i = 0; i < out.numberofpoints; i++ )
-        {
-            points_out[i] = vec2d( out.pointlist[i * 2], out.pointlist[i * 2 + 1] );
-        }
-
-        connlist.reserve( out.numberoftriangles );
-        cnt = 0;
-        for ( int i = 0; i < out.numberoftriangles; i++ )
-        {
-            connlist.push_back( { out.trianglelist[cnt], out.trianglelist[cnt + 1], out.trianglelist[cnt + 2] } );
-            cnt += 3;
-        }
-
-    }
-
-    if ( in.pointlist )         free( in.pointlist );
-    if ( in.segmentlist )       free( in.segmentlist );
-    if ( out.pointlist )        free( out.pointlist );
-    if ( out.pointmarkerlist )  free( out.pointmarkerlist );
-    if ( out.trianglelist )     free( out.trianglelist );
-    if ( out.segmentlist )      free( out.segmentlist );
-    if ( out.segmentmarkerlist) free( out.segmentmarkerlist );
-
-    triangle_context_destroy( ctx );
-
-    return tristatus == TRI_OK && !ranout;
 }
 
 // Make the points that coincide in s,t one point, the first of them in their order, and end
@@ -3091,8 +2869,8 @@ bool Mesh::InitMesh_TRI( const vector< vec2d > & uw_prime, const vector< MeshSeg
 // and all but the first of those joining the same two points.
 //
 // Points coincide when they are within a ten billionth of the extent of all the points.  That
-// is far below any mesh spacing, but catches points that differ only by rounding: Triangle
-// cannot meet its angle bound among points that close, and refines toward them without end.
+// is far below any mesh spacing, but catches points that differ only by rounding:
+// meeting an angle bound among points that close takes a great many tiny triangles.
 static void MergeCoincidentPoints( const Surf* surf, vector< vec2d > & uw_points, vector< vec2d > & uw_prime, vector< MeshSeg > & segs_indexes )
 {
     const double reltol = 1.0e-10;
@@ -3470,180 +3248,14 @@ void Mesh::InitMesh( vector< vec2d > & uw_points, vector< MeshSeg > & segs_index
 
     //==== Attempt Triangulation ====//
     vector< vector< int > > connlist;
-    vector< vec2d > points_out;
+    vector< vec2d > uw_out;
 
-    // Set when a triangulation used every point it was allowed.  Asking again for the same
-    // quality bound would only do the same, so those retries are skipped.
-    bool steinerout = false;
-
-    bool success = InitMesh_TRI( uw_prime, segs_indexes, connlist, points_out, 0, 1.0, &steinerout );
-
-    int trimethod = 0;      // 0 first try, 1..5 retry number, 9 fell back to DBA, -1 nothing worked
-
-    // Nudge the size limit before asking for anything less.  A segment insertion failure is a
-    // robustness limit reached on one particular arrangement of added points; moving the size
-    // limit moves every one of them, which usually steps around it and still returns a mesh
-    // built to the sizing that was asked for.
-    const double areatry[] = { 0.8, 1.25, 0.6, 1.6 };
-
-    for ( int r = 0; !success && !steinerout && r < 4; r++ )
-    {
-        connlist.clear();
-        points_out.clear();
-        success = InitMesh_TRI( uw_prime, segs_indexes, connlist, points_out, 0, areatry[r], &steinerout );
-
-        if ( success )
-        {
-            trimethod = 20 + r;
-        }
-    }
-
-    // Then ask for less: without the quality bound, then without the size limit either.
-    for ( int r = 1; !success && r <= 2; r++ )
-    {
-        connlist.clear();
-        points_out.clear();
-        success = InitMesh_TRI( uw_prime, segs_indexes, connlist, points_out, r, 1.0, &steinerout );
-
-        if ( success )
-        {
-            trimethod = 10 + r;
-        }
-    }
-
-    if ( !success && !steinerout )
-    {
-        int n = 0;
-        while ( !success && !steinerout && n < 5 )
-        {
-#ifdef DEBUG_CFD_MESH
-            printf( "  Triangulation failed for surface %d %s %s, randomizing point order for %d time and trying again\n", namecnt, m_Surf->GetName().c_str(), m_Surf->GetGeomID().c_str(), n );
-#endif
-            vector< int > perm = RandomizePointOrder( uw_prime, segs_indexes, CFD_MESH_SEED_BASE + n );
-
-            // The nodes are built from uw_points, so it takes the same order as uw_prime.
-            vector< vec2d > uw_shuffled( num_pnts );
-            for ( int k = 0; k < num_pnts; k++ )
-            {
-                uw_shuffled[k] = uw_points[ perm[k] ];
-            }
-            uw_points.swap( uw_shuffled );
-
-            connlist.clear();
-            points_out.clear();
-            success = InitMesh_TRI( uw_prime, segs_indexes, connlist, points_out, 0, 1.0, &steinerout );
-            n++;
-
-            if ( success )
-            {
-                trimethod = n;
-            }
-        }
-
-#ifdef DEBUG_CFD_MESH
-        if ( success )
-        {
-            printf( "  Randomization Succeeded after %d tries\n\n", n );
-        }
-        else
-        {
-            printf ("  Randomization failed after %d tries\n", n );
-        }
-#endif
-    }
-    // Last thing before giving the surface to a triangulator that ignores the sizing: let the
-    // interior segments be split.
-    if ( !success && !steinerout )
-    {
-        connlist.clear();
-        points_out.clear();
-        success = InitMesh_TRI( uw_prime, segs_indexes, connlist, points_out, 3, 1.0, &steinerout );
-
-        if ( success )
-        {
-            trimethod = 13;
-        }
-    }
+    bool success = TriangulateStart( uw_points, uw_prime, segs_indexes, connlist, uw_out );
 
     if ( !success )
     {
-#ifdef DEBUG_CFD_MESH
-        printf( "  Triangulation failed for surface %d %s %s, falling back to DBA\n", namecnt, m_Surf->GetName().c_str(), m_Surf->GetGeomID().c_str() );
-#endif
-        connlist.clear();
-        points_out.clear();
-        // The size the mesh was asked for, worked out the way the main triangulator works it out.
-        double dba_est = ( uw_prime.size() / 4 ) * ( uw_prime.size() / 4 );
-        if ( dba_est < 1 )     dba_est = 1;
-        if ( dba_est > 10000 ) dba_est = 10000;
-
-        BndBox dbabox;
-        for ( int k = 0; k < ( int )uw_prime.size(); k++ )
-        {
-            dbabox.Update( vec3d( uw_prime[k].x(), uw_prime[k].y(), 0 ) );
-        }
-
-        double dba_area = ( dbabox.GetMax( 0 ) - dbabox.GetMin( 0 ) ) *
-                          ( dbabox.GetMax( 1 ) - dbabox.GetMin( 1 ) );
-        double dba_tri_area = 4.0 * dba_area / dba_est;
-        if ( dba_tri_area < 1.0e-4 ) dba_tri_area = 1.0e-4;
-
-        success = InitMesh_DBA( uw_prime, segs_indexes, connlist, points_out, sqrt( 2.0 * dba_tri_area ) );
-
-        trimethod = 9;
-
-#ifdef DEBUG_CFD_MESH
-        if ( success )
-        {
-            printf( "  DBA Succeeded\n\n" );
-        }
-        else
-        {
-            printf( "  DBA Failed\n\n" );
-        }
-#endif
-    }
-
-#ifdef DEBUG_CFD_MESH
-    if ( !success ) printf( "  Triangulation failed for surface %d\n", namecnt );
-#endif
-
-    if ( !success )
-    {
-        trimethod = -1;
-    }
-
-    // Say so when a surface did not triangulate the way it was asked to.  The surfaces it happens
-    // to are the ones worth looking at -- the mesh on them is not the mesh that was asked for.
-    if ( trimethod != 0 )
-    {
-        const char *how = "retried with different points";
-
-        if ( trimethod >= 20 )
-        {
-            how = "retried with a different size limit";
-        }
-        else if ( trimethod >= 10 )
-        {
-            how = "retried with the quality bound relaxed";
-        }
-        else if ( trimethod == 9 )
-        {
-            how = "FELL BACK to the second triangulator";
-        }
-        else if ( trimethod < 0 )
-        {
-            how = "COULD NOT BE TRIANGULATED";
-        }
-
-        const char *why = "";
-        if ( steinerout )
-        {
-            why = ", as refinement used every point it was allowed";
-        }
-
-        printf( "Surface %d (%s %s): %s%s.\n", m_Surf->GetSurfID(),
-                m_Surf->GetName().c_str(), m_Surf->GetGeomID().c_str(), how, why );
+        printf( "Surface %d (%s %s): COULD NOT BE TRIANGULATED.\n", m_Surf->GetSurfID(),
+                m_Surf->GetName().c_str(), m_Surf->GetGeomID().c_str() );
         fflush( stdout );
     }
 
@@ -3654,20 +3266,10 @@ void Mesh::InitMesh( vector< vec2d > & uw_points, vector< MeshSeg > & segs_index
     {
         //==== Create Nodes ====//
         vector< Node* > nodeVec;
-        for ( i = 0; i < (int)points_out.size(); i++ )
+        for ( i = 0; i < (int)uw_out.size(); i++ )
         {
-            vec2d uw;
-            if ( i < num_pnts )
-            {
-                uw = uw_points[i];
-            }
-            else
-            {
-                uw = m_Surf->GetUW( points_out[i] );
-            }
-
-            vec3d pnt = m_Surf->CompPnt( uw.v[0], uw.v[1] );
-            nodeVec.push_back( AddNode( pnt, uw ) );
+            vec3d pnt = m_Surf->CompPnt( uw_out[i].x(), uw_out[i].y() );
+            nodeVec.push_back( AddNode( pnt, uw_out[i] ) );
         }
 
         //==== Load Triangles ====//

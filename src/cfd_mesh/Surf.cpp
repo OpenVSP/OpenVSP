@@ -1908,7 +1908,7 @@ void Surf::InitMesh( const vector< ISegChain* > &chains, const vector < vec2d > 
         }
     }
 
-    // Add additional points for Triangle -- these are structures Fix Points.
+    // Add additional points for the triangulator -- these are structures Fix Points.
     for ( int i = 0; i < adduw.size(); i++ )
     {
         uwPntVec.push_back( adduw[i] );
@@ -2267,7 +2267,7 @@ void Surf::BuildDistMap()
 #endif
 }
 
-void Surf::UtoIndexFrac( const double &u, int &indx, double &frac )
+void Surf::UtoIndexFrac( const double &u, int &indx, double &frac ) const
 {
     int num = m_STMap.size();
 
@@ -2472,6 +2472,69 @@ void Surf::FindSTBox( const vec2d &st, int &i_match, int &j_match )
             }
         }
     }
+}
+
+double Surf::CompSTScale( const vec2d &uw ) const
+{
+    // How s,t change with u and with w
+    vec2d tu, tw;
+
+    double asp = LinearSTAspect();
+
+    if ( asp > 0 )
+    {
+        tu = vec2d( asp, 0.0 );
+        tw = vec2d( 0.0, 1.0 );
+    }
+    else
+    {
+        double du = m_SurfCore.GetMaxU() - m_SurfCore.GetMinU();
+        double dw = m_SurfCore.GetMaxW() - m_SurfCore.GetMinW();
+
+        int iu, iw;
+        double fu, fw;
+        UtoIndexFrac( ( uw.x() - m_SurfCore.GetMinU() ) / du, iu, fu );
+        UtoIndexFrac( ( uw.y() - m_SurfCore.GetMinW() ) / dw, iw, fw );
+
+        const vec2d &p00 = m_STMap[ iu ][ iw ];
+        const vec2d &p10 = m_STMap[ iu + 1 ][ iw ];
+        const vec2d &p01 = m_STMap[ iu ][ iw + 1 ];
+        const vec2d &p11 = m_STMap[ iu + 1 ][ iw + 1 ];
+
+        double n = m_STMap.size() - 1;
+        tu = ( ( 1.0 - fw ) * ( p10 - p00 ) + fw * ( p11 - p01 ) ) * ( n / du );
+        tw = ( ( 1.0 - fu ) * ( p01 - p00 ) + fu * ( p11 - p10 ) ) * ( n / dw );
+    }
+
+    double det = tu.x() * tw.y() - tu.y() * tw.x();
+    if ( det == 0.0 )
+    {
+        return 0.0;
+    }
+
+    // The tangents are not defined off the surface, even by rounding.
+    double u = clamp( uw.x(), m_SurfCore.GetMinU(), m_SurfCore.GetMaxU() );
+    double w = clamp( uw.y(), m_SurfCore.GetMinW(), m_SurfCore.GetMaxW() );
+
+    vec3d su = m_SurfCore.CompTanU( u, w );
+    vec3d sw = m_SurfCore.CompTanW( u, w );
+
+    // How the point on the surface changes with s and with t
+    vec3d xs = ( su * tw.y() - sw * tu.y() ) / det;
+    vec3d xt = ( sw * tu.x() - su * tw.x() ) / det;
+
+    // Smaller singular value of the two
+    double e = dot( xs, xs );
+    double f = dot( xs, xt );
+    double g = dot( xt, xt );
+    double h = 0.5 * ( e - g );
+    double s2 = 0.5 * ( e + g ) - sqrt( h * h + f * f );
+
+    if ( !( s2 > 0.0 ) )
+    {
+        return 0.0;
+    }
+    return sqrt( s2 );
 }
 
 // Where in the cell p0, p1, p2, p3 -- corners at (0,0), (1,0), (0,1), (1,1) -- the point

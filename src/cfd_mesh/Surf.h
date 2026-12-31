@@ -299,6 +299,11 @@ public:
     vec2d GetST( const vec2d &uw );
     vec2d GetUW( const vec2d &st );
 
+    // Length on the surface per length in s,t.  The flattening keeps angles, so that is one number,
+    // except where its grid is too coarse for the surface.  There it is the smallest over all
+    // directions.  Zero where the flattening or the surface is degenerate.
+    double CompSTScale( const vec2d &uw ) const;
+
     bool ValidUW( vec2d & uw, double slop = 1.0e-4 ) const;
 
     bool BorderMatch( Surf* otherSurf );
@@ -617,7 +622,7 @@ protected:
     vector< int > m_LimReason;
     vector< double > m_LimR2;
 
-    void UtoIndexFrac( const double &u, int &indx, double &frac );
+    void UtoIndexFrac( const double &u, int &indx, double &frac ) const;
 
     vector < vector < vec2d > > m_STMap;
     TwoDNodeCloud m_UWMap;

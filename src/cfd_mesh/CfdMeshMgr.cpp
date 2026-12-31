@@ -8698,7 +8698,7 @@ void CfdMeshMgrSingleton::FindChainSides()
 
     // A chain is a copy on a surface where another chain on that surface runs through every one
     // of the points it gives the surface's mesh -- every other point, the ends of the segments
-    // Surf::InitMesh hands Triangle -- to the tolerance Surf::InitMesh merges them with.
+    // Surf::InitMesh hands the triangulator -- to the tolerance Surf::InitMesh merges them with.
     std::map < Surf*, vector < ISegChain* > > by_surf;
     for ( int k = 0 ; k < nchain ; k++ )
     {
