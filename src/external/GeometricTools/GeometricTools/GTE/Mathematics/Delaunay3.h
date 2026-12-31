@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -1338,7 +1338,7 @@ namespace gte
                 "Invalid dimension for tetrahedron search.");
 
             mQueryPoint = inP;
-            mIRQueryPoint = { inP[0], inP[1] };
+            mIRQueryPoint = { inP[0], inP[1], inP[2] };
 
             size_t const numTetrahedra = mIndices.size() / 4;
             info.path.resize(numTetrahedra);
@@ -1513,6 +1513,9 @@ namespace gte
             target.SetSign(source.GetSign());
             target.SetBiasedExponent(source.GetBiasedExponent());
             target.GetUInteger().CopyFrom(source.GetUInteger());
+#if defined(GTE_BINARY_SCIENTIFIC_SHOW_DOUBLE)
+            target.mValue = (double)target;
+#endif
             return target;
         }
 
@@ -2236,3 +2239,5 @@ namespace gte
         mutable std::vector<ComputeRational> mCRPool;
     };
 }
+
+

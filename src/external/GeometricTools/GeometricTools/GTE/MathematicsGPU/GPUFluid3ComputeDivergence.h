@@ -1,13 +1,13 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.02.16
 
 #pragma once
 
-#include <MathematicsGPU/GPUFluid2Parameters.h>
+#include <MathematicsGPU/GPUFluid3Parameters.h>
 #include <Graphics/GraphicsEngine.h>
 #include <Graphics/ProgramFactory.h>
 #include <Graphics/ConstantBuffer.h>
@@ -53,3 +53,5 @@ namespace gte
         static ProgramSources const msSource;
     };
 }
+
+

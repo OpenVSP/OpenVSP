@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -106,10 +106,10 @@ namespace gte
         {
             if (0 <= r && r < GetNumRows() && 0 <= c && c < GetNumCols())
             {
-#if defined(GTE_USE_ROW_MAJOR)
-                return mElements[c + static_cast<size_t>(mNumCols) * r];
-#else
+#if defined(GTE_USE_COL_MAJOR)
                 return mElements[r + static_cast<size_t>(mNumRows) * c];
+#else
+                return mElements[c + static_cast<size_t>(mNumCols) * r];
 #endif
             }
             LogError("Invalid index.");
@@ -119,10 +119,10 @@ namespace gte
         {
             if (0 <= r && r < GetNumRows() && 0 <= c && c < GetNumCols())
             {
-#if defined(GTE_USE_ROW_MAJOR)
-                return mElements[c + static_cast<size_t>(mNumCols) * r];
-#else
+#if defined(GTE_USE_COL_MAJOR)
                 return mElements[r + static_cast<size_t>(mNumRows) * c];
+#else
+                return mElements[c + static_cast<size_t>(mNumCols) * r];
 #endif
             }
             LogError("Invalid index.");
@@ -216,8 +216,7 @@ namespace gte
 
         inline bool operator!=(GMatrix const& mat) const
         {
-            return mNumRows == mat.mNumRows && mNumCols == mat.mNumCols
-                && mElements != mat.mElements;
+            return !operator==(mat);
         }
 
         inline bool operator< (GMatrix const& mat) const
@@ -704,3 +703,5 @@ namespace gte
         }
     }
 }
+
+

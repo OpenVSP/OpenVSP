@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.11.12
 
 // The functions were written based on the example source code
 // https://dev.w3.org/Amaya/libpng/example.c
@@ -201,7 +201,7 @@ std::shared_ptr<Texture2> WICFileIO::Load(std::string const& filename, bool want
         }
         else if (color_type == PNG_COLOR_TYPE_RGB)
         {
-            texture = std::make_shared<Texture2>(DF_R8G8B8A8_UNORM, width, height, wantMipmaps);
+            texture = std::make_shared<Texture2>(DF_R16G16B16A16_UNORM, width, height, wantMipmaps);
             trg = texture->Get<uint16_t>();
             for (png_uint_32 y = 0; y < height; ++y)
             {
@@ -257,9 +257,13 @@ bool WICFileIO::SaveToPNG(std::string const& filename, std::shared_ptr<Texture2>
         return false;
     }
 
-    int32_t bit_depth = 0;
-    int32_t color_type = 0;
-    png_uint_32 bytes_per_pixel = 0;
+    // NOTE: g++ 16.2.1 on Fedora 44 complained about the following 3
+    // variables potentially getting clobbered by a longjmp or vfork. The
+    // code compiled without complaint using previous versions of g++ on
+	// previous versions of Fedora.
+    volatile int32_t bit_depth = 0;
+    volatile int32_t color_type = 0;
+    volatile png_uint_32 bytes_per_pixel = 0;
     switch (texture->GetFormat())
     {
     case DF_R8G8B8A8_UNORM:
@@ -346,3 +350,5 @@ bool WICFileIO::SaveToPNG(std::string const& filename, std::shared_ptr<Texture2>
     png_write_end(helper.png_ptr, helper.info_ptr);
     return true;
 }
+
+

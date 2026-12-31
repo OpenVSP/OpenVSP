@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2025.05.10
 
 #include <Graphics/DX11/GTGraphicsDX11PCH.h>
 #include <Graphics/DX11/DX11Texture2.h>
@@ -198,3 +198,5 @@ void DX11Texture2::CreateUAView(ID3D11Device* device, D3D11_TEXTURE2D_DESC const
 
     DX11Log(device->CreateUnorderedAccessView(GetDXTexture(), &desc, &mUAView));
 }
+
+

@@ -1,15 +1,15 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.02.18
 
 #pragma once
 
 // Documentation for natural splines is found in
 // https://www.geometrictools.com/Documentation/NaturalSplines.pdf
-// The number of points must be 2 or larger. The points[] and times[] arrays
+// The number of points must be 3 or larger. The points[] and times[] arrays
 // must have the same number of elements. The times[] values must be strictly
 // increasing.
 
@@ -38,7 +38,7 @@ namespace gte
             mDelta{}
         {
             LogAssert(
-                numPoints >= 2 && f0 != nullptr && f1 != nullptr && times != nullptr,
+                numPoints >= 3 && f0 != nullptr && f1 != nullptr && times != nullptr,
                 "Invalid input.");
 
             int32_t numPm1 = numPoints - 1;
@@ -108,7 +108,7 @@ namespace gte
             mDelta{}
         {
             LogAssert(
-                numPoints >= 2 && f0 != nullptr && f1 != nullptr && times != nullptr,
+                numPoints >= 3 && f0 != nullptr && f1 != nullptr && times != nullptr,
                 "Invalid input.");
 
             int32_t numPm1 = numPoints - 1;
@@ -215,14 +215,15 @@ namespace gte
                         if (order >= 4)
                         {
                             // Compute fourth derivative.
+                            T const r120 = static_cast<T>(120);
                             denom *= mDelta[key];
-                            jet[4] = (r24 * poly[4] + u * (r60 * poly[5])) / denom;
+                            jet[4] = (r24 * poly[4] + u * (r120 * poly[5])) / denom;
 
                             if (order >= 5)
                             {
                                 // Compute fifth derivative.
                                 denom *= mDelta[key];
-                                jet[5] = (r60 * poly[5]) / denom;
+                                jet[5] = (r120 * poly[5]) / denom;
 
                                 for (uint32_t i = 6; i <= order; ++i)
                                 {
@@ -451,3 +452,5 @@ namespace gte
         std::vector<T> mDelta;
     };
 }
+
+

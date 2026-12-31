@@ -1,0 +1,30 @@
+# User-specific files
+
+# Cache
+.cache/
+
+# Build artifacts
+build*/
+!build2/
+
+# CMake related
+CMakeUserPresets.json
+CMakeFiles/
+cmake/config/auto
+
+# Visual Studio cache/options directory
+.vs/
+.vscode/
+!GTE/.vscode/
+
+# Ignore Mathematica folders
+Mathematica/
+
+# Geometric Tools output folders (can be batch deleted without concern for source control)
+_Output/
+
+# User-specific settings
+*.user
+
+# Output of unit tests
+GTL/UnitTests/UTResults.txt

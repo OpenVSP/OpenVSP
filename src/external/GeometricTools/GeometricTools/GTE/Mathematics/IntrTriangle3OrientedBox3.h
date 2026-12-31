@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.1.2026.01.03
 
 #pragma once
 
@@ -12,20 +12,15 @@
 // The find-intersection query clips the triangle against the faces of
 // the oriented box.
 
-#include <Mathematics/FIQuery.h>
-#include <Mathematics/TIQuery.h>
-#include <Mathematics/IntrConvexPolygonHyperplane.h>
-#include <Mathematics/Triangle.h>
 #include <Mathematics/OrientedBox.h>
-#include <Mathematics/Vector3.h>
-#include <cmath>
+#include <Mathematics/IntrTriangle3CanonicalBox3.h>
+#include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace gte
 {
-    template <typename Real>
-    class TIQuery<Real, Triangle3<Real>, OrientedBox3<Real>>
+    template <typename T>
+    class TIQuery<T, Triangle3<T>, OrientedBox3<T>>
     {
     public:
         struct Result
@@ -39,109 +34,39 @@ namespace gte
             bool intersect;
         };
 
-        Result operator()(Triangle3<Real> const& triangle, OrientedBox3<Real> const& box)
+        Result operator()(Triangle3<T> const& triangle, OrientedBox3<T> const& box)
         {
             Result result{};
 
-            Real min0 = (Real)0, max0 = (Real)0, min1 = (Real)0, max1 = (Real)0;
-            Vector3<Real> D, edge[3];
+            // Transform the oriented box to a canonical box. Transform the
+            // triangle vertices accordingly.
+            CanonicalBox3<T> canonicalBox(box.extent);
 
-            // Test direction of triangle normal.
-            edge[0] = triangle.v[1] - triangle.v[0];
-            edge[1] = triangle.v[2] - triangle.v[0];
-            D = Cross(edge[0], edge[1]);
-            min0 = Dot(D, triangle.v[0]);
-            max0 = min0;
-            GetProjection(D, box, min1, max1);
-            if (max1 < min0 || max0 < min1)
+            Triangle3<T> transformedTriangle{};
+            for (std::size_t j = 0; j < 3; ++j)
             {
-                result.intersect = false;
-                return result;
-            }
-
-            // Test direction of box faces.
-            for (int32_t i = 0; i < 3; ++i)
-            {
-                D = box.axis[i];
-                GetProjection(D, triangle, min0, max0);
-                Real DdC = Dot(D, box.center);
-                min1 = DdC - box.extent[i];
-                max1 = DdC + box.extent[i];
-                if (max1 < min0 || max0 < min1)
+                Vector3<T> diff = triangle.v[j] - box.center;
+                for (std::int32_t i = 0; i < 3; ++i)
                 {
-                    result.intersect = false;
-                    return result;
+                    transformedTriangle.v[j][i] = Dot(box.axis[i], diff);
                 }
             }
 
-            // Test direction of triangle-box edge cross products.
-            edge[2] = edge[1] - edge[0];
-            for (int32_t i0 = 0; i0 < 3; ++i0)
-            {
-                for (int32_t i1 = 0; i1 < 3; ++i1)
-                {
-                    D = Cross(edge[i0], box.axis[i1]);
-                    GetProjection(D, triangle, min0, max0);
-                    GetProjection(D, box, min1, max1);
-                    if (max1 < min0 || max0 < min1)
-                    {
-                        result.intersect = false;
-                        return result;
-                    }
-                }
-            }
+            // Execute the test-intersection query.
+            TCQuery tcQuery{};
+            TCResult tcResult = tcQuery(transformedTriangle, canonicalBox);
+            result.intersect = tcResult.intersect;
 
-            result.intersect = true;
             return result;
         }
 
     private:
-        void GetProjection(Vector3<Real> const& axis, Triangle3<Real> const& triangle, Real& imin, Real& imax)
-        {
-            Real dot[3] =
-            {
-                Dot(axis, triangle.v[0]),
-                Dot(axis, triangle.v[1]),
-                Dot(axis, triangle.v[2])
-            };
-
-            imin = dot[0];
-            imax = imin;
-
-            if (dot[1] < imin)
-            {
-                imin = dot[1];
-            }
-            else if (dot[1] > imax)
-            {
-                imax = dot[1];
-            }
-
-            if (dot[2] < imin)
-            {
-                imin = dot[2];
-            }
-            else if (dot[2] > imax)
-            {
-                imax = dot[2];
-            }
-        }
-
-        void GetProjection(Vector3<Real> const& axis, OrientedBox3<Real> const& box, Real& imin, Real& imax)
-        {
-            Real origin = Dot(axis, box.center);
-            Real maximumExtent =
-                std::fabs(box.extent[0] * Dot(axis, box.axis[0])) +
-                std::fabs(box.extent[1] * Dot(axis, box.axis[1])) +
-                std::fabs(box.extent[2] * Dot(axis, box.axis[2]));
-
-            imin = origin - maximumExtent;
-            imax = origin + maximumExtent;
-        }
+        using TCQuery = TIQuery<T, Triangle3<T>, CanonicalBox3<T>>;
+        using TCResult = typename TCQuery::Result;
     };
 
-    template <typename Real>
-    class FIQuery<Real, Triangle3<Real>, OrientedBox3<Real>>
+    template <typename T>
+    class FIQuery<T, Triangle3<T>, OrientedBox3<T>>
     {
     public:
         struct Result
@@ -153,71 +78,80 @@ namespace gte
             {
             }
 
-            std::vector<Vector3<Real>> insidePolygon;
-            std::vector<std::vector<Vector3<Real>>> outsidePolygons;
+            std::vector<Vector3<T>> insidePolygon;
+            std::vector<std::vector<Vector3<T>>> outsidePolygons;
         };
 
-        Result operator()(Triangle3<Real> const& triangle, OrientedBox3<Real> const& box)
+        Result operator()(Triangle3<T> const& triangle, OrientedBox3<T> const& box)
         {
             Result result{};
 
             // Start with the triangle and clip it against each face of the
-            // box.  The largest number of vertices for the polygon of
+            // box. The largest number of vertices for the polygon of
             // intersection is 7.
             result.insidePolygon.resize(3);
-            for (int32_t i = 0; i < 3; ++i)
+            for (std::int32_t i = 0; i < 3; ++i)
             {
                 result.insidePolygon[i] = triangle.v[i];
             }
 
-            typedef FIQuery<Real, std::vector<Vector<3, Real>>, Hyperplane<3, Real>> PPQuery;
+            // Create planes for the box faces that with normals that point
+            // inside the box.
+            std::array<Plane3<T>, 6> planes{};
+            planes[0].normal = -box.axis[0];
+            planes[0].constant = Dot(planes[0].normal, box.center) - box.extent[0];
+            planes[1].normal = -box.axis[1];
+            planes[1].constant = Dot(planes[1].normal, box.center) - box.extent[1];
+            planes[2].normal = -box.axis[2];
+            planes[2].constant = Dot(planes[2].normal, box.center) - box.extent[2];
+            planes[3].normal = +box.axis[0];
+            planes[3].constant = Dot(planes[3].normal, box.center) - box.extent[0];
+            planes[4].normal = +box.axis[1];
+            planes[4].constant = Dot(planes[4].normal, box.center) - box.extent[1];
+            planes[5].normal = +box.axis[2];
+            planes[5].constant = Dot(planes[5].normal, box.center) - box.extent[2];
 
-            Plane3<Real> plane{};
-            PPQuery ppQuery{};
-            typename PPQuery::Result ppResult{};
-            for (int32_t dir = -1; dir <= 1; dir += 2)
+            for (auto const& plane : planes)
             {
-                for (int32_t side = 0; side < 3; ++side)
+                PPResult ppResult = PPQuery{}(result.insidePolygon, plane);
+                switch (ppResult.configuration)
                 {
-                    // Create a plane for the box face that points inside the box.
-                    plane.normal = ((Real)dir) * box.axis[side];
-                    plane.constant = Dot(plane.normal, box.center) - box.extent[side];
-
-                    ppResult = ppQuery(result.insidePolygon, plane);
-                    switch (ppResult.configuration)
-                    {
-                    case PPQuery::Configuration::SPLIT:
-                        result.insidePolygon = ppResult.positivePolygon;
-                        result.outsidePolygons.push_back(ppResult.negativePolygon);
-                        break;
-                    case PPQuery::Configuration::POSITIVE_SIDE_VERTEX:
-                    case PPQuery::Configuration::POSITIVE_SIDE_EDGE:
-                    case PPQuery::Configuration::POSITIVE_SIDE_STRICT:
-                        // The result.insidePolygon is already
-                        // ppResult.positivePolygon, but to make it clear,
-                        // assign it here.
-                        result.insidePolygon = ppResult.positivePolygon;
-                        break;
-                    case PPQuery::Configuration::NEGATIVE_SIDE_VERTEX:
-                    case PPQuery::Configuration::NEGATIVE_SIDE_EDGE:
-                    case PPQuery::Configuration::NEGATIVE_SIDE_STRICT:
-                        result.insidePolygon.clear();
-                        result.outsidePolygons.push_back(ppResult.negativePolygon);
-                        return result;
-                    case PPQuery::Configuration::CONTAINED:
-                        // A triangle coplanar with a box face will be
-                        // processed as if it is inside the box.
-                        result.insidePolygon = ppResult.intersection;
-                        break;
-                    default:
-                        result.insidePolygon.clear();
-                        result.outsidePolygons.clear();
-                        break;
-                    }
+                case PPQuery::Configuration::SPLIT:
+                    result.insidePolygon = ppResult.positivePolygon;
+                    result.outsidePolygons.push_back(ppResult.negativePolygon);
+                    break;
+                case PPQuery::Configuration::POSITIVE_SIDE_VERTEX:
+                case PPQuery::Configuration::POSITIVE_SIDE_EDGE:
+                case PPQuery::Configuration::POSITIVE_SIDE_STRICT:
+                    // The result.insidePolygon is already
+                    // ppResult.positivePolygon, but to make it clear,
+                    // assign it here.
+                    result.insidePolygon = ppResult.positivePolygon;
+                    break;
+                case PPQuery::Configuration::NEGATIVE_SIDE_VERTEX:
+                case PPQuery::Configuration::NEGATIVE_SIDE_EDGE:
+                case PPQuery::Configuration::NEGATIVE_SIDE_STRICT:
+                    result.insidePolygon.clear();
+                    result.outsidePolygons.push_back(ppResult.negativePolygon);
+                    return result;
+                case PPQuery::Configuration::CONTAINED:
+                    // A triangle coplanar with a box face will be processed
+                    // as if it were inside the box.
+                    result.insidePolygon = ppResult.intersection;
+                    break;
+                default:
+                    result.insidePolygon.clear();
+                    result.outsidePolygons.clear();
+                    break;
                 }
             }
 
             return result;
         }
+
+        using PPQuery = FIQuery<T, std::vector<Vector3<T>>, Plane3<T>>;
+        using PPResult = typename PPQuery::Result;
     };
 }
+
+

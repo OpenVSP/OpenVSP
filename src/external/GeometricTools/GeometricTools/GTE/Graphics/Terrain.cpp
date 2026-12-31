@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.02.19
 
 #include <Graphics/GTGraphicsPCH.h>
 #include <Graphics/Terrain.h>
@@ -125,10 +125,10 @@ void Terrain::OnCameraMotion()
 {
     // Get the camera location/direction in the model space of the terrain.
     Vector4<float> worldEye = mCamera->GetPosition();
-#if defined(GTE_USE_MAT_VEC)
-    Vector4<float> modelEye = worldTransform.Inverse() * worldEye;
-#else
+#if defined(GTE_USE_VEC_MAT)
     Vector4<float> modelEye = worldEye * worldTransform.Inverse();
+#else
+    Vector4<float> modelEye = worldTransform.Inverse() * worldEye;
 #endif
 
     // Update the model-space origins of the terrain pages.  Start the
@@ -252,7 +252,7 @@ float Terrain::Page::GetHeight(float x, float y) const
     {
         float diff = dx - dy;
         h00 = GetHeight(row, col);
-        h11 = GetHeight(row + 1, col);
+        h11 = GetHeight(row + 1, col + 1);
         if (diff > 0.0f)
         {
             h10 = GetHeight(row, col + 1);
@@ -306,3 +306,5 @@ std::shared_ptr<Terrain::Page> Terrain::GetPage(float x, float y) const
     auto page = std::dynamic_pointer_cast<Page>(child);
     return page;
 }
+
+

@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.02.19
 
 #pragma once
 
@@ -161,7 +161,7 @@ namespace gte
                     std::array<Real, 2> product;
                 };
 
-                int32_t numElements = (1 << static_cast<uint32_t>(n - 1));
+                int32_t numElements = static_cast<int32_t>(1u << static_cast<uint32_t>(n - 1));
                 std::vector<Info> info(numElements);
                 info[0].numBits = 0;
                 info[0].product[0] = one;
@@ -218,3 +218,5 @@ namespace gte
         }
     };
 }
+
+

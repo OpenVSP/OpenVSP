@@ -47,7 +47,7 @@ software is based in part on the work of the Independent JPEG Group.
 Jonathan Richard Shewchuk
 
 **[GeometricTools](https://github.com/davideberly/GeometricTools)** - Boost Software License 1.0\
-Copyright (c) 1998-2023 David Eberly, Geometric Tools
+Copyright (c) 1998-2026 David Eberly, Geometric Tools
 
 **[GL2PS](https://github.com/ramcdona/gl2ps)** - GL2PS license 2\
 Copyright (c) 1999-2026 Christophe Geuzaine

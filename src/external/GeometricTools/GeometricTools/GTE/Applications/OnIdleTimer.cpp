@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.02.16
 
 #include <Applications/GTApplicationsPCH.h>
 #include <Applications/OnIdleTimer.h>
@@ -63,7 +63,7 @@ double OnIdleTimer::GetSecondsPerFrame() const
     {
         double numFrames = static_cast<double>(mAccumulatedFrameCount);
         double numMilliseconds = static_cast<double>(mAccumulatedTime);
-        return 1000.0 * numMilliseconds / numFrames;
+        return numMilliseconds / (1000.0 * numFrames);
     }
     else
     {
@@ -94,3 +94,5 @@ std::string OnIdleTimer::GetFPS() const
     stream << "fps: " << GetFramesPerSecond();
     return stream.str();
 }
+
+

@@ -3,12 +3,13 @@ if(COMMAND cmake_policy)
     cmake_policy(SET CMP0048 NEW)
 endif()
 
-set(GTE_VERSION_MAJOR 6)
-set(GTE_VERSION_MINOR 8)
+cmake_minimum_required(VERSION 3.10)
+
+set(GTE_VERSION_MAJOR 8)
+set(GTE_VERSION_MINOR 4)
 
 project(Samples VERSION ${GTE_VERSION_MAJOR}.${GTE_VERSION_MINOR})
 
-cmake_minimum_required(VERSION 3.8)
 add_subdirectory(Distance)
 add_subdirectory(Geometrics)
 add_subdirectory(Graphics)
@@ -17,3 +18,15 @@ add_subdirectory(Intersection)
 add_subdirectory(Mathematics)
 add_subdirectory(Physics)
 add_subdirectory(SceneGraphs)
+
+add_custom_target(Samples)
+add_dependencies(Samples
+    Samples_Distance
+    Samples_Geometrics
+    Samples_Graphics
+    Samples_Imagics
+    Samples_Intersection
+    Samples_Mathematics
+    Samples_Physics
+    Samples_SceneGraphs
+)

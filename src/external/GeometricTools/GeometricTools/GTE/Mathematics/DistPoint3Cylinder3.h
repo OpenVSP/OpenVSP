@@ -1,15 +1,16 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.08.08
 
 #pragma once
 
 // Compute the distance from a point to a cylinder that is finite or infinite.
 // The queries consider the cylinder to be a solid.
 
+#include <Mathematics/Logger.h>
 #include <Mathematics/DCPQuery.h>
 #include <Mathematics/Cylinder3.h>
 #include <Mathematics/Vector3.h>
@@ -58,12 +59,18 @@ namespace gte
                 Dot(basis[0], delta)
             };
 
+            LogAssert(cylinder.radius > static_cast<T>(0),
+                "The cylinder must have a positive radius.");
+
             if (cylinder.height == std::numeric_limits<T>::max())
             {
                 DoQueryInfiniteCylinder(P, cylinder.radius, result);
             }
             else
             {
+                LogAssert(cylinder.height > static_cast<T>(0),
+                    "The cylinder must have a positive height.");
+
                 DoQueryFiniteCylinder(P, cylinder.radius, cylinder.height, result);
             }
 
@@ -129,3 +136,5 @@ namespace gte
         }
     };
 }
+
+

@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2025.05.10
 
 #include <Applications/GTApplicationsPCH.h>
 #include <Applications/Window3.h>
@@ -53,6 +53,8 @@ bool Window3::OnResize(int32_t xSize, int32_t ySize)
         float upFovDegrees, aspectRatio, dMin, dMax;
         mCamera->GetFrustum(upFovDegrees, aspectRatio, dMin, dMax);
         mCamera->SetFrustum(upFovDegrees, GetAspectRatio(), dMin, dMax);
+        mTrackBall.SetXSize(xSize);
+        mTrackBall.SetYSize(ySize);
         mPVWMatrices.Update();
         return true;
     }
@@ -124,3 +126,5 @@ bool Window3::OnMouseMotion(MouseButton button, int32_t x, int32_t y, uint32_t)
 
     return false;
 }
+
+

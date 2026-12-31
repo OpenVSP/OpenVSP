@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.08.08
 
 #pragma once
 
@@ -56,42 +56,39 @@ namespace gte
                 Real invSize = (Real)1 / (Real)numIndices;
                 mean *= invSize;
 
-                if (std::isfinite(mean[0]) && std::isfinite(mean[1]))
+                // Compute the covariance matrix of the points.
+                Real covar00 = (Real)0, covar01 = (Real)0, covar02 = (Real)0;
+                Real covar11 = (Real)0, covar12 = (Real)0, covar22 = (Real)0;
+                currentIndex = indices;
+                for (size_t i = 0; i < numIndices; ++i)
                 {
-                    // Compute the covariance matrix of the points.
-                    Real covar00 = (Real)0, covar01 = (Real)0, covar02 = (Real)0;
-                    Real covar11 = (Real)0, covar12 = (Real)0, covar22 = (Real)0;
-                    currentIndex = indices;
-                    for (size_t i = 0; i < numIndices; ++i)
-                    {
-                        Vector3<Real> diff = points[*currentIndex++] - mean;
-                        covar00 += diff[0] * diff[0];
-                        covar01 += diff[0] * diff[1];
-                        covar02 += diff[0] * diff[2];
-                        covar11 += diff[1] * diff[1];
-                        covar12 += diff[1] * diff[2];
-                        covar22 += diff[2] * diff[2];
-                    }
-                    covar00 *= invSize;
-                    covar01 *= invSize;
-                    covar02 *= invSize;
-                    covar11 *= invSize;
-                    covar12 *= invSize;
-                    covar22 *= invSize;
-
-                    // Solve the eigensystem.
-                    SymmetricEigensolver3x3<Real> es;
-                    std::array<Real, 3> eval;
-                    std::array<std::array<Real, 3>, 3> evec;
-                    es(covar00, covar01, covar02, covar11, covar12, covar22,
-                        false, +1, eval, evec);
-                    mParameters.center = mean;
-                    mParameters.axis[0] = evec[0];
-                    mParameters.axis[1] = evec[1];
-                    mParameters.axis[2] = evec[2];
-                    mParameters.extent = eval;
-                    return true;
+                    Vector3<Real> diff = points[*currentIndex++] - mean;
+                    covar00 += diff[0] * diff[0];
+                    covar01 += diff[0] * diff[1];
+                    covar02 += diff[0] * diff[2];
+                    covar11 += diff[1] * diff[1];
+                    covar12 += diff[1] * diff[2];
+                    covar22 += diff[2] * diff[2];
                 }
+                covar00 *= invSize;
+                covar01 *= invSize;
+                covar02 *= invSize;
+                covar11 *= invSize;
+                covar12 *= invSize;
+                covar22 *= invSize;
+
+                // Solve the eigensystem.
+                SymmetricEigensolver3x3<Real> es;
+                std::array<Real, 3> eval;
+                std::array<std::array<Real, 3>, 3> evec;
+                es(covar00, covar01, covar02, covar11, covar12, covar22,
+                    false, +1, eval, evec);
+                mParameters.center = mean;
+                mParameters.axis[0] = evec[0];
+                mParameters.axis[1] = evec[1];
+                mParameters.axis[2] = evec[2];
+                mParameters.extent = eval;
+                return true;
             }
 
             mParameters.center = Vector3<Real>::Zero();
@@ -141,3 +138,5 @@ namespace gte
         OrientedBox3<Real> mParameters;
     };
 }
+
+

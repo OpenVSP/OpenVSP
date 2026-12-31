@@ -22,7 +22,7 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <ProjectGuid>{9983e720-bd11-465e-a297-c7b2d1f76b44}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>BitmapFontCreator.v17</RootNamespace>
+    <RootNamespace>BitmapFontCreator</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

@@ -1,13 +1,14 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.11.12
 
 #include <Applications/GTApplicationsPCH.h>
 #include <Applications/Command.h>
 #include <Mathematics/Logger.h>
+#include <cstdlib>
 using namespace gte;
 
 std::string const Command::msOptNotFound("Option not found.");
@@ -146,6 +147,11 @@ size_t Command::GetInteger(std::string const& name, int32_t& value)
     {
         if (!mProcessed[i] && mArguments[i] == (msDash + name))
         {
+            if (i + 1 >= mArguments.size())
+            {
+                mLastError = msArgRequired;
+                return 0;
+            }
             std::string argument = mArguments[i + 1];
             if (mProcessed[i + 1] ||
                 (argument[0] == '-' && !isdigit(static_cast<int32_t>(argument[1]))))
@@ -192,6 +198,11 @@ size_t Command::GetFloat(std::string const& name, float& value)
     {
         if (!mProcessed[i] && mArguments[i] == (msDash + name))
         {
+            if (i + 1 >= mArguments.size())
+            {
+                mLastError = msArgRequired;
+                return 0;
+            }
             std::string argument = mArguments[i + 1];
             if (mProcessed[i + 1] ||
                 (argument[0] == '-' && !isdigit(static_cast<int32_t>(argument[1]))))
@@ -238,6 +249,11 @@ size_t Command::GetDouble(std::string const& name, double& value)
     {
         if (!mProcessed[i] && mArguments[i] == (msDash + name))
         {
+            if (i + 1 >= mArguments.size())
+            {
+                mLastError = msArgRequired;
+                return 0;
+            }
             std::string argument = mArguments[i + 1];
             if (mProcessed[i + 1] ||
                 (argument[0] == '-' && !isdigit(static_cast<int32_t>(argument[1]))))
@@ -284,6 +300,11 @@ size_t Command::GetString(std::string const& name, std::string& value)
     {
         if (!mProcessed[i] && mArguments[i] == (msDash + name))
         {
+            if (i + 1 >= mArguments.size())
+            {
+                mLastError = msArgRequired;
+                return 0;
+            }
             std::string argument = mArguments[i + 1];
             if (mProcessed[i + 1] || argument[0] == '-')
             {
@@ -330,3 +351,5 @@ size_t Command::GetFilename(std::string& value, size_t startArgIndex)
 
     return matchFound;
 }
+
+

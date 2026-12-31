@@ -3,12 +3,13 @@ if(COMMAND cmake_policy)
     cmake_policy(SET CMP0048 NEW)
 endif()
 
-set(GTE_VERSION_MAJOR 6)
-set(GTE_VERSION_MINOR 8)
+cmake_minimum_required(VERSION 3.10)
+
+set(GTE_VERSION_MAJOR 8)
+set(GTE_VERSION_MINOR 4)
 
 project(Intersection VERSION ${GTE_VERSION_MAJOR}.${GTE_VERSION_MINOR})
 
-cmake_minimum_required(VERSION 3.8)
 add_subdirectory(AllPairsTriangles)
 add_subdirectory(IntersectBoxCone)
 add_subdirectory(IntersectBoxCylinder)
@@ -28,3 +29,26 @@ add_subdirectory(IntersectTriangles2D)
 add_subdirectory(MovingCircleRectangle)
 add_subdirectory(MovingSphereBox)
 add_subdirectory(MovingSphereTriangle)
+
+add_custom_target(Samples_Intersection)
+add_dependencies(Samples_Intersection
+    AllPairsTriangles
+    IntersectBoxCone
+    IntersectBoxCylinder
+    IntersectBoxSphere
+    IntersectConvexPolyhedra
+    IntersectCylinders
+    IntersectEllipses
+    IntersectInfiniteCylinders
+    IntersectLineRectangle
+    IntersectLineTorus
+    IntersectPlaneConvexPolyhedron
+    IntersectRayPolygon
+    IntersectSphereCone
+    IntersectTriangleBox
+    IntersectTriangleCylinder
+    IntersectTriangles2D
+    MovingCircleRectangle
+    MovingSphereBox
+    MovingSphereTriangle
+)

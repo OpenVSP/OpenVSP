@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.12.04
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -533,7 +533,7 @@ namespace gte
             adjacents.resize(numTriangles);
 
             TrianglePtrSizeTMap triIndexMap;
-            triIndexMap.insert(std::make_pair( (Triangle*) nullptr, std::numeric_limits<size_t>::max()));
+            triIndexMap.insert(std::make_pair(nullptr, std::numeric_limits<size_t>::max()));
             size_t index = 0;
             for (auto const& element : mTMap)
             {
@@ -942,3 +942,5 @@ namespace gte
         bool mThrowOnNonmanifoldInsertion;
     };
 }
+
+

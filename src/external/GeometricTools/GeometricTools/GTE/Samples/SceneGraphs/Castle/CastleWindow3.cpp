@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2025.05.10
 
 #include "CastleWindow3.h"
 #include <Applications/WICFileIO.h>
@@ -355,7 +355,7 @@ void CastleWindow3::CreateLights()
     mDLightRoot = std::make_shared<Node>();
     mDLightRoot->localTransform.SetTranslation(-1824.998657f, -1531.269775f, 3886.592773f);
     mDLightRoot->localTransform.SetRotation(
-        AxisAngle<4, float>({ -0.494124f, 0.325880f, 0.806005f }, 1.371538f));
+        AxisAngle<4, float>({ -0.494124f, 0.325880f, 0.806005f, 0.0f }, 1.371538f));
 
     mDLightRoot->AttachChild(lightNode);
     mDLightRoot->Update();
@@ -861,14 +861,14 @@ void CastleWindow3::UpdateCameraLightModelPositions(Spatial* object)
         {
             Matrix4x4<float> invWMatrix = visual->worldTransform.GetHInverse();
             auto const& geometry = ltEffect->GetGeometry();
-#if defined(GTE_USE_MAT_VEC)
-            geometry->lightModelPosition = invWMatrix * mDLight->GetPosition();
-            geometry->lightModelDirection = invWMatrix * mDLight->GetDVector();
-            geometry->cameraModelPosition = invWMatrix * mCamera->GetPosition();
-#else
+#if defined(GTE_USE_VEC_MAT)
             geometry->lightModelPosition = mDLight->GetPosition() * invWMatrix;
             geometry->lightModelDirection = mDLight->GetDVector() * invWMatrix;
             geometry->cameraModelPosition = mCamera->GetPosition() * invWMatrix;
+#else
+            geometry->lightModelPosition = invWMatrix * mDLight->GetPosition();
+            geometry->lightModelDirection = invWMatrix * mDLight->GetDVector();
+            geometry->cameraModelPosition = invWMatrix * mCamera->GetPosition();
 #endif
             Normalize(geometry->lightModelDirection);
             ltEffect->UpdateGeometryConstant();
@@ -1074,3 +1074,5 @@ std::vector<std::string> const CastleWindow3::msTextureInventory =
     "walllightmap.png",
     "woodceiling.png"
 };
+
+

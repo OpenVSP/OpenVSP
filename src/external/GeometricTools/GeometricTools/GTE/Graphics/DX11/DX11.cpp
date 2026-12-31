@@ -1,15 +1,16 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.11.12
 
 #include <Graphics/DX11/GTGraphicsDX11PCH.h>
 #include <Graphics/DX11/DX11.h>
 #include <comdef.h>
 #include <codecvt>
 #include <locale>
+#include <vector>
 using namespace gte;
 
 HRESULT DX11::SetPrivateName(ID3D11DeviceChild* object, std::string const& name)
@@ -50,8 +51,15 @@ void DX11::Log(HRESULT hr, char const* file, char const* function, int32_t line)
 {
     if (FAILED(hr))
     {
-        std::wstring_convert<std::codecvt_utf8<wchar_t>> convl;
-        std::string message = convl.to_bytes(_com_error(hr).ErrorMessage());
+        auto const* errorMessage = _com_error(hr).ErrorMessage();
+        std::wstring input(errorMessage);
+        std::int32_t numInput = static_cast<std::int32_t>(input.size());
+        std::vector<char> output(numInput + 1, 0);
+        WideCharToMultiByte(CP_ACP, 0, input.data(), numInput, output.data(), numInput + 1, NULL, NULL);
+        output.back() = 0;
+        std::string message = output.data();
         throw std::runtime_error(std::string(file) + "(" + std::string(function) + "," + std::to_string(line) + "): " + message + "\n");
     }
 }
+
+

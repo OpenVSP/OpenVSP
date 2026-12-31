@@ -1,12 +1,13 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2026.11.12
 
 #include <Graphics/DX11/GTGraphicsDX11PCH.h>
 #include <Graphics/DX11/HLSLShaderFactory.h>
+#include <cstring>
 using namespace gte;
 
 HLSLReflection HLSLShaderFactory::CreateFromFile(std::string const& filename,
@@ -106,10 +107,10 @@ ID3DBlob* HLSLShaderFactory::CompileShader(std::string const& name,
     std::vector<D3D_SHADER_MACRO> localDefinitions(definitions.size() + 2);
     std::string umvName = "GTE_USE_MAT_VEC";
     std::string umvValue;
-#if defined(GTE_USE_MAT_VEC)
-    umvValue = "1";
-#else
+#if defined(GTE_USE_VEC_MAT)
     umvValue = "0";
+#else
+    umvValue = "1";
 #endif
     localDefinitions.front().Name = umvName.c_str();
     localDefinitions.front().Definition = umvValue.c_str();
@@ -126,10 +127,10 @@ ID3DBlob* HLSLShaderFactory::CompileShader(std::string const& name,
     {
         // The matrix storage was not explicitly set.  Use the storage
         // consistent with the CPU storage.
-#if defined(GTE_USE_ROW_MAJOR)
-        compileFlags |= D3DCOMPILE_PACK_MATRIX_ROW_MAJOR;
-#else
+#if defined(GTE_USE_COL_MAJOR)
         compileFlags |= D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR;
+#else
+        compileFlags |= D3DCOMPILE_PACK_MATRIX_ROW_MAJOR;
 #endif
     }
 
@@ -214,7 +215,7 @@ bool HLSLShaderFactory::ReflectShader(std::string const& name,
         shader.SetTarget(std::string(target));
         shader.SetCompiledCode(numBytes, buffer);
 
-        if (shader.GetDescription().shaderType == D3D11_SHVER_COMPUTE_SHADER)
+        if (shader.GetDescription().shaderType == D3D_SHVER_COMPUTE_SHADER)
         {
             // The return value of GetThreadGroupSize is numX*numY*numZ, so
             // it is safe to ignore.
@@ -514,3 +515,5 @@ bool HLSLShaderFactory::IsTextureArray(D3D_SRV_DIMENSION dim)
         || dim == D3D_SRV_DIMENSION_TEXTURECUBE
         || dim == D3D_SRV_DIMENSION_TEXTURECUBEARRAY;
 }
+
+

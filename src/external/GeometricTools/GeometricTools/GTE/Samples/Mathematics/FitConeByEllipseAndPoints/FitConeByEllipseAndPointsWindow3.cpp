@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.2.2022.02.25
+// File Version: 8.0.2026.08.08
 
 #include "FitConeByEllipseAndPointsWindow3.h"
 #include <Graphics/MeshFactory.h>
@@ -272,6 +272,7 @@ void FitConeByEllipseAndPointsWindow3::CreateScene()
     mf.SetVertexFormat(vformat);
 
     mBoxMesh.reserve(boxes.size());
+    mBoxMesh.clear();
     for (size_t i = 0; i < boxes.size(); ++i)
     {
         auto const& box = boxes[i];
@@ -410,3 +411,5 @@ void FitConeByEllipseAndPointsWindow3::DeleteScene()
 
     mConeMesh.reset();
 }
+
+

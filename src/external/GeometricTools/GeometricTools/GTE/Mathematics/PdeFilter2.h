@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.11.12
 
 #pragma once
 
@@ -46,6 +46,12 @@ namespace gte
             mMask(static_cast<size_t>(xBound) + 2, static_cast<size_t>(yBound) + 2),
             mHasMask(mask != nullptr)
         {
+            LogAssert(
+                xSpacing > (Real)0 &&
+                ySpacing > (Real)0 &&
+                mask != nullptr,
+                "Invalid input.");
+
             for (int32_t i = 0; i < 2; ++i)
             {
                 mBuffer[i] = Array2<Real>(static_cast<size_t>(xBound) + 2, static_cast<size_t>(yBound) + 2);
@@ -496,3 +502,5 @@ namespace gte
         bool mHasMask;
     };
 }
+
+

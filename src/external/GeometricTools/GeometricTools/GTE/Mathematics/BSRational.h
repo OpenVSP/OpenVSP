@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.02.19
 
 #pragma once
 
@@ -248,13 +248,13 @@ namespace gte
             {
                 fpNumber = number.substr(1);
                 sign = +1;
-                LogAssert(fpNumber.size() > 1, "Invalid number format.");
+                LogAssert(fpNumber.size() > 0, "Invalid number format.");
             }
             else if (number[0] == '-')
             {
                 fpNumber = number.substr(1);
                 sign = -1;
-                LogAssert(fpNumber.size() > 1, "Invalid number format.");
+                LogAssert(fpNumber.size() > 0, "Invalid number format.");
             }
             else
             {
@@ -897,6 +897,12 @@ namespace std
     template <typename UInteger>
     inline gte::BSRational<UInteger> frexp(gte::BSRational<UInteger> const& x, int32_t* exponent)
     {
+        if (x.GetSign() == 0)
+        {
+            *exponent = 0;
+            return gte::BSRational<UInteger>(0);
+        }
+
         gte::BSRational<UInteger> result = x;
         auto& numer = result.GetNumerator();
         auto& denom = result.GetDenominator();
@@ -1103,3 +1109,5 @@ namespace gte
     template <typename UInteger>
     struct _has_division_operator_internal<BSRational<UInteger>> : std::true_type {};
 }
+
+

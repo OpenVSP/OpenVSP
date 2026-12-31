@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -168,7 +168,7 @@ namespace gte
         }
 
         // If (i,j) is in the overlap set, then box i and box j are
-        // overlapping.  The indices are those for the the input array.  The
+        // overlapping.  The indices are those for the input array.  The
         // set elements (i,j) are stored so that i < j.
         inline std::set<EdgeKey<false>> const& GetOverlap() const
         {
@@ -281,3 +281,5 @@ namespace gte
         std::vector<int32_t> mXLookup, mYLookup, mZLookup;
     };
 }
+
+

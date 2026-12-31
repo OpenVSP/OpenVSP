@@ -3,12 +3,13 @@ if(COMMAND cmake_policy)
     cmake_policy(SET CMP0048 NEW)
 endif()
 
-set(GTE_VERSION_MAJOR 6)
-set(GTE_VERSION_MINOR 8)
+cmake_minimum_required(VERSION 3.10)
+
+set(GTE_VERSION_MAJOR 8)
+set(GTE_VERSION_MINOR 4)
 
 project(Graphics VERSION ${GTE_VERSION_MAJOR}.${GTE_VERSION_MINOR})
 
-cmake_minimum_required(VERSION 3.8)
 add_subdirectory(AppendConsumeBuffers)
 add_subdirectory(AreaLights)
 add_subdirectory(BlendedTerrain)
@@ -37,3 +38,35 @@ add_subdirectory(VertexColoring)
 add_subdirectory(VertexTextures)
 add_subdirectory(VolumeFog)
 add_subdirectory(WireMesh)
+
+add_custom_target(Samples_Graphics)
+add_dependencies(Samples_Graphics
+    AppendConsumeBuffers
+    AreaLights
+    BlendedTerrain
+    BufferUpdating
+    BumpMaps
+    CubeMaps
+    GeometryShaders
+    GlossMaps
+    IEEEFloatingPoint
+    Lights
+    LightTexture
+    MultipleRenderTargets
+    PlanarReflections
+    PlanarShadows
+    PlaneMeshIntersection
+    ProjectedTextures
+    ShaderReflection
+    ShadowMaps
+    Skinning
+    SphereMaps
+    StructuredBuffers
+    TextureArrays
+    TextureUpdating
+    Texturing
+    VertexColoring
+    VertexTextures
+    VolumeFog
+    WireMesh
+)

@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -301,7 +301,7 @@ namespace gte
         }
 
         // Compute powers of ds/dt.
-        void ComputePowers(int32_t degree, int32_t numControls, Real tmin, Real tmax,
+        static void ComputePowers(int32_t degree, int32_t numControls, Real tmin, Real tmax,
             std::vector<Real>& powerDSDT)
         {
             Real dsdt = (static_cast<Real>(numControls) - static_cast<Real>(degree)) / (tmax - tmin);
@@ -328,7 +328,7 @@ namespace gte
                 {
                     Real smd = dsdt * (t - tmin);
                     index = static_cast<uint32_t>(std::floor(smd));
-                    u = smd - static_cast<float>(index);
+                    u = smd - static_cast<Real>(index);
                 }
                 else
                 {
@@ -1224,7 +1224,6 @@ namespace gte
             {
                 InitializeTensors();
             }
-
         }
 
         // Disallow copying and moving.
@@ -1252,6 +1251,11 @@ namespace gte
         inline Real GetTMax(int32_t dim) const
         {
             return mTMax[dim];
+        }
+
+        inline int32_t GetCacheMode() const
+        {
+            return mCacheMode;
         }
 
         // Evaluate the interpolator.  The order is (0,0,0) when you want the
@@ -1442,3 +1446,5 @@ namespace gte
 }
 
 #endif
+
+

@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.12.31
 
 #pragma once
 
@@ -634,8 +634,8 @@ namespace gte
             }
 
             // (U2, -D)
-            lower = (s5p >= zero ? -E[1] : -E[1] - s5p / D[2]);
-            upper = (s6p <= zero ? +E[1] : +E[1] - s6p / D[2]);
+            lower = (s5p >= zero ? -E[1] : -E[1] - s5p / D[1]);
+            upper = (s6p <= zero ? +E[1] : +E[1] - s6p / D[1]);
             if (lower <= upper)
             {
                 if (s5p >= zero)
@@ -664,8 +664,8 @@ namespace gte
             }
 
             // (D, -U2)
-            lower = (s1n >= zero ? -E[1] : -E[1] - s1n / D[2]);
-            upper = (s2n <= zero ? +E[1] : +E[1] - s2n / D[2]);
+            lower = (s1n >= zero ? -E[1] : -E[1] - s1n / D[1]);
+            upper = (s2n <= zero ? +E[1] : +E[1] - s2n / D[1]);
             if (lower <= upper)
             {
                 if (s1n >= zero)
@@ -697,3 +697,5 @@ namespace gte
         }
     };
 }
+
+

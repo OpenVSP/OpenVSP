@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -268,20 +268,20 @@ namespace gte
                 :
                 mStorage{}
             {
-#if defined(GTE_USE_ROW_MAJOR)
-                for (size_t r = 0; r < NumRows; ++r)
-                {
-                    for (size_t c = 0; c < NumCols; ++c)
-                    {
-                        mStorage[r][c] = (Real)0;
-                    }
-                }
-#else
+#if defined(GTE_USE_COL_MAJOR)
                 for (size_t c = 0; c < NumCols; ++c)
                 {
                     for (size_t r = 0; r < NumRows; ++r)
                     {
                         mStorage[c][r] = (Real)0;
+                    }
+                }
+#else
+                for (size_t r = 0; r < NumRows; ++r)
+                {
+                    for (size_t c = 0; c < NumCols; ++c)
+                    {
+                        mStorage[r][c] = (Real)0;
                     }
                 }
 #endif
@@ -290,19 +290,19 @@ namespace gte
             // Storage-order-independent element access as 2D array.
             inline Real const& operator()(int32_t r, int32_t c) const
             {
-#if defined(GTE_USE_ROW_MAJOR)
-                return mStorage[r][c];
-#else
+#if defined(GTE_USE_COL_MAJOR)
                 return mStorage[c][r];
+#else
+                return mStorage[r][c];
 #endif
             }
 
             inline Real& operator()(int32_t r, int32_t c)
             {
-#if defined(GTE_USE_ROW_MAJOR)
-                return mStorage[r][c];
-#else
+#if defined(GTE_USE_COL_MAJOR)
                 return mStorage[c][r];
+#else
+                return mStorage[r][c];
 #endif
             }
 
@@ -320,10 +320,10 @@ namespace gte
                 return elements[i];
             }
 
-#if defined(GTE_USE_ROW_MAJOR)
-            std::array<std::array<Real, NumCols>, NumRows> mStorage;
-#else
+#if defined(GTE_USE_COL_MAJOR)
             std::array<std::array<Real, NumRows>, NumCols> mStorage;
+#else
+            std::array<std::array<Real, NumCols>, NumRows> mStorage;
 #endif
         };
 
@@ -474,7 +474,7 @@ namespace gte
     template <int32_t NumRows, int32_t NumCols, typename Real>
     Real LInfinityNorm(Matrix<NumRows, NumCols, Real> const& M)
     {
-        Real maxAbsElement = M[0];
+        Real maxAbsElement = std::fabs(M[0]);
         for (int32_t i = 1; i < NumRows * NumCols; ++i)
         {
             Real absElement = std::fabs(M[i]);
@@ -750,3 +750,5 @@ namespace gte
         return result;
     }
 }
+
+

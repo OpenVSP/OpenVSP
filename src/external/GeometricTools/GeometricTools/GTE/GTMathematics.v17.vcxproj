@@ -21,12 +21,15 @@
   <ItemGroup>
     <ClInclude Include="Mathematics\AdaptiveSkeletonClimbing2.h" />
     <ClInclude Include="Mathematics\AdaptiveSkeletonClimbing3.h" />
+    <ClInclude Include="Mathematics\AlignedBoxBV.h" />
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfPoints.h" />
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfSegments.h" />
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfTriangles.h" />
     <ClInclude Include="Mathematics\APConversion.h" />
     <ClInclude Include="Mathematics\APInterval.h" />
     <ClInclude Include="Mathematics\ApprCircle2.h" />
     <ClInclude Include="Mathematics\ApprCone3.h" />
     <ClInclude Include="Mathematics\ApprCone3EllipseAndPoints.h" />
-    <ClInclude Include="Mathematics\ApprConvexQuadByRect.h" />
     <ClInclude Include="Mathematics\ApprCurveByArcs.h" />
     <ClInclude Include="Mathematics\ApprCylinder3.h" />
     <ClInclude Include="Mathematics\ApprEllipse2.h" />
@@ -40,6 +43,7 @@
     <ClInclude Include="Mathematics\ApprOrthogonalLine2.h" />
     <ClInclude Include="Mathematics\ApprOrthogonalLine3.h" />
     <ClInclude Include="Mathematics\ApprOrthogonalPlane3.h" />
+    <ClInclude Include="Mathematics\ApprParabola2.h" />
     <ClInclude Include="Mathematics\ApprParaboloid3.h" />
     <ClInclude Include="Mathematics\ApprParallelLines2.h" />
     <ClInclude Include="Mathematics\ApprPolynomial2.h" />
@@ -75,6 +79,10 @@
     <ClInclude Include="Mathematics\BSPPolygon2.h" />
     <ClInclude Include="Mathematics\BSPrecision.h" />
     <ClInclude Include="Mathematics\BSRational.h" />
+    <ClInclude Include="Mathematics\BVTree.h" />
+    <ClInclude Include="Mathematics\BVTreeOfPoints.h" />
+    <ClInclude Include="Mathematics\BVTreeOfSegments.h" />
+    <ClInclude Include="Mathematics\BVTreeOfTriangles.h" />
     <ClInclude Include="Mathematics\CanonicalBox.h" />
     <ClInclude Include="Mathematics\ChebyshevRatioEstimate.h" />
     <ClInclude Include="Mathematics\CholeskyDecomposition.h" />
@@ -106,6 +114,7 @@
     <ClInclude Include="Mathematics\ConvertCoordinates.h" />
     <ClInclude Include="Mathematics\ConvexHull2.h" />
     <ClInclude Include="Mathematics\ConvexHull3.h" />
+    <ClInclude Include="Mathematics\ConvexHullSimplePolygon.h" />
     <ClInclude Include="Mathematics\ConvexMesh3.h" />
     <ClInclude Include="Mathematics\CurvatureFlow2.h" />
     <ClInclude Include="Mathematics\CurvatureFlow3.h" />
@@ -126,6 +135,7 @@
     <ClInclude Include="Mathematics\DistLine2Arc2.h" />
     <ClInclude Include="Mathematics\DistLine2Circle2.h" />
     <ClInclude Include="Mathematics\DistLine2OrientedBox2.h" />
+    <ClInclude Include="Mathematics\DistLine2Triangle2.h" />
     <ClInclude Include="Mathematics\DistLine3CanonicalBox3.h" />
     <ClInclude Include="Mathematics\DistOrientedBox3Cone3.h" />
     <ClInclude Include="Mathematics\DistPlane3AlignedBox3.h" />
@@ -133,6 +143,8 @@
     <ClInclude Include="Mathematics\DistPlane3OrientedBox3.h" />
     <ClInclude Include="Mathematics\DistPoint2Arc2.h" />
     <ClInclude Include="Mathematics\DistPoint2Circle2.h" />
+    <ClInclude Include="Mathematics\DistPoint2Parallelogram2.h" />
+    <ClInclude Include="Mathematics\DistPoint3Parallelepiped3.h" />
     <ClInclude Include="Mathematics\DistPointCanonicalBox.h" />
     <ClInclude Include="Mathematics\DistPointHyperplane.h" />
     <ClInclude Include="Mathematics\DistPointRectangle.h" />
@@ -140,13 +152,17 @@
     <ClInclude Include="Mathematics\DistRay2Arc2.h" />
     <ClInclude Include="Mathematics\DistRay2Circle2.h" />
     <ClInclude Include="Mathematics\DistRay2OrientedBox2.h" />
+    <ClInclude Include="Mathematics\DistRay2Triangle2.h" />
     <ClInclude Include="Mathematics\DistRay3CanonicalBox3.h" />
+    <ClInclude Include="Mathematics\DistRay3Circle3.h" />
     <ClInclude Include="Mathematics\DistRectangle3CanonicalBox3.h" />
     <ClInclude Include="Mathematics\DistSegment2AlignedBox2.h" />
     <ClInclude Include="Mathematics\DistSegment2Arc2.h" />
     <ClInclude Include="Mathematics\DistSegment2Circle2.h" />
     <ClInclude Include="Mathematics\DistSegment2OrientedBox2.h" />
+    <ClInclude Include="Mathematics\DistSegment2Triangle2.h" />
     <ClInclude Include="Mathematics\DistSegment3CanonicalBox3.h" />
+    <ClInclude Include="Mathematics\DistSegment3Circle3.h" />
     <ClInclude Include="Mathematics\DistTetrahedron3Tetrahedron3.h" />
     <ClInclude Include="Mathematics\DistTriangle3CanonicalBox3.h" />
     <ClInclude Include="Mathematics\EllipsoidGeodesic.h" />
@@ -236,6 +252,7 @@
     <ClInclude Include="Mathematics\GradientAnisotropic3.h" />
     <ClInclude Include="Mathematics\Halfspace.h" />
     <ClInclude Include="Mathematics\HashCombine.h" />
+    <ClInclude Include="Mathematics\HelmertTransformation7.h" />
     <ClInclude Include="Mathematics\HermiteBicubic.h" />
     <ClInclude Include="Mathematics\HermiteBiquintic.h" />
     <ClInclude Include="Mathematics\HermiteCubic.h" />
@@ -255,6 +272,7 @@
     <ClInclude Include="Mathematics\ImplicitSurface3.h" />
     <ClInclude Include="Mathematics\IncrementalDelaunay2.h" />
     <ClInclude Include="Mathematics\IndexAttribute.h" />
+    <ClInclude Include="Mathematics\InscribedFixedAspectRectInQuad.h" />
     <ClInclude Include="Mathematics\Integration.h" />
     <ClInclude Include="Mathematics\IntpAkima1.h" />
     <ClInclude Include="Mathematics\IntpAkimaNonuniform1.h" />
@@ -380,6 +398,8 @@
     <ClInclude Include="Mathematics\IntrSphere3Triangle3.h" />
     <ClInclude Include="Mathematics\IntrTetrahedron3Tetrahedron3.h" />
     <ClInclude Include="Mathematics\IntrTriangle2Triangle2.h" />
+    <ClInclude Include="Mathematics\IntrTriangle3AlignedBox3.h" />
+    <ClInclude Include="Mathematics\IntrTriangle3CanonicalBox3.h" />
     <ClInclude Include="Mathematics\IntrTriangle3Cylinder3.h" />
     <ClInclude Include="Mathematics\IntrTriangle3OrientedBox3.h" />
     <ClInclude Include="Mathematics\IntrTriangle3Triangle3.h" />
@@ -388,6 +408,7 @@
     <ClInclude Include="Mathematics\LCPSolver.h" />
     <ClInclude Include="Mathematics\LDLTDecomposition.h" />
     <ClInclude Include="Mathematics\LevenbergMarquardtMinimizer.h" />
+    <ClInclude Include="Mathematics\LieGroupsAlgebras.h" />
     <ClInclude Include="Mathematics\Line.h" />
     <ClInclude Include="Mathematics\LinearSystem.h" />
     <ClInclude Include="Mathematics\Log2Estimate.h" />
@@ -406,18 +427,24 @@
     <ClInclude Include="Mathematics\MeshStaticManifold3.h" />
     <ClInclude Include="Mathematics\Minimize1.h" />
     <ClInclude Include="Mathematics\MinimizeN.h" />
+    <ClInclude Include="Mathematics\MinimumSpanningTree.h" />
+    <ClInclude Include="Mathematics\MinimumVolumeBox3FloatingPoint.h" />
+    <ClInclude Include="Mathematics\MinimumVolumeBox3Rational.h" />
     <ClInclude Include="Mathematics\MinimumWidthPoints2.h" />
     <ClInclude Include="Mathematics\NaturalCubicSpline.h" />
     <ClInclude Include="Mathematics\NaturalQuinticSpline.h" />
-    <ClInclude Include="Mathematics\OBBTree.h" />
-    <ClInclude Include="Mathematics\OBBTreeOfSegments.h" />
-    <ClInclude Include="Mathematics\OBBTreeOfTriangles.h" />
     <ClInclude Include="Mathematics\OdeEuler.h" />
     <ClInclude Include="Mathematics\OdeImplicitEuler.h" />
     <ClInclude Include="Mathematics\OdeMidpoint.h" />
     <ClInclude Include="Mathematics\OdeRungeKutta4.h" />
     <ClInclude Include="Mathematics\OdeSolver.h" />
     <ClInclude Include="Mathematics\OrientedBox.h" />
+    <ClInclude Include="Mathematics\OrientedBoxBV.h" />
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfPoints.h" />
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfSegments.h" />
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfTriangles.h" />
+    <ClInclude Include="Mathematics\Parallelepiped3.h" />
+    <ClInclude Include="Mathematics\Parallelogram2.h" />
     <ClInclude Include="Mathematics\ParticleSystem.h" />
     <ClInclude Include="Mathematics\PdeFilter.h" />
     <ClInclude Include="Mathematics\PdeFilter1.h" />
@@ -426,6 +453,7 @@
     <ClInclude Include="Mathematics\PlanarMesh.h" />
     <ClInclude Include="Mathematics\Polygon2.h" />
     <ClInclude Include="Mathematics\PolygonTree.h" />
+    <ClInclude Include="Mathematics\PolygonWindingOrder.h" />
     <ClInclude Include="Mathematics\PolyhedralMassProperties.h" />
     <ClInclude Include="Mathematics\Polyhedron3.h" />
     <ClInclude Include="Mathematics\PolylineOffset.h" />
@@ -454,6 +482,7 @@
     <ClInclude Include="Mathematics\RootsQuartic.h" />
     <ClInclude Include="Mathematics\RotatingCalipers.h" />
     <ClInclude Include="Mathematics\RotationEstimate.h" />
+    <ClInclude Include="Mathematics\SampleCircularArc.h" />
     <ClInclude Include="Mathematics\Sector2.h" />
     <ClInclude Include="Mathematics\Segment.h" />
     <ClInclude Include="Mathematics\SegmentMesh.h" />
@@ -516,7 +545,6 @@
     <ClInclude Include="Mathematics\NURBSSphere.h" />
     <ClInclude Include="Mathematics\NURBSSurface.h" />
     <ClInclude Include="Mathematics\NURBSVolume.h" />
-    <ClInclude Include="Mathematics\OBBTreeOfPoints.h" />
     <ClInclude Include="Mathematics\ParametricCurve.h" />
     <ClInclude Include="Mathematics\ParametricSurface.h" />
     <ClInclude Include="Mathematics\Polynomial1.h" />

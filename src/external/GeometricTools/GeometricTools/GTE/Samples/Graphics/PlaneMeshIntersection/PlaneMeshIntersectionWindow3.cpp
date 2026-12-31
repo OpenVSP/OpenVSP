@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2025.05.10
 
 #include "PlaneMeshIntersectionWindow3.h"
 #include <Graphics/MeshFactory.h>
@@ -140,3 +140,5 @@ void PlaneMeshIntersectionWindow3::UpdateMatrices()
     p.wMatrix = DoTransform(mTrackBall.GetOrientation(), wMatrix);
     mEngine->Update(mPMIParameters);
 }
+
+

@@ -3,12 +3,13 @@ if(COMMAND cmake_policy)
     cmake_policy(SET CMP0048 NEW)
 endif()
 
-set(GTE_VERSION_MAJOR 6)
-set(GTE_VERSION_MINOR 8)
+cmake_minimum_required(VERSION 3.10)
+
+set(GTE_VERSION_MAJOR 8)
+set(GTE_VERSION_MINOR 4)
 
 project(SceneGraph VERSION ${GTE_VERSION_MAJOR}.${GTE_VERSION_MINOR})
 
-cmake_minimum_required(VERSION 3.8)
 add_subdirectory(BillboardNodes)
 add_subdirectory(BlendedAnimations)
 add_subdirectory(BspNodes)
@@ -24,3 +25,22 @@ add_subdirectory(Picking)
 add_subdirectory(PointControllers)
 add_subdirectory(SwitchNodes)
 add_subdirectory(Terrain)
+
+add_custom_target(Samples_SceneGraphs)
+add_dependencies(Samples_SceneGraphs
+    BillboardNodes
+    BlendedAnimations
+    BspNodes
+    CameraAndLightNodes
+    Castle
+    CLODMeshes
+    DLODNodes
+    IKControllers
+    MorphControllers
+    MorphFaces
+    ParticleControllers
+    Picking
+    PointControllers
+    SwitchNodes
+    Terrain
+)

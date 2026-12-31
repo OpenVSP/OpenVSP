@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.11.20
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -656,7 +656,7 @@ namespace gte
             queue.push(input);
             while (queue.size() > 0)
             {
-                auto const& node = queue.front();
+                std::shared_ptr<PolygonTree> node = queue.front();
                 queue.pop();
                 numNodes += node->child.size();
                 for (auto const& child : node->child)
@@ -678,7 +678,7 @@ namespace gte
             queue.push(input);
             while (queue.size() > 0)
             {
-                auto const& node = queue.front();
+                std::shared_ptr<PolygonTree> node = queue.front();
                 queue.pop();
                 auto& exnode = output.nodes[current++];
                 exnode.polygon = node->polygon;
@@ -1109,3 +1109,5 @@ namespace gte
         }
     };
 }
+
+

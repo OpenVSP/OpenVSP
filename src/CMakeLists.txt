@@ -464,7 +464,7 @@ INSTALL( DIRECTORY ../examples/vspaero_ex/ DESTINATION vspaero_ex )
 INSTALL( FILES ../LICENSE DESTINATION . )
 INSTALL( FILES ../THIRD_PARTY.md DESTINATION licenses )
 # Notices for the code in external.
-INSTALL( FILES external/GeometricTools/GeometricTools/LICENSE DESTINATION licenses/GeometricTools )
+INSTALL( FILES external/GeometricTools/GeometricTools/LICENSE-BOOST DESTINATION licenses/GeometricTools )
 INSTALL( FILES external/libigl/libigl/LICENSE.MPL2 external/libigl/LICENSE.svd3x3 DESTINATION licenses/libigl )
 INSTALL( FILES external/nanoflann/COPYING DESTINATION licenses/nanoflann )
 INSTALL( FILES external/pcg-cpp/LICENSE-MIT.txt DESTINATION licenses/pcg-cpp )

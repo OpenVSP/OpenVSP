@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.10.04
 
 #pragma once
 
@@ -800,16 +800,19 @@ namespace gte
                     {
                         T y1 = -std::sqrt(lambda / d1);
                         result.points[result.numPoints] = { gte::FMA(-ell, y1, y0) + C0[0], y1 + C0[1] };
+                        result.isTransverse[result.numPoints] = true;
+                        ++result.numPoints;
                         y1 = -y1;
                         result.points[result.numPoints] = { gte::FMA(-ell, y1, y0) + C0[0], y1 + C0[1] };
+                        result.isTransverse[result.numPoints] = true;
+                        ++result.numPoints;
                     }
                     else
                     {
                         result.points[result.numPoints] = { y0 + C0[0], C0[1] };
+                        result.isTransverse[result.numPoints] = false;
+                        ++result.numPoints;
                     }
-
-                    result.isTransverse[result.numPoints] = (lambda > zero);
-                    ++result.numPoints;
 
                     result.intersect = true;
                 }
@@ -824,3 +827,5 @@ namespace gte
     template <typename T>
     using FIEllipses2 = FIQuery<T, Ellipse2<T>, Ellipse2<T>>;
 }
+
+

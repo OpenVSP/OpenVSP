@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -13,7 +13,7 @@
 // https://www.geometrictools.com/Documentation/MethodOfSeparatingAxes.pdf
 // The set of potential separating directions includes the 3 face normals of
 // box0, the 3 face normals of box1, and 9 directions, each of which is the
-// cross product of an edge of box0 and and an edge of box1.
+// cross product of an edge of box0 and an edge of box1.
 //
 // The separating axes involving cross products of edges has numerical
 // robustness problems when the two edges are nearly parallel. The cross
@@ -335,3 +335,5 @@ namespace gte
         }
     };
 }
+
+

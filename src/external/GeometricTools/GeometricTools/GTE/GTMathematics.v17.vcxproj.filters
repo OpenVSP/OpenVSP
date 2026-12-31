@@ -579,9 +579,6 @@
     <ClInclude Include="Mathematics\NearestNeighborQuery.h">
       <Filter>ComputationalGeometry</Filter>
     </ClInclude>
-    <ClInclude Include="Mathematics\OBBTreeOfPoints.h">
-      <Filter>ComputationalGeometry</Filter>
-    </ClInclude>
     <ClInclude Include="Mathematics\PrimalQuery2.h">
       <Filter>ComputationalGeometry</Filter>
     </ClInclude>
@@ -1575,20 +1572,8 @@
     <ClInclude Include="Mathematics\StaticVTSManifoldMesh3.h">
       <Filter>Meshes</Filter>
     </ClInclude>
-    <ClInclude Include="Mathematics\ApprConvexQuadByRect.h">
-      <Filter>Approximation</Filter>
-    </ClInclude>
     <ClInclude Include="Mathematics\SortPointsOnCircle.h">
       <Filter>LowLevel</Filter>
-    </ClInclude>
-    <ClInclude Include="Mathematics\OBBTree.h">
-      <Filter>ComputationalGeometry</Filter>
-    </ClInclude>
-    <ClInclude Include="Mathematics\OBBTreeOfTriangles.h">
-      <Filter>ComputationalGeometry</Filter>
-    </ClInclude>
-    <ClInclude Include="Mathematics\OBBTreeOfSegments.h">
-      <Filter>ComputationalGeometry</Filter>
     </ClInclude>
     <ClInclude Include="Mathematics\IntrAreaEllipse2Ellipse2.h">
       <Filter>Intersection\2D</Filter>
@@ -1682,6 +1667,105 @@
     </ClInclude>
     <ClInclude Include="Mathematics\IntrSegment3Rectangle3.h">
       <Filter>Intersection\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\BVTreeOfTriangles.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\BVTree.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\ApprParabola2.h">
+      <Filter>Approximation</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\InscribedFixedAspectRectInQuad.h">
+      <Filter>Miscellaneous</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\LieGroupsAlgebras.h">
+      <Filter>Algebra</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistRay3Circle3.h">
+      <Filter>Distance\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistSegment3Circle3.h">
+      <Filter>Distance\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\MinimumSpanningTree.h">
+      <Filter>LowLevel</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\Parallelogram2.h">
+      <Filter>Primitives\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistPoint2Parallelogram2.h">
+      <Filter>Distance\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\Parallelepiped3.h">
+      <Filter>Primitives\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistPoint3Parallelepiped3.h">
+      <Filter>Distance\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\HelmertTransformation7.h">
+      <Filter>Approximation</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistRay2Triangle2.h">
+      <Filter>Distance\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistLine2Triangle2.h">
+      <Filter>Distance\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\DistSegment2Triangle2.h">
+      <Filter>Distance\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\PolygonWindingOrder.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\ConvexHullSimplePolygon.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\SampleCircularArc.h">
+      <Filter>CurvesSurfacesVolumes</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\MinimumVolumeBox3Rational.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\MinimumVolumeBox3FloatingPoint.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\IntrTriangle3CanonicalBox3.h">
+      <Filter>Intersection\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\IntrTriangle3AlignedBox3.h">
+      <Filter>Intersection\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\AlignedBoxBV.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfTriangles.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\OrientedBoxBV.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfTriangles.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfSegments.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\AlignedBoxTreeOfPoints.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfSegments.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\OrientedBoxTreeOfPoints.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\BVTreeOfPoints.h">
+      <Filter>ComputationalGeometry</Filter>
+    </ClInclude>
+    <ClInclude Include="Mathematics\BVTreeOfSegments.h">
+      <Filter>ComputationalGeometry</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

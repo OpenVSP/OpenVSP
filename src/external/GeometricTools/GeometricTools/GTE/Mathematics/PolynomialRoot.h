@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.7.2023.08.08
+// File Version: 8.0.2026.02.19
 
 #pragma once
 
@@ -33,12 +33,12 @@ namespace gte
         {
         }
 
-        bool operator==(PolynomialRoot& other) const
+        bool operator==(PolynomialRoot const& other) const
         {
             return x == other.x;
         }
 
-        bool operator<(PolynomialRoot& other) const
+        bool operator<(PolynomialRoot const& other) const
         {
             return x < other.x;
         }
@@ -131,3 +131,5 @@ namespace gte
         }
     }
 }
+
+

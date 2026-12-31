@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -55,7 +55,7 @@ namespace gte
     {
     public:
         // If you want this function to compute the initial guess for the
-        // ellipsoid, set 'useEllipsoidForInitialGuess' to true. An oriented
+        // ellipsoid, set 'useEllipsoidForInitialGuess' to false. An oriented
         // bounding box containing the points is used to start the minimizer.
         // Set 'useEllipsoidForInitialGuess' to true if you want the initial
         // guess to be the input ellipsoid. This is useful if you want to
@@ -330,3 +330,5 @@ namespace gte
         }
     };
 }
+
+

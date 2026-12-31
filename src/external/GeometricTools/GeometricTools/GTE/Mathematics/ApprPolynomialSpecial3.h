@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2026.02.19
 
 #pragma once
 
@@ -36,7 +36,7 @@ namespace gte
             :
             mXDegrees(xDegrees),
             mYDegrees(yDegrees),
-            mParameters(mXDegrees.size() * mYDegrees.size(), (Real)0)
+            mParameters(mXDegrees.size(), (Real)0)
         {
             LogAssert(mXDegrees.size() == mYDegrees.size(),
                 "The input arrays must have the same size.");
@@ -321,3 +321,5 @@ namespace gte
         mutable std::vector<Real> mXPowers, mYPowers;
     };
 }
+
+

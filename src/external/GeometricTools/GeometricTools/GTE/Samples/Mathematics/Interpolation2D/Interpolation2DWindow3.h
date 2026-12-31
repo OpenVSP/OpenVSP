@@ -1,9 +1,9 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2022.01.06
+// File Version: 8.0.2025.05.10
 
 #pragma once
 
@@ -52,10 +52,6 @@ private:
     static int32_t constexpr SAMPLE_BOUNDSQR = SAMPLE_BOUND * SAMPLE_BOUND;
 
     std::vector<float> mFSample;
-    typedef BSNumber<UIntegerAP32> Numeric;
-    typedef BSRational<UIntegerAP32> Rational;
-    typedef Delaunay2Mesh<float, Numeric, Rational> TriangleMesh;
-    Delaunay2<float, Numeric> mDelaunay;
 
     // For use by LinearNonuniform, QuadraticNonuniform.
     class SimpleMesh
@@ -86,3 +82,5 @@ private:
     SimpleMesh mSimpleMesh;
     std::array<float, 6> mF, mDFDX, mDFDY;
 };
+
+

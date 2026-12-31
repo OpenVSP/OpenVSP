@@ -1,12 +1,13 @@
 // David Eberly, Geometric Tools, Redmond WA 98052
-// Copyright (c) 1998-2023
+// Copyright (c) 1998-2026
 // Distributed under the Boost Software License, Version 1.0.
 // https://www.boost.org/LICENSE_1_0.txt
 // https://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
-// Version: 6.0.2023.08.08
+// File Version: 8.0.2025.11.04
 
 #pragma once
 
+#include <Mathematics/Logger.h>
 #include <cstdint>
 
 namespace gte
@@ -85,6 +86,11 @@ namespace gte
             mScale((Real)0),
             mTimeStep((Real)0)
         {
+            LogAssert(
+                quantity > 0 &&
+                data != nullptr,
+                "Invalid input.");
+
             Real maxValue = data[0];
             mMin = maxValue;
             for (int32_t i = 1; i < mQuantity; i++)
@@ -167,3 +173,5 @@ namespace gte
         Real mTimeStep;
     };
 }
+
+
