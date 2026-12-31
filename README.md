@@ -48,10 +48,10 @@
 
 ##### Installed by the developer.
 
-   - C++ Compiler -  OpenVSP requires a modern C++ compiler that supports
-   some C++11 features.  We try to support popular free compilers on the
-   main platforms.  For Windows, we require Visual Studio 2010 Express
-   or newer.  For Mac OSX or Linux/BSD, we support LLVM and GCC.
+   - C++ Compiler -  OpenVSP requires a C++ compiler that supports C++17.
+   We try to support popular free compilers on the main platforms.
+   Releases are built with Visual Studio 2022 on Windows, LLVM 16 and 18
+   on macOS, and GCC 13 on Linux.
 
    - [CMake 3.24](http://www.cmake.org) - Cross-platform build system.  CMake
    generates platform-native build files which control compilation of
@@ -66,10 +66,17 @@
    - [Python](http://www.python.org) - Scripting language.  Optional dependency
    required if building Python API module.
 
+   - [NumPy](https://numpy.org) - Numerical library for Python.  Required if
+   building Python API module; without it, the module is not built.
+
    - [Doxygen](http://www.doxygen.org) - Documentation generator.  Optional
    dependency used for generating documentation from the source.  Can
    also utilize graphviz dot to generate improved figures in the
    documentation. (http://www.graphviz.org)
+
+   - [Pandoc 3.1.9](https://pandoc.org) or newer - Document converter.  Optional
+   dependency used to make the help and About pages from Markdown.  Without
+   it, the pages included with the source are used.
 
 ##### Bundled with OpenVSP, but system libraries may substitute.
 
@@ -87,7 +94,7 @@
    source library for clipping and offsetting 2D lines and polygons.  OpenVSP
    uses a version with changes kept at https://github.com/ramcdona/Clipper2.
 
-   - [CMinpack](http://devernay.free.fr/hacks/cminpack/) - C/C++ port of
+   - [CMinpack](https://github.com/devernay/cminpack) - C/C++ port of
    standard Fortran Levenberg-Marquardt implementation.
 
    - [Code-Eli](http://github.com/ddmarshall/Code-Eli) - Curve & surface library.
@@ -158,7 +165,10 @@
    and bold oblique, version 2.37, embedded in the source to draw text and math.
    GRAPHICS_ONLY
 
-   - [nanoflann](http://code.google.com/p/nanoflann) - Fast nearest neighbors
+   - [libigl](https://github.com/libigl/libigl) - Geometry processing library.
+   Used for swept volumes and to pose the Human component.
+
+   - [nanoflann](https://github.com/jlblancoc/nanoflann) - Fast nearest neighbors
    library.
 
    - [OpenAxis SDK](https://openaxis.rotatrix.com) - Client library for the
@@ -193,7 +203,7 @@
    Routines that provide orient2d, orient3d, incircle, and insphere tests.
 
    - [Geometric Tools by David Eberly](https://github.com/davideberly/GeometricTools)
-   Extensive geometry algorithm library.  Currently used for Convex Hull implementation.
+   Extensive geometry algorithm library.  Used for convex hulls and distances.
 
    - [tinydir](https://github.com/cxong/tinydir) - Directory reading library.
 
