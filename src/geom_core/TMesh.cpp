@@ -4527,9 +4527,9 @@ static void AddTriNodesToBox( const TTri* tri, BndBox &box )
 static bool TriNodeNearBox( const TTri* tri, const BndBox &box, double len )
 {
     // MergeSharedEdges matches nodes nearer than 1e-9 of the model length, by their squared distance.
-    BndBox near = box;
-    near.Expand( 2.0e-9 * len );
-    return near.CheckPnt( tri->m_N0->m_Pnt ) || near.CheckPnt( tri->m_N1->m_Pnt ) || near.CheckPnt( tri->m_N2->m_Pnt );
+    BndBox nearbox = box;
+    nearbox.Expand( 2.0e-9 * len );
+    return nearbox.CheckPnt( tri->m_N0->m_Pnt ) || nearbox.CheckPnt( tri->m_N1->m_Pnt ) || nearbox.CheckPnt( tri->m_N2->m_Pnt );
 }
 
 void TMesh::CheckIfClosed()
