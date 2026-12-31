@@ -148,8 +148,8 @@ private:
         int m_Child;        // First of two children, or -1 for a leaf.
         int m_Begin;
         int m_End;
-        double m_Min;
         int m_MinSurf;
+        double m_Min;
         double m_MinOther;  // Smallest strength from a surface other than m_MinSurf.
     };
 
@@ -157,9 +157,9 @@ private:
     {
         double m_Pt[3];
         double m_R2Max;
-        int m_SkipSurf;
         double m_Grm1;
         double m_T;
+        int m_SkipSurf;
         int m_Reason;
         double m_R2;
     };

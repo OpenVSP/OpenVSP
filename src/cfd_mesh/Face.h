@@ -253,6 +253,7 @@ public:
 
     list< Face* >::iterator list_ptr;
     bool m_DeleteMeFlag;
+    bool debugFlag;
 
     // Its place in its mesh's face list, where a pass has numbered them
     int m_Index = -1;
@@ -266,8 +267,6 @@ public:
     Edge* e1;
     Edge* e2;
     Edge* e3;
-
-    bool debugFlag;
 
     // Which round last measured this face's shape, so a face reached from two of its edges is
     // only measured once.  See Mesh::Collapse.
@@ -302,6 +301,12 @@ public:
     int ind2;
     int ind3;
     bool m_isQuad;
+
+    // This face has at least one border edge, so it is the first row of triangles off an
+    // intersection or patch boundary.  Worth counting on its own: the boundary itself is
+    // tessellated to the target, and any miss shows up first in the row next to it.
+    bool m_OffBorder;
+
     vector<int> m_Tags;
     int m_iSurf;
     int m_reason;
@@ -312,11 +317,6 @@ public:
     // afterwards only the target at the face's centre is available, and that is a different
     // number wherever the target length varies quickly.
     double m_WorstLenRatio;
-
-    // This face has at least one border edge, so it is the first row of triangles off an
-    // intersection or patch boundary.  Worth counting on its own: the boundary itself is
-    // tessellated to the target, and any miss shows up first in the row next to it.
-    bool m_OffBorder;
 };
 
 #endif
