@@ -162,11 +162,8 @@ public:
 protected:
 
     string m_ID;                                        // Unique ID
-    bool m_ReadsIntoSelf;
 
     string m_Name;
-
-    bool m_LateUpdateFlag;
 
     vector< string > m_ParmVec;                         // Parms in container
 
@@ -175,6 +172,8 @@ protected:
     int m_ParmContainer_Type;                           // Enumerated type for setting collection attachments (geom, veh, link, etc.)
 
     bool m_ListedFlag;
+    bool m_ReadsIntoSelf;
+    bool m_LateUpdateFlag;
 
     //==== Methods ====//
     virtual string GenerateID();

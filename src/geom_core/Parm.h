@@ -191,14 +191,12 @@ protected:
     string m_Name;
     string m_GroupName;
     string m_GroupAlias;
-    int m_GroupDisplaySuffix;
     string m_GroupDisplayPrefix;
     ParmContainer* m_Container;
+    int m_GroupDisplaySuffix;
     int m_ChangeCnt;
 
     std::string m_Descript;
-
-    int m_Type;
 
     double m_Val;
     double m_LastVal;
@@ -206,6 +204,7 @@ protected:
     double m_LowerLimit;
     double m_UpperLimit;
 
+    int m_Type;
     bool m_ActiveFlag;
     bool m_LinkUpdateFlag;  // Used to identify actively updating Parms to prevent circular updates.
 
