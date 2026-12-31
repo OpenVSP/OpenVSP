@@ -218,13 +218,13 @@ public:
 
     vec3d m_Pnt;
     vec3d m_UWPnt;
-    int m_ID;
 
     vector< TTri* > m_TriVec;               // For WaterTight Check
     vector< TEdge* > m_EdgeVec;         // For WaterTight Check
 
 //  TNode* mapNode;
 
+    int m_ID;
     int m_IsectFlag;
 
     enum { HAS_UNKNOWN = 0, HAS_XYZ = 1, HAS_UW = 2 };
@@ -418,11 +418,11 @@ public:
     vector< TEdge* > m_EVec;                // Edges for split tris
     TEdge* m_PEArr[3];                          // Perimeter Edge Array
 
-    bool m_IgnoreTriFlag;
     vector< bool > m_insideSurf;
     string m_GeomID;  // Used by slice triangles for later use by Wave Drag and Mass Properties.
     vector<int> m_Tags;
     double m_Density;
+    bool m_IgnoreTriFlag;
     bool m_InvalidFlag;
     bool m_ContactFlag; // Touches another tri where the intersection left no edge.
     unsigned char m_AlongISectMask; // Of a split tri: bit e set when its edge e lies along an intersection edge.
@@ -685,10 +685,10 @@ public:
     int m_SurfCfdType;
     int m_ThickSurf;
     bool m_FlatPatch;
+    bool m_ShellFlag;
     int m_MassPrior;
     double m_Density;
     double m_ShellMassArea;
-    bool m_ShellFlag;
     vector < int > m_InGroup;
 
     double m_TheoArea;
@@ -705,10 +705,14 @@ public:
     double m_WetVol;
     vec3d m_AreaCenter;
 
-    bool m_DeleteMeFlag;
     vector< TTri* > m_NonClosedTriVec;
     // Holds the nodes of every tri in m_NonClosedTriVec, wherever MergeSharedEdges moves them.
     BndBox m_NonClosedBox;
+
+    // Surface type of parent surface.
+    int m_SurfType;
+
+    bool m_DeleteMeFlag;
 
     // Which meshes touch each tri, and which meshes this one was intersected with while recording, so
     // the touches with them are complete.  Kept from Intersect to DeterIntExt.
@@ -717,9 +721,6 @@ public:
     std::unordered_set < TMesh* > m_TouchKnown;
 
     vector< vec3d > m_VertVec;
-
-    // Surface type of parent surface.
-    int m_SurfType;
 
     double m_Wmin;
     double m_Uscale;
