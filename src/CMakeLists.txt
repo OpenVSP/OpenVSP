@@ -463,6 +463,8 @@ INSTALL( DIRECTORY ../examples/scripts/ DESTINATION scripts )
 INSTALL( DIRECTORY ../examples/textures/ DESTINATION textures )
 INSTALL( DIRECTORY ../examples/vspaero_ex/ DESTINATION vspaero_ex )
 INSTALL( FILES ../LICENSE DESTINATION . )
+# Notices for the code in external.
+INSTALL( FILES external/tinydir/COPYING DESTINATION licenses/tinydir )
 IF( VSP_ENABLE_OPENAXIS AND NOT VSP_NO_GRAPHICS )
     # Notices for the device support linked into OpenVSP.
     INSTALL( FILES ${OPENAXIS_SOURCE_DIR}/LICENSE DESTINATION licenses/openaxis )
