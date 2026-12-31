@@ -715,6 +715,11 @@ dimensions (<code>TIRE_DIM_MODES</code>) and <code>RetMode</code>
 groups <code>Gear</code> (<code>m_ModelLenUnits</code>,
 <code>GearConfigMode</code>) and <code>GroundPlane</code> (the plane and
 the center of gravity).</p>
+<p>A Gear takes no end caps. Each tire closes to a point on its axle at
+both ends, and the ground plane is a flat sheet, so a cap would close
+nothing on either. <code>CapUMinOption</code> and
+<code>CapUMaxOption</code> hold <code>NO_END_CAP</code>, and a script or
+file that sets another cap type leaves them there.</p>
 <h2 id="references">References</h2>
 <ol type="1">
 <li>The Tire and Rim Association, Inc., "Engineering Design Information:
