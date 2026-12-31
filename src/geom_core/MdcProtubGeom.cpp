@@ -121,9 +121,23 @@ int MdcProtubGeom::NumMembers( int ptype )
 // and a top plate.
 struct ProtubPreset
 {
+    ProtubPreset( int type, double rad, int num, const double ( &vals )[MdcProtubGeom::MAX_MEM][4] )
+    {
+        ptype = type;
+        rbody = rad;
+        nmem = num;
+        for ( int m = 0; m < MdcProtubGeom::MAX_MEM; m++ )
+        {
+            for ( int i = 0; i < 4; i++ )
+            {
+                mems[m][i] = vals[m][i];
+            }
+        }
+    }
+
     int ptype;
-    double rbody;
     int nmem;
+    double rbody;
     double mems[MdcProtubGeom::MAX_MEM][4];
 };
 
