@@ -11,7 +11,8 @@
   The predecessors to OpenVSP have been developed by JR Gloudemans and
   others for NASA since the early 1990's.  In January 2012, OpenVSP was
   released as an open source project under the NOSA 1.3 license.  The
-  first open source version was 2.0.0.
+  first open source version was 2.0.0. 
+  
 
 ### LICENSE
 
